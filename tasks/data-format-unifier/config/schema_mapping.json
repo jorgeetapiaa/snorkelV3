@@ -1,0 +1,155 @@
+{
+  "unified_schema": {
+    "sample_id": "string",
+    "compound_name": "string",
+    "molecular_weight": "decimal",
+    "concentration_mg_l": "decimal",
+    "analysis_timestamp": "ISO8601",
+    "instrument_status": "enum",
+    "purity_percentage": "decimal"
+  },
+  "source_mappings": {
+    "mass_spec_results": {
+      "field_mappings": {
+        "sample_id": "sample_id",
+        "compound_name": "compound_name",
+        "molecular_weight": "molecular_weight",
+        "concentration_ppm": "concentration_mg_l",
+        "analysis_timestamp": "analysis_timestamp",
+        "instrument_status": "instrument_status",
+        "purity_score": "purity_percentage"
+      },
+      "transformations": {
+        "concentration_ppm": {
+          "type": "unit_conversion",
+          "from": "ppm",
+          "to": "mg_l",
+          "formula": "value * 1.0"
+        },
+        "purity_score": {
+          "type": "scale_conversion",
+          "from_range": [0, 1],
+          "to_range": [0, 100]
+        },
+        "analysis_timestamp": {
+          "type": "datetime",
+          "input_format": "MM/DD/YYYY HH:MM:SS",
+          "output_format": "ISO8601"
+        }
+      }
+    },
+    "hplc_data": {
+      "field_mappings": {
+        "smpl_id": "sample_id",
+        "compound": "compound_name",
+        "mol_wt": "molecular_weight",
+        "conc_mg_l": "concentration_mg_l",
+        "run_time": "analysis_timestamp",
+        "status_code": "instrument_status",
+        "purity_pct": "purity_percentage"
+      },
+      "transformations": {
+        "status_code": {
+          "type": "enum_mapping",
+          "mapping": {
+            "C": "calibrated",
+            "N": "needs_calibration",
+            "O": "offline"
+          }
+        },
+        "run_time": {
+          "type": "datetime",
+          "input_format": "YYYY-MM-DDTHH:MM:SS",
+          "output_format": "ISO8601"
+        }
+      }
+    },
+    "spectro_export": {
+      "field_mappings": {
+        "SampleID": "sample_id",
+        "CompoundName": "compound_name",
+        "MolecularMass": "molecular_weight",
+        "ConcentrationMicroMolar": "concentration_mg_l",
+        "TestDate": "analysis_timestamp",
+        "IsCalibrated": "instrument_status",
+        "PurityIndex": "purity_percentage"
+      },
+      "transformations": {
+        "ConcentrationMicroMolar": {
+          "type": "unit_conversion",
+          "from": "micromolar",
+          "to": "mg_l",
+          "formula": "value * molecular_weight / 1000",
+          "requires": ["molecular_weight"]
+        },
+        "IsCalibrated": {
+          "type": "boolean_mapping",
+          "mapping": {
+            "true": "calibrated",
+            "false": "needs_calibration"
+          }
+        },
+        "TestDate": {
+          "type": "datetime",
+          "input_format": "DD-MMM-YYYY HH:MM",
+          "output_format": "ISO8601"
+        }
+      }
+    }
+  },
+  "fuzzy_matching": {
+    "enabled": true,
+    "compound_name_similarity_threshold": 0.85,
+    "algorithm": "levenshtein",
+    "match_fields": ["compound_name", "molecular_weight"],
+    "molecular_weight_tolerance_percent": 2.0
+  },
+  "confidence_scoring": {
+    "enabled": true,
+    "factors": {
+      "instrument_status": {
+        "calibrated": 1.0,
+        "needs_calibration": 0.7,
+        "offline": 0.3
+      },
+      "data_completeness": {
+        "weight": 0.3,
+        "per_null_field_penalty": 0.1
+      },
+      "source_reliability": {
+        "mass_spec_results": 0.95,
+        "hplc_data": 0.85,
+        "spectro_export": 0.75
+      }
+    }
+  },
+  "conflict_resolution": {
+    "strategy": "confidence_weighted",
+    "fallback_strategy": "priority",
+    "priority_order": ["mass_spec_results", "hplc_data", "spectro_export"],
+    "null_fallback": true,
+    "confidence_threshold_for_averaging": 0.15,
+    "outlier_detection": {
+      "enabled": true,
+      "method": "iqr",
+      "iqr_multiplier": 1.5,
+      "min_samples_for_outlier_detection": 2
+    }
+  },
+  "validation_rules": {
+    "molecular_weight": {
+      "min": 50,
+      "max": 2000
+    },
+    "concentration_mg_l": {
+      "min": 0
+    },
+    "purity_percentage": {
+      "min": 0,
+      "max": 100
+    },
+    "analysis_timestamp": {
+      "not_future": true
+    }
+  }
+}
