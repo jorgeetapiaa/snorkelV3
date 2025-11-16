@@ -66,6 +66,7 @@ def main():
     summary: Dict[str, Dict[str, Any]] = defaultdict(dict)
     for task, results_by_agent in all_results.items():
         agents_summary: Dict[str, Dict[str, Any]] = defaultdict(dict)
+        summary[task]["tests_results"] = defaultdict(list)
         for agent, task_results in results_by_agent.items():
             print(f"Task results for task {task} with agent {agent}: {task_results}")
             is_resolveds = []
@@ -80,11 +81,18 @@ def main():
                         n_agent_timeouts += 1
                     else:
                         n_other_failures += 1
+                # Get the parser_results
+                if agent != "nop" and agent != "oracle":
+                    for test_name, test_result in result["parser_results"].items():
+                        summary[task]["tests_results"][test_name].append(test_result)
             agents_summary[agent]["accuracy"] = sum(is_resolveds) / len(is_resolveds)
             agents_summary[agent]["n_runs"] = len(task_results)
             agents_summary[agent]["n_resolved"] = sum(is_resolveds)
             agents_summary[agent]["n_agent_timeouts"] = n_agent_timeouts
             agents_summary[agent]["n_other_failures"] = n_other_failures
+
+        # Check if the task is solvable by the agents (every test must be passed at least once (by any agent run)))
+        summary[task]["solvable"] = all(any(result == "passed" for result in results_by_test) for results_by_test in summary[task]["tests_results"].values())
         summary[task]["agents"] = agents_summary
         summary[task]["difficulty"] = get_difficulty(agents_summary)
     with open("summary-of-runs-comment.md", "w") as f:
@@ -98,6 +106,19 @@ def main():
                 f.write("|-------------|-----------------|-----------------|------------------------------------|---------------|----------|\n")
                 for agent, data in task_summary["agents"].items():
                     f.write(f"| {agent} | {data['n_runs']} | {data['n_resolved']} | {data['n_agent_timeouts']} | {data['n_other_failures']} | {data['accuracy']} |\n")
+
+            # Print the tests result
+            f.write("<details>\n")
+            f.write("<summary>Tests Result</summary>\n\n")
+            if task_summary["solvable"]:
+                f.write("✅ This task is solvable by the agents.\n")
+            else:
+                f.write("⚠️ Some tests are not passed by any agent run. It's not clear if this task is solvable or simply super hard.\n")
+            f.write("| Test Name | Successful Runs / Total Runs |\n")
+            f.write("|-------------|------------------------------|\n")
+            for test_name, test_result in task_summary["tests_results"].items():
+                f.write(f"| {test_name} | {sum(1 for result in test_result if result == "passed")} / {len(test_result)} |\n")
+            f.write("</details>\n\n")
             debug = safe_read_json(Path(f"debug-output-{task}.json"))
             # Replace "pass" with "✅" and "fail" with "❌"
             debug["outcome"] = debug["outcome"].replace("PASS", "✅ PASS").replace("FAIL", "❌ FAIL").replace("NOT_APPLICABLE", "➖ NOT_APPLICABLE")
