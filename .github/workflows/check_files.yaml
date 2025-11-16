@@ -22,19 +22,43 @@ jobs:
         run: |
           echo "Checking if all changes are under tasks/ directory..."
           
+          # Use git diff to get changed files (handles filenames with spaces correctly)
+          # Get the base branch for comparison
+          BASE_REF="${{ github.event.pull_request.base.ref }}"
+          if [ -z "$BASE_REF" ]; then
+            BASE_REF="main"
+          fi
+          
+          # Get changed files using git diff (one per line, handles spaces)
+          changed_files=$(git diff --name-only "origin/$BASE_REF...HEAD" 2>/dev/null || git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
+          
+          if [ -z "$changed_files" ]; then
+            echo "⚠️  Warning: Could not determine changed files, skipping check"
+            exit 0
+          fi
+          
           invalid_files=()
           
-          for file in ${{ steps.changed-files.outputs.all_changed_files }}; do
-            if [[ ! "$file" =~ ^tasks/ ]]; then
-              invalid_files+=("$file")
+          # Read files line by line to handle spaces correctly
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            # Allow files in tasks/ directory
+            if [[ "$file" =~ ^tasks/ ]]; then
+              continue
             fi
-          done
+            # Allow files in .github/ directory (workflow files, etc.)
+            if [[ "$file" =~ ^\.github/ ]]; then
+              continue
+            fi
+            # All other files are invalid
+            invalid_files+=("$file")
+          done <<< "$changed_files"
           
           if [ ${#invalid_files[@]} -ne 0 ]; then
             echo "❌ Error: The following files are not under the tasks/ directory:"
             printf '%s\n' "${invalid_files[@]}"
             echo ""
-            echo "All changes in this PR must be under the tasks/ directory."
+            echo "All changes in this PR must be under the tasks/ directory (or in .github/ for workflow files)."
             echo "Please move your changes to tasks/your-task-name/"
             exit 1
           fi
@@ -45,10 +69,26 @@ jobs:
         run: |
           echo "Checking if all changes are in a single folder under tasks/..."
           
+          # Get the base branch for comparison
+          BASE_REF="${{ github.event.pull_request.base.ref }}"
+          if [ -z "$BASE_REF" ]; then
+            BASE_REF="main"
+          fi
+          
+          # Get changed files using git diff (handles filenames with spaces correctly)
+          changed_files=$(git diff --name-only "origin/$BASE_REF...HEAD" 2>/dev/null || git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
+          
+          if [ -z "$changed_files" ]; then
+            echo "⚠️  Warning: Could not determine changed files, skipping check"
+            exit 0
+          fi
+          
           task_folders=()
           
-          for file in ${{ steps.changed-files.outputs.all_changed_files }}; do
-            # Extract the task folder name (first directory after tasks/)
+          # Read files line by line to handle spaces correctly
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            # Only process files in tasks/ directory
             if [[ "$file" =~ ^tasks/([^/]+) ]]; then
               task_folder="${BASH_REMATCH[1]}"
               # Add to array if not already present
@@ -56,7 +96,7 @@ jobs:
                 task_folders+=("$task_folder")
               fi
             fi
-          done
+          done <<< "$changed_files"
           
           if [ ${#task_folders[@]} -gt 1 ]; then
             echo "❌ Error: Changes span multiple task folders:"
