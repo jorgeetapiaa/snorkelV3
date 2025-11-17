@@ -166,11 +166,22 @@ async def main_async():
     workspace_root = Path(args.workspace_root).resolve()
     
     # Normalize task path
-    task_name = args.task.replace("tasks/", "")
+    task_name = args.task.replace("tasks/", "").strip()
     task_path = workspace_root / "tasks" / task_name
     
     if not task_path.exists():
         print(f"Error: Task directory not found at {task_path}", file=sys.stderr)
+        print(f"Workspace root: {workspace_root}", file=sys.stderr)
+        print(f"Task name: '{task_name}'", file=sys.stderr)
+        print(f"Looking for: {task_path}", file=sys.stderr)
+        print("\nAvailable tasks:", file=sys.stderr)
+        tasks_dir = workspace_root / "tasks"
+        if tasks_dir.exists():
+            for item in sorted(tasks_dir.iterdir()):
+                if item.is_dir():
+                    print(f"  - {item.name}", file=sys.stderr)
+        else:
+            print(f"  ERROR: tasks/ directory not found at {tasks_dir}", file=sys.stderr)
         sys.exit(1)
     
     print(f"Reviewing task: {task_name}")

@@ -17,6 +17,7 @@ jobs:
     outputs:
       triggered: ${{ steps.check.outputs.triggered }}
       tasks: ${{ steps.find-tasks.outputs.tasks }}
+      pr_head_sha: ${{ steps.pr-details.outputs.head_sha }}
     steps:
       - name: Check if comment triggers review
         id: check
@@ -47,9 +48,26 @@ jobs:
             exit 1
           fi
       
+      - name: Get PR details
+        if: steps.check.outputs.triggered == 'true'
+        id: pr-details
+        run: |
+          PR_NUMBER="${{ github.event.issue.number }}"
+          
+          # Get PR head ref (the branch being merged)
+          PR_HEAD_REF=$(gh pr view "$PR_NUMBER" --json headRefName --jq '.headRefName')
+          PR_HEAD_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid')
+          
+          echo "head_ref=$PR_HEAD_REF" >> $GITHUB_OUTPUT
+          echo "head_sha=$PR_HEAD_SHA" >> $GITHUB_OUTPUT
+          echo "PR #$PR_NUMBER: $PR_HEAD_REF @ $PR_HEAD_SHA"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      
       - uses: actions/checkout@v4
         if: steps.check.outputs.triggered == 'true'
         with:
+          ref: ${{ steps.pr-details.outputs.head_sha }}
           fetch-depth: 0
       
       - name: Install jq
@@ -94,9 +112,33 @@ jobs:
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
+      - name: Debug checkout info
+        run: |
+          echo "PR Head SHA: ${{ needs.check-trigger.outputs.pr_head_sha }}"
+          echo "Task to review: ${{ matrix.task }}"
+          
       - uses: actions/checkout@v4
         with:
+          # Checkout the PR branch so new tasks are available
+          ref: ${{ needs.check-trigger.outputs.pr_head_sha }}
           fetch-depth: 0
+      
+      - name: Verify task exists
+        run: |
+          echo "Current branch/commit:"
+          git log -1 --oneline
+          echo ""
+          echo "Checking for task directory:"
+          ls -la tasks/ | grep "${{ matrix.task }}" || echo "Task ${{ matrix.task }} not found in tasks/"
+          echo ""
+          if [ -d "tasks/${{ matrix.task }}" ]; then
+            echo "✅ Task exists"
+            ls -la "tasks/${{ matrix.task }}/"
+          else
+            echo "❌ Task does not exist"
+            echo "Available tasks:"
+            ls -1 tasks/
+          fi
       
       - name: Set up Node.js
         uses: actions/setup-node@v4

@@ -1,6 +1,7 @@
 #!/bin/bash
-# Script to test Claude task review locally before pushing to GitHub
-# Usage: ./scripts_bash/test-claude-review-locally.sh <task-name>
+# Script to run Claude Code review locally before pushing to GitHub
+# To run this script, you need to have the ANTHROPIC_API_KEY environment variable set.
+# Usage: ./scripts_bash/local-claude-code-review.sh <task-name>
 
 set -e
 
