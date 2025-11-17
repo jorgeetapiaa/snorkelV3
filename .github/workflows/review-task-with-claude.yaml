@@ -48,56 +48,51 @@ jobs:
             exit 1
           fi
       
-      - name: Get PR details
-        if: steps.check.outputs.triggered == 'true'
-        id: pr-details
-        run: |
-          PR_NUMBER="${{ github.event.issue.number }}"
-          
-          # Get PR head ref (the branch being merged)
-          PR_HEAD_REF=$(gh pr view "$PR_NUMBER" --json headRefName --jq '.headRefName')
-          PR_HEAD_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid')
-          
-          echo "head_ref=$PR_HEAD_REF" >> $GITHUB_OUTPUT
-          echo "head_sha=$PR_HEAD_SHA" >> $GITHUB_OUTPUT
-          echo "PR #$PR_NUMBER: $PR_HEAD_REF @ $PR_HEAD_SHA"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      
       - uses: actions/checkout@v4
         if: steps.check.outputs.triggered == 'true'
         with:
-          ref: ${{ steps.pr-details.outputs.head_sha }}
           fetch-depth: 0
       
       - name: Install jq
         if: steps.check.outputs.triggered == 'true'
         run: sudo apt-get update && sudo apt-get install -y jq
       
+      - name: Get PR head SHA and checkout PR branch
+        if: steps.check.outputs.triggered == 'true'
+        id: pr-details
+        run: |
+          PR_NUMBER="${{ github.event.issue.number }}"
+          PR_HEAD_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid')
+          echo "head_sha=$PR_HEAD_SHA" >> $GITHUB_OUTPUT
+          echo "Retrieved PR #$PR_NUMBER head SHA: $PR_HEAD_SHA"
+          
+          # Checkout the PR branch
+          git fetch origin "$PR_HEAD_SHA"
+          git checkout "$PR_HEAD_SHA"
+          echo "Checked out PR branch at commit: $(git log -1 --oneline)"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      
       - name: Find modified tasks in PR
         if: steps.check.outputs.triggered == 'true'
         id: find-tasks
         run: |
-          # Get PR number
           PR_NUMBER="${{ github.event.issue.number }}"
           
           echo "Checking PR #$PR_NUMBER for modified tasks..."
-          
-          # Get changed files in the PR
           gh pr view "$PR_NUMBER" --json files --jq '.files[].path' > changed_files.txt
           
           echo "Changed files:"
           cat changed_files.txt
           
-          # Find modified tasks
           TASKS=$(cat changed_files.txt | grep -E '^tasks/[^/]+/' | cut -d'/' -f2 | sort | uniq | jq -R . | jq -sc .)
           
           if [ "$TASKS" = "[]" ] || [ -z "$TASKS" ]; then
             echo "No tasks modified in this PR"
             echo "tasks=[]" >> $GITHUB_OUTPUT
           else
-            echo "tasks=$TASKS" >> $GITHUB_OUTPUT
             echo "Modified tasks: $TASKS"
+            echo "tasks=$TASKS" >> $GITHUB_OUTPUT
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
