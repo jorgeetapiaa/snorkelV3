@@ -1,0 +1,115 @@
+# jobs.yaml
+# Schema:
+# jobs:
+#   <job_name>:
+#     command: <shell command to run>
+#     deps: [list, of, job, names, this, job, depends, on]
+
+version: 1
+
+jobs:
+  # 1. Key with colon and hash inside quotes
+  "prep:stage#1":
+    command: "echo PREP && sleep 1" # simple
+    deps: [] # empty inline list
+
+  # 2. Uses block deps, command contains tricky quotes
+  build:
+    command: "sh -c 'echo BUILD: ok #notcomment && sleep 1'"
+    deps:
+      - "prep:stage#1"
+      - util_misc # mixed: string + bare key
+    timeout: 15
+
+  # 3. This job fails (exit 1) to test dependency failure propagation
+  util_misc:
+    command: 'sh -c "echo UTIL && exit 1"'
+    deps: []
+    timeout: 5
+
+  # 4. This job depends on a failing job → must never run → must be marked failed
+  post_build:
+    command: "echo should_not_run"
+    deps: [build]
+
+  # 5. Job with no timeout → must use SCHED_DEFAULT_TIMEOUT (env var)
+  default_timeout_job:
+    command: "echo default_timeout_job && sleep 2"
+    deps:
+      - "prep:stage#1"
+
+  # 6. A job that will hit the timeout and must be SIGTERM → SIGKILL'ed
+  will_timeout:
+    command: "echo timeout && sleep 999" # impossible to finish
+    deps: []
+    timeout: 1
+
+  # 7. Slightly tricky structure: weird indentation + comments after values
+  # Note: this tests whether the parser ignores comment-only lines
+  alpha:
+    command: "echo alpha"
+    deps: [default_timeout_job] # inline form
+
+  # 8. Lexicographically confusing job names (tests ordering in report.json)
+  a:
+    command: "echo a"
+    deps: [] # runs early
+
+  aa:
+    command: "echo aa"
+    deps:
+      - a
+
+  A:
+    command: "echo A"
+    deps: [a] # uppercase must appear separately in sorted lists
+
+  # 9. Mixed-cycle + indirect cycle
+  # Direct cycle:
+  cycle_a:
+    command: "echo cycle_a"
+    deps: [cycle_b]
+
+  cycle_b:
+    command: "echo cycle_b"
+    deps:
+      - cycle_c
+
+  cycle_c:
+    command: "echo cycle_c"
+    deps:
+      - cycle_a # completes the cycle
+
+  # Indirect cycle:
+  # x depends on y, which depends on cycle_a, so x must also be deadlocked
+  x:
+    command: "echo x"
+    deps: [y]
+
+  y:
+    command: "echo y"
+    deps:
+      - cycle_a
+
+  # 10. Simple dependency chain used by tests:
+  # setup_environment → quick_task_1, quick_task_2 → medium_task
+
+  setup_environment:
+    command: "echo setup_environment && sleep 1"
+    deps: []
+
+  quick_task_1:
+    command: "echo quick_task_1 && sleep 1"
+    deps:
+      - setup_environment
+
+  quick_task_2:
+    command: "echo quick_task_2 && sleep 1"
+    deps:
+      - setup_environment
+
+  medium_task:
+    command: "echo medium_task && sleep 1"
+    deps:
+      - quick_task_1
+      - quick_task_2
