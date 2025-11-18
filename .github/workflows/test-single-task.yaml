@@ -79,6 +79,7 @@ jobs:
           $CMD
 
       - name: Print agent logs
+        if: always()
         run: |
           # Find the tests.log file
           log_file=$(find runs/github-action-${{ inputs.key }}_${{ inputs.task }}_${{ inputs.run }} -name "agent.log")
@@ -86,6 +87,7 @@ jobs:
           cat $log_file
 
       - name: Print tests logs
+        if: always()
         run: |
           # Find the tests.log file
           log_file=$(find runs/github-action-${{ inputs.key }}_${{ inputs.task }}_${{ inputs.run }} -name "tests.log")
