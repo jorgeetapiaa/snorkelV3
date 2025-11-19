@@ -16,7 +16,8 @@ jobs:
   check-quality-by-llm:
     runs-on: ubuntu-latest
     env:
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.PORTKEY_API_KEY }}
+      OPENAI_BASE_URL: https://api.portkey.ai/v1
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,7 +38,7 @@ jobs:
       - name: Check quality by LLM
         run: |
           # Run the check-quality-by-llm.sh
-          uv run tb tasks check ${{ inputs.task }} --output-path output.json
+          uv run tb tasks check ${{ inputs.task }} -m openai/@openai/gpt-5 --output-path output.json
 
       - name: Format the output to a markdown file
         run: |
