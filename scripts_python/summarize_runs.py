@@ -86,7 +86,7 @@ def main():
                     # The parser_results is not always present, e.g., test_timeout
                     if "parser_results" in result and result["parser_results"] is not None:
                         for test_name, test_result in result["parser_results"].items():
-                            summary[task]["tests_results"][test_name].append(test_result)
+                            summary[task]["tests_results"][test_name.split(" - ")[0]].append(test_result)
             agents_summary[agent]["accuracy"] = sum(is_resolveds) / len(is_resolveds)
             agents_summary[agent]["n_runs"] = len(task_results)
             agents_summary[agent]["n_resolved"] = sum(is_resolveds)
