@@ -1,0 +1,57 @@
+tasks:
+  - id: setup
+    command: "echo SETUP && echo TOKEN=abc123 > token.txt"
+    deps: []
+    env: {}
+    max_retries: 0
+    timeout: 5
+
+  - id: use_env
+    command: "echo VAR_IS_$MY_VAR"
+    deps: ["setup"]
+    env:
+      MY_VAR: "hello"
+    max_retries: 0
+    timeout: 5
+
+  - id: will_retry
+    command: "echo attempt >&2; exit 1"
+    deps: ["setup"]
+    env: {}
+    max_retries: 2      # total 3 attempts, all failing
+    timeout: 2
+
+  - id: slow_task
+    command: "echo starting slow; sleep 5; echo done"
+    deps: ["use_env"]
+    env: {}
+    max_retries: 0
+    timeout: 1          # will timeout
+
+  - id: final
+    command: "echo FINAL"
+    deps: ["use_env"]
+    env: {}
+    max_retries: 0
+    timeout: 5
+
+  - id: succeeds_after_retry
+    command: "if [ -f .retry_flag ]; then echo SUCCESS_ON_RETRY; else echo FAIL_ONCE >&2; touch .retry_flag; exit 1; fi"
+    deps: ["setup"]
+    env: {}
+    max_retries: 2
+    timeout: 5
+
+  - id: nonce_task
+    command: "echo NONCE_$TB_NONCE"
+    deps: ["setup"]
+    env: {}
+    max_retries: 0
+    timeout: 5
+
+  - id: depends_on_failed
+    command: "echo This should be skipped"
+    deps: ["will_retry"]  # depends on a task that fails
+    env: {}
+    max_retries: 0
+    timeout: 5
