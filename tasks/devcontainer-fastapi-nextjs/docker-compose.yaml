@@ -1,0 +1,53 @@
+# Hint from Snorkel
+# Configuration file that defines how containers, volumes, and networks are orchestrated for the task.
+# It should reference the base image from the Dockerfile and include any necessary environment variables or mounted resources.
+
+version: "3.9"
+
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${T_BENCH_TASK_DOCKER_CLIENT_IMAGE_NAME}
+    container_name: ${T_BENCH_TASK_DOCKER_CLIENT_CONTAINER_NAME:-devcontainer-fastapi-nextjs-client}
+    command: ["sh", "-c", "sleep infinity"]
+    working_dir: /workspace
+    environment:
+      - TEST_DIR=${T_BENCH_TEST_DIR}
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=appdb
+      - POSTGRES_USER=appuser
+      - POSTGRES_PASSWORD=apppassword
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    volumes:
+      - .:/workspace
+      - ${T_BENCH_TASK_LOGS_PATH:-./.tbench/task_logs}:${T_BENCH_CONTAINER_LOGS_PATH:-/tbench/task_logs}
+      - ${T_BENCH_TASK_AGENT_LOGS_PATH:-./.tbench/agent_logs}:${T_BENCH_CONTAINER_AGENT_LOGS_PATH:-/tbench/agent_logs}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: apppassword
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U appuser -d appdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
