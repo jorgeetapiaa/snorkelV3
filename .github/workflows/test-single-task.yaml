@@ -30,8 +30,11 @@ jobs:
     name: Test with ${{ inputs.agent }} - ${{ inputs.run }}
 
     env:
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_BASE_URL: "https://api.portkey.ai/v1"
+      OPENAI_API_KEY: ${{ secrets.PORTKEY_API_KEY }}
+      ANTHROPIC_AUTH_TOKEN: "dummy"
+      ANTHROPIC_BASE_URL: "https://api.portkey.ai"
+      ANTHROPIC_API_KEY: ${{ secrets.PORTKEY_API_KEY }}
 
     steps:
       - uses: actions/checkout@v3
@@ -49,8 +52,8 @@ jobs:
           curl -LsSf https://astral.sh/uv/install.sh | sh
           echo "$HOME/.cargo/bin" >> $GITHUB_PATH
 
-          # Install terminal-bench
-          uv tool install terminal-bench
+          # Use our portkey branch
+          sed -i 's|"terminal-bench==[0-9.]\+"|"terminal-bench @ git+https://github.com/snorkel-ai/terminal-bench.git@portkey"|' pyproject.toml
 
           # Install jq and bc for parsing results
           sudo apt-get update
