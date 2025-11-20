@@ -1,5 +1,5 @@
 from typer import Argument, Option, Typer
-from terminal_bench.cli.wizard import Wizard, Colors
+from terminal_bench.cli.wizard import Wizard, Colors, WizardConfig
 from terminal_bench.handlers.trial_handler import Task, TaskDifficulty
 from pathlib import Path
 from typing import Annotated
@@ -57,6 +57,49 @@ CATEGORIES = [
 
 class SnorkelWizard(Wizard):
     _TEMPLATE_DIR = Path(__file__).parent.parent.parent / "template-task"
+
+    def __init__(
+        self,
+        tasks_dir: Path,
+        task_id: str | None = None,
+        instruction: str | None = None,
+        interactive: bool | None = None,
+        name: str | None = None,
+        email: str | None = None,
+        category: str | None = None,
+        tags: list[str] | None = None,
+        difficulty: str | None = None,
+        expert_time_estimate_min: int | None = None,
+        junior_time_estimate_min: int | None = None,
+    ):
+        self._tasks_dir = tasks_dir
+
+        if not self._tasks_dir.exists():
+            raise ValueError(f"Tasks directory {self._tasks_dir} does not exist")
+
+        self._task_id = task_id
+        self._task_dir = self._tasks_dir / task_id if task_id else None
+        self._instruction = instruction
+        self._interactive = interactive
+        self._name = name
+        self._email = email
+        self._category = category
+        self._tags = tags
+        self._difficulty = difficulty
+        self._expert_time_estimate_min = expert_time_estimate_min
+        self._junior_time_estimate_min = junior_time_estimate_min
+
+        if self._WIZARD_CONFIG.exists():
+            self._wizard_config = WizardConfig.model_validate_json(
+                self._WIZARD_CONFIG.read_text()
+            )
+        else:
+            self._wizard_config = WizardConfig()
+
+        # Comment them out to avoid the unicode encoding error in Windoes.
+        # We didn't need them anyway.
+        # self._init_existing_tags()
+        # self._init_existing_categories()
 
     def _show_welcome(self, color: str) -> None:
         self._print_with_color(
