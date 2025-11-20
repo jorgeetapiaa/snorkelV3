@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["Messages"],
+  "properties": {
+    "Messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["MessageId", "ReceiptHandle", "Body"],
+        "properties": {
+          "MessageId": {
+            "type": "string",
+            "description": "Unique identifier for the SQS message"
+          },
+          "ReceiptHandle": {
+            "type": "string",
+            "description": "Receipt handle for message deletion"
+          },
+          "Body": {
+            "type": "string",
+            "description": "JSON string containing S3 event notification data"
+          },
+          "Attributes": {
+            "type": "object",
+            "description": "Optional message attributes"
+          }
+        }
+      }
+    },
+    "ResponseMetadata": {
+      "type": "object",
+      "description": "Optional AWS response metadata"
+    }
+  }
+}
