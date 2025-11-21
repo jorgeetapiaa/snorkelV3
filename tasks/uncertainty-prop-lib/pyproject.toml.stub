@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uncprop"
+version = "0.0.0"
+description = "Uncertainty propagation library (linearized + Monte Carlo) with NumPy and JAX backends."
+readme = "README.md"
+requires-python = ">=3.10"
+
+# These are the ONLY runtime deps.
+# JAX is NOT included; tests skip if not installed.
+dependencies = [
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=7",
+    "pytest-cov>=4",
+]
+jax = [
+    "jax>=0.4.30",
+    "jaxlib>=0.4.30",
+]
+docs = [
+    "sphinx>=7",
+    "furo>=2024.0.0",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["uncprop*"]
