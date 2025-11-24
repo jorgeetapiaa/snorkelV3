@@ -3,6 +3,9 @@ name: Check PR Files
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+    paths-ignore:
+      - "harbor_tasks/**"
+      - "tasks/**"
 
 jobs:
   check-files:
@@ -17,102 +20,15 @@ jobs:
       - name: Get changed files
         id: changed-files
         uses: tj-actions/changed-files@v41
-        
-      - name: Check if changes are under tasks directory
-        run: |
-          echo "Checking if all changes are under tasks/ directory..."
-          
-          # Use git diff to get changed files (handles filenames with spaces correctly)
-          # Get the base branch for comparison
-          BASE_REF="${{ github.event.pull_request.base.ref }}"
-          if [ -z "$BASE_REF" ]; then
-            BASE_REF="main"
-          fi
-          
-          # Get changed files using git diff (one per line, handles spaces)
-          changed_files=$(git diff --name-only "origin/$BASE_REF...HEAD" 2>/dev/null || git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
-          
-          if [ -z "$changed_files" ]; then
-            echo "⚠️  Warning: Could not determine changed files, skipping check"
-            exit 0
-          fi
-          
-          invalid_files=()
-          
-          # Read files line by line to handle spaces correctly
-          while IFS= read -r file; do
-            [ -z "$file" ] && continue
-            # Allow files in tasks/ directory
-            if [[ "$file" =~ ^tasks/ ]]; then
-              continue
-            fi
-            # Allow files in .github/ directory (workflow files, etc.)
-            if [[ "$file" =~ ^\.github/ ]]; then
-              continue
-            fi
-            # All other files are invalid
-            invalid_files+=("$file")
-          done <<< "$changed_files"
-          
-          if [ ${#invalid_files[@]} -ne 0 ]; then
-            echo "❌ Error: The following files are not under the tasks/ directory:"
-            printf '%s\n' "${invalid_files[@]}"
-            echo ""
-            echo "All changes in this PR must be under the tasks/ directory (or in .github/ for workflow files)."
-            echo "Please move your changes to tasks/your-task-name/"
-            exit 1
-          fi
-          
-          echo "✅ All changes are under the tasks/ directory."
-          
-      - name: Check if changes are in a single task folder
-        run: |
-          echo "Checking if all changes are in a single folder under tasks/..."
-          
-          # Get the base branch for comparison
-          BASE_REF="${{ github.event.pull_request.base.ref }}"
-          if [ -z "$BASE_REF" ]; then
-            BASE_REF="main"
-          fi
-          
-          # Get changed files using git diff (handles filenames with spaces correctly)
-          changed_files=$(git diff --name-only "origin/$BASE_REF...HEAD" 2>/dev/null || git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
-          
-          if [ -z "$changed_files" ]; then
-            echo "⚠️  Warning: Could not determine changed files, skipping check"
-            exit 0
-          fi
-          
-          task_folders=()
-          
-          # Read files line by line to handle spaces correctly
-          while IFS= read -r file; do
-            [ -z "$file" ] && continue
-            # Only process files in tasks/ directory
-            if [[ "$file" =~ ^tasks/([^/]+) ]]; then
-              task_folder="${BASH_REMATCH[1]}"
-              # Add to array if not already present
-              if [[ ! " ${task_folders[@]} " =~ " ${task_folder} " ]]; then
-                task_folders+=("$task_folder")
-              fi
-            fi
-          done <<< "$changed_files"
-          
-          if [ ${#task_folders[@]} -gt 1 ]; then
-            echo "❌ Error: Changes span multiple task folders:"
-            printf '  - tasks/%s\n' "${task_folders[@]}"
-            echo ""
-            echo "All changes in a PR must be within a single task folder."
-            echo "Please create separate PRs for each task."
-            exit 1
-          fi
-          
-          if [ ${#task_folders[@]} -eq 1 ]; then
-            echo "✅ All changes are in a single task folder: tasks/${task_folders[0]}"
-          fi
+        with:
+          files_ignore: |
+            harbor_tasks/**
+            tasks/**
           
       - name: List changed files
         run: |
-          echo "Changed files in this PR:"
+          echo "Changed files in this PR (ignoring harbor_tasks and tasks directories):"
           echo "${{ steps.changed-files.outputs.all_changed_files }}"
+          echo "Please only submit changes to the tasks or harbor_tasks directories."
+          exit 1
 
