@@ -246,11 +246,13 @@ jobs:
             gh pr edit "$NUMBER" --add-label "$LABEL"
           fi
 
-          # Error out if the difficulty is trivial
-          if [ "$LABEL" = "difficulty:trivial" ]; then
-            echo "❌ Error: Trivial difficulty is not allowed"
+          # Error out if the difficulty is trivial or n/a
+          if [ "$LABEL" = "difficulty:trivial" ] || [ "$LABEL" = "difficulty:n/a" ]; then
+            echo "❌ Error: trivial or n/a difficulty is not allowed"
             exit 1
           fi
+          echo "✅ Difficulty is valid"
+          exit 0
         env:
           NUMBER: ${{ github.event.pull_request.number }}
           LABEL: ${{ steps.summarize_runs.outputs.difficulty }}

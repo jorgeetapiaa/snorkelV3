@@ -109,25 +109,25 @@ def main():
                 for agent, data in task_summary["agents"].items():
                     f.write(f"| {agent} | {data['n_runs']} | {data['n_resolved']} | {data['n_agent_timeouts']} | {data['n_other_failures']} | {data['accuracy']} |\n")
 
-            # Print the tests result
-            f.write("<details>\n")
-            f.write("<summary>Tests Result</summary>\n\n")
-            if task_summary["solvable"]:
-                f.write("✅ This task is solvable by the agents.\n")
-            else:
-                f.write("⚠️ Some tests are not passed by any agent run. It's not clear if this task is solvable or simply super hard.\n")
-            f.write("| Test Name | Successful Runs / Total Runs |\n")
-            f.write("|-------------|------------------------------|\n")
-            for test_name, test_result in task_summary["tests_results"].items():
-                f.write(f"| {test_name} | {sum(1 for result in test_result if result == "passed")} / {len(test_result)} |\n")
-            f.write("</details>\n\n")
-            debug = safe_read_json(Path(f"debug-output-{task}.json"))
-            # Replace "pass" with "✅" and "fail" with "❌"
-            debug["outcome"] = debug["outcome"].replace("PASS", "✅ PASS").replace("FAIL", "❌ FAIL").replace("NOT_APPLICABLE", "➖ NOT_APPLICABLE")
-            f.write("### Analysis on Agent Failures\n")
-            f.write("| Check       | Outcome  | Explanation              |\n")
-            f.write("|-------------|----------|--------------------------|\n")
-            f.write(f"| Task Instruction Sufficiency | {debug['outcome']} | {debug['explanation']} |\n")
+                # Print the tests result
+                f.write("<details>\n")
+                f.write("<summary>Tests Result</summary>\n\n")
+                if task_summary["solvable"]:
+                    f.write("✅ This task is solvable by the agents.\n")
+                else:
+                    f.write("⚠️ Some tests are not passed by any agent run. It's not clear if this task is solvable or simply super hard.\n")
+                f.write("| Test Name | Successful Runs / Total Runs |\n")
+                f.write("|-------------|------------------------------|\n")
+                for test_name, test_result in task_summary["tests_results"].items():
+                    f.write(f"| {test_name} | {sum(1 for result in test_result if result == "passed")} / {len(test_result)} |\n")
+                f.write("</details>\n\n")
+                debug = safe_read_json(Path(f"debug-output-{task}.json"))
+                # Replace "pass" with "✅" and "fail" with "❌"
+                debug["outcome"] = debug["outcome"].replace("PASS", "✅ PASS").replace("FAIL", "❌ FAIL").replace("NOT_APPLICABLE", "➖ NOT_APPLICABLE")
+                f.write("### Analysis on Agent Failures\n")
+                f.write("| Check       | Outcome  | Explanation              |\n")
+                f.write("|-------------|----------|--------------------------|\n")
+                f.write(f"| Task Instruction Sufficiency | {debug['outcome']} | {debug['explanation']} |\n")
         f.write("<!-- test-summary-end -->")
     # Send the difficulty of the last task to $GITHUB_OUTPUT
     # Note: last task but it should be fine as a PR should only contain one task
