@@ -1,0 +1,72 @@
+Fraud Detection Model Insights
+================================
+
+Model Architecture:
+- Ensemble of three models (Balanced Random Forest, Gradient Boosting, Random Forest)
+- Weighted voting with emphasis on Balanced Random Forest (50% weight)
+- All models trained with different imbalance handling strategies
+
+Feature Engineering:
+- Time-based features: hour of day, night transactions, weekend patterns
+- Amount transformations: log-scale, squared, ratio vs merchant average
+- Risk scoring: distance * night multiplier
+- Account age and recency features
+- Total features used: 12
+
+Imbalance Handling:
+- SMOTE oversampling (30% sampling strategy)
+- Balanced Random Forest with native imbalance handling
+- Class weights in standard Random Forest
+- Multiple strategies provide robustness to concept drift
+
+Threshold Optimization:
+- Optimized on validation set for F2-score (emphasizes recall)
+- Tested 100 threshold values from 0.1 to 0.6
+- Selected threshold: 0.2921
+- Balances precision/recall for cost-sensitive fraud detection
+
+Performance Summary:
+Test Set:
+  - Recall: 1.0000 (captures 100.0% of frauds)
+  - Precision: 0.7143 (71.4% of alerts are true frauds)
+  - F2-Score: 0.9259
+  - Predicted frauds: 28 out of 1000 transactions
+
+Validation Set:
+  - Recall: 1.0000
+  - Precision: 0.8333
+  - F2-Score: 0.9615
+
+Cost-Benefit Analysis:
+  - Total Cost: $400.00
+  - False Negative Cost: $0.00 (0 missed frauds × $500)
+  - False Positive Cost: $400.00 (8 false alarms × $50)
+  - Cost per Transaction: $0.40
+  - Savings vs No Model: $49600.00 (avoided reviewing all transactions)
+  - Cost Efficiency: 99.2% reduction in review costs
+
+Feature Importance (Top 5 from Balanced Random Forest):
+  risk_score: 0.2392
+  amount: 0.1663
+  log_amount: 0.1521
+  distance_from_home: 0.1486
+  amount_squared: 0.1243
+
+Model Robustness:
+- Handles missing values via median imputation
+- Scales features for consistent model performance
+- Ensemble approach mitigates individual model weaknesses
+- SMOTE addresses class imbalance while maintaining data distribution
+- Threshold tuning optimizes for business cost (FN >> FP)
+
+Concept Drift Mitigation:
+- Multiple models capture different pattern aspects
+- Feature engineering includes temporal and behavioral signals
+- Ensemble voting smooths out model-specific biases
+- Validation-based threshold adapts to data distribution
+
+Recommendations:
+- Monitor model performance over time for drift detection
+- Retrain periodically with recent fraud patterns
+- Consider online learning for real-time adaptation
+- Investigate high-confidence false positives for pattern updates
