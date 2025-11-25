@@ -1,0 +1,147 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["server", "database", "cache", "monitoring"],
+  "additionalProperties": false,
+  "properties": {
+    "server": {
+      "type": "object",
+      "required": ["host", "port", "timeout", "retry_count", "buffer_size", "log_level", "trace_enabled", "read_timeout", "write_timeout", "idle_timeout", "keepalive_timeout", "connection_timeout", "handshake_timeout", "tls_enabled", "tls_version", "cert_validation", "max_request_size", "enable_compression", "compression_level", "worker_threads", "rate_limit", "logging"],
+      "properties": {
+        "host": {"type": "string"},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "timeout": {"type": "integer"},
+        "retry_count": {"type": "integer"},
+        "buffer_size": {"type": "integer"},
+        "log_level": {"type": "string"},
+        "trace_enabled": {"type": "boolean"},
+        "read_timeout": {"type": "integer"},
+        "write_timeout": {"type": "integer"},
+        "idle_timeout": {"type": "integer"},
+        "keepalive_timeout": {"type": "integer"},
+        "connection_timeout": {"type": "integer"},
+        "handshake_timeout": {"type": "integer"},
+        "tls_enabled": {"type": "boolean"},
+        "tls_version": {"type": "string"},
+        "cert_validation": {"type": "boolean"},
+        "max_request_size": {"type": "integer"},
+        "enable_compression": {"type": "boolean"},
+        "compression_level": {"type": "integer", "minimum": 1, "maximum": 9},
+        "worker_threads": {"type": "integer"},
+        "rate_limit": {
+          "type": "object",
+          "required": ["requests_per_second", "burst", "enabled", "timeout", "retry_count", "buffer_size", "log_level", "trace_enabled"],
+          "properties": {
+            "requests_per_second": {"type": "integer"},
+            "burst": {"type": "integer"},
+            "enabled": {"type": "boolean"},
+            "timeout": {"type": "integer"},
+            "retry_count": {"type": "integer"},
+            "buffer_size": {"type": "integer"},
+            "log_level": {"type": "string"},
+            "trace_enabled": {"type": "boolean"}
+          }
+        },
+        "logging": {
+          "type": "object",
+          "required": ["format", "output", "rotation_size", "retention_days", "level"],
+          "properties": {
+            "format": {"type": "string"},
+            "output": {"type": "string"},
+            "rotation_size": {"type": "integer"},
+            "retention_days": {"type": "integer"},
+            "level": {"type": "string"}
+          }
+        }
+      }
+    },
+    "database": {
+      "type": "object",
+      "required": ["host", "username", "password", "database", "port", "connection_string", "ssl_mode", "max_connections", "min_connections", "connection_timeout", "query_timeout", "statement_cache_size", "prepared_statement_timeout", "pool_size", "max_overflow", "pool_timeout", "tls_enabled", "tls_version", "cert_validation", "replicas"],
+      "properties": {
+        "host": {"type": "string"},
+        "username": {"type": "string"},
+        "password": {"type": "string"},
+        "database": {"type": "string"},
+        "port": {"type": "integer"},
+        "connection_string": {"type": "string"},
+        "ssl_mode": {"type": "string", "enum": ["REQUIRE", "verify-full", "prefer", "disable"]},
+        "max_connections": {"type": "integer"},
+        "min_connections": {"type": "integer"},
+        "connection_timeout": {"type": "integer"},
+        "query_timeout": {"type": "integer"},
+        "statement_cache_size": {"type": "integer"},
+        "prepared_statement_timeout": {"type": "integer"},
+        "pool_size": {"type": "integer"},
+        "max_overflow": {"type": "integer"},
+        "pool_timeout": {"type": "integer"},
+        "tls_enabled": {"type": "boolean"},
+        "tls_version": {"type": "string"},
+        "cert_validation": {"type": "boolean"},
+        "replicas": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "object",
+            "required": ["host", "read_only", "priority", "max_connections", "min_connections", "connection_timeout", "query_timeout", "statement_cache_size", "prepared_statement_timeout"],
+            "properties": {
+              "host": {"type": "string"},
+              "read_only": {"type": "boolean"},
+              "priority": {"type": "integer"},
+              "max_connections": {"type": "integer"},
+              "min_connections": {"type": "integer"},
+              "connection_timeout": {"type": "integer"},
+              "query_timeout": {"type": "integer"},
+              "statement_cache_size": {"type": "integer"},
+              "prepared_statement_timeout": {"type": "integer"}
+            }
+          }
+        }
+      }
+    },
+    "cache": {
+      "type": "object",
+      "required": ["type", "host", "port", "password", "ttl", "max_size", "eviction_policy", "backup_count", "sync_interval", "cluster_mode", "sentinel_enabled", "tls_enabled", "tls_version", "cert_validation"],
+      "properties": {
+        "type": {"type": "string"},
+        "host": {"type": "string"},
+        "port": {"type": "integer"},
+        "password": {"type": "string"},
+        "ttl": {"type": "integer"},
+        "max_size": {"type": "integer"},
+        "eviction_policy": {"type": "string"},
+        "backup_count": {"type": "integer"},
+        "sync_interval": {"type": "integer"},
+        "cluster_mode": {"type": "boolean"},
+        "sentinel_enabled": {"type": "boolean"},
+        "tls_enabled": {"type": "boolean"},
+        "tls_version": {"type": "string"},
+        "cert_validation": {"type": "boolean"}
+      }
+    },
+    "monitoring": {
+      "type": "object",
+      "required": ["enabled", "endpoint", "interval", "timeout", "retry_count", "buffer_size", "log_level", "trace_enabled", "format", "output", "rotation_size", "retention_days", "alert_threshold", "metrics"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "endpoint": {"type": "string"},
+        "interval": {"type": "integer"},
+        "timeout": {"type": "integer"},
+        "retry_count": {"type": "integer"},
+        "buffer_size": {"type": "integer"},
+        "log_level": {"type": "string"},
+        "trace_enabled": {"type": "boolean"},
+        "format": {"type": "string"},
+        "output": {"type": "string"},
+        "rotation_size": {"type": "integer"},
+        "retention_days": {"type": "integer"},
+        "alert_threshold": {"type": "integer"},
+        "metrics": {
+          "type": "array",
+          "minItems": 4,
+          "items": {"type": "string"}
+        }
+      }
+    }
+  }
+}

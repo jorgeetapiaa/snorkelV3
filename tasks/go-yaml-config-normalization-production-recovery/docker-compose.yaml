@@ -1,0 +1,50 @@
+# Hint from Snorkel
+# Configuration file that defines how containers, volumes, and networks are orchestrated for the task.
+# It should reference the base image from the Dockerfile and include any necessary environment variables or mounted resources.
+
+services:
+  client:
+    build:
+      dockerfile: Dockerfile
+    image: ${T_BENCH_TASK_DOCKER_CLIENT_IMAGE_NAME}
+    container_name: ${T_BENCH_TASK_DOCKER_CLIENT_CONTAINER_NAME}
+
+    # Required by Terminus: container idles; run-tests.sh controls execution
+    command: [ "sh", "-c", "sleep infinity" ]
+
+    environment:
+      # Terminus harness variable
+      - TEST_DIR=${T_BENCH_TEST_DIR}
+
+      # Environment variables required for YAML configuration normalization
+      # These values are expanded into config.yaml by the solution
+      - SERVER_HOST=0.0.0.0
+      - SERVER_PORT=8080
+      - ENABLE_COMPRESSION=true
+      
+      # Test numeric transformations
+      - WORKER_THREADS=8
+      - ALERT_THRESHOLD=98
+      - LOG_ROTATION_SIZE=104857600
+      - LOG_RETENTION_DAYS=30
+      
+      # Test hostname transformations (.internal suffix)
+      - DB_HOST=postgres.internal
+      - DB_USER=app@user/dev:test
+      - DB_PASSWORD=apppwd
+      - DB_NAME=appdb
+      - DB_PORT=5432
+      - DB_SSL_MODE=require
+
+      - REDIS_HOST=redis.internal
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=redis_secret
+      - REDIS_SENTINEL_ENABLED=false
+
+      # Test https conversion
+      - MONITORING_ENDPOINT=http://monitoring.local/api
+
+    volumes:
+      # Required Terminus mounts
+      - ${T_BENCH_TASK_LOGS_PATH}:${T_BENCH_CONTAINER_LOGS_PATH}
+      - ${T_BENCH_TASK_AGENT_LOGS_PATH}:${T_BENCH_CONTAINER_AGENT_LOGS_PATH}
