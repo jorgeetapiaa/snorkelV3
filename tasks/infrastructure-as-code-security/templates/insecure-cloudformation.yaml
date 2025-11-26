@@ -1,0 +1,135 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Intentionally insecure CloudFormation template for testing IaC scanning'
+
+Resources:
+  # Issue 1: S3 bucket with public read access
+  InsecureS3Bucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: my-insecure-cf-bucket
+      AccessControl: PublicRead
+      VersioningConfiguration:
+        Status: Suspended
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: false
+        BlockPublicPolicy: false
+        IgnorePublicAcls: false
+        RestrictPublicBuckets: false
+
+  # Issue 2: DynamoDB table without encryption
+  UnencryptedDynamoDBTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: unencrypted-table
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: false
+
+  # Issue 3: RDS cluster without backup retention
+  UnencryptedRDSCluster:
+    Type: AWS::RDS::DBCluster
+    Properties:
+      Engine: aurora-mysql
+      EngineVersion: '5.7.12'
+      MasterUsername: admin
+      MasterUserPassword: WeakPassword123!
+      BackupRetentionPeriod: 1
+      StorageEncrypted: false
+      EnableCloudwatchLogsExports: []
+      DeletionProtection: false
+
+  # Issue 4: Security group with overly permissive ingress
+  InsecureSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Overly permissive security group
+      VpcId: vpc-12345678
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 0
+          ToPort: 65535
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 3389
+          ToPort: 3389
+          CidrIp: 0.0.0.0/0
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+
+  # Issue 5: Lambda function with no dead letter queue
+  InsecureLambdaFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: insecure-lambda
+      Runtime: python3.9
+      Handler: index.handler
+      Role: arn:aws:iam::123456789012:role/lambda-role
+      Code:
+        ZipFile: |
+          def handler(event, context):
+              return {'statusCode': 200}
+
+  # Issue 6: ECS task definition without log configuration
+  InsecureECSTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: insecure-task
+      NetworkMode: awsvpc
+      RequiresCompatibilities:
+        - FARGATE
+      Cpu: '256'
+      Memory: '512'
+      ContainerDefinitions:
+        - Name: app
+          Image: nginx:latest
+          Privileged: true
+          ReadonlyRootFilesystem: false
+
+  # Issue 7: KMS key without rotation
+  UnrotatedKMSKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: KMS key without rotation
+      EnableKeyRotation: false
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: Enable IAM User Permissions
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:aws:iam::${AWS::AccountId}:root'
+            Action: 'kms:*'
+            Resource: '*'
+
+  # Issue 8: SNS topic without encryption
+  UnencryptedSNSTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: unencrypted-topic
+      DisplayName: Unencrypted Topic
+      KmsMasterKeyId: alias/aws/sns
+
+  # Issue 9: SQS queue without encryption
+  UnencryptedSQSQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: unencrypted-queue
+      MessageRetentionPeriod: 1209600
+      ReceiveMessageWaitTimeSeconds: 0
+
+  # Issue 10: CloudTrail with S3 without encryption
+  DisabledCloudTrail:
+    Type: AWS::CloudTrail::Trail
+    Properties:
+      S3BucketName: my-insecure-cf-bucket
+      IsLogging: false
+      IsMultiRegionTrail: false
+      IncludeGlobalServiceEvents: false
+      EnableLogFileValidation: false

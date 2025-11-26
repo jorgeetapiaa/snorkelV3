@@ -1,0 +1,187 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: insecure-ns
+
+---
+# Issue 1: Pod running with privileged access
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged-pod
+  namespace: insecure-ns
+spec:
+  containers:
+  - name: app
+    image: nginx:latest
+    securityContext:
+      privileged: true
+      runAsRoot: true
+      readOnlyRootFilesystem: false
+
+---
+# Issue 2: Deployment without resource limits
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: no-limits-deployment
+  namespace: insecure-ns
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: web
+        image: nginx:latest
+        # No resource limits or requests defined
+        ports:
+        - containerPort: 80
+
+---
+# Issue 3: Service exposing internal traffic
+apiVersion: v1
+kind: Service
+metadata:
+  name: exposed-service
+  namespace: insecure-ns
+spec:
+  type: LoadBalancer
+  selector:
+    app: web
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 80
+
+---
+# Issue 4: ConfigMap with hardcoded secrets
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: insecure-ns
+data:
+  database_password: "SuperSecret123!"
+  api_key: "sk_live_abcdef1234567890"
+  jwt_secret: "my-jwt-secret-key"
+
+---
+# Issue 5: Pod with no security context
+apiVersion: v1
+kind: Pod
+metadata:
+  name: insecure-pod
+  namespace: insecure-ns
+spec:
+  containers:
+  - name: app
+    image: ubuntu:latest
+    command: ["/bin/bash", "-c", "sleep infinity"]
+
+---
+# Issue 6: StatefulSet with public storage
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: public-data-statefulset
+  namespace: insecure-ns
+spec:
+  serviceName: public-data
+  replicas: 1
+  selector:
+    matchLabels:
+      app: data
+  template:
+    metadata:
+      labels:
+        app: data
+    spec:
+      containers:
+      - name: app
+        image: postgres:13
+        env:
+        - name: POSTGRES_PASSWORD
+          value: "DatabasePassword123"
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 10Gi
+
+---
+# Issue 7: NetworkPolicy allowing all traffic
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-all
+  namespace: insecure-ns
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - {}
+  egress:
+  - {}
+
+---
+# Issue 8: RBAC ClusterRole with wildcard permissions
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: admin-role
+rules:
+- apiGroups: ["*"]
+  resources: ["*"]
+  verbs: ["*"]
+
+---
+# Issue 9: PersistentVolume without encryption
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: unencrypted-pv
+spec:
+  capacity:
+    storage: 10Gi
+  accessModes:
+    - ReadWriteOnce
+  awsElasticBlockStore:
+    volumeID: vol-12345678
+    fsType: ext4
+
+---
+# Issue 10: Job with high privilege requirements
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: privileged-job
+  namespace: insecure-ns
+spec:
+  template:
+    spec:
+      serviceAccountName: root-account
+      containers:
+      - name: job-container
+        image: ubuntu:latest
+        securityContext:
+          runAsUser: 0
+          fsGroup: 0
+        command:
+        - /bin/bash
+        - -c
+        - "echo 'Running with root privileges'"
+      restartPolicy: Never
