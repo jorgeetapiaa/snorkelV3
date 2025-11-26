@@ -1,0 +1,55 @@
+Project: Backup System Implementation
+Date: 2025-11-13
+Attendees: Alice, Bob, Jiechao
+
+Meeting Notes:
+
+1. Backup Requirements
+   - Must be incremental and idempotent
+   - Preserve file permissions, ACLs, and extended attributes
+   - Store per-snapshot SHA256 manifests
+   - Use `rsync --link-dest` for hard-linking unchanged files
+   - Ensure only one backup runs at a time using a lock file
+
+2. Current Issues
+   - macOS `flock` not found by default, requires Homebrew util-linux
+   - Permission denied when trying to write to `/var/lock`
+   - SHA256 unbound variable errors in script
+   - Disk space warnings during large backups
+
+3. Proposed Fixes
+   - Use `/tmp/backup-sh.lock` or `/app/var/lock` for locking
+   - Add PATH modification in bash to include Homebrew util-linux
+   - Fix TMP_PREFIX typo in script for temporary snapshot dirs
+   - Generate SHA256 manifests per snapshot for integrity checks
+
+4. Implementation Details
+   - Use `rsync -aHAX --delete` to sync data directories
+   - Maintain a snapshot root like `/app/snapshots/`
+   - Temporary snapshots created with `mktemp -d`
+   - After successful backup, rename temp snapshot to timestamped folder
+   - Optional pruning of old snapshots based on retention policy
+
+5. Testing Plan
+   - Create sample `/app/data/` with text, logs, scripts, and images
+   - Verify incremental backups by modifying some files
+   - Check SHA256 manifests are updated only for changed files
+   - Test idempotency by running script multiple times without changes
+   - Ensure lock prevents concurrent runs
+   - Simulate disk full or permission errors for robustness
+
+6. Future Enhancements
+   - Add email or Slack notifications on backup failures
+   - Compress snapshots to save space
+   - Add remote backup sync (e.g., S3, rsync over SSH)
+   - Automate snapshot pruning based on age or disk usage
+   - Include logging and debugging for backup script runs
+
+Action Items:
+- [ ] Fix flock PATH issue on macOS
+- [ ] Correct TMP_PREFIX in script
+- [ ] Create longer sample logs for testing
+- [ ] Implement snapshot SHA256 manifest generation
+- [ ] Test incremental and idempotent behavior
+
+Notes by: Jiechao
