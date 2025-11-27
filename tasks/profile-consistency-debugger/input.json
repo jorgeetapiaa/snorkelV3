@@ -1,0 +1,59 @@
+{
+  "profiles": [
+    {
+      "name": "core",
+      "priority": 1,
+      "enabled": true,
+      "depends_on": [],
+      "conflicts_with": [
+        "debug"
+      ]
+    },
+    {
+      "name": "debug",
+      "priority": 1,
+      "enabled": false,
+      "depends_on": [],
+      "conflicts_with": []
+    },
+    {
+      "name": "network",
+      "priority": 2,
+      "enabled": true,
+      "depends_on": [
+        "core"
+      ],
+      "conflicts_with": [
+        "speed"
+      ]
+    },
+    {
+      "name": "speed",
+      "priority": 2,
+      "enabled": true,
+      "depends_on": [],
+      "conflicts_with": []
+    },
+    {
+      "name": "internal_secret",
+      "priority": 3,
+      "enabled": true,
+      "depends_on": [],
+      "conflicts_with": []
+    },
+    {
+      "name": "dependent_service",
+      "priority": 4,
+      "enabled": true,
+      "depends_on": [
+        "internal_secret"
+      ],
+      "conflicts_with": []
+    }
+  ],
+  "ignore_rules": {
+    "blacklist_prefix": "internal_",
+    "ignore_disabled": true
+  }
+}
+
