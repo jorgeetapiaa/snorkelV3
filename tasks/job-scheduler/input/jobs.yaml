@@ -1,0 +1,40 @@
+jobs:
+  - id: build-base
+    command: python /app/tasks/build_base.py
+    depends_on: []
+
+  - id: test-unit
+    command: python /app/tasks/run_tests.py --type unit
+    depends_on:
+      - build-base
+
+  - id: test-integration
+    command: python /app/tasks/run_tests.py --type integration
+    depends_on:
+      - build-base
+
+  - id: package
+    command: python /app/tasks/create_package.py
+    depends_on:
+      - test-unit
+      - test-integration
+
+  - id: deploy-staging
+    command: python /app/tasks/deploy.py --env staging
+    depends_on:
+      - package
+
+  - id: smoke-test
+    command: python /app/tasks/smoke_test.py
+    depends_on:
+      - deploy-staging
+
+  - id: deploy-prod
+    command: python /app/tasks/deploy.py --env production
+    depends_on:
+      - smoke-test
+
+  - id: notify
+    command: python /app/tasks/send_notification.py
+    depends_on:
+      - deploy-prod
