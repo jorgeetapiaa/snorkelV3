@@ -1,0 +1,52 @@
+{
+  "file_stats": [
+    {
+      "file": "/home/ia-snorkel/snorkel-tb-tasks/tasks/ci-logs-secrets-leak-prevention/ci-redaction/ci.log.sample",
+      "input_sha256": "2d318cceae34e3df3151b6c0f09c32d795480b6124f466fbceda7c30b8b49dec",
+      "lines": 7,
+      "matches": 5,
+      "redacted_sha256": "335530920be181a53755bccfd949adeebc5024c4141215ec680d31e2ed777cba"
+    },
+    {
+      "file": "/home/ia-snorkel/snorkel-tb-tasks/tasks/ci-logs-secrets-leak-prevention/ci-redaction/ci.log.sample2",
+      "input_sha256": "ba09f4a8721f5c261a51cddb65b137e06247aa5cc3346d9eefb4afff17224603",
+      "lines": 4,
+      "matches": 2,
+      "redacted_sha256": "258ddab5ecb9cbb8eeee69a08cd953767c0122b9f92f1cf141b4857f4dea7245"
+    }
+  ],
+  "hashes": {
+    "output_sha256": "c18eeadcd141ba3d9ef98341f4bd1f89f2e0e777deeb9bb43fd8f1cbe446e345"
+  },
+  "input_files": [
+    "/home/ia-snorkel/snorkel-tb-tasks/tasks/ci-logs-secrets-leak-prevention/ci-redaction/ci.log.sample",
+    "/home/ia-snorkel/snorkel-tb-tasks/tasks/ci-logs-secrets-leak-prevention/ci-redaction/ci.log.sample2"
+  ],
+  "output_path": "/home/ia-snorkel/snorkel-tb-tasks/tasks/ci-logs-secrets-leak-prevention/ci-redaction/ci.log.redacted",
+  "patterns": [
+    {
+      "matches": 1,
+      "pattern": "AKIA[0-9A-Z]{16}"
+    },
+    {
+      "matches": 2,
+      "pattern": "db_password=\\S+"
+    },
+    {
+      "matches": 2,
+      "pattern": "bearer\\s+[A-Za-z0-9]+"
+    },
+    {
+      "matches": 1,
+      "pattern": "api_key=[A-Za-z0-9-]+"
+    },
+    {
+      "matches": 1,
+      "pattern": "secret_token=\\S+"
+    }
+  ],
+  "status": "ok",
+  "summary_path": "/home/ia-snorkel/snorkel-tb-tasks/tasks/ci-logs-secrets-leak-prevention/ci-redaction/ci.log.summary.json",
+  "total_lines": 11,
+  "total_matches": 7
+}
