@@ -1,0 +1,38 @@
+services:
+  client:
+    build:
+      dockerfile: Dockerfile
+    security_opt:
+      - seccomp:unconfined
+    image: ${T_BENCH_TASK_DOCKER_CLIENT_IMAGE_NAME}
+    container_name: ${T_BENCH_TASK_DOCKER_CLIENT_CONTAINER_NAME}
+    command: [ "sh", "-c", "sleep infinity" ]
+    environment:
+      - TEST_DIR=${T_BENCH_TEST_DIR}
+      - REDIS_URL=redis://redis:6379
+    volumes:
+      - ${T_BENCH_TASK_LOGS_PATH}:${T_BENCH_CONTAINER_LOGS_PATH}
+      - ${T_BENCH_TASK_AGENT_LOGS_PATH}:${T_BENCH_CONTAINER_AGENT_LOGS_PATH}
+    depends_on:
+      - redis
+    networks:
+      - lock-manager-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis-lock-manager
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    networks:
+      - lock-manager-network
+
+volumes:
+  redis-data:
+
+networks:
+  lock-manager-network:
+    driver: bridge
+
