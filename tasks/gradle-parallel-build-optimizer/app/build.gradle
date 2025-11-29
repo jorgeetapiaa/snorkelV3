@@ -1,0 +1,52 @@
+plugins {
+    id 'java'
+}
+
+allprojects {
+    group = 'com.example'
+    version = '1.0.0'
+    
+    repositories {
+        mavenCentral()
+    }
+    
+    tasks.withType(AbstractArchiveTask).configureEach {
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+    }
+}
+
+subprojects {
+    apply plugin: 'java'
+    
+    java {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    
+    dependencies {
+        testImplementation 'junit:junit:4.13.2'
+        testImplementation 'org.hamcrest:hamcrest:2.2'
+    }
+    
+    tasks.named('test') {
+        useJUnit()
+        testLogging {
+            events "passed", "skipped", "failed"
+        }
+    }
+}
+
+project(':api') {
+    dependencies {
+        implementation project(':core')
+        implementation project(':utils')
+    }
+}
+
+project(':core') {
+    dependencies {
+        implementation project(':utils')
+    }
+}
+
