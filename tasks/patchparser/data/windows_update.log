@@ -1,0 +1,103 @@
+2024-11-01 08:00:00 INFO: Windows Update Service started
+2024-11-01 08:00:15 INFO: Checking for available updates
+2024-11-01 08:01:23 INFO: Found 8 updates to install
+
+# Test Case 1: Basic successful installations
+2024-11-01 08:05:00 INFO: Downloading KB5012345
+2024-11-01 08:08:30 INFO: Installation started for KB5012345
+2024-11-01 08:15:45 SUCCESS: Successfully installed KB5012345 - Security Update for Windows 10
+2024-11-01 08:16:00 INFO: KB5012345 registered in system database
+
+2024-11-01 08:20:00 INFO: Downloading KB5023456
+2024-11-01 08:23:15 INFO: Installation started for KB5023456
+2024-11-01 08:32:20 SUCCESS: Installation successful for KB5023456 - Cumulative Update for Windows 10
+2024-11-01 08:32:45 INFO: System preparing for next update
+
+# Test Case 2: Failed installation (will retry later)
+2024-11-01 08:35:00 INFO: Downloading KB5034567
+2024-11-01 08:38:10 INFO: Installation started for KB5034567
+2024-11-01 08:42:00 ERROR: Installation failed for KB5034567 - Error code 0x80070002
+2024-11-01 08:42:30 ERROR: KB5034567 installation unsuccessful - missing system files
+2024-11-01 08:43:00 INFO: Will retry KB5034567 later
+
+# Test Case 3: Successful installation with different status format
+2024-11-01 08:45:00 INFO: Downloading KB5045678
+2024-11-01 08:48:20 INFO: Installing KB5045678 - Feature Update
+2024-11-01 08:55:30 INFO: Status check: Installation status=success for KB5045678
+2024-11-01 08:56:00 INFO: KB5045678 completed
+
+# Test Case 4: Duplicate KB number (same KB mentioned multiple times)
+2024-11-01 09:00:00 INFO: Re-verifying previous installations
+2024-11-01 09:01:00 SUCCESS: Successfully installed KB5012345 (re-logged for verification)
+2024-11-01 09:02:00 INFO: KB5012345 verification complete
+
+# Test Case 5: Mixed case keywords (Business Hours: 9:00 AM)
+2024-11-01 09:05:00 INFO: Processing KB5056789
+2024-11-01 09:10:45 SUCCESS: SUCCESSFULLY INSTALLED KB5056789 - Security Update
+2024-11-01 09:11:00 INFO: Update KB5056789 applied
+
+# Test Case 6: Single failed installation
+2024-11-01 09:15:00 INFO: Attempting KB5067890
+2024-11-01 09:20:30 ERROR: Failed to install KB5067890 - insufficient disk space
+2024-11-01 09:21:00 INFO: Cleanup required for KB5067890
+
+# Test Case 7: Successful with "installation successful" keyword
+2024-11-01 09:25:00 INFO: Installing KB5078901
+2024-11-01 09:32:15 SUCCESS: Installation successful - KB5078901 Cumulative Security Update
+2024-11-01 09:33:00 INFO: Post-installation tasks for KB5078901
+
+# Test Case 8: Invalid KB formats (should be skipped)
+2024-11-01 09:35:00 INFO: Processing updates
+2024-11-01 09:36:00 INFO: Historical update KB50123 installed (too short - 5 digits)
+2024-11-01 09:37:00 INFO: Legacy update KB501234567 found (too long - 9 digits)
+2024-11-01 09:38:00 INFO: Reference: KB_INVALID format not recognized
+
+# Test Case 9: Pending installation (should NOT be extracted)
+2024-11-01 09:40:00 INFO: Downloading KB5089012
+2024-11-01 09:43:00 INFO: KB5089012 installation started
+2024-11-01 09:45:00 PENDING: KB5089012 installation pending system restart
+2024-11-01 09:46:00 INFO: Restart required to complete KB5089012
+
+# Test Case 10: Another successful installation for category testing
+2024-11-01 09:50:00 INFO: Installing KB5090123
+2024-11-01 09:55:20 SUCCESS: Successfully installed KB5090123 - Defender Definition Update
+2024-11-01 09:56:00 INFO: KB5090123 active
+
+# Test Case 11: Successful security update
+2024-11-01 10:00:00 INFO: Critical security patch KB5001234
+2024-11-01 10:05:45 SUCCESS: Installation successful for KB5001234 - Critical Security Update
+2024-11-01 10:06:00 INFO: Security baseline updated
+
+# Test Case 12: Retry of previously failed update (now successful)
+2024-11-01 10:10:00 INFO: Retrying KB5034567
+2024-11-01 10:15:30 SUCCESS: Successfully installed KB5034567 - Update installed after cleanup
+2024-11-01 10:16:00 INFO: KB5034567 now active
+
+# Test Case 13: Corrupted log line (malformed)
+2024-11-01 10:20:00 INFO: Processing batch updates
+2024-11-01 10:21 CORRUPT_LINE: KB50
+2024-11-01 10:22:00 INFO: Batch processing continues
+
+# Test Case 14: Multiple KBs in same line (edge case)
+2024-11-01 10:25:00 INFO: Updates KB5102345 and KB5113456 queued
+2024-11-01 10:30:00 SUCCESS: Successfully installed KB5102345 and KB5113456 in batch
+2024-11-01 10:31:00 INFO: Batch installation complete
+
+# Test Case 15: Feature update
+2024-11-01 10:35:00 INFO: Major feature update KB5124567
+2024-11-01 10:45:30 SUCCESS: Installation successful - KB5124567 Feature Update to Windows 10 version 22H2
+2024-11-01 10:46:00 INFO: Feature update applied
+
+# Test Case 16: Permanent Failure (Max Retries - REQUIRED FOR TESTS)
+2024-11-01 10:50:00 INFO: Downloading KB5999999
+2024-11-01 10:51:00 INFO: Installation started for KB5999999
+2024-11-01 10:52:00 ERROR: Installation failed for KB5999999 (Attempt 1/3)
+2024-11-01 10:52:30 INFO: Retrying KB5999999...
+2024-11-01 10:53:00 ERROR: Installation failed for KB5999999 (Attempt 2/3)
+2024-11-01 10:53:30 INFO: Retrying KB5999999...
+2024-11-01 10:54:00 ERROR: Installation failed for KB5999999 (Attempt 3/3)
+2024-11-01 10:54:30 ERROR: KB5999999 marked as failed permanently
+
+2024-11-01 11:00:00 INFO: Windows Update session completed
+2024-11-01 11:00:30 INFO: Summary: 11 successful, 3 failed, 1 pending
+2024-11-01 11:01:00 INFO: Next check scheduled for 2024-11-02 08:00:00
