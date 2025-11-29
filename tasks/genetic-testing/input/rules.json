@@ -1,0 +1,53 @@
+{
+  "mutation": {
+    "enabled": true,
+    "probability": 0.01,
+    "allowed_alleles": ["A", "B", "O"],
+    "mutation_map": {
+      "A": ["O", "B"],
+      "B": ["A", "O"],
+      "O": ["A", "B"]
+    }
+  },
+
+  "abo_genotype_to_phenotype": {
+    "AA": "A",
+    "AO": "A",
+    "OA": "A",
+    "BB": "B",
+    "BO": "B",
+    "OB": "B",
+    "AB": "AB",
+    "BA": "AB",
+    "OO": "O"
+  },
+
+  "rh_genotype_to_phenotype": {
+    "++": "+",
+    "+-": "+",
+    "-+": "+",
+    "--": "-"
+  },
+
+  "thalassemia_risk_rules": [
+    { "husband": "Carrier",  "wife": "Carrier",  "risk": "High" },
+    { "husband": "Infected", "wife": "*",         "risk": "High" },
+    { "husband": "*",         "wife": "Infected", "risk": "High" },
+    { "husband": "Carrier",  "wife": "Normal",   "risk": "Medium" },
+    { "husband": "Normal",   "wife": "Carrier",  "risk": "Medium" },
+    { "husband": "Normal",   "wife": "Normal",   "risk": "Low" }
+  ],
+
+  "risk_recommendations": {
+    "High":   "Consult a genetic specialist.",
+    "Medium": "Further genetic counseling advised.",
+    "Low":    "No expected genetic concerns."
+  },
+
+  "constraints": {
+    "allowed_thalassemia_status": ["Normal", "Carrier", "Infected"],
+    "allowed_abo_alleles": ["A", "B", "O"],
+    "allowed_rh_alleles": ["+", "-"],
+    "min_cases_required": 20
+  }
+}
