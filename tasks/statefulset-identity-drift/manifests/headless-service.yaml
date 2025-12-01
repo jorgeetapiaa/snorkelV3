@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-db
+  namespace: prod
+  labels:
+    app: orders-db
+    tier: data
+  annotations:
+    service.alpha.kubernetes.io/tolerate-unready-endpoints: "true"
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: orders-db
+    tier: data
+  ports:
+    - port: 5432
+      name: tcp

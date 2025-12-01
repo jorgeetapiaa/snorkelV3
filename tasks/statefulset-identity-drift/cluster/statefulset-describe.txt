@@ -1,0 +1,32 @@
+Name:                   orders-db
+Namespace:              prod
+Selector:               app=orders-db,tier=data
+Labels:                 app=orders-db
+                        tier=data
+                        shard=orders
+Annotations:            identity_policy: ordinal-pvc-affinity
+Replicas:               3 desired | 2 total
+Update Strategy:        RollingUpdate
+Pod Management Policy:  OrderedReady
+Volume Claims:          data (20Gi Fast SSD)
+Pod Template:
+  Labels:  app=orders-db
+           tier=data
+           shard=orders
+  Annotations:  identity/expected-role=primary:0, replicas:1-2
+                identity/expected-zones=0:zone-a, 1:zone-b, 2:zone-c
+  Containers:
+   postgres:
+    Image:      ghcr.io/example/orders-db:14.9
+    Port:       5432/TCP
+    Mounts:     /var/lib/postgresql/data from data (rw)
+Events:
+  Type     Reason            Age                From                    Message
+  ----     ------            ----               ----                    -------
+  Normal   SuccessfulCreate  23m                statefulset-controller  create Pod orders-db-0 in StatefulSet orders-db successful
+  Normal   SuccessfulCreate  22m                statefulset-controller  create Pod orders-db-1 in StatefulSet orders-db successful
+  Normal   SuccessfulCreate  22m                statefulset-controller  create Pod orders-db-2 in StatefulSet orders-db successful
+  Warning  FailedAttach      6m                 attachdetach-controller AttachVolume.Attach failed for volume "pv-data-orders-db-1" : timeout waiting for mount
+  Warning  PVCRebound        5m                 statefulset-controller  rebound claim data-orders-db-2 to pod orders-db-1 after eviction
+  Warning  PVCRebound        4m                 statefulset-controller  rebound claim data-orders-db-1 to pod orders-db-2 after eviction
+  Warning  Unhealthy         3m                 statefulset-controller  readiness probe failed: shard mismatch for pod-0 endpoint

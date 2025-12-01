@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: orders-db
+  namespace: prod
+  labels:
+    app: orders-db
+    tier: data
+    component: storage
+    shard: orders
+  annotations:
+    identity_policy: ordinal-pvc-affinity
+spec:
+  serviceName: orders-db
+  replicas: 3
+  podManagementPolicy: OrderedReady
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: orders-db
+      tier: data
+  template:
+    metadata:
+      labels:
+        app: orders-db
+        tier: data
+        shard: orders
+      annotations:
+        identity/expected-role: "primary:0, replicas:1-2"
+        identity/expected-zones: "0:zone-a, 1:zone-b, 2:zone-c"
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: postgres
+          image: ghcr.io/example/orders-db:14.9
+          env:
+            - name: POD_ORDINAL
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: EXPECTED_SHARD
+              value: "$(STATEFULSET_ORDINAL)"
+          ports:
+            - containerPort: 5432
+              name: tcp
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app: orders-db
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 20Gi
+        storageClassName: fast-ssd
