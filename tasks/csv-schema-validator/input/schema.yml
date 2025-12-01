@@ -1,0 +1,39 @@
+fields:
+  customer_id:
+    type: string
+  email:
+    type: string
+  signup_date:
+    type: date
+  last_login:
+    type: date
+  status:
+    type: enum
+    allowed: ["active", "inactive", "banned"]
+  country:
+    type: string
+  state:
+    type: string
+  age:
+    type: int
+  version:
+    type: int
+
+required_fields:
+  - customer_id
+  - email
+
+primary_key:
+  - customer_id
+  - email
+
+source_priority:
+  - master_data.csv
+  - daily_updates.csv
+  - imports.csv
+
+date_format: "%Y-%m-%d"
+
+foreign_keys:
+  - child_key: customer_id
+    parent_file: master_data.csv
