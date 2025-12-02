@@ -1,0 +1,28 @@
+{
+  "rename_keys": {
+    "w": "weight"
+  },
+
+  "compute_fields": {
+    "total_weight": "sum($this.items[*].weight)",
+    "item_count": "len($this.items)",
+    "avg_raw_value": "sum($this.items[*].raw_value) / max(1, len($this.items))",
+    "sibling_raw_total": "sum($siblings[*].raw_value)",
+    "normalized_raw_value": "avg_raw_value / max(1, sibling_raw_total)",
+    "over_group_limit": "total_weight > max_weight",
+    "over_global_limit": "total_weight > $root.meta.global_limit",
+    "strict_violation": "over_global_limit and $root.meta.mode == \"strict\"",
+    "severity": "if(strict_violation, 3, if(over_group_limit, 2, 1))",
+    "effective_enabled": "enabled and not strict_violation"
+  },
+
+  "strip_if": {
+    "expr": "not enabled or item_count == 0 or severity == 1"
+  },
+
+  "merge_defaults": {
+    "enabled": true,
+    "flags": [],
+    "mode": "normal"
+  }
+}
