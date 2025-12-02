@@ -1,0 +1,15 @@
+{
+  "services": {
+    "ingress-gateway": ["edge-proxy"],
+    "edge-proxy": ["auth-service", "payments-service", "user-service"],
+    "payments-service": ["auth-service"],
+    "user-service": ["auth-service"],
+    "auth-service": []
+  },
+  "tls_endpoints": [
+    {"service": "auth-service", "host": "auth.internal.example.com", "port": 443},
+    {"service": "payments-service", "host": "payments.internal.example.com", "port": 8443},
+    {"service": "edge-proxy", "host": "edge.internal.example.com", "port": 443}
+  ],
+  "notes": "edge-proxy fronts internal services; auth-service provides tokens for user-service and payments-service."
+}
