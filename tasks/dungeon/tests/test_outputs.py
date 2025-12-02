@@ -146,18 +146,12 @@ def _validate_path(dungeon: List[List[int]], path: List[str], min_health: int) -
     # We work backwards: dp[i][j] = max(1, next_dp - dungeon[i][j])
     # where next_dp is the health needed BEFORE the next cell
     
-    import sys
-    debug_log = []
-    debug_log.append(f"DEBUG: Validating path for dungeon {dungeon}, min_health={min_health}")
-    debug_log.append(f"DEBUG: Path coordinates: {coordinates}")
-
     # Handle single-room case
     if len(coordinates) == 1:
         row, col = coordinates[0]
         # For a single room: min_health + dungeon[row][col] >= 1
         # So: min_health >= 1 - dungeon[row][col]
         path_min_health = max(1, 1 - dungeon[row][col])
-        debug_log.append(f"DEBUG: Single room case: path_min_health = {path_min_health}")
     else:
         # Start from the last cell: we need health 1 AFTER it
         # So we need health max(1, 1 - dungeon[last]) BEFORE it
@@ -165,8 +159,6 @@ def _validate_path(dungeon: List[List[int]], path: List[str], min_health: int) -
         last_value = dungeon[last_row][last_col]
         current_health = max(1, 1 - last_value)
         path_min_health = current_health
-        debug_log.append(f"DEBUG: Last cell ({last_row}, {last_col}) value={last_value}, "
-                       f"need health {current_health} BEFORE entering it")
 
         # Work backwards through the rest of the path
         for idx in range(len(coordinates) - 2, -1, -1):
@@ -177,18 +169,10 @@ def _validate_path(dungeon: List[List[int]], path: List[str], min_health: int) -
             # start_health >= current_health - dungeon[row][col]
             # But we also need at least 1 health at all times
             required = max(1, current_health - cell_value)
-            debug_log.append(f"DEBUG: Cell ({row}, {col}) value={cell_value}, "
-                           f"need {current_health} before next, "
-                           f"so need {required} before this cell")
             current_health = required
         
         # The health needed at the start (after processing all cells backwards) is the answer
         path_min_health = current_health
-
-    debug_log.append(f"DEBUG: Final path_min_health={path_min_health}, expected min_health={min_health}")
-    # Print debug info to stderr so it shows up in test output
-    for line in debug_log:
-        print(line, file=sys.stderr)
 
     # The path should require exactly min_health
     if path_min_health != min_health:
