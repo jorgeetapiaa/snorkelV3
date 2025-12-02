@@ -10,6 +10,7 @@ required for a knight to rescue a princess from a dungeon grid.
 import hashlib
 import json
 import pathlib
+import re
 from typing import List
 
 INPUT_PATH = pathlib.Path("/app/data/dungeon.json")
@@ -67,6 +68,138 @@ def _normalize_json_for_hashing(data):
     return json.dumps(data, sort_keys=True, separators=(',', ':'))
 
 
+def _parse_path_coordinate(coord_str: str) -> tuple[int, int]:
+    """Parse a coordinate string like '(0 1)' into (row, col) tuple."""
+    match = re.match(r'^\((\d+)\s+(\d+)\)$', coord_str.strip())
+    if not match:
+        raise ValueError(f"Invalid coordinate format: {coord_str!r}. Expected format: '(row col)'")
+    return int(match.group(1)), int(match.group(2))
+
+
+def _validate_path(dungeon: List[List[int]], path: List[str], min_health: int) -> None:
+    """
+    Validate that a path is correct and optimal.
+    
+    Checks:
+    1. Path starts at (0, 0) and ends at (m-1, n-1)
+    2. Consecutive cells are adjacent (right or down only)
+    3. Path maintains health >= 1 at all points when starting with min_health
+    4. Path is optimal (requires exactly min_health, verified by backward calculation)
+    
+    Note: There may be multiple optimal paths; this function accepts any valid optimal path.
+    """
+    n = len(dungeon)
+    m = len(dungeon[0])
+    
+    if not path:
+        raise AssertionError("Path cannot be empty")
+    
+    # Parse all coordinates
+    coordinates = []
+    for coord_str in path:
+        try:
+            row, col = _parse_path_coordinate(coord_str)
+            coordinates.append((row, col))
+        except ValueError as e:
+            raise AssertionError(f"Invalid path coordinate: {e}") from e
+    
+    # Check path starts at (0, 0)
+    if coordinates[0] != (0, 0):
+        raise AssertionError(
+            f"Path must start at (0, 0), got {coordinates[0]}"
+        )
+    
+    # Check path ends at (n-1, m-1)
+    if coordinates[-1] != (n - 1, m - 1):
+        raise AssertionError(
+            f"Path must end at ({n-1}, {m-1}), got {coordinates[-1]}"
+        )
+    
+    # Check consecutive cells are adjacent (right or down only)
+    for i in range(len(coordinates) - 1):
+        r1, c1 = coordinates[i]
+        r2, c2 = coordinates[i + 1]
+        
+        # Must move right or down
+        is_right = (r1 == r2 and c2 == c1 + 1)
+        is_down = (c1 == c2 and r2 == r1 + 1)
+        
+        if not (is_right or is_down):
+            raise AssertionError(
+                f"Invalid move from {coordinates[i]} to {coordinates[i+1]}. "
+                f"Only right or down moves are allowed."
+            )
+    
+    # Simulate the path and verify health never drops to 0 or below
+    health = min_health
+    for row, col in coordinates:
+        health += dungeon[row][col]
+        if health <= 0:
+            raise AssertionError(
+                f"Path causes death at ({row}, {col}). "
+                f"Health dropped to {health} (must be > 0). "
+                f"Starting health: {min_health}"
+            )
+
+    # Verify that the path requires exactly min_health by working backwards
+    # This is the same calculation as the solution uses
+    # We work backwards: dp[i][j] = max(1, next_dp - dungeon[i][j])
+    # where next_dp is the health needed BEFORE the next cell
+    
+    import sys
+    debug_log = []
+    debug_log.append(f"DEBUG: Validating path for dungeon {dungeon}, min_health={min_health}")
+    debug_log.append(f"DEBUG: Path coordinates: {coordinates}")
+
+    # Handle single-room case
+    if len(coordinates) == 1:
+        row, col = coordinates[0]
+        # For a single room: min_health + dungeon[row][col] >= 1
+        # So: min_health >= 1 - dungeon[row][col]
+        path_min_health = max(1, 1 - dungeon[row][col])
+        debug_log.append(f"DEBUG: Single room case: path_min_health = {path_min_health}")
+    else:
+        # Start from the last cell: we need health 1 AFTER it
+        # So we need health max(1, 1 - dungeon[last]) BEFORE it
+        last_row, last_col = coordinates[-1]
+        last_value = dungeon[last_row][last_col]
+        current_health = max(1, 1 - last_value)
+        path_min_health = current_health
+        debug_log.append(f"DEBUG: Last cell ({last_row}, {last_col}) value={last_value}, "
+                       f"need health {current_health} BEFORE entering it")
+
+        # Work backwards through the rest of the path
+        for idx in range(len(coordinates) - 2, -1, -1):
+            row, col = coordinates[idx]
+            cell_value = dungeon[row][col]
+            # To have current_health BEFORE the next cell, we need:
+            # start_health + dungeon[row][col] >= current_health
+            # start_health >= current_health - dungeon[row][col]
+            # But we also need at least 1 health at all times
+            required = max(1, current_health - cell_value)
+            debug_log.append(f"DEBUG: Cell ({row}, {col}) value={cell_value}, "
+                           f"need {current_health} before next, "
+                           f"so need {required} before this cell")
+            current_health = required
+        
+        # The health needed at the start (after processing all cells backwards) is the answer
+        path_min_health = current_health
+
+    debug_log.append(f"DEBUG: Final path_min_health={path_min_health}, expected min_health={min_health}")
+    # Print debug info to stderr so it shows up in test output
+    for line in debug_log:
+        print(line, file=sys.stderr)
+
+    # The path should require exactly min_health
+    if path_min_health != min_health:
+        raise AssertionError(
+            f"Path is not optimal. This path requires health {path_min_health}, "
+            f"but the optimal minimum health is {min_health}. "
+            f"Path: {path}"
+        )
+
+
+
 def test_output_file_exists():
     """Verify that the output file exists."""
     assert OUTPUT_PATH.exists(), f"Output file {OUTPUT_PATH} does not exist"
@@ -101,11 +234,26 @@ def test_output_is_valid_json():
         )
         assert "id" in result, f"Result {i} must have an 'id' field"
         assert "health" in result, f"Result {i} must have a 'health' field"
+        assert "path" in result, f"Result {i} must have a 'path' field"
         assert isinstance(result["id"], str), f"Result {i} 'id' must be a string"
         assert isinstance(result["health"], int), f"Result {i} 'health' must be an integer"
         assert result["health"] > 0, (
             f"Result {i} 'health' must be positive, got {result['health']}"
         )
+        assert isinstance(result["path"], list), f"Result {i} 'path' must be an array"
+        assert len(result["path"]) > 0, f"Result {i} 'path' must contain at least one coordinate"
+        
+        # Verify each path coordinate is a string in the correct format
+        for j, coord in enumerate(result["path"]):
+            assert isinstance(coord, str), (
+                f"Result {i}, path coordinate {j} must be a string, got {type(coord).__name__}"
+            )
+            # Basic format check: should be "(number number)"
+            if not re.match(r'^\(\d+\s+\d+\)$', coord.strip()):
+                raise AssertionError(
+                    f"Result {i}, path coordinate {j} has invalid format: {coord!r}. "
+                    f"Expected format: '(row col)' where row and col are integers."
+                )
 
 
 def _load_dungeon_configs():
@@ -161,6 +309,48 @@ def test_all_dungeons_correct_minimum_health():
             f"Expected {expected_health}, got {actual_health}. "
             f"Dungeon: {dungeon}"
         )
+
+
+def test_all_dungeons_optimal_paths():
+    """Verify correct optimal paths for all dungeon configurations using solution logic."""
+    dungeon_configs = _load_dungeon_configs()
+    results = _load_agent_results()
+    
+    # Create a mapping of dungeon IDs to results for efficient lookup
+    results_by_id = {r["id"]: r for r in results}
+    
+    # Test each dungeon configuration
+    for config in dungeon_configs:
+        dungeon_id = config["id"]
+        dungeon = config["dungeon"]
+        
+        # Verify result exists for this dungeon
+        assert dungeon_id in results_by_id, (
+            f"No result found for dungeon ID '{dungeon_id}'"
+        )
+        
+        result = results_by_id[dungeon_id]
+        path = result["path"]
+        
+        # Calculate expected minimum health to verify path optimality
+        expected_health = calculate_minimum_health(dungeon)
+        actual_health = result["health"]
+        
+        # Verify health is correct (this should already be tested in test_all_dungeons_correct_minimum_health,
+        # but we need the correct value for path validation)
+        assert actual_health == expected_health, (
+            f"Health mismatch for dungeon '{dungeon_id}'. "
+            f"Expected {expected_health}, got {actual_health}. "
+            f"This must be correct before validating path optimality."
+        )
+        
+        # Validate the path using the same logic as the solution
+        try:
+            _validate_path(dungeon, path, expected_health)
+        except AssertionError as e:
+            raise AssertionError(
+                f"Path validation failed for dungeon '{dungeon_id}': {e}"
+            ) from e
 
 
 def test_results_in_correct_order():

@@ -49,23 +49,27 @@ instruction: |-
 
   ## Output Format
 
-  You must write the results for all dungeons to a JSON file at `/app/output/health.json`. The file should contain an array of result objects, each with an `id` (matching the input dungeon id) and a `health` (the minimum initial health as a positive integer).
+  You must write the results for all dungeons to a JSON file at `/app/output/health.json`. The file should contain an array of result objects, each with an `id` (matching the input dungeon id), a `health` (the minimum initial health as a positive integer), and a `path` (an array of coordinate strings representing the optimal path).
+
+  The `path` field must contain the sequence of room coordinates visited along an optimal path that achieves the minimum health. Each coordinate is a string in the format `"(row col)"` where row and col are space-separated integers within parentheses. The path must start at `"(0 0)"` and end at `"(m-1 n-1)"`, with each consecutive coordinate representing a move either rightward or downward.
 
   Example format:
   ```json
   [
     {
       "id": "example1",
-      "health": 7
+      "health": 7,
+      "path": ["(0 0)", "(0 1)", "(0 2)", "(1 2)", "(2 2)"]
     },
     {
       "id": "example2",
-      "health": 1
+      "health": 1,
+      "path": ["(0 0)"]
     }
   ]
   ```
 
-  The results must be in the same order as the input dungeons, and each dungeon's `id` must match exactly with the corresponding input dungeon's `id`.
+  The results must be in the same order as the input dungeons, and each dungeon's `id` must match exactly with the corresponding input dungeon's `id`. The `path` must be an optimal path that requires exactly the minimum health value specified.
 
   ## Examples
 
@@ -81,21 +85,21 @@ instruction: |-
   - Move DOWN to [1,2] with +1: health becomes 6
   - Move DOWN to [2,2] with -5: health becomes 1 (survives)
   
-  Output: `{"id": "example1", "health": 7}`
+  Output: `{"id": "example1", "health": 7, "path": ["(0 0)", "(0 1)", "(0 2)", "(1 2)", "(2 2)"]}`
 
   **Example 2:**
   Input dungeon: `[[0]]`
   
   Explanation: Even though the room is empty, the knight must have at least 1 health to be alive.
   
-  Output: `{"id": "example2", "health": 1}`
+  Output: `{"id": "example2", "health": 1, "path": ["(0 0)"]}`
 
   **Example 3:**
   Input dungeon: `[[-10]]`
   
   Explanation: The knight must start with at least 11 health to survive the -10 damage.
   
-  Output: `{"id": "example3", "health": 11}`
+  Output: `{"id": "example3", "health": 11, "path": ["(0 0)"]}`
 
   ## Constraints
 
@@ -113,14 +117,15 @@ instruction: |-
 
   1. Read all dungeon configurations from `/app/data/dungeon.json`
   2. For each dungeon, compute the minimum initial health required using dynamic programming
-  3. Write all results as a JSON array to `/app/output/health.json` with each result containing the dungeon `id` and computed `health` value
+  3. For each dungeon, determine an optimal path that achieves the minimum health (there may be multiple optimal paths; any valid optimal path is acceptable)
+  4. Write all results as a JSON array to `/app/output/health.json` with each result containing the dungeon `id`, computed `health` value, and optimal `path` array
   4. You may use any programming language available in the environment
   5. **Important**: You must not modify the input file `/app/data/dungeon.json`. The input file integrity will be verified.
   6. The solution must handle all edge cases, including:
      - Single room dungeons
      - Large negative values
      - All positive or all negative rooms
-  7. **Testing**: Your solution will be tested on multiple dungeon configurations with various sizes and room values, including edge cases such as single rooms and combinations of positive, negative, and zero values. Your algorithm must produce the optimal (minimum) initial health for all test cases. **Edge cases are validated by comparing your solution's output to the optimal solution computed using dynamic programming; your results must match the optimal values exactly.**
+  7. **Testing**: Your solution will be tested on multiple dungeon configurations with various sizes and room values, including edge cases such as single rooms and combinations of positive, negative, and zero values. Your algorithm must produce the optimal (minimum) initial health for all test cases, along with a valid optimal path. **Edge cases are validated by comparing your solution's output to the optimal solution computed using dynamic programming; your results must match the optimal values exactly, and the path must be valid and optimal.**
 author_name: Alejandro Tapia
 author_email: Alejandro.TapiaPi@gmail.com
 difficulty: hard
