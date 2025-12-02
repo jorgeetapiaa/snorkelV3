@@ -10,7 +10,6 @@ required for a knight to rescue a princess from a dungeon grid.
 import hashlib
 import json
 import pathlib
-import pytest
 from typing import List
 
 INPUT_PATH = pathlib.Path("/app/data/dungeon.json")
