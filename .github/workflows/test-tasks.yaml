@@ -251,10 +251,13 @@ jobs:
             echo "❌ Error: trivial or n/a difficulty is not allowed"
             exit 1
           fi
-          echo "✅ Difficulty is valid"
-          exit 0
         env:
           NUMBER: ${{ github.event.pull_request.number }}
           LABEL: ${{ steps.summarize_runs.outputs.difficulty }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+      - name: Error out if the task is not solvable
+        if: steps.summarize_runs.outputs.solvable != 'true'
+        run: |
+          echo "❌ Error: it's not clear if this task is solvable or simply super hard"
+          exit 1

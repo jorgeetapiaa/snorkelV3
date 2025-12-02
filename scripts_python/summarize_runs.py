@@ -133,6 +133,8 @@ def main():
     # Note: last task but it should be fine as a PR should only contain one task
     with open(os.environ["GITHUB_OUTPUT"], "a") as f:
         f.write(f"difficulty=difficulty:{summary[task]['difficulty']}\n")
+    with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+        f.write(f"solvable={summary[task]['solvable']}\n")
 
 if __name__ == "__main__":
     main()
