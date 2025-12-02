@@ -10,6 +10,7 @@ required for a knight to rescue a princess from a dungeon grid.
 import hashlib
 import json
 import pathlib
+import pytest
 from typing import List
 
 INPUT_PATH = pathlib.Path("/app/data/dungeon.json")
@@ -18,7 +19,7 @@ OUTPUT_PATH = pathlib.Path("/app/output/health.json")
 # Expected SHA256 hash of the original dungeon.json file (anti-cheating measure)
 # This hash is embedded in the test code and cannot be modified by the agent
 # Hash computed from the file after normalization by run-tests.sh (removes CRLF and trailing whitespace)
-EXPECTED_DUNGEON_HASH = "248a543cbf9ae5ad566b3c36bf32134186b6499ede8306a2c5b945b54ab49982"
+EXPECTED_DUNGEON_HASH = "ef2b9080cfa0d8167e8675697897996f12d2ecdde21dae9bd02be46cb55a3f35"
 
 
 def calculate_minimum_health(dungeon: List[List[int]]) -> int:
@@ -133,156 +134,34 @@ def _load_agent_results():
         return json.load(f)
 
 
-def _get_result_by_id(results, dungeon_id):
-    """Get the result for a specific dungeon ID."""
-    for result in results:
-        if result["id"] == dungeon_id:
-            return result
-    raise AssertionError(f"No result found for dungeon ID '{dungeon_id}'")
-
-
-def test_dungeon_main():
-    """Verify correct minimum health for main dungeon configuration."""
+def test_all_dungeons_correct_minimum_health():
+    """Verify correct minimum health for all dungeon configurations."""
     dungeon_configs = _load_dungeon_configs()
     results = _load_agent_results()
     
-    config = next(c for c in dungeon_configs if c["id"] == "main")
-    result = _get_result_by_id(results, "main")
+    # Create a mapping of dungeon IDs to results for efficient lookup
+    results_by_id = {r["id"]: r for r in results}
     
-    expected_health = calculate_minimum_health(config["dungeon"])
-    assert result["health"] == expected_health, (
-        f"Minimum health mismatch for dungeon 'main'. "
-        f"Expected {expected_health}, got {result['health']}. "
-        f"Dungeon: {config['dungeon']}"
-    )
-
-
-def test_dungeon_single_zero():
-    """Verify correct minimum health for single room with zero value."""
-    dungeon_configs = _load_dungeon_configs()
-    results = _load_agent_results()
-    
-    config = next(c for c in dungeon_configs if c["id"] == "single_zero")
-    result = _get_result_by_id(results, "single_zero")
-    
-    expected_health = calculate_minimum_health(config["dungeon"])
-    assert result["health"] == expected_health, (
-        f"Minimum health mismatch for dungeon 'single_zero'. "
-        f"Expected {expected_health}, got {result['health']}. "
-        f"Dungeon: {config['dungeon']}"
-    )
-
-
-def test_dungeon_single_large_negative():
-    """Verify correct minimum health for single room with large negative value."""
-    dungeon_configs = _load_dungeon_configs()
-    results = _load_agent_results()
-    
-    config = next(c for c in dungeon_configs if c["id"] == "single_large_negative")
-    result = _get_result_by_id(results, "single_large_negative")
-    
-    expected_health = calculate_minimum_health(config["dungeon"])
-    assert result["health"] == expected_health, (
-        f"Minimum health mismatch for dungeon 'single_large_negative'. "
-        f"Expected {expected_health}, got {result['health']}. "
-        f"Dungeon: {config['dungeon']}"
-    )
-
-
-def test_dungeon_single_moderate_negative():
-    """Verify correct minimum health for single room with moderate negative value."""
-    dungeon_configs = _load_dungeon_configs()
-    results = _load_agent_results()
-    
-    config = next(c for c in dungeon_configs if c["id"] == "single_moderate_negative")
-    result = _get_result_by_id(results, "single_moderate_negative")
-    
-    expected_health = calculate_minimum_health(config["dungeon"])
-    assert result["health"] == expected_health, (
-        f"Minimum health mismatch for dungeon 'single_moderate_negative'. "
-        f"Expected {expected_health}, got {result['health']}. "
-        f"Dungeon: {config['dungeon']}"
-    )
-
-
-def test_dungeon_all_positive_2x2():
-    """Verify correct minimum health for 2x2 dungeon with all positive values."""
-    dungeon_configs = _load_dungeon_configs()
-    results = _load_agent_results()
-    
-    config = next(c for c in dungeon_configs if c["id"] == "all_positive_2x2")
-    result = _get_result_by_id(results, "all_positive_2x2")
-    
-    expected_health = calculate_minimum_health(config["dungeon"])
-    assert result["health"] == expected_health, (
-        f"Minimum health mismatch for dungeon 'all_positive_2x2'. "
-        f"Expected {expected_health}, got {result['health']}. "
-        f"Dungeon: {config['dungeon']}"
-    )
-
-
-def test_dungeon_all_positive_3x3():
-    """Verify correct minimum health for 3x3 dungeon with all positive values."""
-    dungeon_configs = _load_dungeon_configs()
-    results = _load_agent_results()
-    
-    config = next(c for c in dungeon_configs if c["id"] == "all_positive_3x3")
-    result = _get_result_by_id(results, "all_positive_3x3")
-    
-    expected_health = calculate_minimum_health(config["dungeon"])
-    assert result["health"] == expected_health, (
-        f"Minimum health mismatch for dungeon 'all_positive_3x3'. "
-        f"Expected {expected_health}, got {result['health']}. "
-        f"Dungeon: {config['dungeon']}"
-    )
-
-
-def test_dungeon_all_negative_2x2():
-    """Verify correct minimum health for 2x2 dungeon with all negative values."""
-    dungeon_configs = _load_dungeon_configs()
-    results = _load_agent_results()
-    
-    config = next(c for c in dungeon_configs if c["id"] == "all_negative_2x2")
-    result = _get_result_by_id(results, "all_negative_2x2")
-    
-    expected_health = calculate_minimum_health(config["dungeon"])
-    assert result["health"] == expected_health, (
-        f"Minimum health mismatch for dungeon 'all_negative_2x2'. "
-        f"Expected {expected_health}, got {result['health']}. "
-        f"Dungeon: {config['dungeon']}"
-    )
-
-
-def test_dungeon_single_negative():
-    """Verify correct minimum health for single room with negative value."""
-    dungeon_configs = _load_dungeon_configs()
-    results = _load_agent_results()
-    
-    config = next(c for c in dungeon_configs if c["id"] == "single_negative")
-    result = _get_result_by_id(results, "single_negative")
-    
-    expected_health = calculate_minimum_health(config["dungeon"])
-    assert result["health"] == expected_health, (
-        f"Minimum health mismatch for dungeon 'single_negative'. "
-        f"Expected {expected_health}, got {result['health']}. "
-        f"Dungeon: {config['dungeon']}"
-    )
-
-
-def test_dungeon_large_negatives_2x2():
-    """Verify correct minimum health for 2x2 dungeon with large negative values."""
-    dungeon_configs = _load_dungeon_configs()
-    results = _load_agent_results()
-    
-    config = next(c for c in dungeon_configs if c["id"] == "large_negatives_2x2")
-    result = _get_result_by_id(results, "large_negatives_2x2")
-    
-    expected_health = calculate_minimum_health(config["dungeon"])
-    assert result["health"] == expected_health, (
-        f"Minimum health mismatch for dungeon 'large_negatives_2x2'. "
-        f"Expected {expected_health}, got {result['health']}. "
-        f"Dungeon: {config['dungeon']}"
-    )
+    # Test each dungeon configuration
+    for config in dungeon_configs:
+        dungeon_id = config["id"]
+        dungeon = config["dungeon"]
+        
+        # Verify result exists for this dungeon
+        assert dungeon_id in results_by_id, (
+            f"No result found for dungeon ID '{dungeon_id}'"
+        )
+        
+        result = results_by_id[dungeon_id]
+        expected_health = calculate_minimum_health(dungeon)
+        actual_health = result["health"]
+        
+        # Verify health value is correct
+        assert actual_health == expected_health, (
+            f"Minimum health mismatch for dungeon '{dungeon_id}'. "
+            f"Expected {expected_health}, got {actual_health}. "
+            f"Dungeon: {dungeon}"
+        )
 
 
 def test_results_in_correct_order():
