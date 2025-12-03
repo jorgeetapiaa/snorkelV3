@@ -1,0 +1,141 @@
+# Broken Docker Compose Configuration - Multiple Complex Issues
+version: '2'  # Issue: Old version, should be 3.8+
+
+# Issue: Bad anchor definition with incorrect syntax and spacing
+x-common-config: &common
+  environment:
+    - NODE_ENV=${NODE_ENV}  # Issue: No default value
+    - LOG_LEVEL=info
+    - APP_NAME=${APP_NAME  # Issue: Unclosed brace
+  restart: always
+  logging:
+    driver: ${LOG_DRIVER}  # Issue: No default value
+
+# Issue: Another anchor with merge key problems
+x-healthcheck: &health
+  healthcheck:
+    test: ["CMD", "curl", "-f", "http://localhost"]
+    interval: 30s
+    timeout: 10s
+    retries: 3
+
+services:
+  web:
+    <<: *common  # Merge key usage
+    image: nginx:${NGINX_VERSION}  # Issue: No default value, missing quotes
+    ports:
+      - ${WEB_PORT}:80  # Issue: No default, should be quoted
+    networks:
+      - frontend
+   volumes:  # Issue: Bad indentation (3 spaces instead of 4)
+      - ./web:/usr/share/nginx/html
+      - ${WEB_CONFIG}:/etc/nginx/nginx.conf  # Issue: No default value
+    environment:
+      - NGINX_HOST=${NGINX_HOST  # Issue: Unclosed brace
+      - NGINX_PORT=${NGINX_PORT}  # Issue: No default
+    depends_on
+      - api  # Issue: Missing colon after depends_on
+    # Issue: Missing healthcheck that should be present
+    labels:
+      - "com.example.description=Web Server"
+      - "com.example.version=${VERSION"  # Issue: Unclosed brace
+
+  api:
+    # Issue: Multiple merge keys with improper spacing
+    << : *common
+    << : *health  # Issue: Multiple merge keys not in list format
+    image: node:${NODE_VERSION  # Issue: Unclosed variable interpolation - missing }
+    ports:
+      - "${API_PORT}:3000  # Issue: Unclosed quote at end of line
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://cache:6379
+      - API_SECRET=${API_SECRET}  # Issue: No default value
+      - CACHE_TTL=${CACHE_TTL  # Issue: Unclosed brace
+    networks:
+      - frontend
+      - backend
+    depends_on:
+      - db
+      - cache
+   command: npm start  # Issue: Bad indentation (3 spaces)
+
+  db:
+    # Issue: Using undefined anchor that was never declared
+    <<: *database-common
+    image: postgres:${POSTGRES_VERSION}  # Issue: No default
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}  # Issue: Using map syntax, should be list
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - backend
+    # Issue: deprecated healthcheck format for v2, missing CMD-SHELL wrapper
+    healthcheck:
+      test: pg_isready -U $$POSTGRES_USER  # Issue: double $$ prevents variable expansion, should be single $
+      interval: 10s
+      timeout: 5s
+      retries 5  # Issue: Missing colon after 'retries'
+    ports
+      - "5432:5432"  # Issue: Missing colon after 'ports'
+
+  cache:
+    <<: *common
+    image: "redis:${REDIS_VERSION:-latest}"  # One correct default example
+    ports:
+      - ${REDIS_PORT:-6379}:6379  # Issue: Should be quoted when using variables
+    networks:
+      - backend
+    command redis-server --appendonly yes  # Issue: Missing colon after command
+   healthcheck:  # Issue: Bad indentation (3 spaces)
+      test: ["CMD", "redis-cli", "ping"
+      interval: 15s  # Issue: Unclosed bracket in previous line
+
+  worker-service:
+    <<: *common
+    # Issue: No image or build specified (critical - required field missing)
+    environment:
+      - QUEUE_URL=${QUEUE_URL}  # Issue: No default
+      - WORKER_THREADS=${WORKER_THREADS  # Issue: Unclosed brace
+    networks:
+      - backend
+    depends_on:
+      - cache
+      - db
+    # Issue: Invalid restart policy value
+    restart: on-failure:3
+
+  monitor:
+    <<: *common
+    image: prom/prometheus:${PROMETHEUS_VERSION}  # Issue: No default
+    ports:
+      - ${PROMETHEUS_PORT}:9090  # Issue: No default and not quoted
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus  # Issue: Volume not defined at top level
+   command:  # Issue: Bad indentation (3 spaces)
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - "--web.console.libraries=/usr/share/prometheus/console_libraries"  # Issue: Mixed quotes
+      - '--web.console.templates=/usr/share/prometheus/consoles'  # Issue: Inconsistent quoting
+    environment:
+      - RETENTION_TIME=${RETENTION_TIME  # Issue: Unclosed brace
+    networks:
+      - backend
+      - frontend
+    depends_on
+      - web  # Issue: Missing colon after depends_on
+      - api
+
+networks:
+  frontend:
+    driver: bridge
+  backend:
+    driver: bridge
+
+volumes:
+  db_data:
+   driver: local  # Issue: Bad indentation (3 spaces instead of 4)

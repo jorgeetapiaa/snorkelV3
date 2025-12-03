@@ -1,0 +1,222 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Docker Compose YAML Configuration Debugging Task Output Schema",
+  "description": "Defines the expected structure and format of outputs for the docker-compose-yaml-configuration-debugging-syntax-validation task",
+  "type": "object",
+  "required": [
+    "docker-compose.yml",
+    "docker-compose.validated.yml",
+    "debugging_log.md",
+    ".env"
+  ],
+  "properties": {
+    "docker-compose.yml": {
+      "type": "object",
+      "description": "Fixed Docker Compose configuration file",
+      "required": ["version", "services"],
+      "properties": {
+        "version": {
+          "type": "string",
+          "pattern": "^3\\.[0-9]+$",
+          "description": "Docker Compose file version (must be 3.x)"
+        },
+        "services": {
+          "type": "object",
+          "description": "Service definitions",
+          "required": ["web", "api", "db", "cache", "worker-service"],
+          "minProperties": 5,
+          "patternProperties": {
+            "^[a-zA-Z0-9_-]+$": {
+              "type": "object",
+              "description": "Individual service configuration",
+              "anyOf": [
+                {"required": ["image"]},
+                {"required": ["build"]}
+              ],
+              "properties": {
+                "image": {
+                  "type": "string",
+                  "description": "Docker image name with optional version"
+                },
+                "build": {
+                  "description": "Build configuration"
+                },
+                "ports": {
+                  "type": "array",
+                  "description": "Port mappings",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "environment": {
+                  "description": "Environment variables (list or dict format)",
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {"type": "string"}
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": {"type": "string"}
+                    }
+                  ]
+                },
+                "healthcheck": {
+                  "type": "object",
+                  "description": "Health check configuration",
+                  "required": ["test"],
+                  "properties": {
+                    "test": {
+                      "type": "array",
+                      "description": "Health check command in array format",
+                      "items": {"type": "string"}
+                    },
+                    "interval": {"type": "string"},
+                    "timeout": {"type": "string"},
+                    "retries": {"type": "integer"}
+                  }
+                },
+                "networks": {
+                  "type": "array",
+                  "items": {"type": "string"}
+                },
+                "volumes": {
+                  "type": "array",
+                  "items": {"type": "string"}
+                },
+                "depends_on": {
+                  "description": "Service dependencies",
+                  "oneOf": [
+                    {"type": "array", "items": {"type": "string"}},
+                    {"type": "object"}
+                  ]
+                },
+                "restart": {"type": "string"},
+                "command": {
+                  "oneOf": [
+                    {"type": "string"},
+                    {"type": "array", "items": {"type": "string"}}
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "networks": {
+          "type": "object",
+          "description": "Network definitions"
+        },
+        "volumes": {
+          "type": "object",
+          "description": "Volume definitions"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "description": "Extension fields for reusable configuration"
+        }
+      }
+    },
+    "docker-compose.validated.yml": {
+      "type": "object",
+      "description": "Output of docker-compose config command - validated and resolved configuration",
+      "required": ["version", "services"]
+    },
+    "debugging_log.md": {
+      "type": "object",
+      "description": "Markdown documentation of issues found and fixed",
+      "properties": {
+        "structure": {
+          "type": "object",
+          "description": "Expected structure of the debugging log",
+          "properties": {
+            "title": {
+              "type": "string",
+              "const": "Docker Compose Configuration Debugging Log",
+              "description": "Main title of the document"
+            },
+            "sections": {
+              "type": "array",
+              "description": "List of issue sections",
+              "minItems": 12,
+              "maxItems": 12,
+              "items": {
+                "type": "object",
+                "required": ["number", "title", "issue", "line", "fix", "reason"],
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Issue number (1-12)"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Brief title describing the issue"
+                  },
+                  "issue": {
+                    "type": "string",
+                    "description": "Detailed description of what was wrong"
+                  },
+                  "line": {
+                    "type": "integer",
+                    "description": "Line number in original broken file where issue was found"
+                  },
+                  "fix": {
+                    "type": "string",
+                    "description": "Description of the fix applied"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "Explanation of why this fix was necessary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "format": {
+          "type": "string",
+          "const": "markdown",
+          "description": "File format must be Markdown"
+        }
+      }
+    },
+    ".env": {
+      "type": "object",
+      "description": "Environment variables file with defaults",
+      "properties": {
+        "format": {
+          "type": "string",
+          "const": "dotenv",
+          "description": "Standard .env file format"
+        },
+        "required_variables": {
+          "type": "array",
+          "description": "Minimum set of required environment variables",
+          "contains": {
+            "enum": [
+              "NGINX_VERSION",
+              "WEB_PORT",
+              "NODE_VERSION",
+              "API_PORT",
+              "POSTGRES_VERSION",
+              "POSTGRES_USER",
+              "POSTGRES_PASSWORD",
+              "POSTGRES_DB",
+              "REDIS_VERSION",
+              "NODE_ENV",
+              "LOG_LEVEL"
+            ]
+          },
+          "minItems": 11
+        },
+        "comment_lines": {
+          "type": "integer",
+          "minimum": 5,
+          "description": "Must include at least 5 comment lines documenting variables"
+        }
+      }
+    }
+  }
+}
