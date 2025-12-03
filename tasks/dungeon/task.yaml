@@ -8,11 +8,19 @@
 instruction: |-
   You are a valiant knight tasked with rescuing a princess imprisoned in a dungeon. The demons have captured the princess and imprisoned her in the bottom-right corner of a dungeon grid. The dungeon consists of m x n rooms laid out in a 2D grid.
 
-  Your mission is to determine the minimum initial health the knight must start with in order to survive the journey and rescue the princess.
+  Your mission is to determine the minimum initial health the knight must start with in order to survive the journey and rescue the princess. Additionally, among all paths that require this minimum health, you must find the shortest path (fewest number of steps).
 
   ## Problem Description
 
   The knight starts in the top-left room (position [0, 0]) and must reach the princess in the bottom-right room (position [m-1, n-1]). The knight can only move rightward or downward in each step to reach the princess as quickly as possible.
+
+  **Multi-Objective Optimization**: This problem has two objectives that must be optimized in order:
+  1. **Primary Objective**: Minimize the initial health required to survive the journey
+  2. **Secondary Objective**: Among all paths that require the minimum initial health, select the shortest path (fewest number of steps)
+
+  If multiple paths have the same minimum health and the same shortest length, use lexicographic ordering as a tiebreaker:
+  - Prefer right moves over down moves when both directions lead to optimal paths
+  - When comparing paths, prefer paths with lower row coordinates first, then lower column coordinates
 
   Each room in the dungeon contains one of the following:
   - **Negative integers**: Rooms guarded by demons. The knight loses health equal to the absolute value of the number upon entering.
@@ -68,7 +76,7 @@ instruction: |-
   - `id` (matching the input dungeon id)
   - `error` (the string `"UNREACHABLE"`)
 
-  The `path` field (for solvable dungeons) must contain the sequence of room coordinates visited along an optimal path that achieves the minimum health. Each coordinate is a string in the format `"(row col)"` where row and col are space-separated integers within parentheses. The path must start at `"(0 0)"` and end at `"(m-1 n-1)"`, with each consecutive coordinate representing a move either rightward or downward. The path must not include any blocked rooms (null values).
+  The `path` field (for solvable dungeons) must contain the sequence of room coordinates visited along the shortest optimal path that achieves the minimum health. Among all paths requiring the minimum initial health, you must select the one with the fewest steps. Each coordinate is a string in the format `"(row col)"` where row and col are space-separated integers within parentheses. The path must start at `"(0 0)"` and end at `"(m-1 n-1)"`, with each consecutive coordinate representing a move either rightward or downward. The path must not include any blocked rooms (null values). If multiple paths have the same minimum health and same shortest length, use lexicographic ordering (prefer right moves, then prefer lower coordinates).
 
   Example format:
   ```json
@@ -90,14 +98,14 @@ instruction: |-
   ]
   ```
 
-  The results must be in the same order as the input dungeons, and each dungeon's `id` must match exactly with the corresponding input dungeon's `id`. For solvable dungeons, the `path` must be an optimal path that requires exactly the minimum health value specified.
+  The results must be in the same order as the input dungeons, and each dungeon's `id` must match exactly with the corresponding input dungeon's `id`. For solvable dungeons, the `path` must be the shortest path among all paths that require exactly the minimum health value specified.
 
   ## Examples
 
   **Example 1:**
   Input dungeon: `[[-2, -3, 3], [-5, -10, 1], [10, 30, -5]]`
   
-  The optimal path is: RIGHT -> RIGHT -> DOWN -> DOWN
+  The optimal path is: RIGHT -> RIGHT -> DOWN -> DOWN (length 5)
   
   Explanation: Starting with 7 health:
   - Start at [0,0] with -2: health becomes 5
@@ -105,6 +113,8 @@ instruction: |-
   - Move RIGHT to [0,2] with +3: health becomes 5
   - Move DOWN to [1,2] with +1: health becomes 6
   - Move DOWN to [2,2] with -5: health becomes 1 (survives)
+  
+  This path requires minimum health of 7 and has length 5. All paths requiring 7 health have the same length, so this is the correct answer.
   
   Output: `{"id": "example1", "health": 7, "path": ["(0 0)", "(0 1)", "(0 2)", "(1 2)", "(2 2)"]}`
 
@@ -127,9 +137,21 @@ instruction: |-
   
   Explanation: This dungeon has an obstacle (null) at position [0, 1]. The knight must find a path that avoids this blocked room. The optimal path goes: DOWN (skipping the blocked room by going around it), then continues normally.
   
-  Note: In this case, the knight cannot go directly right from [0,0] because [0,1] is blocked. The knight must go DOWN first, then RIGHT.
+  Note: In this case, the knight cannot go directly right from [0,0] because [0,1] is blocked. The knight must go DOWN first, then RIGHT. The path shown requires minimum health of 8 and has length 5, which is the shortest among all paths requiring 8 health.
   
   Output: `{"id": "example4", "health": 8, "path": ["(0 0)", "(1 0)", "(1 1)", "(1 2)", "(2 2)"]}`
+
+  **Example 6:**
+  Input dungeon: `[[-1, 5, -1], [5, -10, 5], [-1, 5, -1]]`
+  
+  Explanation: This dungeon demonstrates path length optimization. Multiple paths require the same minimum health (6), but they have different lengths:
+  - Path 1: RIGHT -> RIGHT -> DOWN -> DOWN (length 5): (0,0) -> (0,1) -> (0,2) -> (1,2) -> (2,2)
+  - Path 2: DOWN -> DOWN -> RIGHT -> RIGHT (length 5): (0,0) -> (1,0) -> (2,0) -> (2,1) -> (2,2)
+  - Path 3: RIGHT -> DOWN -> RIGHT -> DOWN (length 5): (0,0) -> (0,1) -> (1,1) -> (1,2) -> (2,2)
+  
+  All three paths require health 6 and have length 5. Using lexicographic tiebreaking (prefer right moves), Path 1 is selected.
+  
+  Output: `{"id": "example6", "health": 6, "path": ["(0 0)", "(0 1)", "(0 2)", "(1 2)", "(2 2)"]}`
 
   **Example 5:**
   Input dungeon: `[[-2, null, 3], [null, null, null], [10, 30, -5]]`
@@ -147,6 +169,8 @@ instruction: |-
   - The knight dies if health reaches 0 or below at any point
   - The minimum initial health must be a positive integer (at least 1)
   - The starting room [0, 0] and destination room [m-1, n-1] are never blocked (never null)
+  - Among all paths requiring minimum health, the path with the fewest steps must be selected
+  - When multiple paths have the same minimum health and same shortest length, lexicographic ordering applies (right moves preferred over down moves, lower coordinates preferred)
 
   ## Requirements
 
@@ -154,19 +178,21 @@ instruction: |-
   2. For each dungeon, first check if the princess is reachable from the starting position (considering obstacles)
   3. If the princess is unreachable (all paths blocked by obstacles), output a result with `{"id": "...", "error": "UNREACHABLE"}` for that dungeon
   4. For solvable dungeons, compute the minimum initial health required
-  5. For solvable dungeons, determine an optimal path that achieves the minimum health and avoids all blocked rooms (there may be multiple optimal paths; any valid optimal path is acceptable)
-  6. Write all results as a JSON array to `/app/output/health.json` with each result containing either:
+  5. For solvable dungeons, find all paths that require exactly the minimum health and avoid all blocked rooms
+  6. Among all paths requiring minimum health, select the shortest path (fewest steps)
+  7. If multiple paths have the same minimum health and same shortest length, use lexicographic ordering (prefer right moves over down moves, then prefer lower coordinates)
+  8. Write all results as a JSON array to `/app/output/health.json` with each result containing either:
      - For solvable dungeons: the dungeon `id`, computed `health` value, and optimal `path` array
      - For unsolvable dungeons: the dungeon `id` and `error` field set to `"UNREACHABLE"`
-  7. You may use any programming language available in the environment
-  8. **Important**: You must not modify the input file `/app/data/dungeon.json`. The input file integrity will be verified.
-  9. The solution must handle all edge cases, including:
+  9. You may use any programming language available in the environment
+  10. **Important**: You must not modify the input file `/app/data/dungeon.json`. The input file integrity will be verified.
+  11. The solution must handle all edge cases, including:
      - Single room dungeons
      - Large negative values
      - All positive or all negative rooms
      - Dungeons with obstacles (null values)
      - Unreachable dungeons (where obstacles block all paths)
-  10. **Testing**: Your solution will be tested on multiple dungeon configurations with various sizes, room values, and obstacle placements. Your algorithm must produce the optimal (minimum) initial health for all solvable test cases, along with a valid optimal path that avoids obstacles. For unsolvable dungeons, you must correctly identify and report the error. **Edge cases are validated by comparing your solution's output to the optimal solution computed; your results must match the optimal values exactly, and the path must be valid and optimal.**
+  12. **Testing**: Your solution will be tested on multiple dungeon configurations with various sizes, room values, and obstacle placements. Your algorithm must produce the optimal (minimum) initial health for all solvable test cases, along with the shortest optimal path that avoids obstacles. For unsolvable dungeons, you must correctly identify and report the error. **Edge cases are validated by comparing your solution's output to the optimal solution computed; your results must match the optimal health values exactly, and the path must be valid, require exactly the minimum health, and be the shortest among all optimal-health paths (with lexicographic tiebreaking when multiple shortest paths exist).**
 author_name: Alejandro Tapia
 author_email: Alejandro.TapiaPi@gmail.com
 difficulty: hard

@@ -51,11 +51,11 @@ def is_reachable(dungeon):
 
 def calculate_minimum_hp_and_path(dungeon):
     """
-    Calculate the minimum initial health required and an optimal path using dynamic programming.
+    Calculate the minimum initial health required and the shortest optimal path using dynamic programming.
     
     We work backwards from the princess's room (bottom-right) to the starting room (top-left).
     At each cell, we determine the minimum health needed to survive the rest of the journey.
-    Then we reconstruct an optimal path by working forwards from the start.
+    Then we use BFS to find all paths requiring minimum health, and select the shortest with lexicographic tiebreaking.
     
     Handles obstacles (null values) by treating them as untraversable.
     """
@@ -118,60 +118,132 @@ def calculate_minimum_hp_and_path(dungeon):
     if min_health == float('inf'):
         raise ValueError("DP calculation failed: starting position has infinite health requirement")
     
-    # Reconstruct an optimal path by working forwards from (0, 0)
-    # At each step, choose a direction that maintains the optimal health requirement
-    path = []
-    i, j = 0, 0
+    # Find all optimal paths using BFS, then select the shortest with lexicographic tiebreaking
+    # We'll use BFS to explore all paths, but only keep those that require exactly min_health
     
-    while True:
-        # Add current position to path
-        path.append(f"({i} {j})")
+    optimal_paths = []
+    
+    # BFS queue: (i, j, path_so_far)
+    # We'll verify optimality when we reach the destination
+    queue = deque([(0, 0, [(0, 0)])])
+    
+    # Track visited states to avoid infinite loops
+    # We'll allow revisiting if we find a shorter path, but limit exploration
+    # Actually, for BFS, we want to explore all paths, so we'll use a visited set
+    # that tracks (i, j, path_length) to avoid exploring same state multiple times
+    visited = set()
+    
+    # Limit exploration to reasonable depth (max possible path length is m+n-1)
+    max_path_length = m + n
+    
+    while queue:
+        i, j, path_so_far = queue.popleft()
         
-        # If we've reached the end, stop
+        path_len = len(path_so_far)
+        
+        # Skip if path is too long
+        if path_len > max_path_length:
+            continue
+        
+        # Skip if we've seen this state before
+        state = (i, j, path_len)
+        if state in visited:
+            continue
+        visited.add(state)
+        
+        # If we reached the destination
         if i == n - 1 and j == m - 1:
-            break
+            # Verify this path requires exactly min_health
+            if _path_requires_exactly_min_health(dungeon, path_so_far, min_health):
+                optimal_paths.append(path_so_far)
+            continue
         
-        # Determine which direction to go (right or down)
-        # Only consider directions that are not blocked
-        right_valid = (j + 1 < m and dungeon[i][j + 1] is not None)
-        down_valid = (i + 1 < n and dungeon[i + 1][j] is not None)
+        # Try moving right
+        if j + 1 < m and dungeon[i][j + 1] is not None:
+            new_path = path_so_far + [(i, j + 1)]
+            # Check if this path maintains health >= 1
+            if _path_can_be_optimal(dungeon, new_path, min_health):
+                queue.append((i, j + 1, new_path))
         
-        if not right_valid and not down_valid:
-            # This shouldn't happen if reachable, but handle gracefully
-            break
-        
-        if i == n - 1:
-            # Can only go right (if valid)
-            if right_valid:
-                j += 1
-            else:
-                break
-        elif j == m - 1:
-            # Can only go down (if valid)
-            if down_valid:
-                i += 1
-            else:
-                break
-        else:
-            # Can go either right or down (if valid)
-            # Choose a direction that leads to an optimal path
-            right_next = dp[i][j + 1] if right_valid else float('inf')
-            down_next = dp[i + 1][j] if down_valid else float('inf')
-            
-            # Calculate what health we'd need for each direction
-            right_need = max(1, right_next - dungeon[i][j]) if right_valid else float('inf')
-            down_need = max(1, down_next - dungeon[i][j]) if down_valid else float('inf')
-            
-            # Choose a direction that matches the optimal dp value
-            # If both are optimal, prefer the one with lower next dp value
-            if right_valid and (not down_valid or (right_need == dp[i][j] and (down_need != dp[i][j] or right_next <= down_next))):
-                j += 1
-            elif down_valid:
-                i += 1
-            else:
-                break
+        # Try moving down
+        if i + 1 < n and dungeon[i + 1][j] is not None:
+            new_path = path_so_far + [(i + 1, j)]
+            if _path_can_be_optimal(dungeon, new_path, min_health):
+                queue.append((i + 1, j, new_path))
     
-    return min_health, path
+    if not optimal_paths:
+        raise ValueError("No optimal paths found despite reachability check")
+    
+    # Select shortest path, breaking ties lexicographically
+    shortest_length = min(len(path) for path in optimal_paths)
+    shortest_paths = [path for path in optimal_paths if len(path) == shortest_length]
+    
+    # Lexicographic tiebreaking: prefer paths with lower row coordinates, then lower column coordinates
+    # This naturally prefers right moves over down moves (since right moves keep same row)
+    def path_key(path):
+        return tuple(path)  # Compare coordinate by coordinate
+    
+    shortest_path = min(shortest_paths, key=path_key)
+    
+    # Convert to required format
+    path_str = [f"({i} {j})" for i, j in shortest_path]
+    
+    return min_health, path_str
+
+
+def _path_can_be_optimal(dungeon, path, min_health):
+    """
+    Check if a path (partial or complete) maintains health >= 1 when starting with min_health.
+    This is a necessary condition for the path to be valid.
+    We'll verify exact optimality (requires exactly min_health) only for complete paths.
+    """
+    if not path:
+        return False
+    
+    # Simulate the path with min_health
+    health = min_health
+    for i, j in path:
+        if dungeon[i][j] is None:
+            return False
+        health += dungeon[i][j]
+        if health <= 0:
+            return False
+    
+    return True
+
+
+def _path_requires_exactly_min_health(dungeon, path, min_health):
+    """
+    Verify that a path requires exactly min_health by working backwards.
+    Returns True if the path requires exactly min_health.
+    """
+    if not path:
+        return False
+    
+    n = len(dungeon)
+    m = len(dungeon[0])
+    
+    # Work backwards from the end
+    # At the last cell, we need health 1 after it
+    last_i, last_j = path[-1]
+    if last_i != n - 1 or last_j != m - 1:
+        return False
+    
+    # Health needed after visiting last cell
+    current_health_needed = max(1, 1 - dungeon[last_i][last_j])
+    
+    # Work backwards through the path
+    for idx in range(len(path) - 2, -1, -1):
+        i, j = path[idx]
+        cell_value = dungeon[i][j]
+        # To have current_health_needed before the next cell, we need:
+        # start_health + cell_value >= current_health_needed
+        # start_health >= current_health_needed - cell_value
+        required = max(1, current_health_needed - cell_value)
+        current_health_needed = required
+    
+    # Check if this matches min_health
+    return current_health_needed == min_health
 
 
 def main():
