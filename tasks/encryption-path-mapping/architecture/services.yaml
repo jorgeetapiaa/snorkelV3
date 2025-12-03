@@ -1,0 +1,120 @@
+services:
+  - name: api-gateway
+    description: Edge ingress for all client traffic and request logging.
+    endpoints:
+      - name: public-https
+        protocol: https
+        port: 443
+        tls:
+          enabled: true
+          version: "1.2"
+    outbound:
+      - target: audit-log-bucket
+        protocol: https
+        notes: Access logs shipped to object storage
+        encryption:
+          in_transit: tls_1_2
+
+  - name: auth-service
+    description: Issues tokens and validates credentials.
+    endpoints:
+      - name: grpc
+        protocol: https
+        port: 8443
+        mtls: true
+        tls:
+          enabled: true
+          version: "1.3"
+    outbound:
+      - target: user-db
+        protocol: postgres
+        notes: User credentials and MFA state
+        encryption:
+          in_transit: mtls
+
+  - name: payments-service
+    description: Handles card processing and transaction recording.
+    endpoints:
+      - name: internal-api
+        protocol: http
+        port: 8080
+        tls:
+          enabled: false
+    outbound:
+      - target: payments-db
+        protocol: postgres
+        notes: Card tokens and settlements
+        encryption:
+          in_transit: mtls
+      - target: external-audit-partner
+        protocol: https
+        notes: External card processor audit feed
+        encryption:
+          in_transit: tls_1_2
+
+  - name: orders-service
+    description: Order creation, fulfillment, and ledger entries.
+    endpoints:
+      - name: grpc
+        protocol: grpc
+        port: 9000
+        tls:
+          enabled: true
+          version: "1.2"
+          mechanism: mtls
+    outbound:
+      - target: orders-db
+        protocol: postgres
+        notes: Order state and shipment data
+        encryption:
+          in_transit: mtls
+
+  - name: analytics-service
+    description: Aggregates telemetry and delivers curated feeds.
+    endpoints:
+      - name: batch
+        protocol: https
+        port: 9400
+        tls:
+          enabled: true
+          version: "1.2"
+    outbound:
+      - target: etl-worker
+        protocol: https
+        notes: Hands off to ETL worker tier
+        encryption:
+          in_transit: tls_1_2
+
+  - name: etl-worker
+    description: Performs transformations and ships data to warehouse.
+    outbound:
+      - target: analytics-warehouse
+        protocol: https
+        transport: vpn
+        notes: Nightly data warehouse loads via site-to-site VPN
+        encryption:
+          in_transit: vpn_tls_1_2
+
+  - name: user-service
+    description: User profiles, sessions, and preferences.
+    endpoints:
+      - name: http
+        protocol: http
+        port: 8081
+        tls:
+          enabled: false
+    outbound:
+      - target: session-cache
+        protocol: redis
+        notes: Session state cache
+        encryption:
+          in_transit: none
+
+  - name: audit-pipeline
+    description: Consolidates security events for compliance storage.
+    outbound:
+      - target: audit-log-bucket
+        protocol: https
+        notes: Structured security events
+        encryption:
+          in_transit: tls_1_2

@@ -1,0 +1,42 @@
+datastores:
+  - name: user-db
+    type: postgres
+    owner: auth-service
+    encryption_at_rest:
+      enabled: true
+      mechanism: aes256_gcm_kms
+
+  - name: payments-db
+    type: postgres
+    owner: payments-service
+    encryption_at_rest:
+      enabled: true
+      mechanism: aes256_gcm_kms
+
+  - name: orders-db
+    type: postgres
+    owner: orders-service
+    encryption_at_rest:
+      enabled: true
+      mechanism: disk_encryption
+
+  - name: audit-log-bucket
+    type: object-storage
+    owner: security
+    encryption_at_rest:
+      enabled: true
+      mechanism: s3_kms
+
+  - name: analytics-warehouse
+    type: warehouse
+    owner: analytics-service
+    encryption_at_rest:
+      enabled: true
+      mechanism: aes256_kms
+
+  - name: session-cache
+    type: redis
+    owner: user-service
+    encryption_at_rest:
+      enabled: false
+      mechanism: none

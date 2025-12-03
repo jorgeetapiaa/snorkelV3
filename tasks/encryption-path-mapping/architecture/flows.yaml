@@ -1,0 +1,76 @@
+flows:
+  - id: path-001
+    source: api-gateway
+    destination: audit-log-bucket
+    data_classification: internal
+    include_in_mapping: true
+    notes: Access logs shipped off the edge via HTTPS
+
+  - id: path-002
+    source: auth-service
+    destination: user-db
+    data_classification: regulated
+    include_in_mapping: true
+    environment: prod
+    notes: Credential and token store writes
+
+  - id: path-003
+    source: payments-service
+    destination: payments-db
+    data_classification: regulated
+    include_in_mapping: true
+    environment: prod
+    notes: Card token vault writes from app layer
+
+  - id: path-004
+    source: orders-service
+    destination: orders-db
+    data_classification: regulated
+    include_in_mapping: true
+    environment: prod
+    notes: Order lifecycle records
+
+  - id: path-005
+    source: analytics-service
+    destination: etl-worker
+    ultimate_destination: analytics-warehouse
+    data_classification: sensitive
+    include_in_mapping: true
+    environment: prod
+    notes: Curated telemetry routed through ETL worker
+
+  - id: path-006
+    source: user-service
+    destination: session-cache
+    data_classification: internal
+    include_in_mapping: true
+    notes: Session state writes
+
+  - id: path-007
+    source: audit-pipeline
+    destination: audit-log-bucket
+    data_classification: sensitive
+    include_in_mapping: true
+    notes: Security event ingestion
+
+  - id: path-010
+    source: payments-service
+    destination: payments-db
+    data_classification: regulated
+    include_in_mapping: true
+    environment: staging
+    notes: Staging payments writes (should still use mtls)
+
+  - id: path-008
+    source: payments-service
+    destination: external-audit-partner
+    data_classification: sensitive
+    include_in_mapping: false
+    notes: Out-of-scope third-party feed
+
+  - id: path-009
+    source: internet
+    destination: api-gateway
+    data_classification: public
+    include_in_mapping: false
+    notes: Client ingress, encryption handled at edge
