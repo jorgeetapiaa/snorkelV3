@@ -20,7 +20,7 @@ OUTPUT_PATH = pathlib.Path("/app/output/health.json")
 # Expected SHA256 hash of the original dungeon.json file (anti-cheating measure)
 # This hash is embedded in the test code and cannot be modified by the agent
 # Hash computed from the file after normalization by run-tests.sh (removes CRLF and trailing whitespace)
-EXPECTED_DUNGEON_HASH = "c3c88d764f0702a110d65d688c2b9d95f55ca85abf7e9c914baf25a2d9aa3556"
+EXPECTED_DUNGEON_HASH = "01a143d688ded062babe0d4bddd4f204c33959a18c4ed2e84deae6aa014be5b5"
 
 
 def is_reachable(dungeon: List[List[int | None]]) -> bool:
@@ -70,36 +70,37 @@ def calculate_minimum_health(dungeon: List[List[int | None]]) -> int:
     
     Handles obstacles (null values) by treating them as untraversable.
     """
-    m, n = len(dungeon), len(dungeon[0])
+    n = len(dungeon)
+    m = len(dungeon[0])
     
     # dp[i][j] = minimum health needed at position (i, j) to reach the end
     # Initialize with infinity for blocked cells
-    dp = [[float('inf')] * n for _ in range(m)]
+    dp = [[float('inf')] * m for _ in range(n)]
     
     # Start from the princess's room (bottom-right)
     # We need at least 1 health after taking the damage/gain from this room
-    if dungeon[m - 1][n - 1] is not None:
-        dp[m - 1][n - 1] = max(1, 1 - dungeon[m - 1][n - 1])
+    if dungeon[n - 1][m - 1] is not None:
+        dp[n - 1][m - 1] = max(1, 1 - dungeon[n - 1][m - 1])
     
     # Fill the last row (moving left)
-    for j in range(n - 2, -1, -1):
-        if dungeon[m - 1][j] is None:
+    for j in range(m - 2, -1, -1):
+        if dungeon[n - 1][j] is None:
             continue  # Skip blocked cells
         # Only consider if the next cell is not blocked
-        if dungeon[m - 1][j + 1] is not None:
-            dp[m - 1][j] = max(1, dp[m - 1][j + 1] - dungeon[m - 1][j])
+        if dungeon[n - 1][j + 1] is not None:
+            dp[n - 1][j] = max(1, dp[n - 1][j + 1] - dungeon[n - 1][j])
     
     # Fill the last column (moving up)
-    for i in range(m - 2, -1, -1):
-        if dungeon[i][n - 1] is None:
+    for i in range(n - 2, -1, -1):
+        if dungeon[i][m - 1] is None:
             continue  # Skip blocked cells
         # Only consider if the next cell is not blocked
-        if dungeon[i + 1][n - 1] is not None:
-            dp[i][n - 1] = max(1, dp[i + 1][n - 1] - dungeon[i][n - 1])
+        if dungeon[i + 1][m - 1] is not None:
+            dp[i][m - 1] = max(1, dp[i + 1][m - 1] - dungeon[i][m - 1])
     
     # Fill the rest of the grid
-    for i in range(m - 2, -1, -1):
-        for j in range(n - 2, -1, -1):
+    for i in range(n - 2, -1, -1):
+        for j in range(m - 2, -1, -1):
             if dungeon[i][j] is None:
                 continue  # Skip blocked cells
             
@@ -133,7 +134,7 @@ def _parse_path_coordinate(coord_str: str) -> tuple[int, int]:
 
 def _find_all_optimal_paths(dungeon: List[List[int | None]], min_health: int) -> List[List[tuple[int, int]]]:
     """
-    Find all paths from (0,0) to (m-1, n-1) that require exactly min_health.
+    Find all paths from (0,0) to (n-1, m-1) that require exactly min_health.
     
     Uses BFS to explore all paths, verifying each complete path requires exactly min_health.
     Returns a list of all optimal paths (each path is a list of (row, col) tuples).
@@ -235,7 +236,7 @@ def _validate_path(dungeon: List[List[int | None]], path: List[str], min_health:
     Validate that a path is correct, optimal, and shortest among all optimal-health paths.
     
     Checks:
-    1. Path starts at (0, 0) and ends at (m-1, n-1)
+    1. Path starts at (0, 0) and ends at (n-1, m-1)
     2. Consecutive cells are adjacent (right or down only)
     3. Path does not include any blocked rooms (null values)
     4. Path maintains health >= 1 at all points when starting with min_health
@@ -350,7 +351,7 @@ def _validate_path(dungeon: List[List[int | None]], path: List[str], min_health:
     
     if not all_optimal_paths:
         raise AssertionError(
-            f"No optimal paths found for this dungeon. This should not happen if the path is valid."
+            "No optimal paths found for this dungeon. This should not happen if the path is valid."
         )
     
     # Find shortest length

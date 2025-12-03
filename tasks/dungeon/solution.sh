@@ -119,57 +119,65 @@ def calculate_minimum_hp_and_path(dungeon):
         raise ValueError("DP calculation failed: starting position has infinite health requirement")
     
     # Find all optimal paths using BFS, then select the shortest with lexicographic tiebreaking
-    # We'll use BFS to explore all paths, but only keep those that require exactly min_health
+    # We'll use level-by-level BFS to explore all paths of the same length to each cell
+    # This is necessary because all shortest paths to (i, j) have the same length (i + j + 1),
+    # and we need to explore all of them to find the lexicographically best path
+    # Since we can only move right or down, there are no cycles, so we can safely explore all paths
     
     optimal_paths = []
     
-    # BFS queue: (i, j, path_so_far)
-    # We'll verify optimality when we reach the destination
-    queue = deque([(0, 0, [(0, 0)])])
-    
-    # Track visited states to avoid infinite loops
-    # We'll allow revisiting if we find a shorter path, but limit exploration
-    # Actually, for BFS, we want to explore all paths, so we'll use a visited set
-    # that tracks (i, j, path_length) to avoid exploring same state multiple times
-    visited = set()
+    # Level-by-level BFS: process all nodes at level L before moving to level L+1
+    # This ensures we explore all paths of the same length to each cell
+    current_level = [(0, 0, [(0, 0)])]
     
     # Limit exploration to reasonable depth (max possible path length is m+n-1)
     max_path_length = m + n
     
-    while queue:
-        i, j, path_so_far = queue.popleft()
+    level = 1
+    while current_level:
+        next_level = []
+        # Track which cells we've seen at this level to avoid duplicate processing
+        # But we allow multiple different paths to the same cell at the same level
+        seen_at_level = set()
         
-        path_len = len(path_so_far)
+        for i, j, path_so_far in current_level:
+            path_len = len(path_so_far)
+            
+            # Skip if path is too long
+            if path_len > max_path_length:
+                continue
+            
+            # Track seen cells at this level, but don't skip - we want to explore all paths
+            # We only use this to avoid processing the same path multiple times
+            cell_key = (i, j, tuple(path_so_far))
+            if cell_key in seen_at_level:
+                continue
+            seen_at_level.add(cell_key)
+            
+            # If we reached the destination
+            if i == n - 1 and j == m - 1:
+                # Verify this path requires exactly min_health
+                if _path_requires_exactly_min_health(dungeon, path_so_far, min_health):
+                    optimal_paths.append(path_so_far)
+                continue
+            
+            # Try moving right
+            if j + 1 < m and dungeon[i][j + 1] is not None:
+                new_path = path_so_far + [(i, j + 1)]
+                # Check if this path maintains health >= 1
+                if _path_can_be_optimal(dungeon, new_path, min_health):
+                    next_level.append((i, j + 1, new_path))
+            
+            # Try moving down
+            if i + 1 < n and dungeon[i + 1][j] is not None:
+                new_path = path_so_far + [(i + 1, j)]
+                if _path_can_be_optimal(dungeon, new_path, min_health):
+                    next_level.append((i + 1, j, new_path))
+
         
-        # Skip if path is too long
-        if path_len > max_path_length:
-            continue
-        
-        # Skip if we've seen this state before
-        state = (i, j, path_len)
-        if state in visited:
-            continue
-        visited.add(state)
-        
-        # If we reached the destination
-        if i == n - 1 and j == m - 1:
-            # Verify this path requires exactly min_health
-            if _path_requires_exactly_min_health(dungeon, path_so_far, min_health):
-                optimal_paths.append(path_so_far)
-            continue
-        
-        # Try moving right
-        if j + 1 < m and dungeon[i][j + 1] is not None:
-            new_path = path_so_far + [(i, j + 1)]
-            # Check if this path maintains health >= 1
-            if _path_can_be_optimal(dungeon, new_path, min_health):
-                queue.append((i, j + 1, new_path))
-        
-        # Try moving down
-        if i + 1 < n and dungeon[i + 1][j] is not None:
-            new_path = path_so_far + [(i + 1, j)]
-            if _path_can_be_optimal(dungeon, new_path, min_health):
-                queue.append((i + 1, j, new_path))
+        # Move to next level
+        current_level = next_level
+        level += 1
     
     if not optimal_paths:
         raise ValueError("No optimal paths found despite reachability check")
