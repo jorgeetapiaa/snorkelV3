@@ -1,0 +1,10 @@
+# qualifying prod chain: deep, leaf alias with critical risk, version drift vs prod
+2025-10-20T11:00:00+00:00 env=prod root=service-api chain=service-api>lib-http>lib-routing>core-logging>fmt-util>legacy-math runtime_version=2.5.0 event=LOAD
+# shorter chain (discarded)
+2025-10-20T11:05:00+00:00 env=prod root=service-api chain=service-api>lib-http>lib-routing>core-logging runtime_version=1.1.0 event=LOAD
+# staging (ignored env)
+2025-10-20T11:10:00+00:00 env=staging root=service-api chain=service-api>lib-http>lib-routing>core-logging>fmt-util>legacy-math runtime_version=2.5.0 event=LOAD
+# worker root, same leaf, same prod runtime version (second incident candidate)
+2025-10-20T11:12:00+00:00 env=prod root=service-worker chain=service-worker>lib-worker>core-logging>fmt-util>legacy-math runtime_version=2.5.0 event=LOAD
+# noise: different event type
+2025-10-20T11:20:00+00:00 env=prod root=service-api chain=service-api>lib-http>lib-routing>core-logging>fmt-util>legacy-math runtime_version=2.5.0 event=UNLOAD
