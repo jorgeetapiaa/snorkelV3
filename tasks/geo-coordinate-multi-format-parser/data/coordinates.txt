@@ -1,0 +1,143 @@
+# Standard Decimal Degrees
+40.7128,-74.0060
+-33.8688,151.2093
+51.5074, -0.1278
+35.6762;139.6503
+48.8566	2.3522
+
+# Decimal Degrees with spaces
+40.7128, -74.0060
+-33.8688, 151.2093
+
+# Degrees Decimal Minutes
+40° 42.768' N, 74° 0.36' W
+40°42.768'N, 74°0.36'W
+40°42.768'N,74°0.36'W
+-33° 52.128' S, 151° 12.558' E
+33°52.128'S,151°12.558'E
+
+# Degrees Decimal Minutes with different quotes
+40° 42.768" N, 74° 0.36" W
+40°42.768"N,74°0.36"W
+
+# Degrees Minutes Seconds
+40° 42' 46" N, 74° 0' 22" W
+40°42'46"N, 74°0'22"W
+40°42'46"N,74°0'22"W
+-33° 52' 7.68" S, 151° 12' 33.48" E
+33°52'7.68"S,151°12'33.48"E
+
+# Signed DMS (no hemisphere)
+40° 42' 46", -74° 0' 22"
+-33° 52' 7.68", 151° 12' 33.48"
+0° 0' 0", 0° 0' 0"
+90° 0' 0", 0° 0' 0"
+-90° 0' 0", 0° 0' 0"
+0° 0' 0", 180° 0' 0"
+0° 0' 0", -180° 0' 0"
+
+# UTM coordinates
+18T 583960 4507523 N
+18T 583960 4507523
+18 T 583960 4507523 N
+33S 334519 6250829 S
+33 S 334519 6250829
+
+# Mixed formats
+40.7128, 74° 0' 22" W
+40° 42.768' N, -74.0060
+-33.8688, 151° 12' 33.48" E
+33°52'7.68"S, 151.2093
+
+# Edge cases - boundary values
+0.0, 0.0
+90.0, 0.0
+-90.0, 0.0
+0.0, 180.0
+0.0, -180.0
+0° 0' 0" N, 0° 0' 0" E
+90° 0' 0" N, 0° 0' 0" E
+-90° 0' 0", 0° 0' 0"
+0° 0' 0" N, 180° 0' 0" E
+0° 0' 0" N, -180° 0' 0"
+
+# Very small values
+0.000001, 0.000001
+-0.000001, -0.000001
+
+# High precision (should round to 6 decimals)
+40.712800123456, -74.006000789012
+40.712800999999, -74.006000999999
+
+# Unicode variations (prime and double prime)
+40° 42′ 46″ N, 74° 0′ 22″ W
+40°42′46″N,74°0′22″W
+
+# Alternative degree symbol 'º' - REQUIRED support (not optional)
+40º 42.768' N, 74º 0.36' W
+40º42'46"N, 74º0'22"W
+35º 40.0' S, 139º 45.0' E
+
+# Word-based formats
+40 deg 42 min 46 sec N, 74 deg 0 min 22 sec W
+40deg 42min 46sec N, 74deg 0min 22sec W
+# Word-based DDM format (explicit test case)
+40 deg 42.768 min N, 74 deg 0.36 min W
+
+# Ambiguous cases requiring careful parsing
+40°42'46"N,74°0'22"W
+40° 42.768' N,74° 0.36' W
+40.7128,74.0060
+-40.7128,-74.0060
+
+# Invalid coordinates (should be flagged but included)
+999.0, 999.0
+40.7128, 200.0
+-100.0, -74.0060
+invalid format
+40° 42' 46" N
+40.7128
+empty line below
+
+# Comments and empty lines
+# This is a comment
+40.7128, -74.0060
+# Another comment
+
+# Tricky separators
+40.7128	,	-74.0060
+40.7128 , -74.0060
+40.7128,	-74.0060
+
+# DMS with decimal seconds
+40° 42' 46.123456" N, 74° 0' 22.987654" W
+40°42'46.123456"N,74°0'22.987654"W
+
+# DDM with many decimal places
+40° 42.768123456' N, 74° 0.361234567' W
+
+# Coordinates near date line
+0° 0' 0" N, 179° 59' 59.999999" E
+0° 0' 0" N, -179° 59' 59.999999" W
+
+# North pole and south pole
+90° 0' 0" N, 0° 0' 0" E
+-90° 0' 0", 0° 0' 0"
+
+# Equator and prime meridian intersections
+0° 0' 0" N, 0° 0' 0" E
+0° 0' 0" S, 0° 0' 0" W
+
+# UTM edge cases
+1N 166021 0 N
+60X 833979 9329005 N
+31N 500000 0 N
+1S 166021 10000000 S
+# UTM with invalid band letters I and O (should be rejected)
+18I 583960 4507523 N
+18O 583960 4507523 N
+# UTM with out-of-range values (should be flagged with errors)
+18T 2000000 4507523 N
+18T 583960 15000000 N
+61T 583960 4507523 N
+
