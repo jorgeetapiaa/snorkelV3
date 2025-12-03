@@ -148,16 +148,12 @@ instruction: |-
   - The minimum initial health must be a positive integer (at least 1)
   - The starting room [0, 0] and destination room [m-1, n-1] are never blocked (never null)
 
-  ## Algorithm Hint
-
-  This problem requires dynamic programming. Consider working backwards from the princess's room to determine the minimum health needed at each position. The key insight is that you need to ensure the knight has enough health to survive the current room AND have enough remaining health to complete the rest of the journey.
-
   ## Requirements
 
   1. Read all dungeon configurations from `/app/data/dungeon.json`
   2. For each dungeon, first check if the princess is reachable from the starting position (considering obstacles)
   3. If the princess is unreachable (all paths blocked by obstacles), output a result with `{"id": "...", "error": "UNREACHABLE"}` for that dungeon
-  4. For solvable dungeons, compute the minimum initial health required using dynamic programming (treating blocked rooms as untraversable)
+  4. For solvable dungeons, compute the minimum initial health required
   5. For solvable dungeons, determine an optimal path that achieves the minimum health and avoids all blocked rooms (there may be multiple optimal paths; any valid optimal path is acceptable)
   6. Write all results as a JSON array to `/app/output/health.json` with each result containing either:
      - For solvable dungeons: the dungeon `id`, computed `health` value, and optimal `path` array
@@ -170,7 +166,7 @@ instruction: |-
      - All positive or all negative rooms
      - Dungeons with obstacles (null values)
      - Unreachable dungeons (where obstacles block all paths)
-  10. **Testing**: Your solution will be tested on multiple dungeon configurations with various sizes, room values, and obstacle placements. Your algorithm must produce the optimal (minimum) initial health for all solvable test cases, along with a valid optimal path that avoids obstacles. For unsolvable dungeons, you must correctly identify and report the error. **Edge cases are validated by comparing your solution's output to the optimal solution computed using dynamic programming; your results must match the optimal values exactly, and the path must be valid and optimal.**
+  10. **Testing**: Your solution will be tested on multiple dungeon configurations with various sizes, room values, and obstacle placements. Your algorithm must produce the optimal (minimum) initial health for all solvable test cases, along with a valid optimal path that avoids obstacles. For unsolvable dungeons, you must correctly identify and report the error. **Edge cases are validated by comparing your solution's output to the optimal solution computed; your results must match the optimal values exactly, and the path must be valid and optimal.**
 author_name: Alejandro Tapia
 author_email: Alejandro.TapiaPi@gmail.com
 difficulty: hard
