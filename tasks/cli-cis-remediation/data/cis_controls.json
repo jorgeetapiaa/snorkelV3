@@ -1,0 +1,112 @@
+[
+  {
+    "control_id": "1.5.1",
+    "title": "Ensure password creation requirements are configured",
+    "description": "Password complexity requirements must be enforced",
+    "severity": "high",
+    "check_command": "grep pam_pwquality.so /etc/pam.d/common-password",
+    "setting_name": "minlen",
+    "expected_value": "14",
+    "config_file": "/etc/pam.d/common-password",
+    "remediation_command": "Add 'password requisite pam_pwquality.so retry=3 minlen=14'"
+  },
+  {
+    "control_id": "1.5.2",
+    "title": "Ensure lockout for failed password attempts is configured",
+    "description": "Account lockout after failed attempts prevents brute force",
+    "severity": "high",
+    "check_command": "grep pam_faillock.so /etc/pam.d/common-auth",
+    "setting_name": "deny",
+    "expected_value": "5",
+    "config_file": "/etc/pam.d/common-auth",
+    "remediation_command": "Add pam_faillock configuration"
+  },
+  {
+    "control_id": "1.5.3",
+    "title": "Ensure password reuse is limited",
+    "description": "Users should not reuse recent passwords",
+    "severity": "medium",
+    "check_command": "grep pam_pwhistory.so /etc/pam.d/common-password",
+    "setting_name": "remember",
+    "expected_value": "5",
+    "config_file": "/etc/pam.d/common-password",
+    "remediation_command": "Add 'password required pam_pwhistory.so remember=5'"
+  },
+  {
+    "control_id": "1.5.4",
+    "title": "Ensure password hashing algorithm is SHA-512",
+    "description": "Strong password hashing protects stored passwords",
+    "severity": "high",
+    "check_command": "grep ENCRYPT_METHOD /etc/login.defs",
+    "setting_name": "ENCRYPT_METHOD",
+    "expected_value": "SHA512",
+    "config_file": "/etc/login.defs",
+    "remediation_command": "Set ENCRYPT_METHOD SHA512"
+  },
+  {
+    "control_id": "5.2.1",
+    "title": "Ensure permissions on /etc/ssh/sshd_config are configured",
+    "description": "SSH config should only be writable by root",
+    "severity": "high",
+    "check_command": "stat /etc/ssh/sshd_config",
+    "setting_name": "permissions",
+    "expected_value": "600",
+    "config_file": "/etc/ssh/sshd_config",
+    "remediation_command": "chmod 600 /etc/ssh/sshd_config; chown root:root /etc/ssh/sshd_config"
+  },
+  {
+    "control_id": "5.2.3",
+    "title": "Ensure SSH root login is disabled",
+    "description": "Direct root login should be disabled",
+    "severity": "critical",
+    "check_command": "grep PermitRootLogin /etc/ssh/sshd_config",
+    "setting_name": "PermitRootLogin",
+    "expected_value": "no",
+    "config_file": "/etc/ssh/sshd_config",
+    "remediation_command": "Set PermitRootLogin no"
+  },
+  {
+    "control_id": "5.2.4",
+    "title": "Ensure SSH X11 forwarding is disabled",
+    "description": "X11 forwarding should be disabled unless required",
+    "severity": "medium",
+    "check_command": "grep X11Forwarding /etc/ssh/sshd_config",
+    "setting_name": "X11Forwarding",
+    "expected_value": "no",
+    "config_file": "/etc/ssh/sshd_config",
+    "remediation_command": "Set X11Forwarding no"
+  },
+  {
+    "control_id": "5.2.5",
+    "title": "Ensure SSH MaxAuthTries is set to 4 or less",
+    "description": "Limit authentication attempts to prevent brute force",
+    "severity": "medium",
+    "check_command": "grep MaxAuthTries /etc/ssh/sshd_config",
+    "setting_name": "MaxAuthTries",
+    "expected_value": "4",
+    "config_file": "/etc/ssh/sshd_config",
+    "remediation_command": "Set MaxAuthTries 4"
+  },
+  {
+    "control_id": "5.2.7",
+    "title": "Ensure SSH PermitEmptyPasswords is disabled",
+    "description": "Empty passwords should never be allowed",
+    "severity": "critical",
+    "check_command": "grep PermitEmptyPasswords /etc/ssh/sshd_config",
+    "setting_name": "PermitEmptyPasswords",
+    "expected_value": "no",
+    "config_file": "/etc/ssh/sshd_config",
+    "remediation_command": "Set PermitEmptyPasswords no"
+  },
+  {
+    "control_id": "5.2.8",
+    "title": "Ensure only strong ciphers are used",
+    "description": "Use only AES ciphers in CTR mode",
+    "severity": "high",
+    "check_command": "grep Ciphers /etc/ssh/sshd_config",
+    "setting_name": "Ciphers",
+    "expected_value": "aes256-ctr,aes192-ctr,aes128-ctr",
+    "config_file": "/etc/ssh/sshd_config",
+    "remediation_command": "Set Ciphers aes256-ctr,aes192-ctr,aes128-ctr"
+  }
+]
