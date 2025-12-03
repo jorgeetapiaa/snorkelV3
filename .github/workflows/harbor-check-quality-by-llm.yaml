@@ -28,9 +28,6 @@ jobs:
           curl -LsSf https://astral.sh/uv/install.sh | sh
           echo "$HOME/.cargo/bin" >> $GITHUB_PATH
 
-          # Use our branch
-          sed -i 's|"harbor==[0-9.]\+"|"harbor @ git+https://github.com/snorkel-ai/harbor.git@quality_checker"|' pyproject.toml
-
           # Install jq and bc for parsing results
           sudo apt-get update
           sudo apt-get install -y jq bc
@@ -38,7 +35,7 @@ jobs:
       - name: Check quality by LLM
         run: |
           # Run the check-quality-by-llm.sh
-          uv run harbor tasks check --tasks-dir harbor_tasks ${{ inputs.task }} -m openai/@openai/gpt-5 --output-path output.json
+          uv run harbor tasks check -m openai/@openai/gpt-5 --output-path output.json harbor_tasks/${{ inputs.task }}
 
       - name: Format the output to a markdown file
         run: |

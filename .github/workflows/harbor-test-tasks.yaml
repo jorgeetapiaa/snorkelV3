@@ -144,9 +144,6 @@ jobs:
           curl -LsSf https://astral.sh/uv/install.sh | sh
           echo "$HOME/.cargo/bin" >> $GITHUB_PATH
 
-          # Use our branch
-          sed -i 's|"harbor==[0-9.]\+"|"harbor @ git+https://github.com/snorkel-ai/harbor.git@fix_debug_checker"|' pyproject.toml
-
           # Install numpy for summarizing runs
           pip install numpy
       - name: Debug an agent run if failure
@@ -158,7 +155,7 @@ jobs:
             ./scripts_bash/harbor-consolidate-parallel-runs.sh --new-job-id consolidated-$task --task-id $task
             for N_TRIALS in {10..1}; do
               echo "Debugging $task with $N_TRIALS trials"
-              if uv run harbor tasks debug --job-id consolidated-$task --tasks-dir harbor_tasks -o debug-output-${task}.json --n-trials $N_TRIALS $task; then
+              if uv run harbor tasks debug -m anthropic/claude-sonnet-4-20250514 --job-id consolidated-$task --tasks-dir harbor_tasks -o debug-output-${task}.json --n-trials $N_TRIALS $task; then
                 break
               fi
             done
