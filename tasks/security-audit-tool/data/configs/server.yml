@@ -1,0 +1,36 @@
+# Server Configuration
+
+server:
+  name: "production-server"
+  # Hardcoded IP address - MEDIUM vulnerability
+  address: "203.0.113.50"
+  port: 443
+
+# TLS Configuration  
+tls:
+  # Weak TLS version - MEDIUM vulnerability
+  min_version: "TLSv1.1"
+  ciphers:
+    # Weak cipher - HIGH vulnerability
+    - "3DES-EDE-CBC"
+    - "AES128-GCM-SHA256"
+
+# Authentication
+auth:
+  # Hardcoded JWT secret - CRITICAL vulnerability
+  jwt_secret: "ThisIsMyJWTSecret123456789"
+  # Hardcoded private key - CRITICAL vulnerability
+  private_key: "sk_live_abcdef1234567890abcdef1234567890"
+
+# Logging
+logging:
+  level: "debug"
+  # Debug mode - MEDIUM vulnerability
+  debug: true
+
+# API Gateway
+gateway:
+  # Open CORS - MEDIUM vulnerability  
+  cors:
+    allow_origin: "*"
+    allow_credentials: true
