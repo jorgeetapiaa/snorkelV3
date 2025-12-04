@@ -1,0 +1,58 @@
+Scientific Notes on Custom Cellular Automaton Rules
+====================================================
+
+Researcher: Dr. A. Turing (Lab 42)
+Date: 2024-03-15
+Status: DRAFT - needs peer review
+
+This automaton operates on a 40×40 grid with three cell states:
+  '.' = Empty/Dead cell
+  '#' = Active/Alive cell  
+  '@' = Catalyst cell (special state)
+
+UPDATE RULES (Moore neighborhood = 8 adjacent cells):
+
+Rule 1 - Birth:
+  An Empty cell becomes Active in the next generation when it has 
+  exactly 3 Active neighbors. This is similar to Conway's Life but 
+  only the birth condition applies to Empty cells.
+
+Rule 2 - Survival/Death:
+  An Active cell survives if it has between 2 and 5 Active neighbors (inclusive).
+  If an Active cell has fewer than 2 neighbors, it dies from isolation.
+  If it has more than 5 neighbors, it dies from overcrowding.
+  In either death case, the cell becomes Empty.
+
+Rule 3 - Maturation (MULTI-STEP):
+  An Active cell can mature into a Catalyst cell, but this requires
+  the cell to have been continuously Active for at least 3 generations.
+  Additionally, during the generation when it would transform, it must
+  have exactly 2 or 3 Active neighbors.
+  [Implementation note: This rule is complex and may be simplified in practice]
+
+Rule 4 - Catalyst Spawning:
+  A Catalyst cell can spawn new Active cells in adjacent Empty spaces.
+  This happens when the Catalyst has 4 or more Active neighbors.
+  The Catalyst itself remains unchanged, but one random adjacent Empty
+  cell becomes Active. If no Empty cells are adjacent, nothing happens.
+
+Rule 5 - Catalyst Decay (AMBIGUOUS - NEEDS CLARIFICATION):
+  A Catalyst cell disappears (becomes Empty) under certain conditions.
+  According to my initial observations, this happens when the Catalyst
+  is either:
+    (a) heavily surrounded (6 or more Active neighbors), OR
+    (b) completely isolated (0 Active neighbors)
+  
+  However, preliminary simulations suggest only ONE of these conditions
+  is correct. Further experimentation needed to determine which.
+  [TODO: Check against archived snapshots to resolve]
+
+NOTES:
+- All rules apply simultaneously using the current generation state
+- Boundary cells (edge of grid) have fewer neighbors
+- The automaton should eventually stabilize into a fixed pattern
+- For Rule 3, implementation may skip the multi-generation tracking
+  for simplicity (author is unsure if this was critical to original design)
+
+==================================================
+END OF NOTES
