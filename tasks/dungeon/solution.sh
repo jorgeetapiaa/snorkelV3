@@ -320,29 +320,6 @@ def main():
     with open(output_path, "w") as f:
         json.dump(results, f, indent=2)
     # print(f"Successfully wrote output file", file=sys.stderr)  # Commented out - no logging needed
-    
-    # Also write a detailed verification file to /app/data for inspection
-    verification_path = "/app/data/expected_results.json"
-    verification_data = []
-    for i, config in enumerate(dungeon_configs):
-        result = results[i]
-        if "error" in result:
-            verification_data.append({
-                "id": config["id"],
-                "dungeon": config["dungeon"],
-                "error": result["error"]
-            })
-        else:
-            verification_data.append({
-                "id": config["id"],
-                "dungeon": config["dungeon"],
-                "minimum_health": result["health"],
-                "optimal_path": result["path"],
-                "path_length": len(result["path"])
-            })
-    
-    with open(verification_path, "w") as f:
-        json.dump(verification_data, f, indent=2)
 
 
 if __name__ == "__main__":

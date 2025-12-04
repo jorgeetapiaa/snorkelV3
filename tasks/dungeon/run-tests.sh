@@ -7,6 +7,7 @@
 # (e.g., logs or JSON summaries) that indicate task completion status.
 # It must be deterministic, portable, and callable directly from the project root.
 
+set -euo pipefail
 # Install curl
 apt-get update
 apt-get install -y curl
