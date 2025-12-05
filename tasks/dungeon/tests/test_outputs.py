@@ -20,7 +20,7 @@ OUTPUT_PATH = pathlib.Path("/app/output/health.json")
 # Expected SHA256 hash of the original dungeon.json file (anti-cheating measure)
 # This hash is embedded in the test code and cannot be modified by the agent
 # Hash computed from the file after normalization by run-tests.sh (removes CRLF and trailing whitespace)
-EXPECTED_DUNGEON_HASH = "01a143d688ded062babe0d4bddd4f204c33959a18c4ed2e84deae6aa014be5b5"
+EXPECTED_DUNGEON_HASH = "69c4d0295b8a903892f71e1771b86227bcbe5d51b0c6457d7ac669567fc42264"
 
 
 def is_reachable(dungeon: List[List[int | None]]) -> bool:
