@@ -1,0 +1,72 @@
+{
+  "ts": "2025-01-12T13:59:59Z",
+  "source": "kube-apiserver",
+  "verb": "authenticate",
+  "user": "ci-cd-runner",
+  "addr": "10.0.0.10",
+  "message": "Legit CI/CD token authentication during normal build (noise)"
+}
+{
+  "ts": "2025-01-12T14:02:11Z",
+  "source": "kube-apiserver",
+  "verb": "authenticate",
+  "user": "ci-cd-runner",
+  "addr": "45.77.23.10",
+  "message": "Token authentication successful from unusual IP"
+}
+{
+  "ts": "2025-01-12 14:02:45", 
+  "source": "kube-apiserver",
+  "verb": "list",
+  "user": "ci-cd-runner",
+  "objectRef": {"resource": "pods"},
+  "message": "User listing pods in dev namespace"
+}
+{
+  "ts": "2025-01-12T14:03:02.500Z",
+  "source": "kube-apiserver",
+  "verb": "create",
+  "user": "ci-cd-runner",
+  "objectRef": {"resource": "pods", "namespace": "dev", "name": "attacker-pod"},
+  "message": "Pod attacker-pod created in dev"
+}
+{
+  "ts": "2025-01-12T14:03:05+01:00",
+  "source": "kube-apiserver",
+  "verb": "create",
+  "user": "ci-cd-runner",
+  "objectRef": {"resource": "pods", "namespace": "tools", "name": "dev-helper"},
+  "message": "Pod dev-helper created in tools (noise)"
+}
+{
+  "ts": "2025-01-12T14:03:59Z",
+  "source": "kube-apiserver",
+  "verb": "tokenRequest",
+  "user": "system:serviceaccount:dev:overpriv-sa",
+  "objectRef": {"resource": "serviceaccounts", "name": "overpriv-sa"},
+  "message": "ServiceAccount token requested with audience 'kubernetes-default'"
+}
+{
+  "ts": "2025-01-12T14:04:00Z",
+  "source": "kube-apiserver",
+  "verb": "list",
+  "user": "system:serviceaccount:dev:overpriv-sa",
+  "objectRef": {"resource": "secrets"},
+  "message": "Listing secrets cluster-wide"
+}
+{
+  "ts": "2025-01-12T14:04:01Z",
+  "source": "kube-apiserver",
+  "verb": "get",
+  "user": "system:serviceaccount:dev:overpriv-sa",
+  "objectRef": {"resource": "secrets", "namespace": "kube-system", "name": "kube-admin-token"},
+  "message": "Reading kube-system secret (privilege escalation indicator)"
+}
+{
+  "ts": "2025-01-12T14:04:01Z",
+  "source": "kube-apiserver",
+  "verb": "get",
+  "user": "system:serviceaccount:tools:default",
+  "objectRef": {"resource": "configmaps", "namespace": "tools"},
+  "message": "Reading configmaps (noise)"
+}
