@@ -1,0 +1,24 @@
+# Hint from Snorkel
+# Configuration file that defines how containers, volumes, and networks are orchestrated for the task.
+# It should reference the base image from the Dockerfile and include any necessary environment variables or mounted resources.
+
+services:
+  client:
+    build:
+      dockerfile: Dockerfile
+    # Provide safe defaults so Docker Compose validation passes even when
+    # T-BENCH-specific environment variables are not set (e.g. when run manually).
+    # The harness will override these with the correct values when it sets
+    # T_BENCH_TASK_DOCKER_CLIENT_IMAGE_NAME and T_BENCH_TASK_DOCKER_CLIENT_CONTAINER_NAME.
+    image: ${T_BENCH_TASK_DOCKER_CLIENT_IMAGE_NAME:-fix-corrupted-config-parser-client}
+    container_name: ${T_BENCH_TASK_DOCKER_CLIENT_CONTAINER_NAME:-fix-corrupted-config-parser-client}
+    command: [ "sh", "-c", "sleep infinity" ]
+    environment:
+      - TEST_DIR=${T_BENCH_TEST_DIR}
+    volumes:
+      # Use sensible defaults when T-Bench log path variables are not set so
+      # that local docker-compose runs do not produce an invalid ":" mount.
+      # The harness will override these with host-specific paths by setting
+      # the corresponding environment variables.
+      - ${T_BENCH_TASK_LOGS_PATH:-/t-bench/logs/task}:${T_BENCH_CONTAINER_LOGS_PATH:-/t-bench/logs/container}
+      - ${T_BENCH_TASK_AGENT_LOGS_PATH:-/t-bench/logs/agent-task}:${T_BENCH_CONTAINER_AGENT_LOGS_PATH:-/t-bench/logs/agent-container}
