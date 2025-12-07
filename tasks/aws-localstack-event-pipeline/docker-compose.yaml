@@ -1,0 +1,41 @@
+# Hint from Snorkel
+# Configuration file that defines how containers, volumes, and networks are orchestrated for the task.
+# It should reference the base image from the Dockerfile and include any necessary environment variables or mounted resources.
+
+version: "3.9"
+
+services:
+  client:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${T_BENCH_TASK_DOCKER_CLIENT_IMAGE_NAME}
+    container_name: ${T_BENCH_TASK_DOCKER_CLIENT_CONTAINER_NAME}
+    command: [ "sh", "-c", "sleep infinity" ]
+    working_dir: /app
+    tty: true
+    stdin_open: true
+    environment:
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_DEFAULT_REGION=us-east-1
+    depends_on:
+      - localstack
+    networks:
+      - default
+
+  localstack:
+    image: localstack/localstack:3.8.1
+    environment:
+      - SERVICES=s3,sns,sqs,iam
+      - AWS_REGION=us-east-1
+      - EDGE_PORT=4566
+      - DOCKER_HOST=unix:///var/run/docker.sock
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+    networks:
+      - default
+
+networks:
+  default:
+    name: aws-localstack-event-pipeline_default
