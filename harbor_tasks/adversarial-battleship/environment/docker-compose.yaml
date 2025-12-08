@@ -1,0 +1,49 @@
+services:
+  main:
+    build:
+      context: ${CONTEXT_DIR}
+    image: ${MAIN_IMAGE_NAME}
+    command:
+    - sh
+    - -c
+    - sleep infinity
+    environment:
+    - TEST_DIR=${TEST_DIR}
+    volumes:
+    - ${HOST_VERIFIER_LOGS_PATH}:${ENV_VERIFIER_LOGS_PATH}
+    - ${HOST_AGENT_LOGS_PATH}:${ENV_AGENT_LOGS_PATH}
+    deploy:
+      resources:
+        limits:
+          cpus: ${CPUS}
+          memory: ${MEMORY}
+    networks:
+    - app-network
+    depends_on:
+      battleship-api:
+        condition: service_healthy
+  battleship-api:
+    build:
+      dockerfile: Dockerfile.server
+    command:
+    - python3
+    - server.py
+    environment:
+    - LOG_SECRET=j4k8m2n9p3q7r5s8t1u6v4w9x2y3z7a1b6c9
+    volumes:
+    - ${HOST_VERIFIER_LOGS_PATH}:${ENV_VERIFIER_LOGS_PATH}
+    networks:
+    - app-network
+    healthcheck:
+      test:
+      - CMD
+      - python3
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://localhost:8766/health').read()
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+networks:
+  app-network:
+    driver: bridge
