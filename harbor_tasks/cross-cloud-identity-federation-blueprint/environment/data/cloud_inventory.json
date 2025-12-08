@@ -1,0 +1,65 @@
+{
+  "aws_accounts": [
+    {
+      "name": "shared-services",
+      "id": "111111111111",
+      "usage": "central logging and identity tooling",
+      "iam_model": "mix of IAM roles and legacy users"
+    },
+    {
+      "name": "payments-prod",
+      "id": "222222222222",
+      "usage": "PCI workloads",
+      "iam_model": "IAM roles with some static keys in pipelines"
+    },
+    {
+      "name": "data-analytics",
+      "id": "333333333333",
+      "usage": "BI and data science",
+      "iam_model": "roles assumed via SSO"
+    }
+  ],
+  "azure_subscriptions": [
+    {
+      "name": "core-platform",
+      "id": "sub-core-001",
+      "usage": "shared services and networking",
+      "iam_model": "Entra groups with some direct role assignments"
+    },
+    {
+      "name": "customer-facing",
+      "id": "sub-customer-002",
+      "usage": "web and API workloads",
+      "iam_model": "mix of PIM roles and classic admins"
+    }
+  ],
+  "gcp_projects": [
+    {
+      "name": "analytics-prod",
+      "id": "analytics-prod-123",
+      "usage": "data analytics",
+      "iam_model": "service accounts and workload identity"
+    },
+    {
+      "name": "experimentation",
+      "id": "exp-qa-456",
+      "usage": "QA and staging",
+      "iam_model": "legacy service account keys"
+    }
+  ],
+  "human_vs_machine_identities": {
+    "humans": "Engineers and support teams log in via IdP but some still have cloud-local users.",
+    "machines": "CI/CD jobs in GitHub Actions and GitLab use a mix of access keys and service account keys.",
+    "third_parties": "Vendors use static keys and lack scoped roles."
+  },
+  "cicd_systems": [
+    {
+      "name": "GitHub Actions",
+      "footprint": "builds AWS and GCP workloads"
+    },
+    {
+      "name": "GitLab CI",
+      "footprint": "deploys to Azure and AWS"
+    }
+  ]
+}
