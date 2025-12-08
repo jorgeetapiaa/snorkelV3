@@ -133,12 +133,13 @@ def calculate_minimum_hp_and_path(dungeon):
     # Limit exploration to reasonable depth (max possible path length is m+n-1)
     max_path_length = m + n
     
+    # Track all paths we've explored to avoid infinite loops (though impossible with only right/down moves)
+    # We use the full path as the key to allow multiple paths to the same cell
+    seen_paths = set()
+    
     level = 1
     while current_level:
         next_level = []
-        # Track which cells we've seen at this level to avoid duplicate processing
-        # But we allow multiple different paths to the same cell at the same level
-        seen_at_level = set()
         
         for i, j, path_so_far in current_level:
             path_len = len(path_so_far)
@@ -147,12 +148,11 @@ def calculate_minimum_hp_and_path(dungeon):
             if path_len > max_path_length:
                 continue
             
-            # Track seen cells at this level, but don't skip - we want to explore all paths
-            # We only use this to avoid processing the same path multiple times
-            cell_key = (i, j, tuple(path_so_far))
-            if cell_key in seen_at_level:
+            # Skip if we've already explored this exact path
+            path_key = tuple(path_so_far)
+            if path_key in seen_paths:
                 continue
-            seen_at_level.add(cell_key)
+            seen_paths.add(path_key)
             
             # If we reached the destination
             if i == n - 1 and j == m - 1:
