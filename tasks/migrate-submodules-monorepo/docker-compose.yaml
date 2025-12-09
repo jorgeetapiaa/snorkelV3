@@ -1,0 +1,18 @@
+# Hint from Snorkel
+# Configuration file that defines how containers, volumes, and networks are orchestrated for the task.
+# It should reference the base image from the Dockerfile and include any necessary environment variables or mounted resources.
+services:
+  migrate-submodules-monorepo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${T_BENCH_TASK_DOCKER_CLIENT_IMAGE_NAME:-migrate-submodules-monorepo}
+    container_name: ${T_BENCH_TASK_DOCKER_CLIENT_CONTAINER_NAME:-migrate-submodules-monorepo}
+    working_dir: /workspace
+    command: ["sh", "-c", "sleep infinity"]
+    environment:
+      - TEST_DIR=${T_BENCH_TEST_DIR}
+    volumes:
+      # Terminal-Bench required mounts
+      - ${T_BENCH_TASK_LOGS_PATH:-/tmp/t-bench-logs}:${T_BENCH_CONTAINER_LOGS_PATH:-/logs}
+      - ${T_BENCH_TASK_AGENT_LOGS_PATH:-/tmp/t-bench-agent-logs}:${T_BENCH_CONTAINER_AGENT_LOGS_PATH:-/agent-logs}
