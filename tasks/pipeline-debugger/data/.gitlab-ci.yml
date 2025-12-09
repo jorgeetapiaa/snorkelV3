@@ -1,0 +1,53 @@
+stages:
+  - build
+  - deploy
+
+variables:
+  AWS_DEFAULT_REGION: ap-northeast-1
+  ECR_REGISTRY: 123456789012.dkr.ecr.ap-northeast-1.amazonaws.com
+  ECR_REPOSITORY: myapp
+  ECS_CLUSTER: production-cluster
+  ECS_SERVICE: myapp-service
+  DOCKER_IMAGE: ${ECR_REGISTRY}/${ECR_REPOSITORY}:latest
+
+build:
+  stage: build
+  image: docker:latest
+  services:
+    - docker:dind
+  before_script:
+    - apk add --no-cache python3 py3-pip
+    - pip3 install awscli
+    - aws --version
+    - echo "Authenticating with ECR for base image pull..."
+    - aws ecr get-login-password --region ${AWS_DEFAULT_REGION} | docker login --username AWS --password-stdin ${ECR_REGISTRY}
+    - echo "Pulling base image from ECR..."
+    - docker pull ${ECR_REGISTRY}/gitlab:land-prod-mu-backend-builder
+  script:
+    - echo "Starting ECS deployment pipeline..."
+    - echo "Authenticating with ECR..."
+    - aws ecr get-login-password --region ${AWS_DEFAULT_REGION} | docker login --username AWS --password-stdin ${ECR_REGISTRY}
+    - echo "Building Docker image..."
+    - docker build -t ${ECR_REPOSITORY}:latest .
+    - echo "Tagging image for ECR..."
+    - docker tag ${ECR_REPOSITORY}:latest ${DOCKER_IMAGE}
+    - echo "Pushing to ECR..."
+    - docker push ${DOCKER_IMAGE}
+  only:
+    - main
+
+deploy:
+  stage: deploy
+  image: amazon/aws-cli:latest
+  script:
+    - echo "Registering ECS task definition..."
+    - aws ecs register-task-definition --cli-input-json file://task-definition.json
+    - echo "Updating ECS service..."
+    - aws ecs update-service --cluster ${ECS_CLUSTER} --service ${ECS_SERVICE} --task-definition ${ECR_REPOSITORY}:latest --force-new-deployment
+    - echo "Waiting for service to stabilize..."
+    - aws ecs wait services-stable --cluster ${ECS_CLUSTER} --services ${ECS_SERVICE}
+    - echo "Deployment completed successfully"
+  only:
+    - main
+  dependencies:
+    - build

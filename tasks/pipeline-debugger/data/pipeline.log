@@ -1,0 +1,77 @@
+Running with gitlab-runner 15.8.0 (12335144)
+  on runner-abc123 xyz789
+Preparing the "docker" executor
+Using Docker executor with image amazon/aws-cli:latest ...
+Pulling docker image amazon/aws-cli:latest ...
+Using docker image sha256:1234567890abcdef for amazon/aws-cli:latest with digest amazon/aws-cli@sha256:abcdef123456 ...
+Preparing environment
+Running on runner-abc123-project-456-concurrent-0 via gitlab-runner-01...
+Getting source from Git repository
+Fetching changes with git depth set to 20...
+Reinitialized existing Git repository in /builds/mycompany/myapp/.git/
+Checking out 7a8b9c0d as main...
+Skipping Git submodules setup
+Executing "step_script" stage of the job script
+$ echo "Starting ECS deployment pipeline..."
+Starting ECS deployment pipeline...
+$ export AWS_DEFAULT_REGION=us-east-1
+$ echo "Authenticating with ECR..."
+Authenticating with ECR...
+$ aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 123456789012.dkr.ecr.us-east-1.amazonaws.com
+
+An error occurred (AccessDenied) when calling the GetAuthorizationToken operation: User: arn:aws:iam::123456789012:role/GitLabRunnerRole is not authorized to perform: ecr:GetAuthorizationToken on resource: * because no identity-based policy allows the ecr:GetAuthorizationToken action
+
+ERROR: ECR authentication failed
+$ echo "Building Docker image..."
+Building Docker image...
+$ docker build -t myapp:latest .
+Sending build context to Docker daemon  15.36MB
+Step 1/8 : FROM node:18-alpine
+ ---> abc123def456
+Step 2/8 : WORKDIR /app
+ ---> Using cache
+ ---> def456ghi789
+Step 3/8 : COPY package*.json ./
+ ---> Using cache
+ ---> ghi789jkl012
+Step 4/8 : RUN npm ci --only=production
+ ---> Using cache
+ ---> jkl012mno345
+Step 5/8 : COPY . .
+ ---> pqr678stu901
+Step 6/8 : EXPOSE 3000
+ ---> Running in vwx234yza567
+ ---> yza567bcd890
+Step 7/8 : CMD ["node", "server.js"]
+ ---> Running in cde123fgh456
+ ---> fgh456ijk789
+Successfully built fgh456ijk789
+Successfully tagged myapp:latest
+$ echo "Tagging image for ECR..."
+Tagging image for ECR...
+$ docker tag myapp:latest 123456789012.dkr.ecr.us-east-1.amazonaws.com/myapp:latest
+$ echo "Pushing to ECR..."
+Pushing to ECR...
+$ docker push 123456789012.dkr.ecr.us-east-1.amazonaws.com/myapp:latest
+The push refers to repository [123456789012.dkr.ecr.us-east-1.amazonaws.com/myapp]
+denied: User: arn:aws:iam::123456789012:role/GitLabRunnerRole is not authorized to perform: ecr:InitiateLayerUpload on resource: arn:aws:ecr:us-east-1:123456789012:repository/myapp because no identity-based policy allows the ecr:InitiateLayerUpload action
+
+ERROR: Failed to push image to ECR
+$ echo "Registering ECS task definition..."
+Registering ECS task definition...
+$ aws ecs register-task-definition --cli-input-json file://task-definition.json
+
+An error occurred (AccessDeniedException) when calling the RegisterTaskDefinition operation: User: arn:aws:iam::123456789012:role/GitLabRunnerRole is not authorized to perform: ecs:RegisterTaskDefinition on resource: * because no identity-based policy allows the ecs:RegisterTaskDefinition action
+
+ERROR: Task definition registration failed
+$ echo "Updating ECS service..."
+Updating ECS service...
+$ aws ecs update-service --cluster production-cluster --service myapp-service --task-definition myapp:latest --force-new-deployment
+
+An error occurred (AccessDeniedException) when calling the UpdateService operation: User: arn:aws:iam::123456789012:role/GitLabRunnerRole is not authorized to perform: ecs:UpdateService on resource: arn:aws:ecs:us-east-1:123456789012:service/production-cluster/myapp-service because no identity-based policy allows the ecs:UpdateService action
+
+ERROR: Service update failed
+$ echo "Deployment failed due to permission errors"
+Deployment failed due to permission errors
+Cleaning up project directory and file based variables
+ERROR: Job failed: exit code 1
