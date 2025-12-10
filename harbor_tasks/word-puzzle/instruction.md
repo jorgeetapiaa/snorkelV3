@@ -16,12 +16,16 @@ This puzzle is an equation where letters represent digits. Your function must ch
    - **Division**: The first word divided by the product of remaining words equals the result exactly, with no remainder (truncate if needed)
 
 **Output Requirements:**
-- You must produce a JSON object with four keys: "add", "subtract", "multiply", and "divide" for each problem "id"
+- You must create a Python solver script at `/app/output/word_puzzle_solver.py` that reads test cases from `/app/data/data.json`
+- The solver must process ALL test cases from the data file and write results to `/app/output/solutions.json`
+- The output JSON file must contain a JSON object where each top-level key is a problem ID (as a string, e.g., "1", "2", "3", etc.)
+- Each problem ID maps to an object with four keys: "add", "subtract", "multiply", and "divide"
 - Each operation's value is a dictionary where each key is a character and each value is a sorted list (ascending order) of all possible digits that character can map to across all valid solutions for that operation.
 - The JSON file must be properly formatted with indentation for readability.
 - Character keys within each operation should be sorted alphabetically.
 - Digit arrays must be sorted in ascending order.
 - If an operation has no solutions, its value should be an empty dictionary `{}`.
+- Problem IDs should be sorted numerically (as strings: "1", "2", "3", etc.)
 
 **Constraints:**
 
@@ -29,29 +33,44 @@ This puzzle is an equation where letters represent digits. Your function must ch
 
 **Examples:**
 
-Example 1:
-```python
-words = ["TWO", "TWO"]
-result = "FOUR"
-# "id":1 
-#{
-# {
-#   "add": {"F": [1], "O": [0,3], "R": [4], "T": [2], "U": [1,6,8], "W": [3]},
-#   "subtract": {},
-#   "multiply": {"F": [1], "O": [0,3], "R": [4], "T": [2], "U": [1,6,8], "W": [3]},
-#   "divide": {}
-# }
-#}
+Example:
+For test cases in data.json, the output JSON structure should be:
+```json
+{
+  "1": {
+    "add": {"D": [7], "E": [5], "M": [1], "N": [6], "O": [0], "R": [8], "S": [9], "Y": [2]},
+    "subtract": {},
+    "multiply": {},
+    "divide": {}
+  },
+  "2": {
+    "add": {...},
+    "subtract": {...},
+    "multiply": {...},
+    "divide": {...}
+  },
+  "7": {
+    "add": {"F": [1], "O": [0,3], "R": [4], "T": [2], "U": [1,6,8], "W": [3]},
+    "subtract": {},
+    "multiply": {"F": [1], "O": [0,3], "R": [4], "T": [2], "U": [1,6,8], "W": [3]},
+    "divide": {}
+  }
+}
 ```
+Note: Each problem ID from data.json must have an entry with all four operation keys.
 
 **Input Format:**
-Your function will be called directly with test cases. The test harness will import your function and call it with various inputs matching the constraints specified above.
+- Test cases are provided in `/app/data/data.json` as a JSON file containing a list of test cases
+- Each test case has an "id", "words" (list of strings), and "result" (string)
+- Your solver script must read this file, process ALL test cases, and write the results to `/app/output/solutions.json`
+- The output must include solutions for every test case ID found in the input file
 
 
 **Implementation Constraints:**
 - You may not use external libraries beyond the Python standard library unless explicitly allowed.
-- Your solution file must be self-contained and executable.
+- Your solver script (`/app/output/word_puzzle_solver.py`) must be self-contained and executable.
 - You must ensure the `/app/output/` directory exists before writing the JSON file.
+- The solver script should read test cases from `/app/data/data.json` and write results to `/app/output/solutions.json`
 
 **Success Criteria:**
 Your solution will be evaluated on a set of test cases covering various puzzle configurations, including:

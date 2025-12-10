@@ -61,59 +61,52 @@ def word_to_number(word: str, char_to_digit: Dict[str, int]) -> int:
 
 def solve_addition(words: List[str], result: str, all_chars: List[str]) -> Dict[str, List[int]]:
     """Solve addition: sum(words) == result"""
-    all_words = words + [result]
     digits_used = [False] * 10
     char_to_digit = {}
     all_solutions = []
     
-    def backtrack(i: int, j: int, carry: int) -> None:
-        """Backtracking for addition."""
-        if j == len(result):
-            if carry == 0:
-                solution = char_to_digit.copy()
-                all_solutions.append(solution)
+    def backtrack(chars_idx: int) -> None:
+        """Backtrack to assign digits to all characters, then verify."""
+        if chars_idx == len(all_chars):
+            # All characters assigned, verify the solution
+            try:
+                # Check for leading zeros
+                for word in words + [result]:
+                    if word and word[0] in char_to_digit and char_to_digit[word[0]] == 0:
+                        return
+                
+                # Verify addition: sum(words) == result
+                left_sum = sum(word_to_number(word, char_to_digit) for word in words)
+                right_num = word_to_number(result, char_to_digit)
+                if left_sum == right_num:
+                    solution = char_to_digit.copy()
+                    all_solutions.append(solution)
+            except (KeyError, ValueError):
+                pass
             return
         
-        if i == len(all_words):
-            if carry % 10 != 0:
-                return
-            backtrack(0, j + 1, carry // 10)
-            return
-        
-        if j >= len(all_words[i]):
-            backtrack(i + 1, j, carry)
-            return
-        
-        char = all_words[i][~j]
-        
-        if char in char_to_digit:
-            digit = char_to_digit[char]
-            if j + 1 == len(all_words[i]) and digit == 0:
-                return
-            if i + 1 == len(all_words):
-                backtrack(i + 1, j, carry - digit)
-            else:
-                backtrack(i + 1, j, carry + digit)
-            return
+        char = all_chars[chars_idx]
         
         for digit in range(10):
             if digits_used[digit]:
                 continue
-            if digit == 0 and j + 1 == len(all_words[i]):
+            
+            # Check leading zero constraint
+            is_leading = False
+            for word in words + [result]:
+                if word and word[0] == char and digit == 0:
+                    is_leading = True
+                    break
+            if is_leading:
                 continue
             
             char_to_digit[char] = digit
             digits_used[digit] = True
-            
-            if i + 1 == len(all_words):
-                backtrack(i + 1, j, carry - digit)
-            else:
-                backtrack(i + 1, j, carry + digit)
-            
+            backtrack(chars_idx + 1)
             digits_used[digit] = False
             del char_to_digit[char]
     
-    backtrack(0, 0, 0)
+    backtrack(0)
     return _aggregate_solutions(all_solutions, all_chars)
 
 
@@ -320,7 +313,7 @@ def _aggregate_solutions(all_solutions: List[Dict[str, int]], all_chars: List[st
     return result_dict
 
 
-def _write_json_file(data: Dict[str, Dict[str, List[int]]]) -> None:
+def _write_json_file(data: Dict[str, Dict[str, Dict[str, List[int]]]]) -> None:
     """Helper function to write dictionary to JSON file."""
     os.makedirs("/app/output", exist_ok=True)
     with open("/app/output/solutions.json", "w") as f:
@@ -335,26 +328,51 @@ if __name__ == "__main__":
         with open(data_path, "r") as f:
             data = json.load(f)
         
-        # Process all test cases and aggregate results
-        # For simplicity, we'll process the first test case as the solution
-        # (The tests expect a single solutions.json with four operations)
+        # Process ONLY the test cases from data.json
+        all_solutions = {}
         if data.get("test_cases"):
-            # Use the first test case to generate the output
-            test_case = data["test_cases"][0]
-            words = test_case["words"]
-            result = test_case["result"]
+            # Get the list of valid test case IDs from data.json
+            valid_ids = set()
+            test_cases_list = []
             
-            # Generate solutions
-            solutions = is_solvable_extended(words, result)
-            _write_json_file(solutions)
+            # First pass: collect and validate all test cases
+            for test_case in data["test_cases"]:
+                # Validate test case structure
+                if "id" not in test_case or "words" not in test_case or "result" not in test_case:
+                    continue  # Skip invalid test cases
+                
+                test_id = str(test_case["id"])
+                words = test_case["words"]
+                result = test_case["result"]
+                
+                # Validate inputs
+                if not isinstance(words, list) or not isinstance(result, str):
+                    continue  # Skip invalid test cases
+                
+                # Store valid test case
+                valid_ids.add(test_id)
+                test_cases_list.append((test_id, words, result))
+            
+            # Second pass: process ONLY the validated test cases
+            for test_id, words, result in test_cases_list:
+                # Generate solutions for this test case
+                solutions = is_solvable_extended(words, result)
+                all_solutions[test_id] = solutions
+            
+            # Verify we only have solutions for valid IDs
+            assert set(all_solutions.keys()) == valid_ids, \
+                f"Solution IDs {set(all_solutions.keys())} don't match data.json IDs {valid_ids}"
+            
+            # Sort by ID numerically (as strings) - only include IDs that were processed
+            sorted_solutions = dict(sorted(all_solutions.items(), key=lambda x: int(x[0])))
+            _write_json_file(sorted_solutions)
+        else:
+            # If no test_cases key, create empty structure
+            empty_solutions = {}
+            _write_json_file(empty_solutions)
     else:
         # If data.json doesn't exist, create empty structure
-        empty_solutions = {
-            "add": {},
-            "subtract": {},
-            "multiply": {},
-            "divide": {}
-        }
+        empty_solutions = {}
         _write_json_file(empty_solutions)
 EOF
 
