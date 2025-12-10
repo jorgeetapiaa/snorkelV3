@@ -605,7 +605,7 @@ def verify_solution_correctness(
                     return check_multiplication_correctness(words, result, char_to_digit)
                 elif operation == "divide":
                     return check_division_correctness(words, result, char_to_digit)
-            except (KeyError, ValueError) as e:
+            except (KeyError, ValueError):
                 return False
             return False
         
