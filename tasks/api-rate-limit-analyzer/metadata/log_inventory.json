@@ -1,0 +1,33 @@
+{
+  "_note": "Check if access.log exists to determine service completeness. A service is complete for rate limit analysis if its access.log file is present. Use collection_status to understand WHY files might be missing (collection failure vs service never deployed).",
+  "expected_log_files": {
+    "service_a": [
+      "/app/logs/api/service_a/access.log",
+      "/app/logs/api/service_a/error.log"
+    ],
+    "service_b": [
+      "/app/logs/api/service_b/access.log",
+      "/app/logs/api/service_b/error.log"
+    ],
+    "service_c": [
+      "/app/logs/api/service_c/access.log",
+      "/app/logs/api/service_c/error.log"
+    ],
+    "auth_service": [
+      "/app/logs/api/auth_service/access.log",
+      "/app/logs/api/auth_service/auth.log"
+    ]
+  },
+  "service_deployment_dates": {
+    "service_a": "2021-11-01T00:00:00Z",
+    "service_b": "2021-11-15T00:00:00Z",
+    "service_c": "2021-12-01T00:00:00Z",
+    "auth_service": "2021-11-20T00:00:00Z"
+  },
+  "collection_status": {
+    "service_a": "COMPLETE",
+    "service_b": "COMPLETE", 
+    "service_c": "COLLECTION_FAILURE",
+    "auth_service": "SERVICE_NEVER_DEPLOYED"
+  }
+}
