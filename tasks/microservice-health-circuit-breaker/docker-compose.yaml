@@ -1,0 +1,108 @@
+services:
+  client:
+    build:
+      dockerfile: Dockerfile
+    security_opt:
+      - seccomp:unconfined
+    image: ${T_BENCH_TASK_DOCKER_CLIENT_IMAGE_NAME}
+    container_name: ${T_BENCH_TASK_DOCKER_CLIENT_CONTAINER_NAME}
+    command: ["sh", "-c", "sleep infinity"]
+    environment:
+      - TEST_DIR=${T_BENCH_TEST_DIR}
+    volumes:
+      - ${T_BENCH_TASK_LOGS_PATH}:${T_BENCH_CONTAINER_LOGS_PATH}
+      - ${T_BENCH_TASK_AGENT_LOGS_PATH}:${T_BENCH_CONTAINER_AGENT_LOGS_PATH}
+    depends_on:
+      - service1
+      - service2
+      - service3
+    networks:
+      - microservice-network
+
+  # Test microservice 1 - Normal service
+  service1:
+    image: python:3.13-slim
+    container_name: test-service1
+    command: >
+      sh -c "
+      pip install fastapi uvicorn &&
+      python -c \"
+      from fastapi import FastAPI
+      import time
+      app = FastAPI()
+      @app.get('/health')
+      def health():
+          return {'status': 'healthy'}
+      @app.get('/api/data')
+      def data():
+          return {'data': 'service1 response'}
+      import uvicorn
+      uvicorn.run(app, host='0.0.0.0', port=8001)
+      \"
+      "
+    ports:
+      - "8001:8001"
+    networks:
+      - microservice-network
+
+  # Test microservice 2 - Intermittent failures
+  service2:
+    image: python:3.13-slim
+    container_name: test-service2
+    command: >
+      sh -c "
+      pip install fastapi uvicorn &&
+      python -c \"
+      from fastapi import FastAPI
+      import time
+      app = FastAPI()
+      call_count = 0
+      @app.get('/health')
+      def health():
+          global call_count
+          call_count += 1
+          if call_count % 3 == 0:
+              return {'status': 'unhealthy'}, 500
+          return {'status': 'healthy'}
+      @app.get('/api/data')
+      def data():
+          return {'data': 'service2 response'}
+      import uvicorn
+      uvicorn.run(app, host='0.0.0.0', port=8002)
+      \"
+      "
+    ports:
+      - "8002:8002"
+    networks:
+      - microservice-network
+
+  # Test microservice 3 - Slow response
+  service3:
+    image: python:3.13-slim
+    container_name: test-service3
+    command: >
+      sh -c "
+      pip install fastapi uvicorn &&
+      python -c \"
+      from fastapi import FastAPI
+      import time
+      app = FastAPI()
+      @app.get('/health')
+      def health():
+          time.sleep(3)  # Slow response
+          return {'status': 'healthy'}
+      @app.get('/api/data')
+      def data():
+          return {'data': 'service3 response'}
+      import uvicorn
+      uvicorn.run(app, host='0.0.0.0', port=8003)
+      \"
+      "
+    ports:
+      - "8003:8003"
+    networks:
+      - microservice-network
+
+networks:
+  microservice-network:
+    driver: bridge
