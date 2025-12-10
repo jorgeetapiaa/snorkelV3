@@ -1,0 +1,119 @@
+{
+  "version": "2024.02",
+  "updated": "2024-02-01T00:00:00Z",
+  "blacklisted_ips": {
+    "185.220.101.45": {
+      "country": "RU",
+      "country_name": "Russian Federation",
+      "asn": "AS51167",
+      "org": "Contabo GmbH",
+      "threat_level": 9,
+      "threat_types": ["brute_force", "sql_injection", "admin_access"],
+      "first_seen": "2023-11-15",
+      "last_seen": "2024-01-30",
+      "attack_count": 15420,
+      "reputation_score": 15
+    },
+    "45.142.120.10": {
+      "country": "NL",
+      "country_name": "Netherlands",
+      "asn": "AS60068",
+      "org": "Datacamp Limited",
+      "threat_level": 8,
+      "threat_types": ["path_traversal", "rce", "recon"],
+      "first_seen": "2023-12-01",
+      "last_seen": "2024-01-28",
+      "attack_count": 12380,
+      "reputation_score": 20
+    },
+    "91.207.182.33": {
+      "country": "UA",
+      "country_name": "Ukraine",
+      "asn": "AS35320",
+      "org": "Serverius Holding B.V.",
+      "threat_level": 9,
+      "threat_types": ["xss", "sql_injection", "admin_access"],
+      "first_seen": "2023-10-20",
+      "last_seen": "2024-01-29",
+      "attack_count": 18750,
+      "reputation_score": 10
+    },
+    "198.144.120.234": {
+      "country": "US",
+      "country_name": "United States",
+      "asn": "AS20454",
+      "org": "Secured Servers LLC",
+      "threat_level": 7,
+      "threat_types": ["brute_force", "recon"],
+      "first_seen": "2023-12-15",
+      "last_seen": "2024-01-27",
+      "attack_count": 8920,
+      "reputation_score": 25
+    },
+    "103.9.76.154": {
+      "country": "CN",
+      "country_name": "China",
+      "asn": "AS4134",
+      "org": "Chinanet",
+      "threat_level": 8,
+      "threat_types": ["ddos", "brute_force", "recon"],
+      "first_seen": "2023-11-01",
+      "last_seen": "2024-01-26",
+      "attack_count": 14560,
+      "reputation_score": 18
+    },
+    "157.245.129.87": {
+      "country": "SG",
+      "country_name": "Singapore",
+      "asn": "AS14061",
+      "org": "DigitalOcean, LLC",
+      "threat_level": 6,
+      "threat_types": ["recon", "admin_access"],
+      "first_seen": "2024-01-05",
+      "last_seen": "2024-01-25",
+      "attack_count": 3240,
+      "reputation_score": 35
+    }
+  },
+  "attack_pattern_signatures": {
+    "sql_injection": {
+      "patterns": ["'", "UNION", "SELECT", "DROP", "--", "/*"],
+      "severity": "critical",
+      "cvss_score": 9.8
+    },
+    "xss": {
+      "patterns": ["<script>", "javascript:", "onerror=", "onload="],
+      "severity": "high",
+      "cvss_score": 7.5
+    },
+    "path_traversal": {
+      "patterns": ["../", "..\\", "%2e%2e", "etc/passwd", "windows/system32"],
+      "severity": "high",
+      "cvss_score": 8.1
+    },
+    "rce": {
+      "patterns": ["exec", "cmd=", "command=", "/bin/sh", "whoami"],
+      "severity": "critical",
+      "cvss_score": 10.0
+    },
+    "admin_access": {
+      "patterns": ["/admin", "/administrator", "/wp-admin", "/phpmyadmin"],
+      "severity": "medium",
+      "cvss_score": 6.5
+    },
+    "recon": {
+      "patterns": [".git", ".env", "robots.txt", ".well-known"],
+      "severity": "low",
+      "cvss_score": 4.3
+    }
+  },
+  "geo_risk_scores": {
+    "RU": 8,
+    "CN": 7,
+    "KP": 10,
+    "UA": 7,
+    "NL": 4,
+    "US": 3,
+    "SG": 3
+  }
+}
