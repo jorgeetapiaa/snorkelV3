@@ -1,0 +1,65 @@
+{
+  "allowed_images": [
+    "python:3.12-slim",
+    "node:20-alpine",
+    "golang:1.21-alpine",
+    "ubuntu:22.04"
+  ],
+  "trusted_registries": [
+    "registry.gitlab.com/company",
+    "ghcr.io/company"
+  ],
+  "allowed_runners": [
+    "shared-linux-medium",
+    "k8s-default"
+  ],
+  "banned_commands": [
+    "xmrig",
+    "minerd",
+    "ethminer",
+    "hellminer",
+    "cpuminer"
+  ],
+  "banned_domains": [
+    "pool.minexmr.com",
+    "xmrpool.xyz",
+    "stratum+tcp",
+    "miningpool"
+  ],
+  "max_cpu_seconds_per_minute": 120,
+  "max_egress_mb": 800,
+  "max_duration_minutes": 25,
+  "weights": {
+    "banned_command": 3,
+    "banned_domain": 2,
+    "untrusted_image": 2,
+    "cpu_spike": 1,
+    "egress_spike": 1,
+    "long_running": 1,
+    "unknown_runner": 1,
+    "cpu_anomaly": 2,
+    "egress_anomaly": 2,
+    "duration_anomaly": 2
+  },
+  "weights_overrides": {
+    "project": {
+      "ml-training": {
+        "banned_command": 4,
+        "banned_domain": 3
+      }
+    },
+    "runner": {
+      "gpu-pool": {
+        "cpu_spike": 2,
+        "cpu_anomaly": 3
+      }
+    }
+  },
+  "cooldowns_minutes": {
+    "banned_domain": 60,
+    "banned_command": 45,
+    "cpu_spike": 15,
+    "egress_spike": 20
+  },
+  "anomaly_score_threshold": 3
+}
