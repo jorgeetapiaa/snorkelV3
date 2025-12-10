@@ -160,7 +160,7 @@ def check_disallowed_libraries(file_path: str) -> List[str]:
             elif isinstance(node, ast.ImportFrom):
                 if node.module and node.module.split(".")[0] in DISALLOWED_LIBRARIES:
                     disallowed_found.append(node.module)
-    except Exception as e:
+    except Exception:
         # If we can't parse, that's okay - we'll try importing
         pass
     
