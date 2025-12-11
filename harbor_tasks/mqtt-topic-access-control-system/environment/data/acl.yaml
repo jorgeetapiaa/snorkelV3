@@ -1,0 +1,40 @@
+users:
+  - username: "alice"
+    groups: ["developers", "sensors"]
+    permissions:
+      - topic: "sensors/temperature"
+        read: true
+        write: false
+      - topic: "sensors/+/data"
+        read: true
+        write: true
+      - topic: "devices/#"
+        read: true
+        write: false
+
+  - username: "bob"
+    groups: ["operators"]
+    permissions:
+      - topic: "devices/#"
+        read: true
+        write: true
+
+groups:
+  - name: "developers"
+    permissions:
+      - topic: "dev/#"
+        read: true
+        write: true
+
+  - name: "sensors"
+    permissions:
+      - topic: "sensors/#"
+        read: true
+        write: false
+
+  - name: "operators"
+    permissions:
+      - topic: "devices/#"
+        read: true
+        write: true
+
