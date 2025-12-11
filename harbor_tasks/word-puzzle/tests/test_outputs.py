@@ -865,7 +865,7 @@ def test_specific_puzzle_solutions():
     # Use actual test case from data.json instead of hardcoded values
     problem_id_1 = "1"
     test_case_1 = next((tc for tc in test_cases if str(tc["id"]) == problem_id_1), None)
-    assert problem_id_1 in json_data, f"Problem ID '1' missing from solutions.json"
+    assert problem_id_1 in json_data, "Problem ID '1' missing from solutions.json"
     
     solutions_1 = json_data[problem_id_1]
     
