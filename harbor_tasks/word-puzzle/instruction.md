@@ -22,10 +22,10 @@ This puzzle is an equation where letters represent digits. Your function must ch
 - Each problem ID maps to an object with four keys: "add", "subtract", "multiply", and "divide"
 - Each operation's value is a dictionary where each key is a character and each value is a sorted list (ascending order) of all possible digits that character can map to across all valid solutions for that operation.
 - The JSON file must be properly formatted with indentation for readability.
-- Character keys within each operation should be sorted alphabetically.
+- Character keys within each operation must be sorted alphabetically.
 - Digit arrays must be sorted in ascending order.
-- If an operation has no solutions, its value should be an empty dictionary `{}`.
-- Problem IDs should be sorted numerically (as strings: "1", "2", "3", etc.)
+- If an operation has no solutions, its value must be an empty dictionary `{}`.
+- Problem IDs must be sorted numerically (as strings: "1", "2", "3", etc.)
 
 **Constraints:**
 
@@ -34,7 +34,7 @@ This puzzle is an equation where letters represent digits. Your function must ch
 **Examples:**
 
 Example:
-For test cases in data.json, the output JSON structure should be:
+For test cases in data.json, the output JSON structure must be:
 ```json
 {
   "1": {
@@ -70,7 +70,7 @@ Note: Each problem ID from data.json must have an entry with all four operation 
 - You may not use external libraries beyond the Python standard library unless explicitly allowed.
 - Your solver script (`/app/output/word_puzzle_solver.py`) must be self-contained and executable.
 - You must ensure the `/app/output/` directory exists before writing the JSON file.
-- The solver script should read test cases from `/app/data/data.json` and write results to `/app/output/solutions.json`
+- The solver script must read test cases from `/app/data/data.json` and write results to `/app/output/solutions.json`
 
 **Success Criteria:**
 Your solution will be evaluated on a set of test cases covering various puzzle configurations, including:
