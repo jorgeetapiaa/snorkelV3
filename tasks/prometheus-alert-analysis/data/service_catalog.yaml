@@ -1,0 +1,160 @@
+services:
+  api-gateway:
+    name: api-gateway
+    team: api-team
+    owner: collinstammy@example.org
+    status: active
+    tier: tier-3
+    slo_availability: 99.53
+    dependencies:
+    - cache-service
+    - auth-service
+  auth-service:
+    name: auth-service
+    team: auth-team
+    owner: linmark@example.net
+    status: active
+    tier: tier-3
+    slo_availability: 99.78
+    dependencies:
+    - payment-service
+  user-service:
+    name: user-service
+    team: user-team
+    owner: molly80@example.org
+    status: active
+    tier: tier-2
+    slo_availability: 99.56
+    dependencies:
+    - cache-service
+    - message-queue
+    - search-service
+  payment-service:
+    name: payment-service
+    team: payment-team
+    owner: davidbooth@example.com
+    status: active
+    tier: tier-2
+    slo_availability: 99.2
+    dependencies:
+    - auth-service
+    - analytics-service
+  order-service:
+    name: order-service
+    team: order-team
+    owner: samanthabutler@example.com
+    status: active
+    tier: tier-2
+    slo_availability: 99.19
+    dependencies:
+    - notification-service
+  inventory-service:
+    name: inventory-service
+    team: inventory-team
+    owner: lgreen@example.org
+    status: active
+    tier: tier-3
+    slo_availability: 99.95
+    dependencies:
+    - order-service
+    - auth-service
+    - user-service
+  notification-service:
+    name: notification-service
+    team: notification-team
+    owner: wilsonvalerie@example.com
+    status: active
+    tier: tier-1
+    slo_availability: 99.67
+    dependencies:
+    - api-gateway
+  search-service:
+    name: search-service
+    team: search-team
+    owner: christine92@example.net
+    status: active
+    tier: tier-3
+    slo_availability: 99.6
+    dependencies:
+    - user-service
+  recommendation-service:
+    name: recommendation-service
+    team: recommendation-team
+    owner: blakethomas@example.net
+    status: active
+    tier: tier-1
+    slo_availability: 99.07
+    dependencies:
+    - order-service
+    - payment-service
+  analytics-service:
+    name: analytics-service
+    team: analytics-team
+    owner: carlsonmegan@example.net
+    status: active
+    tier: tier-1
+    slo_availability: 99.29
+    dependencies:
+    - auth-service
+    - search-service
+    - api-gateway
+  cache-service:
+    name: cache-service
+    team: cache-team
+    owner: guzmancarl@example.com
+    status: active
+    tier: tier-2
+    slo_availability: 99.51
+    dependencies:
+    - inventory-service
+  database-proxy:
+    name: database-proxy
+    team: database-team
+    owner: cameron65@example.net
+    status: active
+    tier: tier-2
+    slo_availability: 99.39
+    dependencies:
+    - user-service
+  load-balancer:
+    name: load-balancer
+    team: load-team
+    owner: andrewrandall@example.com
+    status: active
+    tier: tier-3
+    slo_availability: 99.41
+    dependencies:
+    - auth-service
+    - notification-service
+    - payment-service
+  message-queue:
+    name: message-queue
+    team: message-team
+    owner: amber36@example.org
+    status: active
+    tier: tier-1
+    slo_availability: 99.86
+    dependencies:
+    - notification-service
+    - database-proxy
+  legacy-service:
+    name: legacy-service
+    team: platform-team
+    owner: wuvalerie@example.com
+    status: decommissioned
+    tier: tier-3
+    decommissioned_date: '2025-07-09'
+  deprecated-api:
+    name: deprecated-api
+    team: platform-team
+    owner: rodriguezchristopher@example.net
+    status: decommissioned
+    tier: tier-3
+    decommissioned_date: '2025-09-28'
+  old-worker:
+    name: old-worker
+    team: platform-team
+    owner: veronicabutler@example.net
+    status: decommissioned
+    tier: tier-3
+    decommissioned_date: '2025-06-13'

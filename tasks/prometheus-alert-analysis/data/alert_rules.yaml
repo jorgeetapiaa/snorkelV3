@@ -1,0 +1,309 @@
+groups:
+- name: synthetic-alerts
+  rules:
+  - alert: payment_service_LowAvailability
+    expr: availability_percent{service="payment-service"} < 99.9
+    labels:
+      severity: warning
+      service: payment-service
+      team: payment-team
+    annotations:
+      summary: High Availability on payment-service
+      description: availability_percent is < 99.9 on payment-service
+    for: 10m
+  - alert: order_service_AvailabilityBelowSLO
+    expr: availability_percent{service="order-service"} < 99.5
+    for: 10m
+    labels:
+      severity: critical
+      service: order-service
+      team: order-team
+    annotations:
+      summary: Availability below SLO for order-service
+      description: Service order-service availability has dropped below 99.5% SLO.
+        Immediate investigation required. Check error logs, downstream dependencies,
+        and recent changes.
+  - alert: recommendation_service_HighLatencyP99
+    expr: request_latency_p99_seconds{service="recommendation-service"} > 2.0
+    for: 5m
+    labels:
+      severity: warning
+      service: recommendation-service
+      team: recommendation-team
+    annotations:
+      summary: P99 latency elevated on recommendation-service
+      description: 'P99 request latency on recommendation-service exceeds 2 seconds.
+        Check for slow database queries or downstream dependencies. Dashboard: https://grafana.internal/d/recommendation-service-latency'
+  - alert: recommendation_service_HighLatency
+    expr: request_latency_seconds{service="recommendation-service"} > 0.5
+    labels:
+      severity: critical
+      service: recommendation-service
+      team: recommendation-team
+    annotations:
+      summary: High Latency on recommendation-service
+      description: request_latency_seconds is > 0.5 on recommendation-service
+  - alert: deprecated_api_HighLatency
+    expr: request_latency_seconds{service="deprecated-api"} > 2.0
+    for: 5m
+    labels:
+      severity: warning
+      service: deprecated-api
+    annotations:
+      summary: High Latency on deprecated-api
+  - alert: message_queue_HighCPU
+    expr: cpu_usage_percent{service="message-queue", pod=~".*"} > 95
+    labels:
+      severity: warning
+      service: message-queue
+      team: message-team
+    annotations:
+      summary: High CPU on message-queue
+      description: cpu_usage_percent is > 95 on message-queue
+  - alert: search_service_PodRestarts
+    expr: pod_restarts_total{service="search-service"} > 10
+    labels:
+      severity: warning
+      service: search-service
+      team: search-team
+    annotations:
+      summary: High PodRestarts on search-service
+      description: pod_restarts_total is > 10 on search-service
+  - alert: deprecated_api_HighLatency
+    expr: request_latency_seconds{service="deprecated-api"} > 2.0
+    for: 5m
+    labels:
+      severity: warning
+      service: deprecated-api
+    annotations:
+      summary: High Latency on deprecated-api
+  - alert: legacy_service_HighCPU
+    expr: cpu_usage_percent{service="legacy-service"} > 95
+    for: 5m
+    labels:
+      severity: warning
+      service: legacy-service
+    annotations:
+      summary: High CPU on legacy-service
+  - alert: database_proxy_PodRestarts
+    expr: pod_restarts_total{service="database-proxy"} > 10
+    labels:
+      severity: critical
+      service: database-proxy
+      team: database-team
+    annotations:
+      summary: High PodRestarts on database-proxy
+      description: pod_restarts_total is > 10 on database-proxy
+    for: 2m
+  - alert: api_gateway_PodRestarts
+    expr: pod_restarts_total{service="api-gateway"} > 10
+    labels:
+      severity: critical
+      service: api-gateway
+      team: api-team
+    annotations:
+      summary: High PodRestarts on api-gateway
+      description: pod_restarts_total is > 10 on api-gateway
+  - alert: analytics_service_QueueBacklog
+    expr: queue_depth{service="analytics-service"} > 700.0
+    labels:
+      severity: critical
+      service: analytics-service
+      team: analytics-team
+    annotations:
+      summary: QueueBacklog analytics-service
+      description: 'Automated alert: queue_depth threshold exceeded'
+    for: 30s
+  - alert: load_balancer_HighMemoryUtilization
+    expr: container_memory_usage_percent{service="load-balancer"} > 85
+    for: 15m
+    labels:
+      severity: warning
+      service: load-balancer
+      team: load-team
+    annotations:
+      summary: Memory utilization high on load-balancer
+      description: Memory usage on load-balancer has been above 85% for 15 minutes.
+        Consider scaling horizontally or investigating memory leaks. Check heap dumps
+        and GC logs.
+  - alert: user_service_HighMemoryUtilization
+    expr: container_memory_usage_percent{service="user-service"} > 85
+    for: 15m
+    labels:
+      severity: warning
+      service: user-service
+      team: user-team
+    annotations:
+      summary: Memory utilization high on user-service
+      description: Memory usage on user-service has been above 85% for 15 minutes.
+        Consider scaling horizontally or investigating memory leaks. Check heap dumps
+        and GC logs.
+  - alert: search_service_HighCPUUtilization
+    expr: container_cpu_usage_percent{service="search-service"} > 80
+    for: 10m
+    labels:
+      severity: warning
+      service: search-service
+      team: search-team
+    annotations:
+      summary: CPU utilization elevated on search-service
+      description: CPU usage on search-service is sustained above 80%. Review recent
+        code changes and check for inefficient algorithms. Consider scaling if load
+        is legitimate.
+  - alert: user_service_CertExpiringSoon
+    expr: cert_expiry_days{service="user-service"} < 39.0
+    labels:
+      severity: warning
+      service: user-service
+      team: user-team
+    annotations:
+      summary: CertExpiringSoon user-service
+      description: 'Automated alert: cert_expiry_days threshold exceeded'
+    for: 30s
+  - alert: cache_service_HighErrorRate
+    expr: error_rate_percent{service="cache-service"} > 5
+    labels:
+      severity: critical
+      service: cache-service
+      team: cache-team
+    annotations:
+      summary: High ErrorRate on cache-service
+      description: error_rate_percent is > 5 on cache-service
+    for: 5m
+  - alert: database_proxy_HighMemoryUtilization
+    expr: container_memory_usage_percent{service="database-proxy"} > 85
+    for: 15m
+    labels:
+      severity: warning
+      service: database-proxy
+      team: database-team
+    annotations:
+      summary: Memory utilization high on database-proxy
+      description: Memory usage on database-proxy has been above 85% for 15 minutes.
+        Consider scaling horizontally or investigating memory leaks. Check heap dumps
+        and GC logs.
+  - alert: legacy_service_HighLatency
+    expr: request_latency_seconds{service="legacy-service"} > 2.0
+    for: 5m
+    labels:
+      severity: warning
+      service: legacy-service
+    annotations:
+      summary: High Latency on legacy-service
+  - alert: order_service_HighDiskUsage
+    expr: disk_usage_percent{service="order-service"} > 80
+    labels:
+      severity: warning
+      service: order-service
+      team: order-team
+    annotations:
+      summary: High DiskUsage on order-service
+      description: disk_usage_percent is > 80 on order-service
+    for: 2m
+  - alert: load_balancer_CertExpiringSoon
+    expr: cert_expiry_days{service="load-balancer"} < 30
+    labels:
+      severity: warning
+      service: load-balancer
+      team: load-team
+    annotations:
+      summary: High CertExpiringSoon on load-balancer
+      description: cert_expiry_days is < 30 on load-balancer
+  - alert: analytics_service_ConnectionPoolExhausted
+    expr: connection_pool_usage{service="analytics-service"} > 0.98
+    labels:
+      severity: warning
+      service: analytics-service
+      team: analytics-team
+    annotations:
+      summary: High ConnectionPoolExhausted on analytics-service
+      description: connection_pool_usage is > 0.98 on analytics-service
+    for: 30s
+  - alert: notification_service_HighMemory
+    expr: memory_usage_percent{service="notification-service"} > 52.5
+    labels:
+      severity: warning
+      service: notification-service
+      team: notification-team
+    annotations:
+      summary: Alert:Memory notification-service
+      description: 'Automated alert: memory_usage_percent threshold exceeded'
+  - alert: cache_service_LowAvailability
+    expr: availability_percent{service="cache-service"} < 129.87
+    labels:
+      severity: warning
+      service: cache-service
+      team: cache-team
+    annotations:
+      summary: Alert:Availability cache-service
+      description: 'Automated alert: availability_percent threshold exceeded'
+    for: 30s
+  - alert: inventory_service_CertExpiringSoon
+    expr: cert_expiry_days{service="inventory-service"} < 30
+    labels:
+      severity: critical
+      service: inventory-service
+      team: inventory-team
+    annotations:
+      summary: High CertExpiringSoon on inventory-service
+      description: cert_expiry_days is < 30 on inventory-service
+    for: 30s
+  - alert: auth_service_HighDiskUsage
+    expr: disk_usage_percent{service="auth-service"} > 95
+    labels:
+      severity: warning
+      service: auth-service
+      team: auth-team
+    annotations:
+      summary: High DiskUsage on auth-service
+      description: disk_usage_percent is > 95 on auth-service
+    for: 30s
+  - alert: old_worker_HighMemory
+    expr: memory_usage_percent{service="old-worker"} > 90
+    for: 5m
+    labels:
+      severity: warning
+      service: old-worker
+    annotations:
+      summary: High Memory on old-worker
+  - alert: notification_service_HighMemoryUtilization
+    expr: container_memory_usage_percent{service="notification-service"} > 85
+    for: 15m
+    labels:
+      severity: warning
+      service: notification-service
+      team: notification-team
+    annotations:
+      summary: Memory utilization high on notification-service
+      description: Memory usage on notification-service has been above 85% for 15
+        minutes. Consider scaling horizontally or investigating memory leaks. Check
+        heap dumps and GC logs.
+  - alert: api_gateway_CertExpiringSoon
+    expr: cert_expiry_days{service="api-gateway"} < 39.0
+    labels:
+      severity: warning
+      service: api-gateway
+      team: api-team
+    annotations:
+      summary: CertExpiringSoon api-gateway
+      description: 'Automated alert: cert_expiry_days threshold exceeded'
+    for: 30s
+  - alert: auth_service_QueueBacklog
+    expr: queue_depth{service="auth-service"} > 700.0
+    labels:
+      severity: warning
+      service: auth-service
+      team: auth-team
+    annotations:
+      summary: QueueBacklog auth-service
+      description: 'Automated alert: queue_depth threshold exceeded'
+  - alert: payment_service_PodRestarts
+    expr: pod_restarts_total{service="payment-service"} > 2.0999999999999996
+    labels:
+      severity: warning
+      service: payment-service
+      team: payment-team
+    annotations:
+      summary: PodRestarts payment-service
+      description: 'Automated alert: pod_restarts_total threshold exceeded'
+    for: 30s
