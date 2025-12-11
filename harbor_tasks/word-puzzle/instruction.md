@@ -31,33 +31,21 @@ This puzzle is an equation where letters represent digits. Your function must ch
 
 - All words and result contain only uppercase English letters (A-Z).
 
-**Examples:**
+**Example:**
 
-Example:
-For test cases in data.json, the output JSON structure must be:
+For a test case with `words = ["SEND", "MORE"]` and `result = "MONEY"`, the output JSON structure would be:
 ```json
 {
   "1": {
-    "add": {"D": [7], "E": [5], "M": [1], "N": [6], "O": [0], "R": [8], "S": [9], "Y": [2]},
+    "add": {"D": [5, 6, 7], "E": [5, 6, 7, 8], "M": [1], "N": [6, 7, 8, 9], "O": [0], "R": [8, 9], "S": [9], "Y": [2]},
     "subtract": {},
     "multiply": {},
-    "divide": {}
-  },
-  "2": {
-    "add": {...},
-    "subtract": {...},
-    "multiply": {...},
-    "divide": {...}
-  },
-  "7": {
-    "add": {"F": [1], "O": [0,3], "R": [4], "T": [2], "U": [1,6,8], "W": [3]},
-    "subtract": {},
-    "multiply": {"F": [1], "O": [0,3], "R": [4], "T": [2], "U": [1,6,8], "W": [3]},
     "divide": {}
   }
 }
 ```
-Note: Each problem ID from data.json must have an entry with all four operation keys.
+
+Note: This is just an illustrative example. Your solver must process ALL test cases from `/app/data/data.json` and include an entry for each problem ID with all four operation keys (add, subtract, multiply, divide).
 
 **Input Format:**
 - Test cases are provided in `/app/data/data.json` as a JSON file containing a list of test cases

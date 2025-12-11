@@ -47,8 +47,8 @@ def is_solvable_extended(words: List[str], result: str) -> Dict[str, Dict[str, L
         "divide": divide_result
     }
     
-    # Write to JSON file
-    _write_json_file(result_dict)
+    # Don't write to JSON file here - the main execution will write all solutions at once
+    # _write_json_file(result_dict)
     
     return result_dict
 
