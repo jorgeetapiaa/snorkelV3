@@ -1,0 +1,53 @@
+{
+  "workloads": [
+    {
+      "name": "payments-api",
+      "segment": "prod-apps",
+      "identity": "spiffe://prod/ns/payments/sa/api",
+      "data_access": [
+        {"resource": "s3://payments-db", "actions": ["GET", "LIST"]},
+        {"resource": "s3://payments-audit", "actions": ["GET", "LIST"]}
+      ],
+      "egress_path": "egress-gateway"
+    },
+    {
+      "name": "orders-db",
+      "segment": "prod-data",
+      "identity": "spiffe://prod/ns/data/sa/orders-db",
+      "data_access": [
+        {"resource": "s3://payments-db", "actions": ["GET", "LIST"]}
+      ],
+      "egress_path": null
+    },
+    {
+      "name": "ml-service",
+      "segment": "prod-apps",
+      "identity": "spiffe://prod/ns/ml/sa/service",
+      "data_access": [
+        {"resource": "s3://ml-bucket", "actions": ["GET", "PUT", "LIST"]}
+      ],
+      "egress_path": "egress-gateway"
+    },
+    {
+      "name": "batch-reporter",
+      "segment": "ops",
+      "identity": "spiffe://ops/ns/reporting/sa/batch",
+      "data_access": [
+        {"resource": "s3://metrics-bucket", "actions": ["GET", "LIST"]},
+        {"resource": "s3://ml-bucket", "actions": ["GET", "LIST"]}
+      ],
+      "egress_path": "egress-gateway"
+    },
+    {
+      "name": "debug-pod",
+      "segment": "devtools",
+      "identity": "spiffe://dev/ns/debug/sa/ops",
+      "data_access": [],
+      "egress_path": null
+    }
+  ],
+  "legacy_identities": [
+    {"workload": "payments-api", "identity": "iam:legacy-payments-role"},
+    {"workload": "orders-db", "identity": "iam:db-admin"}
+  ]
+}

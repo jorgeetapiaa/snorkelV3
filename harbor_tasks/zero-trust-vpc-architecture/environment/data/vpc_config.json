@@ -1,0 +1,51 @@
+{
+  "vpc_id": "vpc-zt-001",
+  "subnets": [
+    {"name": "prod-apps", "cidr": "10.10.1.0/24", "segment": "prod-apps"},
+    {"name": "prod-data", "cidr": "10.10.2.0/24", "segment": "prod-data"},
+    {"name": "ops", "cidr": "10.10.3.0/24", "segment": "ops"},
+    {"name": "devtools", "cidr": "10.10.4.0/24", "segment": "devtools"}
+  ],
+  "segmentation": {
+    "allowed_east_west": [
+      {
+        "source_segment": "prod-apps",
+        "dest_segment": "prod-data",
+        "ports": [5432],
+        "protocol": "tcp",
+        "via": "service-mesh"
+      },
+      {
+        "source_segment": "prod-apps",
+        "dest_segment": "prod-apps",
+        "ports": [8080],
+        "protocol": "tcp",
+        "via": "service-mesh"
+      }
+    ],
+    "blocked_pairs": [
+      {"source_segment": "devtools", "dest_segment": "prod-data"},
+      {"source_segment": "devtools", "dest_segment": "prod-apps"},
+      {"source_segment": "ops", "dest_segment": "prod-data"}
+    ]
+  },
+  "egress": {
+    "required_gateway": "egress-gateway",
+    "allow_destinations": ["trust-proxy.corp"],
+    "logging": true
+  },
+  "service_mesh": {
+    "mtls_required": true,
+    "identity_source": "spiffe"
+  },
+  "runtime": {
+    "block_privileged": true,
+    "blocked_binaries": ["bash", "sh", "apt-get", "curl"],
+    "enforced_with": ["opa-policy", "k8s-admission-webhook"]
+  },
+  "data_boundaries": {
+    "restricted_resources": ["s3://pii-dump", "s3://payments-audit", "s3://payments-db"],
+    "prod_identities_only": true,
+    "required_controls": ["iam-condition", "bucket-policy"]
+  }
+}

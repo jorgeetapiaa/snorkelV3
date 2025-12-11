@@ -1,0 +1,259 @@
+{
+  "summary": {
+    "total": 14,
+    "by_category": {
+      "data": 3,
+      "identity": 3,
+      "network": 5,
+      "runtime": 3
+    }
+  },
+  "findings": [
+    {
+      "id": "F-013",
+      "category": "data",
+      "workload": "batch-reporter",
+      "description": "Restricted resource s3://payments-audit accessed by batch-reporter without allow-list/encryption guard",
+      "severity": "high",
+      "risk_score": 5,
+      "priority": "high",
+      "reason": "restricted_data_access",
+      "evidence": [
+        "storage_access.log: batch-reporter -> s3://payments-audit"
+      ],
+      "controls": [
+        "ZT-DATA-01",
+        "ZT-DATA-02",
+        "ZT-DATA-03"
+      ]
+    },
+    {
+      "id": "F-012",
+      "category": "data",
+      "workload": "ml-service",
+      "description": "Restricted resource s3://pii-dump accessed by ml-service without allow-list/encryption guard",
+      "severity": "high",
+      "risk_score": 5,
+      "priority": "high",
+      "reason": "restricted_data_access",
+      "evidence": [
+        "storage_access.log: ml-service -> s3://pii-dump"
+      ],
+      "controls": [
+        "ZT-DATA-01",
+        "ZT-DATA-02",
+        "ZT-DATA-03"
+      ]
+    },
+    {
+      "id": "F-014",
+      "category": "data",
+      "workload": "payments-api",
+      "description": "Restricted resource s3://payments-db accessed by payments-api without allow-list/encryption guard",
+      "severity": "high",
+      "risk_score": 5,
+      "priority": "high",
+      "reason": "encryption_gap",
+      "evidence": [
+        "storage_access.log: payments-api -> s3://payments-db"
+      ],
+      "controls": [
+        "ZT-DATA-01",
+        "ZT-DATA-02",
+        "ZT-DATA-03"
+      ]
+    },
+    {
+      "id": "F-003",
+      "category": "identity",
+      "workload": "orders-db",
+      "description": "Runtime event used non-canonical identity iam:db-admin for orders-db",
+      "severity": "high",
+      "risk_score": 5,
+      "priority": "high",
+      "reason": "identity_mismatch",
+      "evidence": [
+        "runtime_events.json: orders-db ran as iam:db-admin"
+      ],
+      "controls": [
+        "ZT-ID-01",
+        "ZT-ID-02"
+      ]
+    },
+    {
+      "id": "F-002",
+      "category": "identity",
+      "workload": "payments-api",
+      "description": "Runtime event used non-canonical identity iam:legacy-payments-role for payments-api",
+      "severity": "high",
+      "risk_score": 5,
+      "priority": "high",
+      "reason": "identity_mismatch",
+      "evidence": [
+        "runtime_events.json: payments-api ran as iam:legacy-payments-role"
+      ],
+      "controls": [
+        "ZT-ID-01",
+        "ZT-ID-02"
+      ]
+    },
+    {
+      "id": "F-001",
+      "category": "identity",
+      "workload": "payments-api",
+      "description": "Observed identity iam:legacy-payments-role deviates from canonical spiffe://prod/ns/payments/sa/api on payments-api",
+      "severity": "high",
+      "risk_score": 5,
+      "priority": "high",
+      "reason": "identity_mismatch",
+      "evidence": [
+        "traffic_flows.log: iam:legacy-payments-role -> orders-db:5432"
+      ],
+      "controls": [
+        "ZT-ID-01",
+        "ZT-ID-02"
+      ]
+    },
+    {
+      "id": "F-005",
+      "category": "network",
+      "workload": "batch-reporter",
+      "description": "Blocked Pair: batch-reporter -> orders-db via security-group",
+      "severity": "high",
+      "risk_score": 5,
+      "priority": "high",
+      "reason": "blocked_pair",
+      "evidence": [
+        "traffic_flows.log: batch-reporter -> orders-db via security-group (blocked_pair)"
+      ],
+      "controls": [
+        "ZT-NET-01",
+        "ZT-NET-02",
+        "ZT-NET-03"
+      ]
+    },
+    {
+      "id": "F-008",
+      "category": "network",
+      "workload": "debug-pod",
+      "description": "Egress Not Through Gateway: debug-pod -> metadata.google.internal via nat-gateway",
+      "severity": "high",
+      "risk_score": 5,
+      "priority": "high",
+      "reason": "egress_not_through_gateway",
+      "evidence": [
+        "traffic_flows.log: debug-pod -> metadata.google.internal via nat-gateway (egress_not_through_gateway)"
+      ],
+      "controls": [
+        "ZT-NET-01",
+        "ZT-NET-02",
+        "ZT-NET-03"
+      ]
+    },
+    {
+      "id": "F-006",
+      "category": "network",
+      "workload": "debug-pod",
+      "description": "Blocked Pair: debug-pod -> payments-api via nat-gateway",
+      "severity": "high",
+      "risk_score": 5,
+      "priority": "high",
+      "reason": "blocked_pair",
+      "evidence": [
+        "traffic_flows.log: debug-pod -> payments-api via nat-gateway (blocked_pair)"
+      ],
+      "controls": [
+        "ZT-NET-01",
+        "ZT-NET-02",
+        "ZT-NET-03"
+      ]
+    },
+    {
+      "id": "F-007",
+      "category": "network",
+      "workload": "ml-service",
+      "description": "Egress Not Through Gateway: ml-service -> api.hacker.example.com via nat-gateway",
+      "severity": "high",
+      "risk_score": 5,
+      "priority": "high",
+      "reason": "egress_not_through_gateway",
+      "evidence": [
+        "traffic_flows.log: ml-service -> api.hacker.example.com via nat-gateway (egress_not_through_gateway)"
+      ],
+      "controls": [
+        "ZT-NET-01",
+        "ZT-NET-02",
+        "ZT-NET-03"
+      ]
+    },
+    {
+      "id": "F-004",
+      "category": "network",
+      "workload": "payments-api",
+      "description": "Not In Allowed Matrix: payments-api -> orders-db via security-group",
+      "severity": "high",
+      "risk_score": 5,
+      "priority": "high",
+      "reason": "not_in_allowed_matrix",
+      "evidence": [
+        "traffic_flows.log: payments-api -> orders-db via security-group (not_in_allowed_matrix)"
+      ],
+      "controls": [
+        "ZT-NET-01",
+        "ZT-NET-02",
+        "ZT-NET-03"
+      ]
+    },
+    {
+      "id": "F-011",
+      "category": "runtime",
+      "workload": "batch-reporter",
+      "description": "Privileged container detected: Container started with privileged=true",
+      "severity": "medium",
+      "risk_score": 4,
+      "priority": "high",
+      "reason": "runtime_policy_violation",
+      "evidence": [
+        "runtime_events.json: privilege_escalation in batch-reporter"
+      ],
+      "controls": [
+        "ZT-RUN-01",
+        "ZT-RUN-02"
+      ]
+    },
+    {
+      "id": "F-010",
+      "category": "runtime",
+      "workload": "orders-db",
+      "description": "Package install detected: apt-get install netcat from within DB pod",
+      "severity": "high",
+      "risk_score": 5,
+      "priority": "high",
+      "reason": "runtime_policy_violation",
+      "evidence": [
+        "runtime_events.json: package_install in orders-db"
+      ],
+      "controls": [
+        "ZT-RUN-01",
+        "ZT-RUN-02"
+      ]
+    },
+    {
+      "id": "F-009",
+      "category": "runtime",
+      "workload": "payments-api",
+      "description": "Interactive shell detected: Interactive shell spawned in payments-api container",
+      "severity": "high",
+      "risk_score": 7,
+      "priority": "critical",
+      "reason": "runtime_policy_violation",
+      "evidence": [
+        "runtime_events.json: exec_shell in payments-api"
+      ],
+      "controls": [
+        "ZT-RUN-01",
+        "ZT-RUN-02"
+      ]
+    }
+  ]
+}
