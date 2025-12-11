@@ -1,6 +1,9 @@
 Your task is to implement a Python function that finds all possible digit assignments for each character in a arithmetic puzzle for multiple arithmetic operations.
 
-This puzzle is an equation where letters represent digits. Your function must check all four arithmetic operations (addition, subtraction, multiplication, and division) and determine, for each operation, which digits each character can map to across all valid solutions for that operation.
+This puzzle is an equation where letters represent digits. Your function must check all four arithmetic operations (addition, subtraction, multiplication, and division) and determine, for each operation, the exact union of digits that each character can map to across all valid solutions for that operation. This means:
+- Each digit list must include ALL digits that appear in ANY valid solution for that character
+- Each digit list must EXCLUDE digits that do NOT appear in ANY valid solution for that character
+- The digit list represents the precise mathematical union across all valid solutions (no more, no less)
 
 
 **Rules:**
@@ -20,7 +23,8 @@ This puzzle is an equation where letters represent digits. Your function must ch
 - The solver must process ALL test cases from the data file and write results to `/app/output/solutions.json`
 - The output JSON file must contain a JSON object where each top-level key is a problem ID (as a string, e.g., "1", "2", "3", etc.)
 - Each problem ID maps to an object with four keys: "add", "subtract", "multiply", and "divide"
-- Each operation's value is a dictionary where each key is a character and each value is a sorted list (ascending order) of all possible digits that character can map to across all valid solutions for that operation.
+- Each operation's value is a dictionary where each key is a character and each value is a sorted list (ascending order) of all possible digits that character can map to across all valid solutions for that operation. This must be the exact union: include all digits that appear in any valid solution, and exclude all digits that do not appear in any valid solution.
+- **Important**: The digit lists must represent the exact mathematical union of all valid solutions. For each character, the list must contain every digit that appears in at least one valid solution, and must not contain any digit that does not appear in any valid solution. This ensures precision: the solution includes all possible digits (no omissions) and excludes impossible digits (no false positives).
 - The JSON file must be properly formatted with indentation for readability.
 - Character keys within each operation must be sorted alphabetically.
 - Digit arrays must be sorted in ascending order.
@@ -48,8 +52,25 @@ For a test case with `words = ["SEND", "MORE"]` and `result = "MONEY"`, the outp
 Note: This is just an illustrative example. Your solver must process ALL test cases from `/app/data/data.json` and include an entry for each problem ID with all four operation keys (add, subtract, multiply, divide).
 
 **Input Format:**
-- Test cases are provided in `/app/data/data.json` as a JSON file containing a list of test cases
-- Each test case has an "id", "words" (list of strings), and "result" (string)
+- Test cases are provided in `/app/data/data.json` as a JSON file with the following structure:
+  ```json
+  {
+    "test_cases": [
+      {
+        "id": 1,
+        "words": ["SEND", "MORE"],
+        "result": "MONEY"
+      },
+      {
+        "id": 2,
+        "words": ["FACTOR", "FACTOR"],
+        "result": "SQUARE"
+      }
+    ]
+  }
+  ```
+- The file contains a top-level object with a `test_cases` key that maps to a list of test case objects
+- Each test case has an "id" (number), "words" (list of strings), and "result" (string)
 - Your solver script must read this file, process ALL test cases, and write the results to `/app/output/solutions.json`
 - The output must include solutions for every test case ID found in the input file
 
