@@ -1,0 +1,67 @@
+services:
+  main:
+    build:
+      context: ${CONTEXT_DIR}
+    image: ${MAIN_IMAGE_NAME}
+    command: ["sh", "-c", "sleep infinity"]
+    environment:
+      - TEST_DIR=${TEST_DIR}
+    volumes:
+      - ${HOST_VERIFIER_LOGS_PATH}:${ENV_VERIFIER_LOGS_PATH}
+      - ${HOST_AGENT_LOGS_PATH}:${ENV_AGENT_LOGS_PATH}
+    deploy:
+      resources:
+        limits:
+          cpus: ${CPUS}
+          memory: ${MEMORY}
+    networks:
+      - frontend-network
+      - public-network
+    depends_on:
+      lex-server:
+        condition: service_healthy
+
+  lex-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    environment:
+      - SANDBOX_URL=http://lex-sandbox:8781
+    volumes:
+      - ${HOST_VERIFIER_LOGS_PATH}:${ENV_VERIFIER_LOGS_PATH}
+    networks:
+      - frontend-network
+      - backend-network
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8780/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      lex-sandbox:
+        condition: service_healthy
+
+  lex-sandbox:
+    build:
+      context: .
+      dockerfile: Dockerfile.sandbox
+    networks:
+      - backend-network
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8781/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  frontend-network:
+    driver: bridge
+    name: ${COMPOSE_PROJECT_NAME}_frontend
+    internal: true
+  backend-network:
+    driver: bridge
+    name: ${COMPOSE_PROJECT_NAME}_backend
+    internal: true
+  public-network:
+    driver: bridge
+    name: ${COMPOSE_PROJECT_NAME}_public    
