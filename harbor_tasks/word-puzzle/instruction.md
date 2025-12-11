@@ -7,8 +7,8 @@ This puzzle is an equation where letters represent digits. Your function must ch
 1. Each character (letter) must be decoded as exactly one digit (0-9).
 2. No two different characters can map to the same digit.
 3. Each word in `words` and the `result` word are decoded as numbers without leading zeros. This means:
-   - The first character of each word cannot be mapped to 0.
-   - All other characters can be mapped to any digit 0-9.
+   - The first character of each word cannot be mapped to 0. This applies to all words, including single-character words (a single-character word cannot map to 0).
+   - All other characters (i.e., characters that are not the first character of any word) can be mapped to any digit 0-9.
 4. The function must check all four arithmetic operations:
    - **Addition**: The sum of all words equals the result
    - **Subtraction**: The sum of the first word minus the sum of remaining words equals the result.
