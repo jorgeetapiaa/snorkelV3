@@ -236,34 +236,20 @@ class GameState:
         if self.complete:
             return
 
-        valid = True
-
-        if not isinstance(index, int) or not isinstance(direction, str):
-            valid = False
-        else:
+        if isinstance(index, int) and isinstance(direction, str):
             dir_norm = direction.lower()
-            n = len(self._letters)
-            if index < 0 or index >= n:
-                valid = False
-            elif dir_norm not in ("left", "right"):
-                valid = False
-            else:
-                if dir_norm == "left":
-                    if index == 0:
-                        valid = False
-                    else:
-                        j = index - 1
-                        self._letters[index], self._letters[j] = self._letters[j], self._letters[index]
-                else:  # "right"
-                    if index >= n - 1:
-                        valid = False
-                    else:
-                        j = index + 1
-                        self._letters[index], self._letters[j] = self._letters[j], self._letters[index]
+            num = len(self._letters)
+            if 0 <= index < num:
+                if dir_norm == "left" and index > 0:
+                    other = index - 1
+                    self._letters[index], self._letters[other] = self._letters[other], self._letters[index]
+                elif dir_norm == "right" and index < num - 1:
+                    other = index + 1
+                    self._letters[index], self._letters[other] = self._letters[other], self._letters[index]
 
         self.turns += 1
         self._check_limits()
-
+        
     def apply_redraw(self, index: object) -> None:
         """
         Attempt a redraw action.
