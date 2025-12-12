@@ -1,0 +1,155 @@
+config:
+  parallel: true
+  max_workers: 2
+  streaming_threshold_mb: 5
+  report_formats: ["junit", "json", "text"]
+
+tasks:
+  # Task 1: Base customer segmentation (no dependencies)
+  - name: "customer_segmentation"
+    input: "/app/input/customers.csv"
+    script: "python /app/scripts/segment.py"
+    output: "/app/out/customers_segments.csv"
+    golden: "/app/golden/customers_segments.csv.gold"
+    depends_on: []
+    timeout: 60
+    retry: 0
+    tolerance: 1.0e-6
+    schema:
+      required_columns: ["id", "name", "spend_segment", "segment_score"]
+      column_types:
+        id: "int64"
+        segment_score: "float64"
+      unique_columns: ["id"]
+      not_null_columns: ["id", "spend_segment"]
+    canonicalize:
+      row_order: "sort_by_id"
+      json_keys: "none"
+      null_handling: "last"
+    ignore_fields: ["processing_timestamp"]
+    remap: {}
+    compare_mode: "strict"
+
+  # Task 2: Sales summary (depends on nothing, runs parallel with task 1)
+  - name: "sales_summary"
+    input: "/app/input/sales.jsonl"
+    script: "python /app/scripts/summarize.py"
+    output: "/app/out/sales_summary.csv"
+    golden: "/app/golden/sales_summary.csv.gold"
+    depends_on: []
+    timeout: 60
+    retry: 1
+    tolerance: 0.01
+    schema:
+      required_columns: ["date", "total_revenue", "unique_products", "avg_order_value"]
+      column_types:
+        total_revenue: "float64"
+        unique_products: "int64"
+        avg_order_value: "float64"
+      not_null_columns: ["date", "total_revenue"]
+    canonicalize:
+      row_order: "sort_by_date"
+      json_keys: "none"
+      null_handling: "last"
+    ignore_fields: ["run_id"]
+    ignore_patterns: {}
+    remap: {}
+    compare_mode: "strict"
+
+  # Task 3: Product metrics with complex transformations (depends on nothing)
+  - name: "product_metrics"
+    input: "/app/input/products.jsonl"
+    script: "python /app/scripts/metrics.py"
+    output: "/app/out/product_metrics.parquet"
+    golden: "/app/golden/product_metrics.parquet.gold"
+    depends_on: []
+    timeout: 60
+    retry: 0
+    tolerance: 1.0e-9
+    schema:
+      required_columns: ["id", "sku", "price_per_kg", "normalized_price", "category"]
+      column_types:
+        price_per_kg: "float64"
+        normalized_price: "float64"
+      unique_columns: ["id"]
+      not_null_columns: ["id", "sku"]
+    canonicalize:
+      row_order: "sort_by_id"
+      json_keys: "alphabetic"
+      array_order: "sort"
+      null_handling: "last"
+    ignore_fields: []
+    remap:
+      sku: "hash_prefix:SKU_"
+    compare_mode: "strict"
+
+  # Task 4: Customer enrichment (DEPENDS ON customer_segmentation)
+  - name: "customer_enrichment"
+    input: ["/app/input/customers.csv", "/app/out/customers_segments.csv"]
+    script: "python /app/scripts/enrich.py"
+    output: "/app/out/customers_enriched.json"
+    golden: "/app/golden/customers_enriched.json.gold"
+    depends_on: ["customer_segmentation"]
+    timeout: 60
+    retry: 0
+    tolerance: 1.0e-6
+    schema:
+      required_columns: ["id", "name", "spend_segment", "enrichment_data"]
+    canonicalize:
+      row_order: "sort_by_id"
+      json_keys: "alphabetic"
+      array_order: "sort"
+      null_handling: "last"
+    ignore_fields: ["enriched_at"]
+    remap:
+      email: "regex_replace:@.*:@domain.com"
+    compare_mode: "strict"
+
+  # Task 5: Combined analytics (DEPENDS ON sales_summary AND product_metrics)
+  - name: "combined_analytics"
+    input: ["/app/out/sales_summary.csv", "/app/out/product_metrics.parquet"]
+    script: "python /app/scripts/analytics.py"
+    output: "/app/out/analytics_report.csv"
+    golden: "/app/golden/analytics_report.csv.gold"
+    depends_on: ["sales_summary", "product_metrics"]
+    timeout: 120
+    retry: 0
+    tolerance: 0.001
+    schema:
+      required_columns: ["metric_name", "value", "category"]
+      column_types:
+        value: "float64"
+      not_null_columns: ["metric_name", "value"]
+    canonicalize:
+      row_order: "sort_by_columns"
+      sort_columns: ["category", "metric_name"]
+      sort_ascending: [true, true]
+      json_keys: "none"
+      null_handling: "last"
+    ignore_fields: ["computed_at"]
+    remap:
+      category: "normalize_case:upper"
+    compare_mode: "strict"
+
+  # Task 6: Final report (DEPENDS ON customer_enrichment AND combined_analytics)
+  - name: "final_report"
+    input: ["/app/out/customers_enriched.json", "/app/out/analytics_report.csv"]
+    script: "python /app/scripts/report.py"
+    output: "/app/out/final_report.jsonl"
+    golden: "/app/golden/final_report.jsonl.gold"
+    depends_on: ["customer_enrichment", "combined_analytics"]
+    timeout: 60
+    retry: 0
+    tolerance: 1.0e-6
+    schema:
+      required_columns: ["report_id", "type", "data"]
+    canonicalize:
+      row_order: "sort_by_columns"
+      sort_columns: ["type"]
+      sort_ascending: [true]
+      json_keys: "alphabetic"
+      array_order: "sort"
+      null_handling: "last"
+    ignore_fields: ["generated_at", "report_id"]
+    remap: {}
+    compare_mode: "strict"
