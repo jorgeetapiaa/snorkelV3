@@ -1,0 +1,33 @@
+groups:
+  - name: example_alerts
+    rules:
+      - alert: HighMemoryUsage
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: High memory usage detected
+
+      - alert: TargetDown
+        for: 5minutes
+        labels:
+          - severity: warning
+        annotations:
+          summary: Target is down
+
+      - alert: SlowScrape
+        expr: scrape_duration_seconds > 10
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Slow scrape detected
+
+  - name: recording_rules
+    rules:
+      - record: job:up:sum
+        expression: sum by (job) (up)
+
+      - record: instance:node_memory:usage
+        express: 1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)

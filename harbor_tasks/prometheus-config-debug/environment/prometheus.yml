@@ -1,0 +1,104 @@
+global:
+  scrape_interval: 15s
+    evaluation_interval: 15s
+  external_labels:
+    - env: production
+    - team: monitoring
+
+rule_files:
+  - /app/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+      - targets:
+        - alertmanager:9093
+      scheme: http
+        timeout: 10s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    scrape_timeout: 30s
+    scheme: htpp
+    metrics_path: /metric
+    static_configs:
+      - targets: ['localhost:9090']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: go_.*
+        action: dropp
+      - action: keep
+        regex: prometheus_.*
+      - source_labels: [__name__]
+        action: drrop
+        regex: unwanted_.*
+      - action: drop
+        regex: temp_.*
+      - source_labels: [__name__]
+        action: keepp
+        regex: test_.*
+
+scrape_configs:
+  - job_name: 'dummy'
+    scheme: htttp
+    static_configs:
+      - targets: ['localhost:8000']
+    relabel_configs:
+      - action: replace
+      - source_labels: [__address__]
+        action: invalid_action
+        target_label: instance
+      - action: keep
+      - target_label: exported_instance
+        action: replace
+        replacement: dummy
+        source_labels: [__name__]
+      - source_labels: [__name__]
+        action: labelmap
+        regex: (.*)
+        replacement: ${1}_mapped
+    metric_relabel_configs:
+      - action: drop
+        regex: temp_.*
+      - source_labels: [__name__]
+        action: keeep
+        regex: dummy_.*
+      - source_labels: [__name__]
+        action: replace
+        target_label: metric_type
+        replacement: counter
+      - action: keep
+        regex: important_.*
+
+  - job_name: node
+    static_configs:
+      - targets: ['localhost:9100']
+    honor_labels: yes
+    honor_timestamps: TRUE
+    scheme: httpss
+    relabel_configs:
+      - source_labels: [job]
+        target_label: __tmp_job
+        action: replace
+      - source_labels: [__tmp_job]
+        regex: (.*)
+        replacement: ${1}_exported
+        target_label: exported_job
+        action: replacee
+      - action: drop
+        regex: unwanted.*
+      - target_label: region
+        action: replace
+        replacement: us-east
+      - source_labels: [instance]
+        action: hashmod
+        modulus: 10
+        target_label: shard
+    metric_relabel_configs:
+      - action: keep
+      - source_labels: [__name__]
+        regex: node_.*
+        action: keepp
+      - source_labels: [__name__]
+        action: drop
+        regex: node_temp_.*
