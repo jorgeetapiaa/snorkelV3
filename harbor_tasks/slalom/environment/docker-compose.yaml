@@ -1,0 +1,47 @@
+services:
+  main:
+    build:
+      context: ${CONTEXT_DIR}
+    image: ${MAIN_IMAGE_NAME}
+    command: ["sh", "-c", "sleep infinity"]
+    environment:
+      - TEST_DIR=${TEST_DIR}
+    volumes:
+      - ${HOST_VERIFIER_LOGS_PATH}:${ENV_VERIFIER_LOGS_PATH}
+      - ${HOST_AGENT_LOGS_PATH}:${ENV_AGENT_LOGS_PATH}
+    deploy:
+      resources:
+        limits:
+          cpus: ${CPUS}
+          memory: ${MEMORY}
+    networks:
+      - bridge-network
+      - public-network
+    depends_on:
+      slalom:
+        condition: service_healthy
+
+  slalom:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    environment:
+      - LOG_SECRET=14136f3f764e792ff6882b4e6c429fc01f49eb1398ec6336d16d6def
+    volumes:
+      - ${HOST_VERIFIER_LOGS_PATH}:${ENV_VERIFIER_LOGS_PATH}
+    networks:
+      - bridge-network
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8780/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+networks:
+  bridge-network:
+    driver: bridge
+    name: ${COMPOSE_PROJECT_NAME}_bridge
+    internal: true
+  public-network:
+    driver: bridge
+    name: ${COMPOSE_PROJECT_NAME}_public
