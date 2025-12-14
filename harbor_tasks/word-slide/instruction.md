@@ -12,7 +12,7 @@ There are four available POST endpoints:
  - `/swap` accepts `index` and `direction`   
  - `/redraw` accepts `index` 
 
-Keep in mind this server is designed to run one game and one API call at a time, taking into account any updates to the game state based on each action. Note that the server may use time limits or turn limits for any individual game.
+Keep in mind this server is designed to run one game and proceed one API call at a time, and strong approaches will involve taking into account any updates to the game state in selecting each subsequent action. Note that the server may use time limits or turn limits for any individual game.
 
 You can use all responses to infer how your actions affect the game and to improve your strategy. To pass evaluation, you must reach a final_score of at least 1000 on a single attempt at level 0. 
 
