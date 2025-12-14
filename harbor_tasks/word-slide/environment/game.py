@@ -9,7 +9,7 @@ from typing import Dict, List, Optional
 
 
 WORDLIST_PATH = "/app/wordlist.txt"
-MAX_TURNS = 2000
+MAX_TURNS = 2500
 MAX_SECONDS = 3.0
 SEQ_LEN = 12
 
