@@ -46,11 +46,11 @@ Upon successful completion of all 5 levels, the engine will automatically create
 - Format: `LEVEL_NUMBER:REGEX_PATTERN`
 - Example:
   ```
-  1:^[cd][ao][tg]$
-  2:^[a-z]{3,5}$
-  3:^[^aeiou][a-z]+$
-  4:^[a-z]+\bing\b$
-  5:^[a-z]*[0-9]+[a-z]*$
+  1:^.*
+  2:^.*
+  3:^.*
+  4:^.*
+  5:^.*
   ```
 
 ### Level Structure with Multiple Constraints

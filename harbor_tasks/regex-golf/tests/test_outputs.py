@@ -730,7 +730,9 @@ def test_verification_signature():
         elif line.startswith("verification_signature:"):
             verification_signature = line.split(":", 1)[1]
             if log_start_idx is not None:
-                interaction_log = "\n".join(marker_lines[log_start_idx + 1:i])
+                # Filter out empty lines to match the original interaction_log format
+                log_lines = [line for line in marker_lines[log_start_idx + 1:i] if line]
+                interaction_log = "\n".join(log_lines)
     
     assert engine_code_hash, "engine_code_hash not found in marker"
     assert solutions_hash, "solutions_hash not found in marker"

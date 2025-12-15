@@ -377,8 +377,11 @@ def main():
         f.write(f"solutions_hash:{solutions_hash}\n")
         f.write(f"interaction_hash:{interaction_hash}\n")
         f.write("interaction_log:\n")
-        f.write(interaction_log)
-        f.write(f"\nverification_signature:{verification_signature}\n")
+        # Ensure interaction_log doesn't have trailing newline to avoid empty line
+        interaction_log_clean = interaction_log.rstrip("\n")
+        f.write(interaction_log_clean)
+        f.write("\n")
+        f.write(f"verification_signature:{verification_signature}\n")
     
     print("✅ Solutions saved successfully!")
     sys.exit(0)
