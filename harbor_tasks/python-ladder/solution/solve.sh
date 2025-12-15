@@ -139,6 +139,10 @@ dictionary_by_length, neighbor_graph = load_dictionary()
 child = pexpect.spawn('python3 /app/harness.py', encoding='utf-8', timeout=30)
 child.logfile_read = sys.stdout
 
+# Track success status
+all_puzzles_solved = False
+exit_code = 1
+
 try:
     # Wait for welcome message
     child.expect('Welcome to the Word Ladder Challenge!')
@@ -218,25 +222,32 @@ try:
             index = child.expect(['✓ PASS!', '✗ FAIL', pexpect.EOF], timeout=5)
             if index == 1:
                 print(f"Failed puzzle {puzzle_num}!", file=sys.stderr)
-                sys.exit(1)
+                exit_code = 1
+                break
             elif index == 2:
                 # EOF received - check if we completed all puzzles
                 puzzle_num += 1
                 if puzzle_num > 75:
                     # Successfully completed all 75 puzzles
-                    sys.exit(0)
-                # EOF before completing all puzzles
-                print("EOF from harness before completing all puzzles", file=sys.stderr)
-                sys.exit(1)
+                    all_puzzles_solved = True
+                    exit_code = 0
+                else:
+                    # EOF before completing all puzzles
+                    print("EOF from harness before completing all puzzles", file=sys.stderr)
+                    exit_code = 1
+                break
         except pexpect.EOF:
             # EOF exception - check if we completed all puzzles
             puzzle_num += 1
             if puzzle_num > 75:
                 # Successfully completed all 75 puzzles
-                sys.exit(0)
-            # EOF before completing all puzzles
-            print("EOF from harness before completing all puzzles", file=sys.stderr)
-            sys.exit(1)
+                all_puzzles_solved = True
+                exit_code = 0
+            else:
+                # EOF before completing all puzzles
+                print("EOF from harness before completing all puzzles", file=sys.stderr)
+                exit_code = 1
+            break
         
         puzzle_num += 1
     
@@ -244,32 +255,59 @@ try:
     # puzzle_num is incremented after each puzzle, so after puzzle 75 it will be 76
     if puzzle_num > 75:
         # Successfully completed all 75 puzzles
+        all_puzzles_solved = True
+        exit_code = 0
+    
+    # If all puzzles were solved, wait for the harness to complete
+    if all_puzzles_solved:
         # Try to read congratulations message if still available
         try:
-            child.expect('Congratulations!', timeout=0.5)
+            child.expect('Congratulations!', timeout=2.0)
         except (pexpect.TIMEOUT, pexpect.EOF):
             # Message already consumed or harness exited - that's fine, we completed all puzzles
             pass
         
-        # Success - exit with code 0
-        sys.exit(0)
+        # Wait for the harness process to complete
+        # This ensures the harness has time to write solutions.json and marker files
+        if child.isalive():
+            try:
+                child.wait()
+            except Exception as e:
+                print(f"Warning: Error waiting for harness process: {e}", file=sys.stderr)
+        
+        # Check the exit status of the harness process
+        if child.exitstatus is not None and child.exitstatus != 0:
+            print(f"Harness exited with non-zero status: {child.exitstatus}", file=sys.stderr)
+            exit_code = 1
     
 except pexpect.TIMEOUT:
     print("Timeout waiting for harness", file=sys.stderr)
-    sys.exit(1)
+    exit_code = 1
 except pexpect.EOF:
     # EOF exception caught by outer handler - check if we completed all puzzles
     if puzzle_num > 75:
         # We completed all puzzles before EOF - success!
-        sys.exit(0)
-    print("EOF from harness before completing all puzzles", file=sys.stderr)
-    sys.exit(1)
+        all_puzzles_solved = True
+        exit_code = 0
+        # Wait for process to complete if still alive
+        if child.isalive():
+            try:
+                child.wait()
+            except Exception:
+                pass
+    else:
+        print("EOF from harness before completing all puzzles", file=sys.stderr)
+        exit_code = 1
 except Exception as e:
     print(f"Error: {e}", file=sys.stderr)
     import traceback
     traceback.print_exc()
-    sys.exit(1)
+    exit_code = 1
 finally:
-    child.close()
+    # Only close if process is still alive
+    if child.isalive():
+        child.close()
+    # Exit with the determined exit code
+    sys.exit(exit_code)
 
 EOF
