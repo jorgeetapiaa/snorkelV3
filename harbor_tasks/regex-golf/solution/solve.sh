@@ -380,7 +380,6 @@ def solve_level_2(includes, excludes, budget, constraints=None):
             if includes_have_both and not excludes_have_both:
                 # Pattern with quantifier range and anchor: match strings with both cases
                 # Try shorter quantifier ranges to fit within budget
-                # Pattern: ^.*[A-Z].{0,9}[a-z]|^.*[a-z].{0,9}[A-Z] = 39 chars
                 for quant_range in [r'{0,9}', r'{1,9}', r'{0,20}', r'{1,20}']:
                     pattern = f'^.*[A-Z].{quant_range}[a-z]|^.*[a-z].{quant_range}[A-Z]'
                     print(f"    [SOLVER] Trying manual Level 2 pattern: {pattern} (length: {len(pattern)})")

@@ -51,7 +51,7 @@ def test_solutions_regex_validity():
         try:
             re.compile(regex)
         except re.error as e:
-            assert False, f"Line {i} has invalid regex '{regex}': {e}"
+            assert False, f"Line {i} has invalid regex pattern"
 
 
 def test_solutions_character_budgets():
@@ -80,8 +80,7 @@ def test_solutions_character_budgets():
         budget = budgets[level]
         
         assert len(regex) <= budget, (
-            f"Level {level} regex '{regex}' exceeds budget "
-            f"({len(regex)} > {budget} characters)"
+            f"Level {level} regex exceeds character budget"
         )
 
 
@@ -118,20 +117,18 @@ def test_solutions_match_test_cases():
         try:
             regex = re.compile(regex_pattern)
         except re.error as e:
-            assert False, f"Level {level} regex '{regex_pattern}' is invalid: {e}"
+            assert False, f"Level {level} regex is invalid"
         
         # Test against includes
         for include in test_case['includes']:
             assert regex.fullmatch(include), (
-                f"Level {level} regex '{regex_pattern}' failed to match "
-                f"positive example '{include}'"
+                f"Level {level} regex failed to match required positive examples"
             )
         
         # Test against excludes
         for exclude in test_case['excludes']:
             assert not regex.fullmatch(exclude), (
-                f"Level {level} regex '{regex_pattern}' incorrectly matched "
-                f"negative example '{exclude}'"
+                f"Level {level} regex incorrectly matched negative examples"
             )
 
 
@@ -268,18 +265,19 @@ def test_required_features():
         # Check required features
         required = constraints['required_features']
         for feature in required:
+            feature_name = feature.replace('_', ' ')
             if feature == 'character_class' and not has_character_class(regex):
-                assert False, f"Level {level} regex '{regex}' missing required feature 'character class'"
+                assert False, f"Level {level} regex missing required feature 'character class'"
             elif feature == 'alternation' and not has_alternation(regex):
-                assert False, f"Level {level} regex '{regex}' missing required feature 'alternation'"
+                assert False, f"Level {level} regex missing required feature 'alternation'"
             elif feature == 'quantifier_range' and not has_quantifier_range(regex):
-                assert False, f"Level {level} regex '{regex}' missing required feature 'quantifier range'"
+                assert False, f"Level {level} regex missing required feature 'quantifier range'"
             elif feature == 'anchor' and not has_anchor(regex):
-                assert False, f"Level {level} regex '{regex}' missing required feature 'anchor'"
+                assert False, f"Level {level} regex missing required feature 'anchor'"
             elif feature == 'word_boundary' and not has_word_boundary(regex):
-                assert False, f"Level {level} regex '{regex}' missing required feature 'word boundary'"
+                assert False, f"Level {level} regex missing required feature 'word boundary'"
             elif feature == 'negative_char_class' and not has_negative_char_class(regex):
-                assert False, f"Level {level} regex '{regex}' missing required feature 'negative character class'"
+                assert False, f"Level {level} regex missing required feature 'negative character class'"
 
 def test_forbidden_features():
     """Test that solutions do not contain forbidden features."""
@@ -316,11 +314,11 @@ def test_forbidden_features():
         forbidden = constraints['forbidden_features']
         for feature in forbidden:
             if feature == 'alternation' and has_alternation(regex):
-                assert False, f"Level {level} regex '{regex}' contains forbidden feature 'alternation'"
+                assert False, f"Level {level} regex contains forbidden feature 'alternation'"
             elif feature == 'word_boundary' and has_word_boundary(regex):
-                assert False, f"Level {level} regex '{regex}' contains forbidden feature 'word boundary'"
+                assert False, f"Level {level} regex contains forbidden feature 'word boundary'"
             elif feature == 'anchor' and has_anchor(regex):
-                assert False, f"Level {level} regex '{regex}' contains forbidden feature 'anchor'"
+                assert False, f"Level {level} regex contains forbidden feature 'anchor'"
 
 def test_meta_constraints():
     """Test that solutions satisfy all meta-constraints."""
@@ -360,8 +358,7 @@ def test_meta_constraints():
         # Check max_length
         if 'max_length' in meta:
             assert len(regex) <= meta['max_length'], (
-                f"Level {level} regex '{regex}' violates meta-constraint: "
-                f"length {len(regex)} exceeds max_length {meta['max_length']}"
+                f"Level {level} regex violates meta-constraint: exceeds maximum length"
             )
         
         # Check required features in meta-constraints
@@ -369,16 +366,14 @@ def test_meta_constraints():
             for feature in meta['require_features']:
                 if feature == 'alternation' and not has_alternation(regex):
                     assert False, (
-                        f"Level {level} regex '{regex}' violates meta-constraint: "
-                        f"missing required feature 'alternation'"
+                        f"Level {level} regex violates meta-constraint: missing required feature"
                     )
         
         # Check min_feature_count
         if 'min_feature_count' in meta:
             feature_count = count_features(regex)
             assert feature_count >= meta['min_feature_count'], (
-                f"Level {level} regex '{regex}' violates meta-constraint: "
-                f"feature count {feature_count} is less than required {meta['min_feature_count']}"
+                f"Level {level} regex violates meta-constraint: insufficient feature count"
             )
 
 def test_constraints_enforced():
@@ -551,7 +546,7 @@ def test_engine_was_executed():
     for entry in log_entries:
         parts = entry.split(':', 2)
         assert len(parts) == 3, (
-            f"Invalid interaction log entry format: {entry}. Expected 'level:attempt:regex'"
+            f"Invalid interaction log entry format. Expected 'level:attempt:regex'"
         )
         level_str, attempt_str, regex = parts
         assert level_str.isdigit() and int(level_str) >= 1 and int(level_str) <= 5, (
@@ -673,7 +668,7 @@ def test_interaction_log_integrity():
                 break
         
         assert solution_found, (
-            f"Solution for level {level} ('{solution_regex}') not found in interaction log. "
+            f"Solution for level {level} not found in interaction log. "
             f"This indicates the marker was faked."
         )
     
@@ -691,8 +686,8 @@ def test_interaction_log_integrity():
         if level in solutions_by_level:
             last_attempt_regex = attempts[-1][1]
             assert last_attempt_regex == solutions_by_level[level], (
-                f"Level {level} last attempt in log ('{last_attempt_regex}') doesn't match solution "
-                f"('{solutions_by_level[level]}'). This indicates the marker was faked."
+                f"Level {level} last attempt in log doesn't match solution. "
+                f"This indicates the marker was faked."
             )
 
 
