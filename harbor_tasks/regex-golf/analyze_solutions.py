@@ -7,7 +7,7 @@ Finds all feasible solutions for each level and analyzes their features.
 import re
 import json
 from collections import defaultdict
-from typing import List, Set, Dict, Tuple
+from typing import List, Set, Dict
 
 # Feature detection functions (copied from test_outputs.py)
 def has_character_class(pattern):
@@ -181,7 +181,6 @@ def generate_patterns(includes: List[str], excludes: List[str]) -> List[str]:
     includes_min_len = min(len(s) for s in includes) if includes else 0
     includes_max_len = max(len(s) for s in includes) if includes else 0
     excludes_max_len = max(len(s) for s in excludes) if excludes else 0
-    excludes_min_len = min(len(s) for s in excludes) if excludes else 0
     
     if includes_min_len > excludes_max_len:
         patterns.append(f'^.{{{includes_min_len},}}$')
@@ -365,15 +364,6 @@ def recommend_constraints(analysis: Dict) -> Dict:
         'meta_constraints': {}
     }
     
-    # Find features that appear in all solutions (good for required)
-    always_present = [f for f, s in stats.items() if s['appears_in_all']]
-    
-    # Find features that appear in some but not all (good for forbidden)
-    sometimes_present = [f for f, s in stats.items() if s['appears_in_some']]
-    
-    # Find features that never appear (safe to require or forbid)
-    never_present = [f for f, s in stats.items() if s['appears_in_none']]
-    
     # Strategy: Require features that appear in most solutions but allow alternatives
     # Forbid features that appear in some solutions but have alternatives
     
@@ -490,7 +480,7 @@ def main():
     with open('regex_analysis_report.json', 'w') as f:
         json.dump(report, f, indent=2)
     
-    print(f"\nDetailed report saved to regex_analysis_report.json")
+    print("\nDetailed report saved to regex_analysis_report.json")
 
 if __name__ == '__main__':
     main()
