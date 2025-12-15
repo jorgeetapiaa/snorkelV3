@@ -53,44 +53,6 @@ Upon successful completion of all 5 levels, the engine will automatically create
   5:^.*
   ```
 
-### Level Structure with Multiple Constraints
-
-**Level 1: Required Feature - Character Class, Forbidden - Alternation** (Budget: 30 characters)
-- **Required**: Must use character class `[...]`
-- **Forbidden**: Cannot use alternation `|`
-- Match specific literal strings with constraints
-- Must solve using only character classes, quantifiers, and anchors
-- Constraint validation: Engine checks for `[` and `]` presence, absence of `|`
-
-**Level 2: Required Features - Quantifier Range AND Anchor** (Budget: 40 characters)
-- **Required**: Must use quantifier with range `{n,m}` AND anchor `^` or `$`
-- **Forbidden**: Cannot use word boundary `\b`
-- Match strings with specific length requirements
-- Must combine quantifier ranges with start/end anchors
-- Constraint validation: Engine checks for `{` with numbers and `^` or `$`
-
-**Level 3: Required Feature - Negative Character Class** (Budget: 50 characters)
-- **Required**: Must use negative character class `[^...]`
-- **Forbidden**: Cannot use simple alternation for exclusions
-- Match strings excluding specific character sets
-- Must use negation within character classes
-- Constraint validation: Engine checks for `[^` pattern
-
-**Level 4: Required Features - Word Boundary AND Alternation** (Budget: 40 characters)
-- **Required**: Must use word boundary `\b` AND alternation `|`
-- **Forbidden**: None specified
-- Match words with specific suffixes using word boundaries
-- Must combine word boundaries with alternation
-- Constraint validation: Engine checks for `\b` and `|` presence
-
-**Level 5: Meta-Constraint - Multiple Features AND Budget** (Budget: 20 characters)
-- **Required**: None specified
-- **Forbidden**: None specified
-- **Meta-Constraint**: Regex must be under 18 characters AND use alternation AND use at least 3 features
-- Match strings with multiple character type requirements
-- Must satisfy both feature requirements and budget constraint
-- Constraint validation: Engine validates feature count, alternation presence, and character count
-
 ## Success Criteria
 
 To successfully complete this task, you must:
