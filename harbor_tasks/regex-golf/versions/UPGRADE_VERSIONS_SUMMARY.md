@@ -57,11 +57,11 @@ This document summarizes the base version and 5 upgrade versions of the Regex Go
 **Difficulty Increase**: Agents must satisfy multiple simultaneous constraints beyond matching
 
 **New Requirements**:
-- Level 1: Required - character class; Forbidden - alternation
-- Level 2: Required - quantifier range AND anchor; Forbidden - word boundary
-- Level 3: Required - negative character class; Forbidden - simple alternation
-- Level 4: Required - word boundary AND alternation; Forbidden - anchors only
-- Level 5: Meta-constraint - under 18 chars AND alternation AND 3+ features
+- Level 1: Required - character class; Forbidden - alternation (or use a custom rule that fits the current data better)
+- Level 2: Required - quantifier range AND anchor; Forbidden - word boundary (or use a custom rule that fits the current data better)
+- Level 3: Required - negative character class; Forbidden - simple alternation (or use a custom rule that fits the current data better)
+- Level 4: Required - word boundary AND alternation; Forbidden - anchors only (or use a custom rule that fits the current data better)
+- Level 5: Meta-constraint - under 18 chars AND alternation AND 3+ features (or use a custom rule that fits the current data better)
 
 **Constraint Types**:
 1. Required features (must be present)

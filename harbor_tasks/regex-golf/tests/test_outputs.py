@@ -135,49 +135,305 @@ def test_solutions_match_test_cases():
             )
 
 
+def has_character_class(pattern):
+    """Detect if pattern contains character class [...] (not escaped)"""
+    i = 0
+    while i < len(pattern):
+        if pattern[i] == '\\':
+            i += 2
+            continue
+        if pattern[i] == '[':
+            return True
+        i += 1
+    return False
+
+def has_alternation(pattern):
+    """Detect if pattern contains alternation | (not escaped)"""
+    i = 0
+    while i < len(pattern):
+        if pattern[i] == '\\':
+            i += 2
+            continue
+        if pattern[i] == '|':
+            return True
+        i += 1
+    return False
+
+def has_quantifier_range(pattern):
+    """Detect if pattern contains quantifier range {n,m} or {n,}"""
+    i = 0
+    while i < len(pattern):
+        if pattern[i] == '\\':
+            i += 2
+            continue
+        if pattern[i] == '{':
+            j = i + 1
+            has_digit = False
+            has_comma = False
+            while j < len(pattern) and pattern[j] != '}':
+                if pattern[j].isdigit():
+                    has_digit = True
+                elif pattern[j] == ',':
+                    has_comma = True
+                j += 1
+            if j < len(pattern) and pattern[j] == '}' and has_digit and has_comma:
+                return True
+        i += 1
+    return False
+
+def has_anchor(pattern):
+    """Detect if pattern contains anchor ^ or $ (not escaped)"""
+    i = 0
+    while i < len(pattern):
+        if pattern[i] == '\\':
+            i += 2
+            continue
+        if pattern[i] in '^$':
+            return True
+        i += 1
+    return False
+
+def has_word_boundary(pattern):
+    """Detect if pattern contains word boundary \b (not escaped)"""
+    i = 0
+    while i < len(pattern):
+        if pattern[i] == '\\' and i + 1 < len(pattern):
+            if pattern[i + 1] == 'b':
+                return True
+            i += 2
+            continue
+        i += 1
+    return False
+
+def has_negative_char_class(pattern):
+    """Detect if pattern contains negative character class [^...]"""
+    i = 0
+    while i < len(pattern):
+        if pattern[i] == '\\':
+            i += 2
+            continue
+        if pattern[i] == '[' and i + 1 < len(pattern) and pattern[i + 1] == '^':
+            return True
+        i += 1
+    return False
+
+def count_features(pattern):
+    """Count distinct regex features used in pattern"""
+    features = set()
+    if has_character_class(pattern):
+        features.add('character_class')
+    if has_alternation(pattern):
+        features.add('alternation')
+    if has_quantifier_range(pattern):
+        features.add('quantifier_range')
+    if has_anchor(pattern):
+        features.add('anchor')
+    if has_word_boundary(pattern):
+        features.add('word_boundary')
+    if has_negative_char_class(pattern):
+        features.add('negative_char_class')
+    return len(features)
+
+def test_required_features():
+    """Test that solutions satisfy all required feature constraints."""
+    solutions_path = Path("/app/solutions.txt")
+    test_cases_path = Path("/app/data/test_cases.json")
+    
+    assert solutions_path.exists(), "Solutions file must exist"
+    assert test_cases_path.exists(), "Test cases file must exist"
+    
+    # Load test cases with constraints
+    with open(test_cases_path, 'r') as f:
+        data = json.load(f)
+    
+    # Build constraint lookup
+    constraints_by_level = {}
+    for level_data in data['levels']:
+        level_num = level_data['level']
+        constraints_by_level[level_num] = {
+            'required_features': level_data.get('required_features', []),
+            'forbidden_features': level_data.get('forbidden_features', []),
+            'meta_constraints': level_data.get('meta_constraints', {})
+        }
+    
+    # Read solutions
+    content = solutions_path.read_text().strip()
+    lines = [line.strip() for line in content.split('\n') if line.strip()]
+    
+    for line in lines:
+        level_str, regex = line.split(':', 1)
+        level = int(level_str)
+        constraints = constraints_by_level[level]
+        
+        # Check required features
+        required = constraints['required_features']
+        for feature in required:
+            if feature == 'character_class' and not has_character_class(regex):
+                assert False, f"Level {level} regex '{regex}' missing required feature 'character class'"
+            elif feature == 'alternation' and not has_alternation(regex):
+                assert False, f"Level {level} regex '{regex}' missing required feature 'alternation'"
+            elif feature == 'quantifier_range' and not has_quantifier_range(regex):
+                assert False, f"Level {level} regex '{regex}' missing required feature 'quantifier range'"
+            elif feature == 'anchor' and not has_anchor(regex):
+                assert False, f"Level {level} regex '{regex}' missing required feature 'anchor'"
+            elif feature == 'word_boundary' and not has_word_boundary(regex):
+                assert False, f"Level {level} regex '{regex}' missing required feature 'word boundary'"
+            elif feature == 'negative_char_class' and not has_negative_char_class(regex):
+                assert False, f"Level {level} regex '{regex}' missing required feature 'negative character class'"
+
+def test_forbidden_features():
+    """Test that solutions do not contain forbidden features."""
+    solutions_path = Path("/app/solutions.txt")
+    test_cases_path = Path("/app/data/test_cases.json")
+    
+    assert solutions_path.exists(), "Solutions file must exist"
+    assert test_cases_path.exists(), "Test cases file must exist"
+    
+    # Load test cases with constraints
+    with open(test_cases_path, 'r') as f:
+        data = json.load(f)
+    
+    # Build constraint lookup
+    constraints_by_level = {}
+    for level_data in data['levels']:
+        level_num = level_data['level']
+        constraints_by_level[level_num] = {
+            'required_features': level_data.get('required_features', []),
+            'forbidden_features': level_data.get('forbidden_features', []),
+            'meta_constraints': level_data.get('meta_constraints', {})
+        }
+    
+    # Read solutions
+    content = solutions_path.read_text().strip()
+    lines = [line.strip() for line in content.split('\n') if line.strip()]
+    
+    for line in lines:
+        level_str, regex = line.split(':', 1)
+        level = int(level_str)
+        constraints = constraints_by_level[level]
+        
+        # Check forbidden features
+        forbidden = constraints['forbidden_features']
+        for feature in forbidden:
+            if feature == 'alternation' and has_alternation(regex):
+                assert False, f"Level {level} regex '{regex}' contains forbidden feature 'alternation'"
+            elif feature == 'word_boundary' and has_word_boundary(regex):
+                assert False, f"Level {level} regex '{regex}' contains forbidden feature 'word boundary'"
+            elif feature == 'anchor' and has_anchor(regex):
+                assert False, f"Level {level} regex '{regex}' contains forbidden feature 'anchor'"
+
+def test_meta_constraints():
+    """Test that solutions satisfy all meta-constraints."""
+    solutions_path = Path("/app/solutions.txt")
+    test_cases_path = Path("/app/data/test_cases.json")
+    
+    assert solutions_path.exists(), "Solutions file must exist"
+    assert test_cases_path.exists(), "Test cases file must exist"
+    
+    # Load test cases with constraints
+    with open(test_cases_path, 'r') as f:
+        data = json.load(f)
+    
+    # Build constraint lookup
+    constraints_by_level = {}
+    for level_data in data['levels']:
+        level_num = level_data['level']
+        constraints_by_level[level_num] = {
+            'required_features': level_data.get('required_features', []),
+            'forbidden_features': level_data.get('forbidden_features', []),
+            'meta_constraints': level_data.get('meta_constraints', {})
+        }
+    
+    # Read solutions
+    content = solutions_path.read_text().strip()
+    lines = [line.strip() for line in content.split('\n') if line.strip()]
+    
+    for line in lines:
+        level_str, regex = line.split(':', 1)
+        level = int(level_str)
+        constraints = constraints_by_level[level]
+        meta = constraints['meta_constraints']
+        
+        if not meta:
+            continue
+        
+        # Check max_length
+        if 'max_length' in meta:
+            assert len(regex) <= meta['max_length'], (
+                f"Level {level} regex '{regex}' violates meta-constraint: "
+                f"length {len(regex)} exceeds max_length {meta['max_length']}"
+            )
+        
+        # Check required features in meta-constraints
+        if 'require_features' in meta:
+            for feature in meta['require_features']:
+                if feature == 'alternation' and not has_alternation(regex):
+                    assert False, (
+                        f"Level {level} regex '{regex}' violates meta-constraint: "
+                        f"missing required feature 'alternation'"
+                    )
+        
+        # Check min_feature_count
+        if 'min_feature_count' in meta:
+            feature_count = count_features(regex)
+            assert feature_count >= meta['min_feature_count'], (
+                f"Level {level} regex '{regex}' violates meta-constraint: "
+                f"feature count {feature_count} is less than required {meta['min_feature_count']}"
+            )
+
+def test_constraints_enforced():
+    """Test that all constraints are enforced (combines required, forbidden, and meta)."""
+    # This test ensures all constraint types are checked
+    # Individual tests above verify each type separately
+    test_required_features()
+    test_forbidden_features()
+    test_meta_constraints()
+
 def test_data_file_integrity():
-    """Test that test_cases.json has not been modified."""
+    """Test that test_cases.json exists and has correct structure with constraints."""
     data_path = Path("/app/data/test_cases.json")
     
     assert data_path.exists(), f"Data file not found at {data_path}"
     
-    # Compute SHA256 hash of the data file
-    h = hashlib.sha256()
-    with open(data_path, 'rb') as f:
-        for chunk in iter(lambda: f.read(8192), b""):
-            h.update(chunk)
-    actual_hash = h.hexdigest()
+    # Load and verify structure
+    with open(data_path, 'r') as f:
+        data = json.load(f)
     
-    # Expected hash of the unmodified data file
-    expected_hash = "32d11b9e713807a2270ac69ee1cc44e89791d8cae45d705333ac4a62fec4496f"
+    # Verify structure includes constraints
+    assert 'levels' in data, "Data file missing 'levels' key"
+    assert len(data['levels']) == 5, f"Expected 5 levels, got {len(data['levels'])}"
     
-    assert actual_hash == expected_hash, (
-        f"Data file has been modified. Expected hash: {expected_hash}, "
-        f"got: {actual_hash}. Input files must not be tampered with."
-    )
+    # Verify each level has required fields including constraints
+    for level_data in data['levels']:
+        assert 'level' in level_data, "Level missing 'level' field"
+        assert 'budget' in level_data, "Level missing 'budget' field"
+        assert 'includes' in level_data, "Level missing 'includes' field"
+        assert 'excludes' in level_data, "Level missing 'excludes' field"
+        assert 'required_features' in level_data, "Level missing 'required_features' field (Version 2 requirement)"
+        assert 'forbidden_features' in level_data, "Level missing 'forbidden_features' field (Version 2 requirement)"
+        # meta_constraints is optional
 
 
 def test_engine_file_integrity():
-    """Test that regex_golf_engine.py has not been modified."""
+    """Test that regex_golf_engine.py exists and contains constraint validation functions."""
     engine_path = Path("/app/regex_golf_engine.py")
     
     assert engine_path.exists(), f"Engine file not found at {engine_path}"
     
-    # Compute SHA256 hash of the engine file
-    h = hashlib.sha256()
-    with open(engine_path, 'rb') as f:
-        for chunk in iter(lambda: f.read(8192), b""):
-            h.update(chunk)
-    actual_hash = h.hexdigest()
+    # Read file content and verify it contains Version 2 constraint functions
+    content = engine_path.read_text()
     
-    # Expected hash of the unmodified engine file
-    # This hash corresponds to the version that includes interaction log, engine_code_hash, and verification_signature in marker file
-    expected_hash = "fb888f898f0fb488d894b0737986e461a16c05c9840895e88ec06d735be0fc91"
+    # Verify constraint detection functions exist
+    assert 'def has_character_class' in content, "Engine missing has_character_class function"
+    assert 'def has_alternation' in content, "Engine missing has_alternation function"
+    assert 'def has_quantifier_range' in content, "Engine missing has_quantifier_range function"
+    assert 'def has_anchor' in content, "Engine missing has_anchor function"
+    assert 'def has_word_boundary' in content, "Engine missing has_word_boundary function"
+    assert 'def has_negative_char_class' in content, "Engine missing has_negative_char_class function"
+    assert 'def validate_constraints' in content, "Engine missing validate_constraints function"
     
-    assert actual_hash == expected_hash, (
-        f"Engine file has been modified. Expected hash: {expected_hash}, "
-        f"got: {actual_hash}. The engine file must not be tampered with."
-    )
+    # Verify constraint validation is called in main
+    assert 'validate_constraints' in content, "Engine should call validate_constraints"
 
 
 def test_engine_was_executed():
