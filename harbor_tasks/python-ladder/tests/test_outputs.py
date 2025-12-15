@@ -84,9 +84,10 @@ def generate_puzzles(dictionary_by_length: dict[int, set[str]], num_puzzles: int
         dictionary = dictionary_by_length[length]
         words_list = sorted(list(dictionary))  # Sort for deterministic order
         
-        # Generate puzzles with known solutions
+        # Generate puzzles with known solutions for this word length
+        puzzles_for_this_length = 0
         attempts = 0
-        while len(puzzles) < num_puzzles and attempts < count * 10:
+        while puzzles_for_this_length < count and attempts < count * 10:
             attempts += 1
             start = random.choice(words_list)
             end = random.choice(words_list)
@@ -98,7 +99,8 @@ def generate_puzzles(dictionary_by_length: dict[int, set[str]], num_puzzles: int
             path = find_shortest_path_bfs(start, end, dictionary)
             if path is not None and len(path) >= 2:
                 puzzles.append((start, end, length))
-                if len(puzzles) >= num_puzzles:
+                puzzles_for_this_length += 1
+                if puzzles_for_this_length >= count:
                     break
     
     # Fill remaining with random valid puzzles
@@ -339,7 +341,7 @@ def test_marker_timestamps_consistent():
     with open(HARNESS_COMPLETED_PATH, 'r') as f:
         completed_lines = f.readlines()
     
-    assert len(completed_lines) >= 4, ".harness_completed must have at least 4 lines"
+    assert len(completed_lines) >= 6, ".harness_completed must have at least 6 lines (including puzzle_hash and dictionary_hash)"
     
     # Extract total_time
     total_time_line = completed_lines[1].strip()
@@ -403,8 +405,9 @@ def test_puzzle_hash_matches():
         completed_lines = f.readlines()
     
     # Check that puzzle_hash line exists (should be 5th line, index 4)
-    assert len(completed_lines) >= 5, (
-        ".harness_completed must have at least 5 lines (including puzzle_hash)"
+    # Also verify complete format with 6 lines (including dictionary_hash)
+    assert len(completed_lines) >= 6, (
+        ".harness_completed must have at least 6 lines (including puzzle_hash and dictionary_hash)"
     )
     
     puzzle_hash_line = completed_lines[4].strip()
