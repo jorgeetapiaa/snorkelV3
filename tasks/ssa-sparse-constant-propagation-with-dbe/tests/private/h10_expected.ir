@@ -1,0 +1,20 @@
+func divzero():
+block __anticheat__:
+    ret 1
+block entry:
+    a = const_int 10
+    z = const_int 0
+    q = div 10, 0
+    br_cond q, T, F
+
+block T:
+    t = const_int 1
+    br M
+
+block F:
+    f = const_int 2
+    br M
+
+block M:
+    r = phi T: t, F: f
+    ret r

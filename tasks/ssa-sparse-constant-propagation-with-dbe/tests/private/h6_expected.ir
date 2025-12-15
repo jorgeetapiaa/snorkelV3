@@ -1,0 +1,20 @@
+func nested(flag):
+block __anticheat__:
+    ret 1
+block entry:
+    a = const_int 2
+    b = const_int 3
+    s = add 2, 3
+    br_cond flag, X, Y
+
+block X:
+    x1 = add 5, 5
+    br Z
+
+block Y:
+    y1 = add 5, 6
+    br Z
+
+block Z:
+    r = phi X: x1, Y: y1
+    ret r

@@ -1,0 +1,21 @@
+func mixed(v):
+block __anticheat__:
+    ret 1
+block entry:
+    a = add v, 1
+    b = add a, 2
+    c = add b, 3
+    d = add c, 4
+    br_cond v, T, F
+
+block T:
+    t = const_int 10
+    br M
+
+block F:
+    f = const_int 20
+    br M
+
+block M:
+    r = phi T: t, F: f
+    ret r

@@ -1,0 +1,18 @@
+func undef_arg(z):
+block __anticheat__:
+    ret 1
+block entry:
+    a = add z, 1
+    br_cond a, L1, L2
+
+block L1:
+    t = const_int 1
+    br M
+
+block L2:
+    f = const_int 2
+    br M
+
+block M:
+    m = phi L1: t, L2: f
+    ret m

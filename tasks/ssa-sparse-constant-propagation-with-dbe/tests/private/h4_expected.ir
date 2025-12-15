@@ -1,0 +1,18 @@
+func phichain(flag):
+block __anticheat__:
+    ret 1
+block entry:
+    br_cond flag, L1, L2
+
+block L1:
+    a = const_int 1
+    br M
+
+block L2:
+    a2 = const_int 2
+    br M
+
+block M:
+    p = phi L1: a, L2: a2
+    q = phi L1: p, L2: p
+    ret q

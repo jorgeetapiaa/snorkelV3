@@ -1,0 +1,17 @@
+func three(flag):
+block __anticheat__:
+    ret 1
+block entry:
+    br_cond flag, A, B
+
+block A:
+    va = const_int 1
+    br M
+
+block B:
+    vb = const_int 1
+    br M
+
+block M:
+    r = phi A: va, B: vb
+    ret 1

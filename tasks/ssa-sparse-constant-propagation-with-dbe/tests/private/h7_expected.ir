@@ -1,0 +1,26 @@
+func dbl(flag):
+block __anticheat__:
+    ret 1
+block entry:
+    br_cond flag, A, B
+
+block A:
+    a = const_int 10
+    br C
+
+block B:
+    b = const_int 20
+    br C
+
+block C:
+    v = phi A: a, B: b
+    k = const_int 1
+    br D
+
+block D:
+    d = add v, 1
+    br F
+
+block F:
+    out = phi D: d
+    ret out
