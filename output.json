@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instruction describes running /app/regex_golf_engine.py, interactive submission, character budgets, datasets location (/app/data/test_cases.json), and exact outputs (/app/solutions.txt, /app/.engine_completed) including required marker fields and hashes.",
+        "explanation": "Instruction.md specifies running the engine, 5 levels, budgets, required/forbidden/meta constraints, PCRE features, solutions.txt format, and a detailed .engine_completed marker with engine_code_hash/solutions_hash/interaction_hash/interaction_log/HMAC signature. Tests verify all of these (solutions file presence/format, budgets and matching, feature constraints, engine hash, marker structure and fields).",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests verify solutions.txt existence/format (LEVEL:REGEX lines 1–5), regex validity, budget compliance using data/test_cases.json, matching includes/excludes, engine/data integrity via SHA256, engine execution via .engine_completed with interaction_log and hashes, and signature structure.",
+        "explanation": "Tests cover: engine integrity (hash f66de4...), solutions.txt existence/format (5 lines LEVEL:REGEX), regex validity, budgets from /app/data/test_cases.json, matching positives/negatives, required/forbidden/meta constraints, data file structure, engine functions presence, and marker file structure and cryptographic fields. Minor behaviors like UI feedback order are not critical. Overall coverage aligns with instruction.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are split into clear functions with descriptive docstrings (e.g., file exists, format, regex validity, budgets, matching, integrity, execution, signature).",
+        "explanation": "test_outputs.py is organized into clear, single-purpose tests with descriptive names/docstrings (e.g., test_engine_file_not_modified, test_solutions_file_format, test_engine_was_executed). test.sh cleanly installs test deps and runs pytest.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Tests enforce engine execution by requiring .engine_completed with engine_code_hash matching file, interaction log, and hashes including a runtime secret; data and engine integrity are checked; no network shortcuts or embedded answers.",
-        "outcome": "pass"
+        "explanation": "While the engine file is integrity-checked and tests require a marker, the marker verification relies on inequality checks rather than recomputing expected cryptographic values, making it possible to fabricate plausible hashes/signatures and an interaction log without actually running the engine. Also, /app/data/test_cases.json is available in the image, enabling direct generation of solutions.txt.",
+        "outcome": "fail"
     },
     "structured_data_schema": {
-        "explanation": "Instruction specifies exact solutions.txt schema (LEVEL_NUMBER:REGEX) and detailed .engine_completed structure; tests rely on these formats.",
+        "explanation": "Instruction.md explicitly defines solutions.txt schema (LEVEL_NUMBER:REGEX_PATTERN per line) and details .engine_completed marker fields and format.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Python deps are pinned: solution installs pexpect==4.9.0; tests pin pytest==8.4.1 and pytest-json-ctrf==0.3.5 via uv; apt packages are unpinned which is acceptable per guidance.",
+        "explanation": "Python dependencies are pinned: solution installs pexpect==4.9.0; tests pin pytest==8.4.1 and pytest-json-ctrf==0.3.5; apt packages are unpinned which is acceptable per guidance.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "File paths and names are consistent (/app/regex_golf_engine.py, /app/data/test_cases.json, /app/solutions.txt, /app/.engine_completed). No typos detected.",
+        "explanation": "No typos found in filenames/paths/commands. Paths (/app/regex_golf_engine.py, /app/solutions.txt, /app/data/test_cases.json) are consistent.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies only data/ and regex_golf_engine.py; it does not include tests/ or solution/ in the image.",
+        "explanation": "Dockerfile only copies data/ and regex_golf_engine.py. It does not copy tests/ or solution/ into the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "No test-only deps are installed in the image; test.sh installs curl/uv and Python test deps at test time.",
+        "explanation": "Test-only deps installed in test.sh (curl, uv, pytest). Dockerfile does not bake test deps into the image.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "solution/solve.sh runs a solver that interacts with the engine via pexpect, deriving patterns; it does not echo precomputed answers or directly write solutions.txt.",
+        "explanation": "solution/solve.sh generates a solver script that interacts with the engine via pexpect, parses constraints, tries patterns, and submits iteratively. It does not echo precomputed final answers.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "Instruction explicitly names required files: /app/solutions.txt and /app/.engine_completed with specified formats.",
+        "explanation": "Instruction.md explicitly references /app/solutions.txt and the /app/.engine_completed marker, with their expected formats and that the engine creates them.",
         "outcome": "pass"
     }
 }

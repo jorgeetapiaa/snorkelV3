@@ -92,6 +92,80 @@ def has_negative_char_class(pattern):
         i += 1
     return False
 
+def has_lookahead(pattern):
+    """Detect if pattern contains lookahead assertion (?=...) or (?!...)"""
+    i = 0
+    while i < len(pattern):
+        if pattern[i] == '\\':
+            i += 2
+            continue
+        if pattern[i] == '(' and i + 2 < len(pattern):
+            if pattern[i+1:i+3] == '?=' or pattern[i+1:i+3] == '?!':
+                return True
+        i += 1
+    return False
+
+def has_lookbehind(pattern):
+    """Detect if pattern contains lookbehind assertion (?<=...) or (?<!...)"""
+    i = 0
+    while i < len(pattern):
+        if pattern[i] == '\\':
+            i += 2
+            continue
+        if pattern[i] == '(' and i + 3 < len(pattern):
+            if pattern[i+1:i+4] == '?<=' or pattern[i+1:i+4] == '?<!':
+                return True
+        i += 1
+    return False
+
+def has_backreference(pattern):
+    """Detect if pattern contains backreference \\1-\\9, \\g<...>, or \\k<...>"""
+    i = 0
+    while i < len(pattern):
+        if pattern[i] == '\\' and i + 1 < len(pattern):
+            next_char = pattern[i + 1]
+            if next_char.isdigit() and next_char != '0':
+                return True
+            if next_char == 'g' or next_char == 'k':
+                if i + 3 < len(pattern) and pattern[i + 2] == '<':
+                    return True
+        i += 1
+    return False
+
+def has_named_group(pattern):
+    """Detect if pattern contains named capturing group (?P<name>...)"""
+    i = 0
+    while i < len(pattern):
+        if pattern[i] == '\\':
+            i += 2
+            continue
+        if pattern[i] == '(' and i + 3 < len(pattern):
+            if pattern[i+1:i+3] == '?P' and i + 4 < len(pattern) and pattern[i+3] == '<':
+                return True
+        i += 1
+    return False
+
+def has_atomic_group(pattern):
+    """Detect if pattern contains atomic group (?>...) or possessive quantifiers *+, ++, ?+, {n}+, {n,m}+"""
+    i = 0
+    while i < len(pattern):
+        if pattern[i] == '\\':
+            i += 2
+            continue
+        if pattern[i] == '(' and i + 2 < len(pattern):
+            if pattern[i+1:i+3] == '?>':
+                return True
+        if pattern[i] in '*+?' and i + 1 < len(pattern) and pattern[i + 1] == '+':
+            return True
+        if pattern[i] == '{':
+            j = i + 1
+            while j < len(pattern) and pattern[j] != '}':
+                j += 1
+            if j < len(pattern) and pattern[j] == '}' and j + 1 < len(pattern) and pattern[j + 1] == '+':
+                return True
+        i += 1
+    return False
+
 def get_features(pattern: str) -> Set[str]:
     """Get all features used in a pattern"""
     features = set()
@@ -107,6 +181,16 @@ def get_features(pattern: str) -> Set[str]:
         features.add('word_boundary')
     if has_negative_char_class(pattern):
         features.add('negative_char_class')
+    if has_lookahead(pattern):
+        features.add('lookahead')
+    if has_lookbehind(pattern):
+        features.add('lookbehind')
+    if has_backreference(pattern):
+        features.add('backreference')
+    if has_named_group(pattern):
+        features.add('named_group')
+    if has_atomic_group(pattern):
+        features.add('atomic_group')
     return features
 
 def test_pattern(pattern: str, includes: List[str], excludes: List[str]) -> bool:
@@ -221,6 +305,11 @@ def generate_patterns(includes: List[str], excludes: List[str]) -> List[str]:
         words_pattern = '|'.join(re.escape(s) for s in includes)
         patterns.append(f'^\\b({words_pattern})\\b$')
         patterns.append(f'\\b({words_pattern})\\b')
+        # With atomic groups
+        patterns.append(f'\\b(?>({words_pattern}))\\b')
+        patterns.append(f'\\b({words_pattern})++\\b')
+        patterns.append(f'^\\b(?>({words_pattern}))\\b$')
+        patterns.append(f'^\\b({words_pattern})++\\b$')
     
     # Strategy 7: Negative character classes
     # If excludes are all lowercase and includes have uppercase
@@ -334,7 +423,8 @@ def analyze_level(level_num: int, includes: List[str], excludes: List[str]) -> D
     total_solutions = len(valid_solutions)
     feature_stats = {}
     for feature in ['character_class', 'alternation', 'quantifier_range', 'anchor', 
-                    'word_boundary', 'negative_char_class']:
+                    'word_boundary', 'negative_char_class', 'lookahead', 'lookbehind',
+                    'backreference', 'named_group', 'atomic_group']:
         count = feature_usage.get(feature, 0)
         feature_stats[feature] = {
             'count': count,
