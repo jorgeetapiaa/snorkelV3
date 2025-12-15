@@ -1,0 +1,46 @@
+{
+    "behavior_in_task_description": {
+        "explanation": "Instruction.md specifies all behaviors the tests check: running python3 /app/harness.py; solving 75 puzzles; ≤5s limit; reading /app/data/dictionary.txt; exact marker file formats and UUID/timestamp matching; inclusion of puzzle_hash and dictionary_hash; deterministic seed (42); and writing /app/solutions.json with exact key/path format and lowercase words.",
+        "outcome": "pass"
+    },
+    "behavior_in_tests": {
+        "explanation": "Tests verify marker files presence and exact formats, session ID match, timestamps consistency, total_time ≤ 5.0, puzzles_solved=75, puzzle_hash regenerated with seed 42, dictionary_hash matches file, solutions.json exists and matches schema, all words in dictionary, one-letter steps, no duplicates, and shortest paths. Minor items like the exact command or method of interaction are not enforced but are non-essential.",
+        "outcome": "pass"
+    },
+    "informative_test_structure": {
+        "explanation": "Tests are organized into clearly named functions with docstrings (e.g., test_harness_was_started, test_harness_completed, test_puzzle_hash_matches) and print confirmations, making coverage understandable.",
+        "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+        "explanation": "Strong checks: required marker files with matching UUIDs and consistent timestamps; ≤5s; cryptographic puzzle_hash regenerated with seed 42; dictionary_hash from actual file; solutions re-validated for shortest paths and against regenerated puzzles. While an agent could theoretically fabricate markers, reproducing the exact puzzle_hash without harness logic is non-trivial and tests are robust.",
+        "outcome": "pass"
+    },
+    "structured_data_schema": {
+        "explanation": "Instruction.md defines the exact /app/solutions.json schema (keys puzzle_1..puzzle_75 mapping to arrays with constraints on content); tests enforce this format.",
+        "outcome": "pass"
+    },
+    "pinned_dependencies": {
+        "explanation": "Dockerfile pins pexpect==4.9.0 and uses python:3.13-slim-bookworm. Tests pin pytest==8.4.1 and pytest-json-ctrf==0.3.5 via uv. Apt packages are not pinned, which is acceptable.",
+        "outcome": "pass"
+    },
+    "typos": {
+        "explanation": "No typos found in filenames, paths, or commands. Paths like /app/harness.py, /app/data/dictionary.txt, and marker file names are consistent across instruction and tests.",
+        "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+        "explanation": "Dockerfile copies only data/dictionary.txt and harness.py. No tests/ or solution/ are included in the image build.",
+        "outcome": "pass"
+    },
+    "test_deps_in_image": {
+        "explanation": "Test-only dependencies (curl, uv, pytest) are installed in tests/test.sh, not baked into the image. Runtime pexpect is installed in the image as required by the task.",
+        "outcome": "pass"
+    },
+    "hardcoded_solution": {
+        "explanation": "Provided solution script runs an interactive session with the harness and computes shortest paths via BFS, not hardcoding outputs.",
+        "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+        "explanation": "Instruction.md explicitly names required files: /app/harness.py to run, marker files /app/.harness_started and /app/.harness_completed with exact formats, dictionary at /app/data/dictionary.txt, and output /app/solutions.json.",
+        "outcome": "pass"
+    }
+}

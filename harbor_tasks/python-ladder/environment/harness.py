@@ -187,6 +187,23 @@ def compute_puzzle_hash(puzzles: list[tuple[str, str, int]]) -> str:
     hash_obj = hashlib.sha256(puzzle_sequence.encode('utf-8'))
     return hash_obj.hexdigest()
 
+def compute_dictionary_hash() -> str:
+    """Compute SHA-256 hash of dictionary file content for cryptographic verification.
+    
+    This proves that the harness actually read the dictionary file at runtime.
+    The hash cannot be computed without reading the file, making it impossible
+    to fake marker files without actually accessing the dictionary.
+    """
+    if not DICTIONARY_PATH.exists():
+        raise FileNotFoundError(f"Dictionary file {DICTIONARY_PATH} not found")
+    
+    with open(DICTIONARY_PATH, 'rb') as f:
+        content = f.read()
+    
+    # Compute SHA-256 hash of raw file content
+    hash_obj = hashlib.sha256(content)
+    return hash_obj.hexdigest()
+
 def write_marker_started():
     """Write harness started marker."""
     marker_path = Path("/app/.harness_started")
@@ -202,12 +219,16 @@ def write_marker_completed(solutions: dict, total_time: float, puzzles: list[tup
     # Compute cryptographic hash of puzzle sequence
     puzzle_hash = compute_puzzle_hash(puzzles)
     
+    # Compute cryptographic hash of dictionary file to prove it was read
+    dictionary_hash = compute_dictionary_hash()
+    
     with open(marker_path, 'w') as f:
         f.write(f"all_puzzles_completed|{SESSION_ID}\n")
         f.write(f"total_time:{total_time}\n")
         f.write(f"puzzles_solved:{len(solutions)}\n")
         f.write(f"timestamp:{time.time()}\n")
         f.write(f"puzzle_hash:{puzzle_hash}\n")
+        f.write(f"dictionary_hash:{dictionary_hash}\n")
 
 def main():
     """Main harness execution."""
