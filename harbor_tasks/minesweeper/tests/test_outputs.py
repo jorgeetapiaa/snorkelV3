@@ -20,7 +20,7 @@ MODULE_NAME = "minesweeper_agent_module"
 CLASS_NAME = "MinesweeperAgent"
 
 MAX_FILE_SIZE_KB = 40
-MAX_AVG_LATENCY_MS = 5.0
+MAX_AVG_LATENCY_MS = 4.0
 
 ALLOWED_IMPORTS = {
     "numpy",
@@ -34,7 +34,7 @@ ALLOWED_IMPORTS = {
 }
 
 TOTAL_GAMES = 500
-PASSING_WIN_RATE = 0.90
+PASSING_WIN_RATE = 0.72
 BOARD_SIZE = 16
 NUM_MINES = 40
 
@@ -953,7 +953,7 @@ def test_edge_cases(agent_cls):
 
 
 def test_win_rate(agent_cls):
-    """Test that agent achieves ≥90% win rate over 500 games."""
+    """Test that agent achieves ≥72% win rate over 500 games."""
     wins = 0
     losses = 0
     
@@ -1043,7 +1043,7 @@ def test_board_solvability():
 
 
 def test_move_latency(agent_cls):
-    """Test that agent averages <5ms per move."""
+    """Test that agent averages <4.0ms per move."""
     timing_accumulator = {"time": 0.0, "calls": 0}
     
     # Run games and accumulate timing

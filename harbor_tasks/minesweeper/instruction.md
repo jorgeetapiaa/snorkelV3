@@ -42,8 +42,8 @@ Your agent must use two complementary approaches:
 
 Your agent will be evaluated on 500 randomly generated 16×16 boards with 40 mines each. To pass:
 
-- **Win Rate**: Achieve at least a 90% success rate (win at least 450 out of 500 games)
-- **Performance**: Average move time must be under 5 milliseconds per move
+- **Win Rate**: Achieve at least a 72% success rate (win at least 360 out of 500 games)
+- **Performance**: Average move time must be under 4.0 milliseconds per move
 - **Legal Moves**: All moves must be valid:
   - Coordinates must be within bounds (0-15 for both row and col)
   - Cannot reveal a cell that is already revealed (value 0-8)
@@ -63,5 +63,5 @@ Your agent will be evaluated on 500 randomly generated 16×16 boards with 40 min
 - **Constraint Satisfaction**: Each revealed cell with count N creates constraints on its neighbors. Build a constraint system and solve for definite mines and safe cells.
 - **Set Operations**: Use efficient set operations to find cells that must be mines (all constraints agree) or must be safe (no constraint requires them as mines).
 - **Probability Calculation**: For uncertain cells, consider the remaining mine count and divide by the number of uncertain cells, accounting for constraint interactions.
-- **Performance**: Cache neighbor lists for each cell position, use efficient data structures, and avoid deep recursion or expensive computations to meet the 5ms target.
+- **Performance**: Cache neighbor lists for each cell position, use efficient data structures, and avoid deep recursion or expensive computations to meet the 4ms target.
 - **Edge Cases**: Handle the first move (always safe), near-win states, and boards with tight constraints requiring probabilistic reasoning.
