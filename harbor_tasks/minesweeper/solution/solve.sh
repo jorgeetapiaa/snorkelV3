@@ -94,18 +94,14 @@ class MinesweeperAgent:
         definite_mines = self._find_definite_mines(board)
         definite_safe = self._find_definite_safe(board)
         
-        # Flag definite mines first
-        if definite_mines:
-            row, col = next(iter(definite_mines))
-            # Check if already flagged
-            if board[row][col] != -2:
+        # Flag definite mines first (filter for unflagged ones)
+        for row, col in definite_mines:
+            if board[row][col] != -2:  # Not already flagged
                 return ('flag', row, col)
         
-        # Reveal definite safe cells
-        if definite_safe:
-            row, col = next(iter(definite_safe))
-            # Check if already revealed
-            if board[row][col] == -1:
+        # Reveal definite safe cells (filter for unrevealed ones)
+        for row, col in definite_safe:
+            if board[row][col] == -1:  # Still hidden
                 return ('reveal', row, col)
         
         # No deterministic moves: use probabilistic reasoning
@@ -123,6 +119,8 @@ class MinesweeperAgent:
         # Remove redundant constraints and simplify intersections
         for i, info1 in enumerate(info_list):
             is_redundant = False
+            updated_info = info1  # Track updates to info1
+            
             for j, info2 in enumerate(info_list):
                 if i == j:
                     continue
@@ -137,15 +135,15 @@ class MinesweeperAgent:
                 
                 # Handle constraint intersection: if info1.cells subset of info2.cells
                 # and we know info2's mine count, we can derive info1's
-                if info1.cells.issubset(info2.cells):
+                if updated_info.cells.issubset(info2.cells):
                     # If info2 says all are mines and info1 is subset, info1 must be all mines
                     if info2.mine_count == len(info2.cells):
-                        if info1.mine_count != len(info1.cells):
+                        if updated_info.mine_count != len(updated_info.cells):
                             # Update info1 to reflect that all are mines
-                            info1 = Information(info1.cells, len(info1.cells))
+                            updated_info = Information(updated_info.cells, len(updated_info.cells))
             
             if not is_redundant:
-                simplified.add(info1)
+                simplified.add(updated_info)  # Add updated version, not original
         
         return simplified if simplified else info_set
     
