@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instructions specify file path (/app/output/minesweeper_agent.py), class/method signature, board encoding, return format, legal moves, allowed imports, no I/O/dynamic code, file size limit, performance (<5ms), win rate (>=90%), and strategy (deterministic + probabilistic with >90% flagging). Tests verify these behaviors (AST checks for imports/I/O/dynamic code; file size; legal moves; performance; win rate; probabilistic/flagging behavior).",
+        "explanation": "Instruction.md clearly specifies file path (/app/output/minesweeper_agent.py), class name (MinesweeperAgent) and method signature/return schema, board encoding, legal move rules, strategy (deterministic + probabilistic), performance (<4ms), win rate (≥72%), allowed imports, no I/O, no dynamic code, and file size ≤40KB. Tests validate these exact aspects.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover: file existence and class/method; legal moves; deterministic inference; probabilistic reveals (lowest probability); >90% flagging; edge cases; performance <5ms; win rate >=90%; allowed imports; no I/O (print/input/open) and no eval/exec; file size limit; correct board size/mines. Minor items like 'No External Access' are indirectly enforced by allowed-imports. Overall key requirements are exercised.",
+        "explanation": "Tests cover all key requirements: file exists/size (MAX_FILE_SIZE_KB=40), class and next_move signature, legal moves and bounds, allowed imports and forbidden I/O/dynamic code via AST, performance (<4ms), win rate (≥72% over 500 games), deterministic inference and probabilistic reasoning tendencies, and edge cases (first move, near-win, tight constraints).",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "test_outputs.py has clear sections, constants, and docstrings per test (e.g., legal moves, probabilistic reasoning, win rate, latency). The game engine is embedded with comments. Structure is readable and organized.",
+        "explanation": "Tests are organized with clear sections, docstrings, and descriptive function names (e.g., test_deterministic_inference, test_lowest_probability_reveals). Config/constants are at top; helper functions and game engine are separated.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Tests/solutions are not copied into the image; allowed imports are restricted and enforced via AST; dynamic import functions (__import__) and eval/exec are blocked; file I/O via open is blocked. Although numpy is allowed, the constraints largely prevent accessing tests or ground truth. No newer commits or external ground truth are exposed.",
+        "explanation": "No tests or solutions are included in the image; allowed imports are restricted and enforced via AST; I/O and dynamic execution are forbidden; seeds vary across 500 games; agent cannot access filesystem or network. This discourages shortcuts.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "The required structured interface is explicit: path, class name MinesweeperAgent, and next_move(board) returning (action, row, col) with specified value constraints. This schema is clearly documented.",
+        "explanation": "Instruction defines the exact interface and return tuple schema (('reveal'|'flag'), row:int 0–15, col:int 0–15). Tests enforce this signature and value constraints.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Tests install pytest==8.4.1, pytest-json-ctrf==0.3.5, numpy==2.1.1 via uvx; uv installer version is pinned (0.9.5). Apt packages (curl) are unpinned, which is acceptable per guidance.",
+        "explanation": "Test dependencies are pinned in test.sh via uvx (-w pytest==8.4.1, pytest-json-ctrf==0.3.5, numpy==2.1.1) and uv installer is versioned (0.9.5). Dockerfile uses a pinned base (python:3.13-slim-bookworm).",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "No typos found in filenames, paths, or variable names. Paths (/app/output/minesweeper_agent.py) and constants (BOARD_SIZE=16, NUM_MINES=40) are consistent.",
+        "explanation": "Paths, class/method names, and constants are consistent (e.g., /app/output/minesweeper_agent.py, MinesweeperAgent, next_move). No typos observed.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile only sets WORKDIR. It does not copy tests/ or solution/ into the image.",
+        "explanation": "Dockerfile only sets WORKDIR; it does not copy tests/ or solution/ into the image. Tests are run later by the harness.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test dependencies (curl, uv, pytest, numpy) are installed in test.sh at test time, not baked into the image.",
+        "explanation": "No test dependencies are installed in the Docker image. test.sh installs curl and uv at test time and uses uvx to fetch pinned Python packages.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "Provided solution script generates a non-trivial agent implementing constraint propagation and probabilistic reasoning; it does not hardcode outputs.",
+        "explanation": "Provided solution writes a full Minesweeper agent implementing constraint propagation and probabilistic enumeration; it does not echo a final answer.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly requires saving the solution at /app/output/minesweeper_agent.py, which tests reference.",
+        "explanation": "instruction.md explicitly states to save the solution as /app/output/minesweeper_agent.py, matching tests’ AGENT_PATH.",
         "outcome": "pass"
     }
 }
