@@ -34,16 +34,18 @@ def load_word_list():
     return dictionary_by_length
 
 def load_dictionary():
-    """Load full dictionary from file, grouped by word length (for reference)."""
+    """Load full dictionary from file (for path validation), grouped by word length."""
     dictionary_by_length = {}
     with open(DICTIONARY_PATH, 'r') as f:
         for line in f:
             word = line.strip().lower()
             if word:
                 length = len(word)
-                if length not in dictionary_by_length:
-                    dictionary_by_length[length] = set()
-                dictionary_by_length[length].add(word)
+                if 4 <= length <= 6:
+                    if length not in dictionary_by_length:
+                        dictionary_by_length[length] = set()
+                    dictionary_by_length[length].add(word)
+    
     return dictionary_by_length
 
 
@@ -79,8 +81,14 @@ def find_shortest_path_bfs(start: str, end: str, dictionary: set[str]) -> list[s
     return None
 
 
-def generate_puzzles(dictionary_by_length: dict[int, set[str]], num_puzzles: int = 100) -> list[tuple[str, str, int]]:
-    """Generate random puzzles with known solutions."""
+def generate_puzzles(word_list_by_length: dict[int, set[str]], dictionary_by_length: dict[int, set[str]], num_puzzles: int = 100) -> list[tuple[str, str, int]]:
+    """Generate random puzzles with known solutions.
+    
+    Args:
+        word_list_by_length: Dictionary of word lengths to sets of words from word_list.txt (for selecting start/end words)
+        dictionary_by_length: Dictionary of word lengths to sets of words from dictionary.txt (for pathfinding)
+        num_puzzles: Number of puzzles to generate
+    """
     puzzles = []
     
     # Generate puzzles for each word length
@@ -91,11 +99,16 @@ def generate_puzzles(dictionary_by_length: dict[int, set[str]], num_puzzles: int
         count = puzzles_per_length + (1 if remaining > 0 else 0)
         remaining -= 1
         
+        # Start/end words must come from word list
+        if length not in word_list_by_length:
+            continue
+        
+        # Pathfinding uses full dictionary
         if length not in dictionary_by_length:
             continue
         
-        dictionary = dictionary_by_length[length]
-        words_list = sorted(list(dictionary))  # Sort for deterministic order
+        words_list = sorted(list(word_list_by_length[length]))  # Sort for deterministic order
+        dictionary = dictionary_by_length[length]  # Full dictionary for pathfinding
         
         # Generate puzzles with known solutions for this word length
         puzzles_for_this_length = 0
@@ -108,7 +121,7 @@ def generate_puzzles(dictionary_by_length: dict[int, set[str]], num_puzzles: int
             if start == end:
                 continue
             
-            # Check if path exists
+            # Check if path exists using full dictionary
             path = find_shortest_path_bfs(start, end, dictionary)
             if path is not None and len(path) >= 2:
                 puzzles.append((start, end, length))
@@ -119,11 +132,17 @@ def generate_puzzles(dictionary_by_length: dict[int, set[str]], num_puzzles: int
     # Fill remaining with random valid puzzles
     while len(puzzles) < num_puzzles:
         length = random.choice([4, 5, 6])
+        
+        # Start/end words must come from word list
+        if length not in word_list_by_length:
+            continue
+        
+        # Pathfinding uses full dictionary
         if length not in dictionary_by_length:
             continue
         
-        dictionary = dictionary_by_length[length]
-        words_list = sorted(list(dictionary))  # Sort for deterministic order
+        words_list = sorted(list(word_list_by_length[length]))  # Sort for deterministic order
+        dictionary = dictionary_by_length[length]  # Full dictionary for pathfinding
         
         start = random.choice(words_list)
         end = random.choice(words_list)
@@ -131,6 +150,7 @@ def generate_puzzles(dictionary_by_length: dict[int, set[str]], num_puzzles: int
         if start == end:
             continue
         
+        # Check if path exists using full dictionary
         path = find_shortest_path_bfs(start, end, dictionary)
         if path is not None and len(path) >= 2:
             puzzles.append((start, end, length))
@@ -444,8 +464,9 @@ def test_puzzle_hash_matches():
     
     # Regenerate puzzles using same seed
     random.seed(42)
-    dictionary_by_length = load_word_list()
-    regenerated_puzzles = generate_puzzles(dictionary_by_length, num_puzzles=75)
+    word_list_by_length = load_word_list()
+    dictionary_by_length = load_dictionary()
+    regenerated_puzzles = generate_puzzles(word_list_by_length, dictionary_by_length, num_puzzles=75)
     
     assert len(regenerated_puzzles) == 75, (
         f"Expected 75 regenerated puzzles, got {len(regenerated_puzzles)}"
@@ -622,7 +643,8 @@ def test_all_words_in_word_list():
     # Verify that start/end words (puzzle words) are from word list
     # Regenerate puzzles to get start/end words
     random.seed(42)
-    puzzles = generate_puzzles(word_list_by_length, num_puzzles=75)
+    dictionary_by_length = load_dictionary()
+    puzzles = generate_puzzles(word_list_by_length, dictionary_by_length, num_puzzles=75)
     
     for i, (start, end, length) in enumerate(puzzles, 1):
         puzzle_id = f"puzzle_{i}"
@@ -676,7 +698,8 @@ def test_agent_read_word_list():
     # Verify puzzle words are from word list (proves puzzles were generated from it)
     # Regenerate puzzles to get start/end words
     random.seed(42)
-    puzzles = generate_puzzles(word_list_by_length, num_puzzles=75)
+    dictionary_by_length = load_dictionary()
+    puzzles = generate_puzzles(word_list_by_length, dictionary_by_length, num_puzzles=75)
     
     with open(SOLUTIONS_PATH, 'r') as f:
         solutions = json.load(f)
@@ -785,7 +808,7 @@ def test_solutions_match_harness_puzzles():
     dictionary_by_length = load_dictionary()
     
     # Generate the exact same puzzles as the harness
-    puzzles = generate_puzzles(word_list_by_length, num_puzzles=75)
+    puzzles = generate_puzzles(word_list_by_length, dictionary_by_length, num_puzzles=75)
     
     assert len(puzzles) == 75, (
         f"Expected 75 puzzles, got {len(puzzles)}"

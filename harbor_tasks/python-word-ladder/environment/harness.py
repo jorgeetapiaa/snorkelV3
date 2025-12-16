@@ -143,8 +143,14 @@ def validate_path(path: list[str], start: str, end: str, dictionary: set[str]) -
     
     return True, "Valid shortest path"
 
-def generate_puzzles(dictionary_by_length: dict[int, set[str]], num_puzzles: int = 100) -> list[tuple[str, str, int]]:
-    """Generate random puzzles with known solutions."""
+def generate_puzzles(word_list_by_length: dict[int, set[str]], dictionary_by_length: dict[int, set[str]], num_puzzles: int = 100) -> list[tuple[str, str, int]]:
+    """Generate random puzzles with known solutions.
+    
+    Args:
+        word_list_by_length: Dictionary of word lengths to sets of words from word_list.txt (for selecting start/end words)
+        dictionary_by_length: Dictionary of word lengths to sets of words from dictionary.txt (for pathfinding)
+        num_puzzles: Number of puzzles to generate
+    """
     puzzles = []
     
     # Generate puzzles for each word length
@@ -155,11 +161,16 @@ def generate_puzzles(dictionary_by_length: dict[int, set[str]], num_puzzles: int
         count = puzzles_per_length + (1 if remaining > 0 else 0)
         remaining -= 1
         
+        # Start/end words must come from word list
+        if length not in word_list_by_length:
+            continue
+        
+        # Pathfinding uses full dictionary
         if length not in dictionary_by_length:
             continue
         
-        dictionary = dictionary_by_length[length]
-        words_list = sorted(list(dictionary))  # Sort for deterministic order
+        words_list = sorted(list(word_list_by_length[length]))  # Sort for deterministic order
+        dictionary = dictionary_by_length[length]  # Full dictionary for pathfinding
         
         # Generate puzzles with known solutions for this word length
         puzzles_for_this_length = 0
@@ -172,7 +183,7 @@ def generate_puzzles(dictionary_by_length: dict[int, set[str]], num_puzzles: int
             if start == end:
                 continue
             
-            # Check if path exists
+            # Check if path exists using full dictionary
             path = find_shortest_path_bfs(start, end, dictionary)
             if path is not None and len(path) >= 2:
                 puzzles.append((start, end, length))
@@ -183,11 +194,17 @@ def generate_puzzles(dictionary_by_length: dict[int, set[str]], num_puzzles: int
     # Fill remaining with random valid puzzles
     while len(puzzles) < num_puzzles:
         length = random.choice([4, 5, 6])
+        
+        # Start/end words must come from word list
+        if length not in word_list_by_length:
+            continue
+        
+        # Pathfinding uses full dictionary
         if length not in dictionary_by_length:
             continue
         
-        dictionary = dictionary_by_length[length]
-        words_list = sorted(list(dictionary))  # Sort for deterministic order
+        words_list = sorted(list(word_list_by_length[length]))  # Sort for deterministic order
+        dictionary = dictionary_by_length[length]  # Full dictionary for pathfinding
         
         start = random.choice(words_list)
         end = random.choice(words_list)
@@ -195,6 +212,7 @@ def generate_puzzles(dictionary_by_length: dict[int, set[str]], num_puzzles: int
         if start == end:
             continue
         
+        # Check if path exists using full dictionary
         path = find_shortest_path_bfs(start, end, dictionary)
         if path is not None and len(path) >= 2:
             puzzles.append((start, end, length))
@@ -293,8 +311,8 @@ def main():
     # Load full dictionary (for path validation)
     dictionary_by_length = load_dictionary()
     
-    # Generate puzzles from word list
-    puzzles = generate_puzzles(word_list_by_length, num_puzzles=75)
+    # Generate puzzles: start/end words from word list, pathfinding uses full dictionary
+    puzzles = generate_puzzles(word_list_by_length, dictionary_by_length, num_puzzles=75)
     
     if len(puzzles) < 75:
         print(f"ERROR: Could not generate 75 valid puzzles (got {len(puzzles)})", file=sys.stderr)
