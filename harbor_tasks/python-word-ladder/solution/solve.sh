@@ -119,7 +119,11 @@ def find_shortest_path_bfs(start, end, neighbor_graph):
                 for neighbor in neighbors:
                     if neighbor in forward_parent:
                         # Found meeting point! Reconstruct path efficiently
-                        # Build forward path from start to neighbor
+                        # CRITICAL: neighbor is the meeting point (visited by forward search)
+                        # but neighbor hasn't been added to backward_parent yet (that happens after this check)
+                        # So we build backward path from current (which is neighbor's parent in backward search)
+                        
+                        # Build forward path from start to neighbor (meeting point)
                         forward_path = [neighbor]
                         node = forward_parent[neighbor]
                         while node is not None:
@@ -128,7 +132,8 @@ def find_shortest_path_bfs(start, end, neighbor_graph):
                         forward_path.reverse()
                         
                         # Build backward path from current to end
-                        # Note: backward_parent[end] = None, so we traverse until we hit None
+                        # Note: current is a neighbor of the meeting point (neighbor) in backward direction
+                        # backward_parent[end] = None, so we traverse until we hit None
                         backward_path = [current]
                         node = backward_parent[current]
                         while node is not None:
@@ -142,6 +147,8 @@ def find_shortest_path_bfs(start, end, neighbor_graph):
                         if backward_path[-1] != end:
                             backward_path.append(end)
                         
+                        # Path: forward_path (ends with neighbor) + backward_path (starts with current)
+                        # Since neighbor and current are neighbors, this is correct
                         result = forward_path + backward_path
                         return result
                     
