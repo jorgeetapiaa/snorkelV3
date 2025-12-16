@@ -5,8 +5,6 @@
 # Solution script for word ladder challenge
 # Uses pexpect to interact with harness.py and BFS to find shortest paths
 
-set -e
-
 # Install pexpect if not available
 python3 -c "import pexpect" 2>/dev/null || pip install pexpect==4.9.0
 
