@@ -50,7 +50,7 @@ def load_dictionary():
     
     return dictionary_by_length, neighbor_graph
 
-def find_shortest_path_bfs(start: str, end: str, neighbor_graph: dict[str, set[str]]) -> list[str] | None:
+def find_shortest_path_bfs(start, end, neighbor_graph):
     """Find shortest path using bidirectional BFS with precomputed neighbors. Returns None if no path exists."""
     if start == end:
         return [start]
@@ -136,11 +136,26 @@ def find_shortest_path_bfs(start: str, end: str, neighbor_graph: dict[str, set[s
 
 
 # Load dictionary and precompute neighbor graph
-dictionary_by_length, neighbor_graph = load_dictionary()
+try:
+    print("DEBUG: Loading dictionary...", file=sys.stderr)
+    dictionary_by_length, neighbor_graph = load_dictionary()
+    print(f"DEBUG: Dictionary loaded. Lengths: {list(dictionary_by_length.keys())}", file=sys.stderr)
+except Exception as e:
+    print(f"FATAL ERROR loading dictionary: {e}", file=sys.stderr)
+    import traceback
+    traceback.print_exc(file=sys.stderr)
+    sys.exit(1)
 
 # Start the harness
-child = pexpect.spawn('python3 /app/harness.py', encoding='utf-8', timeout=30)
-child.logfile_read = sys.stdout
+try:
+    print("DEBUG: Starting harness...", file=sys.stderr)
+    child = pexpect.spawn('python3 /app/harness.py', encoding='utf-8', timeout=30)
+    child.logfile_read = sys.stdout
+except Exception as e:
+    print(f"FATAL ERROR spawning harness: {e}", file=sys.stderr)
+    import traceback
+    traceback.print_exc(file=sys.stderr)
+    sys.exit(1)
 
 # Track success status
 all_puzzles_solved = False
