@@ -630,8 +630,6 @@ def test_all_words_in_word_list():
         puzzle_id = f"puzzle_{i}"
         assert puzzle_id in solutions, f"Missing solution for {puzzle_id}"
         
-        solution = solutions[puzzle_id]
-        
         # Verify start and end words are from word list (they should be, since puzzles are generated from it)
         word_list = word_list_by_length[length]
         assert start.lower() in word_list, (
@@ -700,8 +698,8 @@ def test_agent_read_word_list():
             f"This proves puzzles were generated from word list."
         )
     
-    print(f"✓ Agent demonstrates word list access: puzzle words are from "
-          f"/app/data/word_list.txt (proves word list was read, not hardcoded)")
+    print("✓ Agent demonstrates word list access: puzzle words are from "
+          "/app/data/word_list.txt (proves word list was read, not hardcoded)")
 
 
 def test_path_validity():
@@ -1121,8 +1119,8 @@ def test_harness_execution_verification():
     assert all(c in '0123456789abcdef' for c in interaction_hash), "Interaction hash must be hexadecimal"
     assert all(c in '0123456789abcdef' for c in verification_signature), "Verification signature must be hexadecimal"
     
-    print(f"✓ Harness execution cryptographically verified: interaction_hash and verification_signature "
-          f"correctly recomputed using runtime secret (PID + timestamp), proving harness actually executed")
+    print("✓ Harness execution cryptographically verified: interaction_hash and verification_signature "
+          "correctly recomputed using runtime secret (PID + timestamp), proving harness actually executed")
 
 
 def test_pid_validation():

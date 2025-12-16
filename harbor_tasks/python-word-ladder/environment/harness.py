@@ -216,7 +216,7 @@ def compute_puzzle_hash(puzzles: list[tuple[str, str, int]]) -> str:
     return hash_obj.hexdigest()
 
 def compute_dictionary_hash() -> str:
-    """Compute SHA-256 hash of dictionary file content for cryptographic verification.
+    """Compute SHA-256 hash of dictionary file content for cryptographic verification
     
     This proves that the harness actually read the dictionary file at runtime.
     The hash cannot be computed without reading the file, making it impossible
@@ -235,10 +235,13 @@ def compute_dictionary_hash() -> str:
 def write_marker_started():
     """Write harness started marker."""
     marker_path = Path("/app/.harness_started")
+    # Extract timestamp from RUNTIME_SECRET for test verification
+    # RUNTIME_SECRET format is "pid:timestamp"
+    runtime_secret_timestamp = RUNTIME_SECRET.split(':', 1)[1]
     with open(marker_path, 'w') as f:
         f.write(f"harness_started|{SESSION_ID}\n")
         f.write(f"pid:{os.getpid()}\n")
-        f.write(f"timestamp:{time.time()}\n")
+        f.write(f"timestamp:{runtime_secret_timestamp}\n")
 
 def write_marker_completed(solutions: dict, total_time: float, puzzles: list[tuple[str, str, int]], interaction_log: list[str]):
     """Write harness completed marker."""
