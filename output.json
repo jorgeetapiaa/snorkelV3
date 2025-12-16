@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instructions explicitly specify running python3 /app/harness.py, solving 75 puzzles ≤5s, using /app/data/dictionary.txt and /app/data/word_list.txt, exact marker file formats and fields (UUID, pid, timestamps, puzzle_hash, dictionary_hash, interaction_hash, solutions_hash, verification_signature, interaction_log), and exact /app/solutions.json schema and constraints (lowercase, shortest, unique, 4–6 letters).",
+        "explanation": "Instructions comprehensively specify harness interaction, 75 puzzles, 5s limit, dictionary/word list usage, marker files exact formats and fields, cryptographic elements, and solutions.json schema/constraints. Tests validate all these (e.g., marker formats/UUIDs/timestamps/hashes, word validity, path rules, shortest paths, timing, 75 entries, start/end from word_list). Minor extras in tests (≤1 hour timestamp age, specific HMAC/hash recomputation method, normalized JSON hashing) are anti-cheating verifications and do not impose additional agent behaviors.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Most requirements are covered (timing, 75 puzzles, shortest paths, dictionary membership, solutions.json format, marker contents/hashes). However, tests do not actually enforce that the agent reads the word list or dictionary files itself as stated (they verify harness-derived dictionary_hash and regenerate puzzles from word_list). An agent could parse prompts without reading word_list and still pass.",
-        "outcome": "fail"
+        "explanation": "Tests cover all key requirements from the instructions: running/finishing harness (started/completed markers), 75 puzzles, time ≤ 5s, solutions.json existence and exact schema, lowercase/unique words, one-letter steps, shortest paths via BFS, start/end words from word_list, all words in dictionary, dictionary/word_list integrity, session ID match, timestamp consistency, puzzle/dictionary hash checks, and cryptographic interaction/verification signatures using runtime secret.",
+        "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Single pytest file with clear, focused test functions and descriptive docstrings (e.g., test_harness_was_started, test_harness_completed, test_puzzle_hash_matches, test_harness_execution_verification) makes intent and coverage easy to follow.",
+        "explanation": "test_outputs.py is split into clear, focused test functions with descriptive docstrings and comments indicating what each checks (markers, hashes, solutions format, path validity, shortest paths, integrity, timing, cryptographic verification).",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Strong measures: started/completed markers with UUIDs, pid, timestamps; cryptographic puzzle_hash regenerated via seed 42; dictionary_hash matches actual file; interaction_log with 75 entries; solutions_hash verified against file; basic checks that interaction_hash and verification_signature include a runtime secret. Tests and answers not in image.",
+        "explanation": "Robust anti-cheating: marker files with UUID/PID/timestamps; regenerated puzzle_hash with seed 42; dictionary_hash vs actual file; interaction_log with 75 entries; interaction_hash and HMAC signature recomputed using runtime secret; timestamp consistency and age checks; integrity checks for dictionary/word list. Tests/solution are not exposed to agent.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "instruction.md defines exact /app/solutions.json schema, keys (puzzle_1..puzzle_75), lowercase words, path constraints; tests validate this format.",
+        "explanation": "instruction.md specifies the exact JSON structure for /app/solutions.json (keys puzzle_1..puzzle_75, arrays, lowercase, uniqueness, one-letter steps). Tests enforce this schema and constraints.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Python deps pinned (pexpect==4.9.0 in Dockerfile and solution; pytest==8.4.1 and pytest-json-ctrf==0.3.5 via uv in tests). Apt packages (curl) not pinned, which is acceptable per guidance.",
+        "explanation": "Python dependency pexpect is pinned in Dockerfile (pexpect==4.9.0) and in solution fallback. Test runner pins pytest and plugin via uv (-w pytest==8.4.1, pytest-json-ctrf==0.3.5). Apt packages need not be pinned.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "No mismatched filenames/paths observed. Marker field names and paths in tests align with instruction.md. Commands and file references look consistent.",
+        "explanation": "No typos spotted in filenames/paths/commands (e.g., /app/solutions.json, /app/data/dictionary.txt, /app/.harness_started, /app/.harness_completed). Regexes and strings in tests align with instructions.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies only harness.py and data files. Neither tests/ nor solution/ are included in the image.",
+        "explanation": "Dockerfile copies only harness.py and data files; it does not include /tests or /solution in the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only tools installed in test.sh (curl, uv, pytest). Image build installs only runtime pexpect.",
+        "explanation": "Test-only tools (curl, uv, pytest) are installed in tests/test.sh, not baked into the image. Image installs only pexpect for runtime interaction.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "Provided solution computes paths via dictionary load and BFS and interacts with the harness via pexpect; it does not echo fixed answers.",
+        "explanation": "solution/solve.sh drives the harness via pexpect and computes paths using (bi)directional BFS with a precomputed neighbor graph. It does not echo predetermined answers.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly names required files (/app/solutions.json, /app/.harness_started, /app/.harness_completed, /app/data/dictionary.txt, /app/data/word_list.txt) and their formats.",
+        "explanation": "instruction.md explicitly requires writing /app/solutions.json with a precise format and mentions harness-created marker files (.harness_started and .harness_completed).",
         "outcome": "pass"
     }
 }

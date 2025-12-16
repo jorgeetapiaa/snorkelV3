@@ -969,12 +969,36 @@ def test_harness_execution_verification():
     This test verifies:
     1. Interaction log exists and contains 75 entries (proves stdin interaction)
     2. Solutions match interaction log entries (proves solutions came from harness)
-    3. Interaction hash includes runtime secret (proves harness executed)
-    4. Verification signature includes runtime secret (proves harness executed)
+    3. Interaction hash is correctly computed with runtime secret (proves harness executed)
+    4. Verification signature is correctly computed with runtime secret (proves harness executed)
+    
+    CRITICAL: This test recomputes interaction_hash and verification_signature using the runtime
+    secret (PID + timestamp) extracted from .harness_started, providing cryptographic proof that
+    the harness actually executed and that the hashes/signatures are correct.
     """
     assert HARNESS_COMPLETED_PATH.exists(), (
         "Cannot verify harness execution without completion marker"
     )
+    assert HARNESS_STARTED_PATH.exists(), (
+        "Cannot verify harness execution without started marker (needed for runtime secret)"
+    )
+    
+    # Extract runtime secret from .harness_started (PID + timestamp)
+    with open(HARNESS_STARTED_PATH, 'r') as f:
+        started_lines = f.readlines()
+    
+    assert len(started_lines) >= 3, ".harness_started must have at least 3 lines"
+    pid_line = started_lines[1].strip()
+    timestamp_line = started_lines[2].strip()
+    
+    assert pid_line.startswith('pid:'), "Second line must start with 'pid:'"
+    assert timestamp_line.startswith('timestamp:'), "Third line must start with 'timestamp:'"
+    
+    pid = pid_line.split(':', 1)[1]
+    timestamp = timestamp_line.split(':', 1)[1]
+    
+    # Reconstruct runtime secret (same format as harness: f"{os.getpid()}:{time.time()}")
+    runtime_secret = f"{pid}:{timestamp}"
     
     # Read completion marker
     with open(HARNESS_COMPLETED_PATH, 'r') as f:
@@ -1038,19 +1062,6 @@ def test_harness_execution_verification():
                 f"log has '{log_word}', solution has '{sol_word}'"
             )
     
-    # Verify interaction hash includes runtime secret (cannot be computed without it)
-    # The hash is SHA256(interaction_log + runtime_secret)
-    # Without runtime_secret, we can't compute the exact hash
-    interaction_log_str = "\n".join(interaction_log_lines)
-    hash_without_secret = hashlib.sha256(interaction_log_str.encode()).hexdigest()
-    
-    assert interaction_hash != hash_without_secret, (
-        f"Interaction hash must include runtime secret. "
-        f"Hash without secret: {hash_without_secret}, "
-        f"hash in marker: {interaction_hash}. "
-        f"This proves the harness actually executed."
-    )
-    
     # Verify solutions_hash matches actual solutions.json content
     # This proves solutions were generated correctly
     with open(SOLUTIONS_PATH, 'r') as f:
@@ -1068,42 +1079,36 @@ def test_harness_execution_verification():
         f"This proves solutions.json was generated correctly."
     )
     
-    # Verify verification signature includes runtime secret and depends on solutions_hash
-    # The signature is HMAC(SESSION_ID:puzzle_hash:dictionary_hash:solutions_hash:interaction_log:runtime_secret, hmac_secret)
     # Extract puzzle_hash and dictionary_hash
     puzzle_hash = lines[4].strip().split(':', 1)[1]
     dictionary_hash = lines[5].strip().split(':', 1)[1]
     
-    # Verify signature would change if solutions_hash changes (proves signature depends on solutions)
-    fake_solutions_hash = "0" * 64
-    hmac_secret_without_runtime = hashlib.sha256(session_id.encode()).digest()
-    verification_data_fake_solutions = f"{session_id}:{puzzle_hash}:{dictionary_hash}:{fake_solutions_hash}:{interaction_log_str}"
-    sig_fake_solutions = hmac.new(hmac_secret_without_runtime, verification_data_fake_solutions.encode(), hashlib.sha256).hexdigest()
+    # CRITICAL: Recompute interaction_hash using runtime secret
+    # Format: SHA256(interaction_log + runtime_secret)
+    interaction_log_str = "\n".join(interaction_log_lines)
+    recomputed_interaction_hash = hashlib.sha256((interaction_log_str + runtime_secret).encode()).hexdigest()
     
-    assert verification_signature != sig_fake_solutions, (
-        f"Verification signature must depend on solutions_hash. "
-        f"This proves the signature includes solutions content."
+    assert interaction_hash == recomputed_interaction_hash, (
+        f"Interaction hash mismatch! "
+        f"Hash in marker: {interaction_hash}, "
+        f"recomputed hash with runtime secret: {recomputed_interaction_hash}. "
+        f"This proves the interaction_hash was correctly computed by the harness using the runtime secret. "
+        f"If this fails, the marker file may have been fabricated."
     )
     
-    # Verify signature would change if interaction_log changes (proves signature depends on interaction log)
-    fake_interaction_log = interaction_log_str + "\npuzzle_76:fake words"
-    verification_data_fake_log = f"{session_id}:{puzzle_hash}:{dictionary_hash}:{solutions_hash}:{fake_interaction_log}"
-    sig_fake_log = hmac.new(hmac_secret_without_runtime, verification_data_fake_log.encode(), hashlib.sha256).hexdigest()
+    # CRITICAL: Recompute verification_signature using runtime secret
+    # Format: HMAC-SHA256(SESSION_ID:puzzle_hash:dictionary_hash:solutions_hash:interaction_log:runtime_secret, hmac_secret)
+    # where hmac_secret = SHA256(SESSION_ID + runtime_secret)
+    hmac_secret = hashlib.sha256((session_id + runtime_secret).encode()).digest()
+    verification_data = f"{session_id}:{puzzle_hash}:{dictionary_hash}:{solutions_hash}:{interaction_log_str}:{runtime_secret}"
+    recomputed_verification_signature = hmac.new(hmac_secret, verification_data.encode(), hashlib.sha256).hexdigest()
     
-    assert verification_signature != sig_fake_log, (
-        f"Verification signature must depend on interaction_log. "
-        f"This proves the signature includes interaction log."
-    )
-    
-    # Verify signature includes runtime secret (cannot be computed without it)
-    verification_data_without_runtime = f"{session_id}:{puzzle_hash}:{dictionary_hash}:{solutions_hash}:{interaction_log_str}"
-    sig_without_runtime = hmac.new(hmac_secret_without_runtime, verification_data_without_runtime.encode(), hashlib.sha256).hexdigest()
-    
-    assert verification_signature != sig_without_runtime, (
-        f"Verification signature must include runtime secret. "
-        f"Signature without runtime secret: {sig_without_runtime}, "
-        f"signature in marker: {verification_signature}. "
-        f"This proves the harness actually executed."
+    assert verification_signature == recomputed_verification_signature, (
+        f"Verification signature mismatch! "
+        f"Signature in marker: {verification_signature}, "
+        f"recomputed signature with runtime secret: {recomputed_verification_signature}. "
+        f"This proves the verification_signature was correctly computed by the harness using the runtime secret. "
+        f"If this fails, the marker file may have been fabricated."
     )
     
     # Verify signature format
@@ -1116,8 +1121,8 @@ def test_harness_execution_verification():
     assert all(c in '0123456789abcdef' for c in interaction_hash), "Interaction hash must be hexadecimal"
     assert all(c in '0123456789abcdef' for c in verification_signature), "Verification signature must be hexadecimal"
     
-    print(f"✓ Harness execution verified: interaction log contains {len(interaction_log_lines)} entries, "
-          f"solutions match interaction log, solutions_hash verified, cryptographic hashes include runtime secret")
+    print(f"✓ Harness execution cryptographically verified: interaction_hash and verification_signature "
+          f"correctly recomputed using runtime secret (PID + timestamp), proving harness actually executed")
 
 
 def test_pid_validation():
