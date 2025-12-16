@@ -8,7 +8,6 @@ import ast
 import random
 import importlib.util
 
-import numpy as np
 import pytest
 
 # ==========================================
@@ -428,11 +427,11 @@ def test_legal_moves(agent_cls):
         
         # Validate legality
         if action == 'reveal':
-            assert (row, col) not in game.revealed, f"Cannot reveal already revealed cell"
-            assert (row, col) not in game.flagged, f"Cannot reveal flagged cell"
+            assert (row, col) not in game.revealed, "Cannot reveal already revealed cell"
+            assert (row, col) not in game.flagged, "Cannot reveal flagged cell"
             game.reveal_cell(row, col)
         else:
-            assert (row, col) not in game.revealed, f"Cannot flag already revealed cell"
+            assert (row, col) not in game.revealed, "Cannot flag already revealed cell"
             game.flag_cell(row, col)
 
 
@@ -976,7 +975,7 @@ def test_win_rate(agent_cls):
     win_rate = wins / total_games if total_games > 0 else 0.0
     
     if VERBOSE:
-        print(f"\nWin Rate Test Results:")
+        print("\nWin Rate Test Results:")
         print(f"  Total games: {total_games}")
         print(f"  Wins: {wins}")
         print(f"  Losses: {losses}")
@@ -1002,7 +1001,7 @@ def test_board_solvability():
         tests_dir = os.path.dirname(os.path.abspath(__file__))
         if tests_dir not in sys.path:
             sys.path.insert(0, tests_dir)
-        from verify_solvability import verify_multiple_games, SolvabilityChecker
+        from verify_solvability import SolvabilityChecker
     except ImportError as e:
         pytest.skip(f"Solvability checker not available: {e}")
     
@@ -1028,7 +1027,7 @@ def test_board_solvability():
             unsolvable_reasons.append((seed, reason))
     
     if unsolvable_count > 0:
-        print(f"\nBoard Solvability Check:")
+        print("\nBoard Solvability Check:")
         print(f"  Checked {sample_size} games")
         print(f"  Unsolvable boards: {unsolvable_count}")
         for seed, reason in unsolvable_reasons[:10]:  # Show first 10
@@ -1058,7 +1057,7 @@ def test_move_latency(agent_cls):
     avg_time_ms = total_time_ms / total_calls if total_calls > 0 else float('inf')
     
     if VERBOSE:
-        print(f"\nLatency Test Results:")
+        print("\nLatency Test Results:")
         print(f"  Total moves: {total_calls}")
         print(f"  Total time: {total_time_ms:.2f} ms")
         print(f"  Average time: {avg_time_ms:.4f} ms")

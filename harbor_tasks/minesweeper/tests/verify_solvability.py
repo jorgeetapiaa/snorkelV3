@@ -287,7 +287,7 @@ if __name__ == '__main__':
     
     stats = verify_multiple_games(args.num_games)
     
-    print(f"Results:")
+    print("Results:")
     print(f"  Total games checked: {stats['total']}")
     print(f"  Solvable: {stats['solvable']} ({stats['solvable']/stats['total']*100:.1f}%)")
     print(f"  Unsolvable: {stats['unsolvable']} ({stats['unsolvable']/stats['total']*100:.1f}%)")
