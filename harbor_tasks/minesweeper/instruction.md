@@ -36,7 +36,6 @@ Your agent must use two complementary approaches:
    - When no deterministic moves are available, calculate the probability that each hidden cell contains a mine.
    - Consider the remaining mine count and how constraints interact.
    - Choose the cell with the lowest mine probability for revealing.
-   - Only flag cells when you have high confidence (>90% probability) they contain mines.
 
 ## Success Criteria
 
