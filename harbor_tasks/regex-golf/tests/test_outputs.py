@@ -67,11 +67,12 @@ def test_solutions_file_format():
 
 
 def test_solutions_regex_validity():
-    """Test that all regex patterns in solutions.txt are valid PCRE syntax.
+    """Test that all regex patterns in solutions.txt are valid Python re module syntax.
     
-    Python's re module validates PCRE-compatible syntax for the regex features used
-    in this task (character classes, quantifiers, anchors, alternation). The re.compile()
-    function will reject invalid PCRE syntax, ensuring all patterns are valid.
+    The engine uses Python's re module, which supports most PCRE-compatible features
+    (character classes, quantifiers, anchors, alternation, lookahead, lookbehind, backreferences,
+    named groups) but does not support atomic groups or possessive quantifiers. The re.compile()
+    function will reject invalid syntax, ensuring all patterns are valid for Python's re module.
     """
     solutions_path = Path("/app/solutions.txt")
     

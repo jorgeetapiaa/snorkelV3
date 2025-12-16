@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instruction.md clearly describes how to run the engine, constraints, required/forbidden features, solutions.txt format, and the anti-tampering marker (.engine_completed) including all fields and cryptographic details that tests verify. It also states not to modify the engine and that it uses Python re. Paths (/app/regex_golf_engine.py, /app/solutions.txt) and interaction flow match tests.",
+        "explanation": "Instruction.md explains running /app/regex_golf_engine.py, constraints (budgets, required/forbidden features, meta-constraints), Python re limitations, fullmatch behavior, and that the engine will create /app/solutions.txt and a cryptographic marker /app/.engine_completed. Tests verify exactly these behaviors (solutions format, constraints, anti-tampering, marker).",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover engine integrity (hash), solutions.txt existence/format, regex validity, budgets, matching includes/excludes, required/forbidden/meta constraints, backreference/lookbehind validation, engine execution marker structure and cryptographic checks, and data file structure. These align with behaviors promised in instruction.md.",
+        "explanation": "Tests cover all key requirements from the instructions: 5 levels and solutions file format, Python re validity, budgets, includes/excludes matching, required/forbidden features, meta-constraints, backref validity, lookbehind width, anti-tampering on engine, and engine execution marker with cryptographic linkage.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are organized into descriptive functions with clear names/docstrings (e.g., test_engine_file_not_modified, test_solutions_file_format, test_engine_was_executed) and inline comments explaining checks, making structure readable and maintainable.",
+        "explanation": "Tests are modular with descriptive function names and docstrings (e.g., test_engine_file_not_modified, test_solutions_match_test_cases, test_meta_constraints), and clear comments describing checks.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Engine hash is verified against a known baseline; tests require a cryptographic marker proving interactive execution with HMAC/sha256 chains; instruction forbids modifying engine and details checks. Tests/data are not exposed in image. This makes cheating (forging outputs) difficult.",
+        "explanation": "Engine hash is fixed (EXPECTED_ENGINE_HASH) and verified; tests require a cryptographic marker linking interaction log and solutions, preventing manual file writing; instructions forbid modifying engine. Tests are not visible at runtime; no answers are embedded.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "Instruction specifies exact solutions.txt schema: one line per level in LEVEL:REGEX format. It also documents the .engine_completed marker schema and fields. Tests validate these formats.",
+        "explanation": "Instruction explicitly defines solutions.txt format: one line per level in LEVEL_NUMBER:REGEX_PATTERN and mentions marker file path. Tests validate this schema.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Python dependency pexpect is pinned in solution (pexpect==4.9.0). Test-time Python deps are pinned via uvx (-w pytest==8.4.1, -w pytest-json-ctrf==0.3.5). Apt packages are unpinned as allowed. Docker base image is a specific tag (python:3.13-slim-bookworm).",
+        "explanation": "Solution pins pexpect==4.9.0; tests pin pytest==8.4.1 and pytest-json-ctrf==0.3.5 via uvx; apt installs curl (apt pinning not required). Base image is specific (python:3.13-slim-bookworm).",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "File paths and commands appear correct (e.g., /app/regex_golf_engine.py, /app/solutions.txt). No evident typos in filenames or key strings. Minor PCRE vs Python re terminology mismatch is noted in docs but not a typographical error.",
+        "explanation": "File paths and commands are consistent (/app/regex_golf_engine.py, /app/solutions.txt). No misspellings found in filenames or critical strings.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile only copies data/ and regex_golf_engine.py into the image. It does not copy tests/ or solution/ into the image.",
+        "explanation": "Dockerfile only copies data/ and regex_golf_engine.py into the image; it does not copy tests/ or solution/.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "No test-only dependencies are installed in the Docker image. test.sh installs curl and uv at test time, and pytest deps are resolved via uvx.",
+        "explanation": "Dockerfile installs no test deps. tests/test.sh installs curl and uv at test time and uses uvx to run pinned pytest deps.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "solution/solve.sh runs an interactive solver (pexpect) that parses engine output and programmatically generates regex patterns under constraints. It does not echo hardcoded final answers.",
+        "explanation": "solution/solve.sh programmatically interacts with the engine via pexpect and constructs patterns from engine prompts; it does not echo hardcoded final answers.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "Instruction explicitly states the engine will create /app/solutions.txt (not to create it manually) and documents the .engine_completed marker file location and contents.",
+        "explanation": "Instruction states engine will create /app/solutions.txt and /app/.engine_completed; tests check for these files.",
         "outcome": "pass"
     }
 }
