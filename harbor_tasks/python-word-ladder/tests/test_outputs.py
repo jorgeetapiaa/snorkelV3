@@ -69,34 +69,30 @@ def trials_data():
 # Basic Output Validity Tests
 # ==========================================
 
-def test_solution_script_exists():
+def test_solution_script_exists(ensure_solution_script):
     """Verify solution script exists."""
     assert os.path.exists(SOLUTION_SCRIPT), f"Solution script {SOLUTION_SCRIPT} does not exist"
 
-def test_solution_script_executable():
+def test_solution_script_executable(ensure_solution_script):
     """Verify solution script is executable."""
     if os.path.exists(SOLUTION_SCRIPT) and not os.access(SOLUTION_SCRIPT, os.X_OK):
         os.chmod(SOLUTION_SCRIPT, 0o755)
     assert os.access(SOLUTION_SCRIPT, os.X_OK), f"Solution script {SOLUTION_SCRIPT} is not executable"
 
 # ==========================================
-# Main Execution Fixture
+# Main Execution Fixture (Battleship-style)
 # ==========================================
 
 @pytest.fixture(scope="module")
-def execution_results(trials_data):
+def execution_results(trials_data, ensure_solution_script):
     """
     Runs 100 trials, recording success/failure for each.
-    Only checks if the script runs successfully, not solution correctness.
+    Simple validation: just check return code == 0
     """
     results = []
     
     for trial in trials_data:
         trial_id = trial["id"]
-        
-        # Ensure solution script is executable
-        if os.path.exists(SOLUTION_SCRIPT) and not os.access(SOLUTION_SCRIPT, os.X_OK):
-            os.chmod(SOLUTION_SCRIPT, 0o755)
         
         # Run solution script
         start_time = time.time()
@@ -111,6 +107,7 @@ def execution_results(trials_data):
             elapsed_time = time.time() - start_time
             success = (result.returncode == 0)
             error_msg = result.stderr if not success else None
+            
         except subprocess.TimeoutExpired:
             elapsed_time = time.time() - start_time
             success = False
@@ -120,7 +117,6 @@ def execution_results(trials_data):
             success = False
             error_msg = str(e)
         
-        # Trial is successful if script ran and exited with code 0
         results.append({
             "id": trial_id,
             "success": success,
