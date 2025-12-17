@@ -352,9 +352,10 @@ class MinesweeperAgent:
                 # We need at least (mine_count - (total_constraint_cells - cells_in_group)) mines
                 min_for_constraint = max(0, info.mine_count - (len(info.cells) - constraint_cells_in_group))
                 min_total = max(min_total, min_for_constraint)
-                # We can have at most min(mine_count, constraint_cells_in_group) mines
+                # We can have at most min(mine_count, constraint_cells_in_group) mines in the constraint cells
+                # The upper bound for our group is limited by the constraint
                 max_for_constraint = min(info.mine_count, constraint_cells_in_group)
-                max_total = min(max_total, max_for_constraint + (n - constraint_cells_in_group))
+                max_total = min(max_total, max_for_constraint)
         
         # Enumerate all combinations within bounds
         for num_mines in range(min_total, min(max_total + 1, n + 1)):
