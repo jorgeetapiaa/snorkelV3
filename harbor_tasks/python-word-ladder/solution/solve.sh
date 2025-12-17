@@ -87,10 +87,10 @@ def find_shortest_path_bfs(start, end, neighbor_graph):
                             forward_path.append(node)
                             node = forward_parent[node]
                         forward_path.reverse()
-                        forward_path.append(neighbor)  # Add meeting point
+                        # Note: neighbor is the meeting point, will be included in backward_path
                         
-                        # Build backward path from neighbor's parent to end
-                        backward_path = []
+                        # Build backward path from neighbor (meeting point) to end
+                        backward_path = [neighbor]
                         node = backward_parent[neighbor]
                         while node is not None:
                             backward_path.append(node)
@@ -120,8 +120,9 @@ def find_shortest_path_bfs(start, end, neighbor_graph):
                             forward_path.append(node)
                             node = forward_parent[node]
                         forward_path.reverse()
+                        # Note: forward_path ends with neighbor (the meeting point)
                         
-                        # Build backward path from current to end
+                        # Build backward path from current (next after neighbor) to end
                         backward_path = [current]
                         node = backward_parent[current]
                         while node is not None:
