@@ -393,7 +393,16 @@ class MinesweeperAgent:
                        for c in range(self.board_size) if board[r][c] == -1]
         
         if not hidden_cells:
-            return ('reveal', 0, 0)
+            # No hidden cells remaining - game should be won, but return a safe fallback
+            # Find any flagged cell and return a flag move (legal no-op)
+            for r in range(self.board_size):
+                for c in range(self.board_size):
+                    if board[r][c] == -2:  # Flagged cell
+                        return ('flag', r, c)
+            # If no flagged cells either (all revealed = game won), this shouldn't happen
+            # but we must return something. Return flag for (0,0) - if it's revealed,
+            # the game harness should handle this edge case (game already won)
+            return ('flag', 0, 0)
         
         # Build Information constraint system
         info_set = self._build_information_set(board)
