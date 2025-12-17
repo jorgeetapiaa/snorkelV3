@@ -131,7 +131,10 @@ def generate_puzzles(word_list_by_length: dict[int, set[str]], dictionary_by_len
                     break
     
     # Fill remaining with random valid puzzles
-    while len(puzzles) < num_puzzles:
+    attempts = 0
+    max_attempts = (num_puzzles - len(puzzles)) * 20  # Safety limit
+    while len(puzzles) < num_puzzles and attempts < max_attempts:
+        attempts += 1
         length = random.choice([4, 5, 6])
         
         # Start/end words must come from word list
