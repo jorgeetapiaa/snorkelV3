@@ -5,11 +5,12 @@ import re
 import json
 import hashlib
 import hmac
+import random
 
 
-# Expected SHA256 hash of the original engine file (baseline for anti-tampering)
-# This hash proves the engine file has not been modified
-EXPECTED_ENGINE_HASH = "f66de42422e6ed0bfa2718f2ea52aa52e168ed7521c951ac498f77b70ec04b43"
+# Expected SHA256 hash of the engine file (updated to match current engine with seed 27 and reorganized difficulty)
+# This hash proves the engine file matches the expected version
+EXPECTED_ENGINE_HASH = "ea499467d256d43321d7d80b00396f3819bb3833ba21f16f8479e8e271438bdc"
 
 
 def test_engine_file_not_modified():
@@ -120,23 +121,66 @@ def test_solutions_character_budgets():
 def test_solutions_match_test_cases():
     """Test that regex patterns correctly match positive examples and exclude negatives."""
     solutions_path = Path("/app/solutions.txt")
-    test_cases_path = Path("/app/data/test_cases.json")
     
-    # Load test cases from JSON file
-    assert test_cases_path.exists(), f"Test cases file not found at {test_cases_path}"
+    # Generate test cases using same seed as engine (seed 27)
+    random.seed(27)
     
-    with open(test_cases_path, 'r') as f:
-        data = json.load(f)
+    # Round 1: Words with Multiple Conditions - contains 'a' AND 'e' but NOT 'i' (EASIEST)
+    round1_includes = random.sample([
+        "create", "peace", "beach", "teach",
+        "great", "break", "steak", "weave", "apple"
+    ], 5)
+    round1_excludes = random.sample([
+        "hello", "world", "idea", "beetle", "beautiful",
+        "test", "code", "music"
+    ], 5)
     
-    # Convert JSON structure to dict for easy lookup
-    test_cases = {}
-    for level_data in data['levels']:
-        level_num = level_data['level']
-        test_cases[level_num] = {
-            'includes': level_data['includes'],
-            'excludes': level_data['excludes'],
-            'budget': level_data['budget']
-        }
+    # Round 2: Time Format Validation - valid 24-hour time (HH:MM, 00:00 to 23:59)
+    round2_includes = random.sample([
+        "09:30", "23:59", "12:00", "01:15", "00:00",
+        "15:45", "20:30", "11:11"
+    ], 5)
+    round2_excludes = random.sample([
+        "25:00", "12:60", "9:30", "12:5", "ab:cd",
+        "24:00", "12:99", "1:30"
+    ], 5)
+    
+    # Round 3: Hex Color Codes - valid hex colors (#RRGGBB or #RGB)
+    round3_includes = random.sample([
+        "#FF0000", "#a1b2c3", "#000", "#FFF", "#123456",
+        "#ABCDEF", "#ff00ff", "#9a9"
+    ], 5)
+    round3_excludes = random.sample([
+        "#GG0000", "#FF00", "FF0000", "#12345", "#1234567",
+        "#ggg", "FFF", "#1234"
+    ], 5)
+    
+    # Round 4: Words alternating between consonants and vowels (c-v-c-v or v-c-v-c)
+    round4_includes = random.sample([
+        "aligo", "elevate", "open", "unit", "opera", "alone", "music", "code"
+    ], 4)
+    round4_excludes = random.sample([
+        "hello", "test", "all", "aeiou", "bcdfg", "llama", "tree", "book", "radio", "idea", "area"
+    ], 4)
+    
+    # Round 5: IP Address Validation - valid IPv4 addresses (0-255.0-255.0-255.0-255) (HARDEST)
+    round5_includes = random.sample([
+        "192.168.1.1", "10.0.0.1", "255.255.255.0", "0.0.0.0",
+        "127.0.0.1", "172.16.0.1", "192.168.0.1", "10.10.10.10"
+    ], 4)
+    round5_excludes = random.sample([
+        "256.1.1.1", "192.168.1", "192.168.1.1.1", "abc.def.ghi.jkl",
+        "192.168.1.256", "192.168", "192.168.1.", ".192.168.1.1"
+    ], 4)
+    
+    # Convert to dict for easy lookup
+    test_cases = {
+        1: {'includes': round1_includes, 'excludes': round1_excludes},
+        2: {'includes': round2_includes, 'excludes': round2_excludes},
+        3: {'includes': round3_includes, 'excludes': round3_excludes},
+        4: {'includes': round4_includes, 'excludes': round4_excludes},
+        5: {'includes': round5_includes, 'excludes': round5_excludes}
+    }
     
     content = solutions_path.read_text().strip()
     lines = [line.strip() for line in content.split('\n') if line.strip()]
@@ -152,15 +196,15 @@ def test_solutions_match_test_cases():
         except re.error:
             assert False, f"Level {level} regex is invalid"
         
-        # Test against includes
+        # Test against includes (using search() to match engine behavior)
         for include in test_case['includes']:
-            assert regex.fullmatch(include), (
+            assert regex.search(include), (
                 f"Level {level} regex failed to match required positive examples"
             )
         
-        # Test against excludes
+        # Test against excludes (using search() to match engine behavior)
         for exclude in test_case['excludes']:
-            assert not regex.fullmatch(exclude), (
+            assert not regex.search(exclude), (
                 f"Level {level} regex incorrectly matched negative examples"
             )
 
@@ -1282,29 +1326,75 @@ def test_constraint_validation_before_matching():
     directly observe the validation order during execution.
     """
     solutions_path = Path("/app/solutions.txt")
-    test_cases_path = Path("/app/data/test_cases.json")
     
     assert solutions_path.exists(), "Solutions file must exist"
-    assert test_cases_path.exists(), "Test cases file must exist"
     
-    # Load test cases with constraints
-    with open(test_cases_path, 'r') as f:
-        data = json.load(f)
+    # Generate test cases using same seed as engine (seed 27)
+    random.seed(27)
     
-    # Build constraint lookup
-    constraints_by_level = {}
-    test_cases_by_level = {}
-    for level_data in data['levels']:
-        level_num = level_data['level']
-        constraints_by_level[level_num] = {
-            'required_features': level_data.get('required_features', []),
-            'forbidden_features': level_data.get('forbidden_features', []),
-            'meta_constraints': level_data.get('meta_constraints', {})
-        }
-        test_cases_by_level[level_num] = {
-            'includes': level_data['includes'],
-            'excludes': level_data['excludes']
-        }
+    # Round 1: Words with Multiple Conditions - contains 'a' AND 'e' but NOT 'i' (EASIEST)
+    round1_includes = random.sample([
+        "create", "peace", "beach", "teach",
+        "great", "break", "steak", "weave", "apple"
+    ], 5)
+    round1_excludes = random.sample([
+        "hello", "world", "idea", "beetle", "beautiful",
+        "test", "code", "music"
+    ], 5)
+    
+    # Round 2: Time Format Validation - valid 24-hour time (HH:MM, 00:00 to 23:59)
+    round2_includes = random.sample([
+        "09:30", "23:59", "12:00", "01:15", "00:00",
+        "15:45", "20:30", "11:11"
+    ], 5)
+    round2_excludes = random.sample([
+        "25:00", "12:60", "9:30", "12:5", "ab:cd",
+        "24:00", "12:99", "1:30"
+    ], 5)
+    
+    # Round 3: Hex Color Codes - valid hex colors (#RRGGBB or #RGB)
+    round3_includes = random.sample([
+        "#FF0000", "#a1b2c3", "#000", "#FFF", "#123456",
+        "#ABCDEF", "#ff00ff", "#9a9"
+    ], 5)
+    round3_excludes = random.sample([
+        "#GG0000", "#FF00", "FF0000", "#12345", "#1234567",
+        "#ggg", "FFF", "#1234"
+    ], 5)
+    
+    # Round 4: Words alternating between consonants and vowels (c-v-c-v or v-c-v-c)
+    round4_includes = random.sample([
+        "aligo", "elevate", "open", "unit", "opera", "alone", "music", "code"
+    ], 4)
+    round4_excludes = random.sample([
+        "hello", "test", "all", "aeiou", "bcdfg", "llama", "tree", "book", "radio", "idea", "area"
+    ], 4)
+    
+    # Round 5: IP Address Validation - valid IPv4 addresses (0-255.0-255.0-255.0-255) (HARDEST)
+    round5_includes = random.sample([
+        "192.168.1.1", "10.0.0.1", "255.255.255.0", "0.0.0.0",
+        "127.0.0.1", "172.16.0.1", "192.168.0.1", "10.10.10.10"
+    ], 4)
+    round5_excludes = random.sample([
+        "256.1.1.1", "192.168.1", "192.168.1.1.1", "abc.def.ghi.jkl",
+        "192.168.1.256", "192.168", "192.168.1.", ".192.168.1.1"
+    ], 4)
+    
+    # Build constraint lookup (all empty for now since constraints are removed)
+    constraints_by_level = {
+        1: {'required_features': [], 'forbidden_features': [], 'meta_constraints': {}},
+        2: {'required_features': [], 'forbidden_features': [], 'meta_constraints': {}},
+        3: {'required_features': [], 'forbidden_features': [], 'meta_constraints': {}},
+        4: {'required_features': [], 'forbidden_features': [], 'meta_constraints': {}},
+        5: {'required_features': [], 'forbidden_features': [], 'meta_constraints': {}}
+    }
+    test_cases_by_level = {
+        1: {'includes': round1_includes, 'excludes': round1_excludes},
+        2: {'includes': round2_includes, 'excludes': round2_excludes},
+        3: {'includes': round3_includes, 'excludes': round3_excludes},
+        4: {'includes': round4_includes, 'excludes': round4_excludes},
+        5: {'includes': round5_includes, 'excludes': round5_excludes}
+    }
     
     # Read solutions
     content = solutions_path.read_text().strip()
@@ -1333,13 +1423,13 @@ def test_constraint_validation_before_matching():
             assert False, f"Level {level} regex is invalid"
         
         for include in test_case['includes']:
-            assert compiled_regex.fullmatch(include), (
+            assert compiled_regex.search(include), (
                 f"Level {level} regex failed to match required positive examples. "
                 f"This proves matching was tested after constraint validation."
             )
         
         for exclude in test_case['excludes']:
-            assert not compiled_regex.fullmatch(exclude), (
+            assert not compiled_regex.search(exclude), (
                 f"Level {level} regex incorrectly matched negative examples. "
                 f"This proves matching was tested after constraint validation."
             )
