@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instructions comprehensively specify harness interaction, 75 puzzles, 5s limit, dictionary/word list usage, marker files exact formats and fields, cryptographic elements, and solutions.json schema/constraints. Tests validate all these (e.g., marker formats/UUIDs/timestamps/hashes, word validity, path rules, shortest paths, timing, 75 entries, start/end from word_list). Minor extras in tests (≤1 hour timestamp age, specific HMAC/hash recomputation method, normalized JSON hashing) are anti-cheating verifications and do not impose additional agent behaviors.",
+        "explanation": "Instruction.md clearly specifies engine path, 5 levels, constraints (required/forbidden/meta), budgets, Python re syntax, fullmatch behavior, output file /app/solutions.txt format (LEVEL:REGEX), and the anti-tampering/marker file structure and cryptographic chain. Tests verify all these aspects including marker file fields and hashes.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover all key requirements from the instructions: running/finishing harness (started/completed markers), 75 puzzles, time ≤ 5s, solutions.json existence and exact schema, lowercase/unique words, one-letter steps, shortest paths via BFS, start/end words from word_list, all words in dictionary, dictionary/word_list integrity, session ID match, timestamp consistency, puzzle/dictionary hash checks, and cryptographic interaction/verification signatures using runtime secret.",
+        "explanation": "Tests cover: solutions.txt existence/format/valid regex; budgets; matches on includes/excludes via fullmatch; required/forbidden/meta constraints; advanced feature validity (backrefs, lookbehind fixed-width); engine integrity by hash; presence and structure of marker file and interaction log (levels 1–5, sequential attempts, solution appears). This aligns with instruction.md.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "test_outputs.py is split into clear, focused test functions with descriptive docstrings and comments indicating what each checks (markers, hashes, solutions format, path validity, shortest paths, integrity, timing, cryptographic verification).",
+        "explanation": "Tests are organized into many focused functions with descriptive docstrings and helper detectors, making what is being checked clear (engine integrity, solutions format, constraints, cryptographic marker, etc.).",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Robust anti-cheating: marker files with UUID/PID/timestamps; regenerated puzzle_hash with seed 42; dictionary_hash vs actual file; interaction_log with 75 entries; interaction_hash and HMAC signature recomputed using runtime secret; timestamp consistency and age checks; integrity checks for dictionary/word list. Tests/solution are not exposed to agent.",
+        "explanation": "Engine file integrity is enforced by exact SHA256 baseline; tests require the engine-created marker with structured hashes and interaction log linking solutions; instruction forbids modifying engine or fabricating files and describes cryptographic verification. Solutions must actually satisfy constraints and examples.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "instruction.md specifies the exact JSON structure for /app/solutions.json (keys puzzle_1..puzzle_75, arrays, lowercase, uniqueness, one-letter steps). Tests enforce this schema and constraints.",
+        "explanation": "Instruction.md explicitly defines schemas for /app/solutions.txt (LEVEL_NUMBER:REGEX one per line) and the marker file structure with exact field names and formats. Tests validate both formats.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Python dependency pexpect is pinned in Dockerfile (pexpect==4.9.0) and in solution fallback. Test runner pins pytest and plugin via uv (-w pytest==8.4.1, pytest-json-ctrf==0.3.5). Apt packages need not be pinned.",
+        "explanation": "Python dependency pexpect is pinned to 4.9.0 in solution. Test harness pins pytest and pytest-json-ctrf and uses a versioned uv installer URL. Apt packages are not required to be pinned.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "No typos spotted in filenames/paths/commands (e.g., /app/solutions.json, /app/data/dictionary.txt, /app/.harness_started, /app/.harness_completed). Regexes and strings in tests align with instructions.",
+        "explanation": "Paths, filenames, and function/feature names are consistent (e.g., /app/regex_golf_engine.py, /app/solutions.txt, /app/.engine_completed). No evident typos that would cause confusion or failures.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies only harness.py and data files; it does not include /tests or /solution in the image.",
+        "explanation": "Dockerfile copies only data/ and regex_golf_engine.py into the image. It does not copy tests/ or solution/ folders.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only tools (curl, uv, pytest) are installed in tests/test.sh, not baked into the image. Image installs only pexpect for runtime interaction.",
+        "explanation": "No test-only dependencies are installed in the Docker image. test.sh installs curl and uv at test time, and pytest wheels are specified there.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "solution/solve.sh drives the harness via pexpect and computes paths using (bi)directional BFS with a precomputed neighbor graph. It does not echo predetermined answers.",
+        "explanation": "The solution uses pexpect to run the engine and programmatically derives regexes from presented constraints and examples, interacting with the engine rather than echoing final answers.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly requires writing /app/solutions.json with a precise format and mentions harness-created marker files (.harness_started and .harness_completed).",
+        "explanation": "Instruction.md explicitly mentions /app/solutions.txt and /app/.engine_completed (with structure) and instructs not to create them manually.",
         "outcome": "pass"
     }
 }

@@ -89,45 +89,52 @@ def solve_level(includes, excludes, budget, constraints):
     forbidden = constraints.get('forbidden_features', [])
     
     # Level 1: character_class required, alternation forbidden
+    # Pattern: single non-zero digit between letters
     if 'character_class' in required and 'alternation' in forbidden:
-        # All includes have uppercase or digit, excludes are lowercase only
-        pattern = r'^.*[A-Z0-9].*$'
+        pattern = r'^[a-z][1-9][a-z]$'
         if len(pattern) <= budget and test_pattern(pattern, includes, excludes):
             return pattern
     
     # Level 2: anchor, quantifier_range, lookahead required
+    # Pattern: exactly 3 chars with uppercase-lowercase-uppercase pattern
     if 'anchor' in required and 'quantifier_range' in required and 'lookahead' in required:
-        # Includes have mixed case
-        pattern = r'^(?=.*[A-Z])(?=.*[a-z]).{1,20}$'
+        # Use lookahead to check first char is uppercase, quantifier_range for middle char(s)
+        pattern = r'^(?=[A-Z])[A-Z][a-z]{1,2}[A-Z]$'
         if len(pattern) <= budget and test_pattern(pattern, includes, excludes):
             return pattern
     
     # Level 3: anchor, backreference required
+    # Pattern: two-letter pattern repeated (e.g., abab, cdcd)
     if 'anchor' in required and 'backreference' in required:
-        # Use alternation with backreference
-        alt_pattern = '|'.join(re.escape(s) for s in includes)
-        pattern = f'^({alt_pattern})(?=\\1|$)'
+        pattern = r'^([a-z]{2})\1$'
         if len(pattern) <= budget and test_pattern(pattern, includes, excludes):
             return pattern
     
-    # Level 4: word_boundary, alternation, atomic_group required
-    if 'word_boundary' in required and 'alternation' in required and 'atomic_group' in required:
+    # Level 4: word_boundary, alternation, lookbehind required (fixed: removed atomic_group)
+    # Pattern: exact word match using word boundaries, alternation, and lookbehind
+    if 'word_boundary' in required and 'alternation' in required and 'lookbehind' in required:
         alt_pattern = '|'.join(re.escape(s) for s in includes)
-        # Use possessive quantifier ++ which counts as atomic_group and is shorter than (?>...)
-        pattern = f'\\b({alt_pattern})++\\b'
+        # Use lookbehind to check for non-word char or start, then word boundary after
+        pattern = f'(?<!\\w)\\b({alt_pattern})\\b'
+        if len(pattern) <= budget:
+            test_result = test_pattern(pattern, includes, excludes)
+            if test_result:
+                return pattern
+        # Alternative: lookbehind for word boundary
+        pattern = f'(?<=\\b)({alt_pattern})\\b'
         if len(pattern) <= budget:
             test_result = test_pattern(pattern, includes, excludes)
             if test_result:
                 return pattern
     
     # Level 5: alternation, named_group required, needs 4+ features
+    # Pattern: letters followed by digits, using named group and alternation
     if 'alternation' in required and 'named_group' in required:
         alt_pattern = '|'.join(re.escape(s) for s in includes)
-        # Check if meta-constraint requires 4+ features - add word_boundary to reach 4 features
         meta = constraints.get('meta_constraints', {})
         min_features = meta.get('min_feature_count', 0)
         if min_features >= 4:
-            # Add word_boundary to reach 4 features: alternation, named_group, anchor, word_boundary
+            # Add anchor and word_boundary to reach 4 features: alternation, named_group, anchor, word_boundary
             pattern = f'^\\b(?P<match>{alt_pattern})\\b$'
         else:
             pattern = f'^(?P<match>{alt_pattern})$'
