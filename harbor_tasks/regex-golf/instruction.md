@@ -1,8 +1,6 @@
-# Regex Golf Challenge - Version 4: Expert-Level PCRE Challenge
+# Regex Golf Challenge 
 
-Your task is to complete a terminal-based Regex Golf challenge where each level has multiple simultaneous requirements beyond simple matching. This EXPERT-LEVEL version requires advanced regex features including lookahead/lookbehind assertions, backreferences, and named groups, combined with complex semantic pattern matching under extremely tight character budgets. The engine uses Python's `re` module, which supports most PCRE-compatible features but does not support atomic groups or possessive quantifiers.
-
-**⚠️ WARNING: This is an EXPERT level challenge with very tight character budgets (12-20 characters) and complex semantic requirements!**
+Your task is to complete a terminal-based Regex Golf challenge where each level has multiple simultaneous requirements beyond simple matching. The engine uses Python's `re` module, which supports most PCRE-compatible features but does not support atomic groups or possessive quantifiers.
 
 ## Task Overview
 
@@ -53,7 +51,6 @@ To successfully complete this task, you must:
 ## Important Notes
 
 - **Case Sensitivity**: All matching is case-sensitive
-- **Full String Matching**: The engine uses `re.fullmatch()` to ensure patterns match entire strings
 - **Iteration Allowed**: You can submit multiple regex patterns per level until one passes
 - **Engine Creates Output**: Do NOT manually create `/app/solutions.txt`. The engine creates it automatically after completing all levels
 - **Constraint Priority**: Constraint validation happens before matching tests - if constraints fail, matching is not tested
@@ -142,47 +139,17 @@ However, the exact values of `interaction_hash`, `solutions_hash`, and `verifica
 - You MUST NOT modify `/app/regex_golf_engine.py`. The file integrity is verified using cryptographic hashes. Any modification will be detected and cause test failure.
 - You MUST NOT modify any input files or test data provided by the engine.
 
-## Level Specifications (EXACT REQUIREMENTS)
+## Level Specifications
 
-### Level 1: Doubled Letter Patterns - 12 character budget
-- **MUST match**: Words with consecutive doubled letters (e.g., "hello", "coffee", "letter", "middle")
-- **MUST NOT match**: Words without doubled letters (e.g., "world", "test", "code") OR words starting with doubled letters (e.g., "llama", "aardvark")
-- **Required Features**: `backreference` - Pattern MUST use backreferences (e.g., `\1`, `\2`) for matching doubled letters
-- **Forbidden Features**: `alternation` - Cannot use `|` operator
-- **Meta-Constraints**: Must use at least 2 distinct regex features, maximum 12 characters
-- **Challenge**: Requires backreferences to match doubled letters while excluding words that start with doubled letters
+Each level presents a unique challenge with:
+- **Positive Examples**: Strings that your regex MUST match
+- **Negative Examples**: Strings that your regex MUST NOT match
+- **Character Budget**: Maximum number of characters allowed for your regex pattern
+- **Required Features**: Specific regex features that MUST be present in your solution
+- **Forbidden Features**: Specific regex features that MUST NOT be present in your solution
+- **Meta-Constraints**: Additional combined requirements (if any)
 
-### Level 2: Complex Nested Bracket Validation - 14 character budget
-- **MUST match**: Brackets with 2-3 levels of nesting (e.g., "[[a]]", "[[[b]]]", "[[e[f]]]", "{{{d}}}")
-- **MUST NOT match**: Single level brackets "[a]", 4+ levels "[[[[b]]]]", empty brackets "[]", or mismatched brackets
-- **Required Features**: `anchor` and `quantifier_range` - Pattern MUST contain `^` or `$` and `{n,m}` quantifiers
-- **Forbidden Features**: `word_boundary` - Cannot use `\b`
-- **Meta-Constraints**: Must use `anchor` AND `quantifier_range`, maximum 14 characters
-- **Challenge**: Requires precise bracket counting with quantifier ranges to match exactly 2-3 levels of nesting
-
-### Level 3: Email Addresses with Valid TLD - 16 character budget
-- **MUST match**: Emails with valid TLDs: com, org, net, io, co, dev, ai, biz (e.g., "john@example.com", "alice@test.org", "user@mail.io")
-- **MUST NOT match**: Emails with missing TLD, single-letter TLD (like .x), invalid TLDs (like .xyz), or malformed addresses
-- **Required Features**: `lookahead` and `character_class` - Pattern MUST use lookahead assertions and character classes
-- **Forbidden Features**: `alternation` - Cannot use `|` operator
-- **Meta-Constraints**: Must use `lookahead`, maximum 16 characters
-- **Challenge**: Requires efficient TLD validation using lookaheads and character classes within tight budget
-
-### Level 4: Semantic Version Numbers - 18 character budget
-- **MUST match**: Version numbers starting with lowercase 'v' followed by X.Y.Z format with optional pre-release (e.g., "v1.0.0", "v2.4.6-alpha", "v10.20.30-beta.1")
-- **MUST NOT match**: Missing 'v' prefix, uppercase 'V', incomplete versions (e.g., "v1.2"), or invalid formats
-- **Required Features**: `anchor` and `backreference` - Pattern MUST use anchors and backreferences
-- **Forbidden Features**: `lookahead` - Cannot use lookahead assertions
-- **Meta-Constraints**: Must use at least 3 distinct regex features, maximum 18 characters
-- **Challenge**: Requires version format validation using anchors and backreferences without lookaheads
-
-### Level 5: Complex Password Validation - 20 character budget
-- **MUST contain ALL THREE**: uppercase letter, digit, and special character (@#$%&!)
-- **MUST NOT match**: Passwords missing any of these three requirements
-- **Required Features**: `lookahead`, `negative_char_class`, and `quantifier_range` - Pattern MUST use multiple lookaheads, negative character classes, and quantifier ranges
-- **Forbidden Features**: `alternation` - Cannot use `|` operator
-- **Meta-Constraints**: Must use `lookahead`, at least 4 distinct regex features, maximum 20 characters
-- **Challenge**: Requires multiple simultaneous validations using lookaheads, negative character classes, and quantifiers
+The engine will display all constraints and examples for each level when you run it. Your task is to write regex patterns that satisfy all requirements while staying within the character budget.
 
 ## Advanced Regex Features
 
