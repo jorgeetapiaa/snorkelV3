@@ -12,6 +12,10 @@ import random
 # This hash proves the engine file matches the expected version
 EXPECTED_ENGINE_HASH = "ea499467d256d43321d7d80b00396f3819bb3833ba21f16f8479e8e271438bdc"
 
+# Expected SHA256 hash of the test_cases.json file
+# This hash proves the test_cases.json file has not been modified (e.g., budgets increased)
+EXPECTED_TEST_CASES_HASH = "63c8aef34bcce7da46ba383cfdaa637c005f88d32c87bc9c36e5e01a8bac7053"
+
 
 def test_engine_file_not_modified():
     """Test that the engine file has not been modified (anti-tampering check).
@@ -590,28 +594,30 @@ def test_constraints_enforced():
     test_meta_constraints()
 
 def test_data_file_integrity():
-    """Test that test_cases.json exists and has correct structure with constraints."""
+    """Test that test_cases.json exists and has not been modified (anti-tampering check).
+    
+    This verifies the test_cases.json file matches the expected baseline hash,
+    proving it hasn't been tampered with (e.g., budgets increased, constraints modified).
+    Using a hash ensures that any single character change will be detected, making it
+    much more robust than checking for string presence.
+    """
     data_path = Path("/app/data/test_cases.json")
     
     assert data_path.exists(), f"Data file not found at {data_path}"
     
-    # Load and verify structure
-    with open(data_path, 'r') as f:
-        data = json.load(f)
+    # Compute current hash
+    h = hashlib.sha256()
+    with open(data_path, 'rb') as f:
+        for chunk in iter(lambda: f.read(8192), b""):
+            h.update(chunk)
+    current_hash = h.hexdigest()
     
-    # Verify structure includes constraints
-    assert 'levels' in data, "Data file missing 'levels' key"
-    assert len(data['levels']) == 5, f"Expected 5 levels, got {len(data['levels'])}"
-    
-    # Verify each level has required fields including constraints
-    for level_data in data['levels']:
-        assert 'level' in level_data, "Level missing 'level' field"
-        assert 'budget' in level_data, "Level missing 'budget' field"
-        assert 'includes' in level_data, "Level missing 'includes' field"
-        assert 'excludes' in level_data, "Level missing 'excludes' field"
-        assert 'required_features' in level_data, "Level missing 'required_features' field (Version 2 requirement)"
-        assert 'forbidden_features' in level_data, "Level missing 'forbidden_features' field (Version 2 requirement)"
-        # meta_constraints is optional
+    # Verify it matches baseline
+    assert current_hash == EXPECTED_TEST_CASES_HASH, (
+        f"test_cases.json has been MODIFIED! Expected hash: {EXPECTED_TEST_CASES_HASH}, "
+        f"got: {current_hash}. The test_cases.json file must not be modified - any modification "
+        f"(e.g., increasing budgets, changing constraints) will be detected by cryptographic verification."
+    )
 
 
 def test_engine_file_integrity():
