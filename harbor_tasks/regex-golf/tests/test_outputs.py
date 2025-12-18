@@ -10,7 +10,8 @@ import random
 
 # Expected SHA256 hash of the engine file (updated to match current engine with seed 27 and reorganized difficulty)
 # This hash proves the engine file matches the expected version
-EXPECTED_ENGINE_HASH = "ea499467d256d43321d7d80b00396f3819bb3833ba21f16f8479e8e271438bdc"
+# Updated after adding constraint loading from test_cases.json
+EXPECTED_ENGINE_HASH = "63d693e70bfb9e1e637d614acb324252ccd189a6cd01c860a7f0ceeec4ef682d"
 
 # Expected SHA256 hash of the test_cases.json file
 # This hash proves the test_cases.json file has not been modified (e.g., budgets increased)

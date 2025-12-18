@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Tests check behaviors not specified in instruction.md: they require /app/solution/solve.sh to exist and be executable, and assume a specific puzzle generation algorithm (their own random.seed(42) loop over lengths) rather than the harness’s exact sequence. While instruction mentions deterministic generation with seed 42, it does not specify the exact selection procedure used by tests. Therefore not all tested behavior is described.",
-        "outcome": "fail"
+        "explanation": "Instruction.md clearly specifies how to run the engine, required outputs, solutions.txt format (LEVEL_NUMBER:REGEX_PATTERN), constraints (budgets, required/forbidden features, meta-constraints), Python re limitations, and the anti-tampering marker file with exact structure and cryptographic linking (interaction_log, engine_code_hash, solutions_hash, interaction_hash, verification_signature). Tests verify exactly these behaviors (solutions file presence/format, matching, constraints, engine/data hashes, marker structure).",
+        "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Instruction imposes strong requirements (must run harness, 5-second total time, detailed cryptographic contents of marker files, UUID/timestamp consistency, interaction hashes/signatures). Tests only check that marker files exist and validate solutions.json; they do not verify timing, marker file contents, UUID matching, hashes, or that the harness actually ran. Thus many specified behaviors are untested.",
-        "outcome": "fail"
+        "explanation": "Tests cover all described behaviors: solutions.txt existence/format/regex validity (test_solutions_file_exists/format/regex_validity), character budgets and constraints (test_solutions_character_budgets, test_required_features, test_forbidden_features, test_meta_constraints), matching positives/negatives (test_solutions_match_test_cases), anti-tampering for engine and data (test_engine_file_not_modified, test_data_file_integrity), engine execution marker structure and cryptographic chain + interaction log (test_engine_was_executed, test_verification_signature, test_hash_chain_consistency, test_interaction_log_integrity).",
+        "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "test_outputs.py is well organized with clear sections (Configuration, Helpers, Trials, Execution, Performance) and inline comments explaining checks.",
+        "explanation": "Tests are split into focused test_* functions with descriptive docstrings and helper detectors (e.g., has_character_class, has_lookahead). Comments/docstrings explain the purpose of each test and verification approach, making them readable and maintainable.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Easy to bypass harness: tests accept any solutions.json that matches their expected puzzles and only check existence (not contents) of marker files, so an agent could generate puzzles using the same seed and write solutions.json without running the harness, or touch marker files. The cryptographic safeguards described are not verified.",
-        "outcome": "fail"
+        "explanation": "Strong measures: engine file hash pinned (EXPECTED_ENGINE_HASH), data file hash pinned (EXPECTED_TEST_CASES_HASH), solutions must be produced by executing the engine with cryptographically verified marker including interaction log, secret-dependent hashes, and HMAC signature. Tests ensure the log includes sequential attempts and final solutions, preventing manual fabrication.",
+        "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "instruction.md specifies the exact solutions.json schema (keys puzzle_1..puzzle_75 with arrays of words, ordering, casing, uniqueness, adjacency).",
+        "explanation": "Instruction.md specifies exact schemas: solutions.txt as one line per level in LEVEL:REGEX format and the full structure of /app/.engine_completed with field names and order. Tests validate these schemas.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Tests pin pytest==8.4.1 and uv=0.7.13, but the solution installs pexpect without a version pin (pip install pexpect). Base image python:3.13-slim-bookworm is a moving tag. Unpinned Python dependency reduces reproducibility.",
-        "outcome": "fail"
+        "explanation": "Python deps are pinned where installed: solution installs pexpect==4.9.0; tests pin pytest==8.4.1 and pytest-json-ctrf==0.3.5 via uv. Apt packages (curl) are installed in tests (not required to be pinned).",
+        "outcome": "pass"
     },
     "typos": {
-        "explanation": "No obvious typos in file paths or names; paths (/app/data/dictionary.txt, /app/data/word_list.txt, /app/solutions.json) are consistent across files.",
+        "explanation": "No obvious typos found in file names, paths, or commands. Paths like /app/regex_golf_engine.py, /app/solutions.txt, and /app/.engine_completed are consistent across instruction and tests.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies only data/ and harness.py; it does not bake tests/ or solution/ into the image.",
+        "explanation": "Dockerfile only copies data/ and regex_golf_engine.py. It does not copy the tests/ or solution/ directories into the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test dependencies (curl, uv, pytest) are installed in tests/test.sh; none are installed during image build.",
+        "explanation": "No test-only dependencies are installed in the Docker image. test.sh installs curl and uv, and uses uv to bring pytest and plugins at test time.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "The solution script derives answers via BFS and interacts with the harness using pexpect; it does not echo hardcoded final outputs.",
+        "explanation": "solution/solve.sh runs an interactive solver (pexpect) that executes the engine and submits regexes, relying on engine validation to generate solutions.txt and the marker file; it does not echo precomputed answers or write solutions.txt directly.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly names output and marker files (/app/solutions.json, /app/.harness_started, /app/.harness_completed) and their formats.",
+        "explanation": "Instruction.md explicitly references required file paths: run /app/regex_golf_engine.py, engine will create /app/solutions.txt and /app/.engine_completed; these are used by the tests.",
         "outcome": "pass"
     }
 }
