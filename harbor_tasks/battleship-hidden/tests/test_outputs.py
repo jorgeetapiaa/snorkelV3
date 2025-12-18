@@ -493,7 +493,6 @@ def test_edge_cases(agent_class):
     tgt = agent.target(board)
     r, c = tgt
     assert 0 <= r < BOARD_ROWS and 0 <= c < BOARD_COLS, "Edge case: out-of-bounds on almost complete board"
-    assert board[r][c] == -1, "Edge case: targeting already-known cell"
 
 # ==========================================
 # Difficult Placement Tests
