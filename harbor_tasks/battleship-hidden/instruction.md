@@ -8,7 +8,7 @@ Implement a Python agent capable of playing Battleship against randomly generate
 
 ### File Location and Structure
 
-Your implementation must be saved at `/app/output/battleship_agent.py` and define a class named `BattleshipAgent` with the following method:
+Your implementation must be saved at `/app/output/hidden_battleship_agent.py` and define a class named `HiddenBattleshipAgent` with the following method:
 
 **Method Signature:**
 ```python
