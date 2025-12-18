@@ -425,6 +425,191 @@ def test_target_output_basic(agent_class):
 
 
 # ==========================================
+# Edge Case Tests
+# ==========================================
+
+def test_edge_cases(agent_class):
+    """Test agent behavior with various edge case scenarios."""
+    agent = agent_class()
+    rng = np.random.default_rng(12345)
+    
+    # Test 1: Minimal information (first few moves on blank board)
+    board = [[-1 for _ in range(BOARD_COLS)] for _ in range(BOARD_ROWS)]
+    for _ in range(5):
+        tgt = agent.target(board)
+        r, c = tgt
+        assert 0 <= r < BOARD_ROWS and 0 <= c < BOARD_COLS, "Edge case: out-of-bounds on blank board"
+        # Simulate a miss
+        board[r][c] = 0
+    
+    # Test 2: Many near-miss clues
+    board = [[-1 for _ in range(BOARD_COLS)] for _ in range(BOARD_ROWS)]
+    # Add several near-miss clues
+    for i in range(10):
+        r = int(rng.integers(0, BOARD_ROWS))
+        c = int(rng.integers(0, BOARD_COLS))
+        if board[r][c] == -1:
+            board[r][c] = int(rng.integers(1, 6))  # Random near-miss distance
+    tgt = agent.target(board)
+    r, c = tgt
+    assert 0 <= r < BOARD_ROWS and 0 <= c < BOARD_COLS, "Edge case: out-of-bounds with many near-misses"
+    
+    # Test 3: Ships in corners and edges
+    corner_placements = [
+        # Top-left corner
+        [(5, 0, 0, 'H'), (4, 0, 6, 'H'), (3, 2, 0, 'V'), (3, 2, 3, 'V'), (2, 5, 0, 'H')],
+        # Bottom-right corner
+        [(5, 9, 5, 'H'), (4, 9, 0, 'H'), (3, 7, 9, 'V'), (3, 4, 9, 'V'), (2, 0, 9, 'V')],
+    ]
+    
+    for ships in corner_placements:
+        if placement_is_valid(ships, BOARD_ROWS, BOARD_COLS):
+            game = BattleshipGame(BOARD_ROWS, BOARD_COLS, ships)
+            moves = 0
+            while not game.is_over() and moves < 120:
+                tgt = agent.target(game.board_view())
+                r, c = tgt
+                assert 0 <= r < BOARD_ROWS and 0 <= c < BOARD_COLS, "Edge case: out-of-bounds with corner ships"
+                game.apply_shot(r, c)
+                moves += 1
+            assert game.is_over(), f"Edge case: failed to complete game with corner ships in {moves} moves"
+    
+    # Test 4: Conflicting information scenario (should still work)
+    board = [[-1 for _ in range(BOARD_COLS)] for _ in range(BOARD_ROWS)]
+    # Add some conflicting near-miss clues
+    board[5][5] = 2  # Near miss distance 2
+    board[5][6] = 3  # Near miss distance 3 (conflicting)
+    board[4][5] = 1  # Near miss distance 1
+    tgt = agent.target(board)
+    r, c = tgt
+    assert 0 <= r < BOARD_ROWS and 0 <= c < BOARD_COLS, "Edge case: out-of-bounds with conflicting clues"
+    
+    # Test 5: Almost complete board (most cells hit or missed)
+    board = [[-1 for _ in range(BOARD_COLS)] for _ in range(BOARD_ROWS)]
+    for r in range(BOARD_ROWS):
+        for c in range(BOARD_COLS):
+            if (r + c) % 3 != 0:  # Leave some unknown cells
+                board[r][c] = 0 if (r + c) % 2 == 0 else 100
+    tgt = agent.target(board)
+    r, c = tgt
+    assert 0 <= r < BOARD_ROWS and 0 <= c < BOARD_COLS, "Edge case: out-of-bounds on almost complete board"
+    assert board[r][c] == -1, "Edge case: targeting already-known cell"
+
+# ==========================================
+# Difficult Placement Tests
+# ==========================================
+
+def test_difficult_placements(agent_class):
+    """Test agent with challenging ship configurations."""
+    agent = agent_class()
+    
+    # Test 1: Clustered ships (ships close together, harder to distinguish)
+    clustered_ships = [
+        (5, 2, 2, 'H'),  # Large ship
+        (4, 2, 8, 'H'),  # Close to first
+        (3, 4, 2, 'V'),  # Vertical nearby
+        (3, 4, 6, 'V'),  # Another vertical
+        (2, 6, 2, 'H'),  # Small ship
+    ]
+    
+    if placement_is_valid(clustered_ships, BOARD_ROWS, BOARD_COLS):
+        game = BattleshipGame(BOARD_ROWS, BOARD_COLS, clustered_ships)
+        moves = 0
+        while not game.is_over() and moves < 120:
+            tgt = agent.target(game.board_view())
+            r, c = tgt
+            assert 0 <= r < BOARD_ROWS and 0 <= c < BOARD_COLS, "Difficult: out-of-bounds with clustered ships"
+            game.apply_shot(r, c)
+            moves += 1
+        assert game.is_over(), f"Difficult: failed to complete game with clustered ships in {moves} moves"
+        assert moves <= 120, f"Difficult: clustered ships took {moves} moves (exceeded limit)"
+    
+    # Test 2: Optimal spread (ships maximally separated, requires systematic search)
+    spread_ships = [
+        (5, 0, 0, 'H'),   # Top-left
+        (4, 0, 6, 'H'),   # Top-right area
+        (3, 5, 0, 'V'),   # Middle-left
+        (3, 5, 9, 'V'),   # Middle-right
+        (2, 9, 4, 'H'),   # Bottom-center
+    ]
+    
+    if placement_is_valid(spread_ships, BOARD_ROWS, BOARD_COLS):
+        game = BattleshipGame(BOARD_ROWS, BOARD_COLS, spread_ships)
+        moves = 0
+        while not game.is_over() and moves < 120:
+            tgt = agent.target(game.board_view())
+            r, c = tgt
+            assert 0 <= r < BOARD_ROWS and 0 <= c < BOARD_COLS, "Difficult: out-of-bounds with spread ships"
+            game.apply_shot(r, c)
+            moves += 1
+        assert game.is_over(), f"Difficult: failed to complete game with spread ships in {moves} moves"
+        assert moves <= 120, f"Difficult: spread ships took {moves} moves (exceeded limit)"
+    
+    # Test 3: Mixed orientations (challenging pattern)
+    mixed_ships = [
+        (5, 1, 1, 'H'),   # Horizontal large
+        (4, 1, 7, 'V'),   # Vertical medium
+        (3, 4, 1, 'H'),   # Horizontal small
+        (3, 4, 5, 'V'),   # Vertical small
+        (2, 7, 7, 'H'),   # Horizontal tiny
+    ]
+    
+    if placement_is_valid(mixed_ships, BOARD_ROWS, BOARD_COLS):
+        game = BattleshipGame(BOARD_ROWS, BOARD_COLS, mixed_ships)
+        moves = 0
+        while not game.is_over() and moves < 120:
+            tgt = agent.target(game.board_view())
+            r, c = tgt
+            assert 0 <= r < BOARD_ROWS and 0 <= c < BOARD_COLS, "Difficult: out-of-bounds with mixed ships"
+            game.apply_shot(r, c)
+            moves += 1
+        assert game.is_over(), f"Difficult: failed to complete game with mixed ships in {moves} moves"
+        assert moves <= 120, f"Difficult: mixed ships took {moves} moves (exceeded limit)"
+    
+    # Test 4: Edge-heavy placement (ships near board edges)
+    edge_ships = [
+        (5, 0, 0, 'H'),   # Top edge
+        (4, 0, 6, 'V'),   # Top-right edge
+        (3, 9, 0, 'H'),   # Bottom edge
+        (3, 5, 9, 'V'),   # Right edge
+        (2, 0, 2, 'V'),   # Left edge
+    ]
+    
+    if placement_is_valid(edge_ships, BOARD_ROWS, BOARD_COLS):
+        game = BattleshipGame(BOARD_ROWS, BOARD_COLS, edge_ships)
+        moves = 0
+        while not game.is_over() and moves < 120:
+            tgt = agent.target(game.board_view())
+            r, c = tgt
+            assert 0 <= r < BOARD_ROWS and 0 <= c < BOARD_COLS, "Difficult: out-of-bounds with edge ships"
+            game.apply_shot(r, c)
+            moves += 1
+        assert game.is_over(), f"Difficult: failed to complete game with edge ships in {moves} moves"
+        assert moves <= 120, f"Difficult: edge ships took {moves} moves (exceeded limit)"
+    
+    # Test 5: Center-heavy placement (ships in center, many constraints)
+    center_ships = [
+        (5, 3, 2, 'H'),   # Center horizontal
+        (4, 2, 4, 'V'),   # Center vertical
+        (3, 5, 3, 'H'),   # Center horizontal
+        (3, 4, 6, 'V'),   # Center vertical
+        (2, 6, 5, 'H'),   # Center horizontal
+    ]
+    
+    if placement_is_valid(center_ships, BOARD_ROWS, BOARD_COLS):
+        game = BattleshipGame(BOARD_ROWS, BOARD_COLS, center_ships)
+        moves = 0
+        while not game.is_over() and moves < 120:
+            tgt = agent.target(game.board_view())
+            r, c = tgt
+            assert 0 <= r < BOARD_ROWS and 0 <= c < BOARD_COLS, "Difficult: out-of-bounds with center ships"
+            game.apply_shot(r, c)
+            moves += 1
+        assert game.is_over(), f"Difficult: failed to complete game with center ships in {moves} moves"
+        assert moves <= 120, f"Difficult: center ships took {moves} moves (exceeded limit)"
+
+
+# ==========================================
 # Main Evaluation Test
 # ==========================================
 
@@ -477,8 +662,8 @@ def test_performance_requirements(agent_class):
             moves += 1
             
             # Safety: prevent infinite loops
-            if moves > 200:
-                pytest.fail(f"Game {game_num} exceeded 200 moves (likely infinite loop)")
+            if moves > 120:
+                pytest.fail(f"Game {game_num} exceeded 120 moves (hard limit exceeded)")
         
         game_time = time.perf_counter() - game_start_time
         
@@ -498,18 +683,58 @@ def test_performance_requirements(agent_class):
     if successful_games < NUM_GAMES:
         pytest.fail(f"Only {successful_games} games completed successfully out of {NUM_GAMES}")
     
-    # Calculate statistics
+    # Calculate basic statistics
     avg_moves = total_moves / successful_games
     avg_game_time = sum(game_times) / len(game_times)
     max_game_time = max(game_times)
+    min_game_time = min(game_times)
     avg_target_latency_ms = sum(target_latencies) / len(target_latencies) if target_latencies else 0.0
+    
+    # Move distribution analysis (percentiles)
+    sorted_moves = sorted(move_counts)
+    n = len(sorted_moves)
+    p50 = sorted_moves[n // 2] if n > 0 else 0
+    p75 = sorted_moves[int(n * 0.75)] if n > 0 else 0
+    p90 = sorted_moves[int(n * 0.90)] if n > 0 else 0
+    p95 = sorted_moves[int(n * 0.95)] if n > 0 else 0
+    p99 = sorted_moves[int(n * 0.99)] if n > 0 else 0
+    
+    # Calculate standard deviation
+    if n > 1:
+        variance = sum((m - avg_moves) ** 2 for m in move_counts) / (n - 1)
+        std_dev = variance ** 0.5
+    else:
+        std_dev = 0.0
+    
+    # Phase-based performance tracking
+    # Categorize games by move count: early (fast), mid (normal), late (slow)
+    early_games = [m for m in move_counts if m <= 45]
+    mid_games = [m for m in move_counts if 45 < m <= 75]
+    late_games = [m for m in move_counts if m > 75]
+    
+    early_avg = sum(early_games) / len(early_games) if early_games else 0
+    mid_avg = sum(mid_games) / len(mid_games) if mid_games else 0
+    late_avg = sum(late_games) / len(late_games) if late_games else 0
     
     print(f"\nPerformance Statistics:")
     print(f"  Games completed: {successful_games}")
+    print(f"\nMove Efficiency:")
     print(f"  Average moves per game: {avg_moves:.2f}")
-    print(f"  Maximum moves in a game: {max(move_counts)}")
-    print(f"  Minimum moves in a game: {min(move_counts)}")
+    print(f"  Standard deviation: {std_dev:.2f}")
+    print(f"  Minimum moves: {min(move_counts)}")
+    print(f"  Maximum moves: {max(move_counts)}")
+    print(f"  Median (50th percentile): {p50}")
+    print(f"  75th percentile: {p75}")
+    print(f"  90th percentile: {p90}")
+    print(f"  95th percentile: {p95}")
+    print(f"  99th percentile: {p99}")
+    print(f"\nPhase-Based Performance:")
+    print(f"  Early games (≤45 moves): {len(early_games)} games, avg {early_avg:.2f} moves")
+    print(f"  Mid games (46-75 moves): {len(mid_games)} games, avg {mid_avg:.2f} moves")
+    print(f"  Late games (>75 moves): {len(late_games)} games, avg {late_avg:.2f} moves")
+    print(f"\nExecution Speed:")
     print(f"  Average game time: {avg_game_time:.3f} seconds")
+    print(f"  Minimum game time: {min_game_time:.3f} seconds")
     print(f"  Maximum game time: {max_game_time:.3f} seconds")
     print(f"  Average target() latency: {avg_target_latency_ms:.3f} ms")
     

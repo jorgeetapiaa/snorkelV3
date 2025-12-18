@@ -46,6 +46,7 @@ Your agent will be tested across **1000 games** with randomly placed ship config
 
 ### Move Efficiency
 - **Average move count**: ≤ 60 moves per game across all 1000 games
+- **Hard limit per game**: No single game may exceed 120 moves. Games exceeding this limit will be considered failed (this is a safety measure to prevent infinite loops)
 
 ### Execution Speed
 - **Per-game time limit**: Each complete game must finish in less than 2 seconds
@@ -67,7 +68,9 @@ Your agent will be tested across **1000 games** with randomly placed ship config
   - Input/output operations (including `print` statements)
   - File system access
   - Accessing builtins or external scope beyond your code
-  - Dynamic code execution (e.g., `eval`, `exec`)
+  - Dynamic code execution: The following builtin functions are explicitly forbidden: `eval`, `exec`, `compile`, `__import__`
+  - Accessing forbidden builtins through the `builtins` or `__builtins__` modules (e.g., `builtins.open`, `__builtins__['eval']`)
+  - NumPy I/O operations: The following NumPy functions are prohibited: `save`, `load`, `savez`, `savez_compressed`, `genfromtxt`, `savetxt`, `tofile`, `fromfile`, `memmap`, `loadtxt`, `DataSource`
 
 ### File Size Limit
 - Maximum solution file size: **25 KB**
