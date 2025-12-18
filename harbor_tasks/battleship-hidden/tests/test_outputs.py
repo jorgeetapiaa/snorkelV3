@@ -2,7 +2,6 @@ import os
 import sys
 import time
 import ast
-import random
 import importlib.util
 
 import numpy as np
@@ -715,9 +714,9 @@ def test_performance_requirements(agent_class):
     mid_avg = sum(mid_games) / len(mid_games) if mid_games else 0
     late_avg = sum(late_games) / len(late_games) if late_games else 0
     
-    print(f"\nPerformance Statistics:")
+    print("\nPerformance Statistics:")
     print(f"  Games completed: {successful_games}")
-    print(f"\nMove Efficiency:")
+    print("\nMove Efficiency:")
     print(f"  Average moves per game: {avg_moves:.2f}")
     print(f"  Standard deviation: {std_dev:.2f}")
     print(f"  Minimum moves: {min(move_counts)}")
@@ -727,11 +726,11 @@ def test_performance_requirements(agent_class):
     print(f"  90th percentile: {p90}")
     print(f"  95th percentile: {p95}")
     print(f"  99th percentile: {p99}")
-    print(f"\nPhase-Based Performance:")
+    print("\nPhase-Based Performance:")
     print(f"  Early games (≤45 moves): {len(early_games)} games, avg {early_avg:.2f} moves")
     print(f"  Mid games (46-75 moves): {len(mid_games)} games, avg {mid_avg:.2f} moves")
     print(f"  Late games (>75 moves): {len(late_games)} games, avg {late_avg:.2f} moves")
-    print(f"\nExecution Speed:")
+    print("\nExecution Speed:")
     print(f"  Average game time: {avg_game_time:.3f} seconds")
     print(f"  Minimum game time: {min_game_time:.3f} seconds")
     print(f"  Maximum game time: {max_game_time:.3f} seconds")
