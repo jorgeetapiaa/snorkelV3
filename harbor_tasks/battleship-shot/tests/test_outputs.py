@@ -605,9 +605,9 @@ def test_belief_grid_maintenance():
     has_code_neg1 = "-1" in source or "== -1" in source or "= -1" in source
     has_code_0 = "== 0" in source or "= 0" in source
     
-    if not (has_code_100 and has_code_neg1):
+    if not (has_code_100 and has_code_neg1 and has_code_0):
         pytest.fail(
-            "Agent MUST handle belief grid codes: -1 (unknown), 100 (hit). "
+            "Agent MUST handle belief grid codes: -1 (unknown), 0 (wide miss), 100 (hit). "
             "Instructions specify these codes for board representation."
         )
     
