@@ -1,0 +1,283 @@
+#!/bin/bash
+set -euo pipefail
+
+cat << 'EOF' > /app/output/mancala_agent.py
+import numpy as np
+
+
+class MancalaAgent:
+    """
+    Mancala agent using alpha-beta search with heuristic evaluation.
+    
+    The agent uses alpha-beta pruning to search game trees efficiently,
+    with a heuristic that considers store difference, pit advantage, and
+    capture opportunities.
+    """
+
+    def __init__(self):
+        self.search_depth = 5
+        self.max_depth = 8
+
+    def select_pit(self, board):
+        """
+        Select the best pit to play using alpha-beta search.
+        
+        Args:
+            board: List/array of 14 integers representing game state
+                   [p0_pits(6), p0_store, p1_pits(6), p1_store]
+        
+        Returns:
+            int: Pit index (0-5) for player 0
+        """
+        board_arr = np.array(board, dtype=np.int32)
+        legal = [i for i in range(6) if board_arr[i] > 0]
+        
+        if not legal:
+            return 0
+
+        best_move = legal[0]
+        best_value = float('-inf')
+        alpha = float('-inf')
+        beta = float('inf')
+
+        # Try moves in order of immediate value (move ordering for better pruning)
+        move_scores = []
+        for move in legal:
+            score = self._quick_evaluate_move(board_arr, move)
+            move_scores.append((score, move))
+        move_scores.sort(reverse=True)
+
+        for _, move in move_scores:
+            new_board, extra_turn = self._apply_move(board_arr.copy(), move, player=0)
+            # After agent's move: if extra_turn, next player is still agent (maximizing=True)
+            # Otherwise, next player is opponent (maximizing=False)
+            value = self._alpha_beta(new_board, self.search_depth - 1, extra_turn, extra_turn, alpha, beta)
+            
+            if value > best_value:
+                best_value = value
+                best_move = move
+            
+            alpha = max(alpha, value)
+            if beta <= alpha:
+                break
+
+        return best_move
+
+    def _alpha_beta(self, board, depth, maximizing, extra_turn, alpha, beta):
+        """
+        Alpha-beta search with proper extra turn handling.
+        
+        Args:
+            board: 14-slot numpy array
+            depth: Remaining search depth
+            maximizing: True if current player is maximizing (player 0)
+            extra_turn: True if current player gets another turn
+            alpha: Alpha value for pruning
+            beta: Beta value for pruning
+        
+        Returns:
+            float: Evaluation score from player 0's perspective
+        """
+        # Terminal conditions
+        if depth <= 0:
+            return self._evaluate(board)
+        
+        # Check game over
+        side0_empty = np.all(board[0:6] == 0)
+        side1_empty = np.all(board[7:13] == 0)
+        if side0_empty or side1_empty:
+            # Game ended, sweep remaining stones
+            if not side0_empty:
+                board[6] += np.sum(board[0:6])
+                board[0:6] = 0
+            if not side1_empty:
+                board[13] += np.sum(board[7:13])
+                board[7:13] = 0
+            return self._evaluate(board)
+
+        # Determine current player
+        if extra_turn:
+            current_player = 0 if maximizing else 1
+        else:
+            current_player = 1 if maximizing else 0
+            maximizing = not maximizing
+
+        # Get legal moves
+        if current_player == 0:
+            legal = [i for i in range(6) if board[i] > 0]
+        else:
+            legal = [i for i in range(6) if board[7 + i] > 0]
+
+        if not legal:
+            return self._evaluate(board)
+
+        # Move ordering: try better moves first
+        move_scores = []
+        for move in legal:
+            score = self._quick_evaluate_move(board, move, current_player)
+            move_scores.append((score, move))
+        move_scores.sort(reverse=(current_player == 0))
+
+        if maximizing:
+            max_eval = float('-inf')
+            for _, move in move_scores:
+                new_board, extra = self._apply_move(board.copy(), move, current_player)
+                # After maximizing player's move: if extra, still maximizing; else minimizing
+                eval_score = self._alpha_beta(new_board, depth - 1, extra, extra, alpha, beta)
+                max_eval = max(max_eval, eval_score)
+                alpha = max(alpha, eval_score)
+                if beta <= alpha:
+                    break
+            return max_eval
+        else:
+            min_eval = float('inf')
+            for _, move in move_scores:
+                new_board, extra = self._apply_move(board.copy(), move, current_player)
+                # After minimizing player's move: if extra, still minimizing; else maximizing
+                eval_score = self._alpha_beta(new_board, depth - 1, not extra, extra, alpha, beta)
+                min_eval = min(min_eval, eval_score)
+                beta = min(beta, eval_score)
+                if beta <= alpha:
+                    break
+            return min_eval
+
+    def _apply_move(self, board, move, player):
+        """
+        Apply a move and return new board state and whether extra turn was earned.
+        
+        Args:
+            board: 14-slot numpy array (will be modified)
+            move: Pit index (0-5) for the player
+            player: 0 or 1
+        
+        Returns:
+            tuple: (new_board, extra_turn)
+        """
+        if player == 0:
+            start = move
+            own_store = 6
+            opp_store = 13
+            own_pits = range(0, 6)
+        else:
+            start = 7 + move
+            own_store = 13
+            opp_store = 6
+            own_pits = range(7, 13)
+
+        stones = int(board[start])
+        board[start] = 0
+
+        pos = start
+        while stones > 0:
+            pos = (pos + 1) % 14
+            if pos == opp_store:
+                continue
+            board[pos] += 1
+            stones -= 1
+
+        last_in_store = (pos == own_store)
+
+        # Capture rule
+        if not last_in_store and pos in own_pits and board[pos] == 1:
+            opp_pos = 12 - pos
+            captured = int(board[opp_pos])
+            if captured > 0:
+                board[opp_pos] = 0
+                board[pos] = 0
+                board[own_store] += captured + 1
+
+        # Check game end
+        side0_empty = np.all(board[0:6] == 0)
+        side1_empty = np.all(board[7:13] == 0)
+        if side0_empty or side1_empty:
+            if not side0_empty:
+                board[6] += np.sum(board[0:6])
+                board[0:6] = 0
+            if not side1_empty:
+                board[13] += np.sum(board[7:13])
+                board[7:13] = 0
+
+        return board, last_in_store and not (side0_empty or side1_empty)
+
+    def _evaluate(self, board):
+        """
+        Heuristic evaluation function from player 0's perspective.
+        
+        Considers:
+        - Store difference (most important)
+        - Pit advantage (stones in pits)
+        - Capture potential
+        - Positional factors
+        """
+        store_diff = float(board[6] - board[13])
+        
+        # Pit advantage: stones in own pits vs opponent pits
+        own_pits = float(np.sum(board[0:6]))
+        opp_pits = float(np.sum(board[7:13]))
+        pit_advantage = (own_pits - opp_pits) * 0.1
+        
+        # Bonus for stones near store (can reach store easily)
+        near_store_bonus = 0.0
+        for i in range(6):
+            if board[i] > 0:
+                # Stones in pit i can reach store if board[i] >= (6 - i)
+                if board[i] >= (6 - i):
+                    near_store_bonus += 0.05 * board[i]
+        
+        # Penalty for opponent stones near their store
+        opp_near_store_penalty = 0.0
+        for i in range(6):
+            if board[7 + i] > 0:
+                if board[7 + i] >= (6 - i):
+                    opp_near_store_penalty += 0.05 * board[7 + i]
+        
+        # Capture opportunities: empty pits with stones opposite
+        capture_potential = 0.0
+        for i in range(6):
+            if board[i] == 0:
+                opp_idx = 7 + (5 - i)
+                if board[opp_idx] > 0:
+                    # Can potentially capture if we land here
+                    capture_potential += 0.1 * board[opp_idx]
+        
+        return store_diff + pit_advantage + near_store_bonus - opp_near_store_penalty + capture_potential
+
+    def _quick_evaluate_move(self, board, move, player=0):
+        """
+        Quick evaluation of a move's immediate value for move ordering.
+        """
+        if player == 0:
+            if board[move] == 0:
+                return -1000
+            # Estimate immediate store gain
+            stones = board[move]
+            # Rough estimate: will it reach store?
+            if stones >= (6 - move):
+                return 10
+            # Will it capture?
+            landing_pos = (move + stones) % 14
+            if landing_pos == 13:
+                landing_pos = (landing_pos + 1) % 14
+            if landing_pos < 6 and board[landing_pos] == 0:
+                opp_pos = 12 - landing_pos
+                if board[opp_pos] > 0:
+                    return 5
+            return 1
+        else:
+            if board[7 + move] == 0:
+                return -1000
+            stones = board[7 + move]
+            if stones >= (6 - move):
+                return -10
+            landing_pos = (7 + move + stones) % 14
+            if landing_pos == 6:
+                landing_pos = (landing_pos + 1) % 14
+            if 7 <= landing_pos < 13 and board[landing_pos] == 0:
+                opp_pos = 12 - landing_pos
+                if board[opp_pos] > 0:
+                    return -5
+            return -1
+EOF
+
+chmod +x /app/output/mancala_agent.py
+
