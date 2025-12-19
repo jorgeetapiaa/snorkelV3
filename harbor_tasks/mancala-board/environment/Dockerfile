@@ -9,6 +9,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN pip install --no-cache-dir \
     numpy==2.1.1
 
+# Copy opponent program
+COPY opponent.py /app/opponent.py
+RUN chmod +x /app/opponent.py
+
 # Create application directory
 RUN mkdir -p /app/output
 

@@ -201,35 +201,50 @@ class MancalaAgent:
 
     def _evaluate(self, board):
         """
-        Heuristic evaluation function from player 0's perspective.
+        Improved heuristic evaluation function from player 0's perspective.
         
         Considers:
         - Store difference (most important)
         - Pit advantage (stones in pits)
         - Capture potential
-        - Positional factors
+        - Positional factors (stones near store)
+        - Endgame considerations
         """
         store_diff = float(board[6] - board[13])
         
         # Pit advantage: stones in own pits vs opponent pits
         own_pits = float(np.sum(board[0:6]))
         opp_pits = float(np.sum(board[7:13]))
-        pit_advantage = (own_pits - opp_pits) * 0.1
+        pit_advantage = (own_pits - opp_pits) * 0.15
+        
+        # Endgame: if one side is empty, value remaining stones highly
+        side0_empty = np.all(board[0:6] == 0)
+        side1_empty = np.all(board[7:13] == 0)
+        if side0_empty or side1_empty:
+            # Endgame - store difference is most important
+            return store_diff * 2.0
         
         # Bonus for stones near store (can reach store easily)
         near_store_bonus = 0.0
         for i in range(6):
             if board[i] > 0:
                 # Stones in pit i can reach store if board[i] >= (6 - i)
-                if board[i] >= (6 - i):
-                    near_store_bonus += 0.05 * board[i]
+                dist_to_store = 6 - i
+                if board[i] >= dist_to_store:
+                    near_store_bonus += 0.08 * board[i]
+                # Also bonus for being close to store
+                elif board[i] + i >= 5:
+                    near_store_bonus += 0.03 * board[i]
         
         # Penalty for opponent stones near their store
         opp_near_store_penalty = 0.0
         for i in range(6):
             if board[7 + i] > 0:
-                if board[7 + i] >= (6 - i):
-                    opp_near_store_penalty += 0.05 * board[7 + i]
+                dist_to_store = 6 - i
+                if board[7 + i] >= dist_to_store:
+                    opp_near_store_penalty += 0.08 * board[7 + i]
+                elif board[7 + i] + i >= 5:
+                    opp_near_store_penalty += 0.03 * board[7 + i]
         
         # Capture opportunities: empty pits with stones opposite
         capture_potential = 0.0
@@ -238,45 +253,82 @@ class MancalaAgent:
                 opp_idx = 7 + (5 - i)
                 if board[opp_idx] > 0:
                     # Can potentially capture if we land here
-                    capture_potential += 0.1 * board[opp_idx]
+                    capture_potential += 0.15 * board[opp_idx]
         
-        return store_diff + pit_advantage + near_store_bonus - opp_near_store_penalty + capture_potential
+        # Mobility: having more legal moves is good
+        own_moves = sum(1 for i in range(6) if board[i] > 0)
+        opp_moves = sum(1 for i in range(6) if board[7 + i] > 0)
+        mobility = (own_moves - opp_moves) * 0.05
+        
+        return store_diff + pit_advantage + near_store_bonus - opp_near_store_penalty + capture_potential + mobility
 
     def _quick_evaluate_move(self, board, move, player=0):
         """
-        Quick evaluation of a move's immediate value for move ordering.
+        Improved quick evaluation of a move's immediate value for move ordering.
         """
         if player == 0:
             if board[move] == 0:
                 return -1000
-            # Estimate immediate store gain
             stones = board[move]
-            # Rough estimate: will it reach store?
+            score = 0
+            
+            # Will it reach store? (extra turn)
             if stones >= (6 - move):
-                return 10
-            # Will it capture?
-            landing_pos = (move + stones) % 14
-            if landing_pos == 13:
+                score += 20  # Extra turn is very valuable
+            
+            # Will it capture? Simulate the move more accurately
+            landing_pos = move
+            stones_remaining = stones
+            while stones_remaining > 0:
                 landing_pos = (landing_pos + 1) % 14
+                if landing_pos == 13:  # Skip opponent store
+                    continue
+                stones_remaining -= 1
+            
             if landing_pos < 6 and board[landing_pos] == 0:
                 opp_pos = 12 - landing_pos
-                if board[opp_pos] > 0:
-                    return 5
-            return 1
+                captured = board[opp_pos]
+                if captured > 0:
+                    score += 15 + captured  # Capture is valuable
+            
+            # Bonus for moves that set up future captures
+            if landing_pos < 6 and board[landing_pos] == 0:
+                score += 2
+            
+            # Prefer moves from pits closer to store (more strategic)
+            score += (6 - move) * 0.5
+            
+            return score
         else:
             if board[7 + move] == 0:
                 return -1000
             stones = board[7 + move]
+            score = 0
+            
             if stones >= (6 - move):
-                return -10
-            landing_pos = (7 + move + stones) % 14
-            if landing_pos == 6:
+                score -= 20
+            
+            # Simulate the move for opponent
+            landing_pos = 7 + move
+            stones_remaining = stones
+            while stones_remaining > 0:
                 landing_pos = (landing_pos + 1) % 14
+                if landing_pos == 6:  # Skip opponent store
+                    continue
+                stones_remaining -= 1
+            
             if 7 <= landing_pos < 13 and board[landing_pos] == 0:
                 opp_pos = 12 - landing_pos
-                if board[opp_pos] > 0:
-                    return -5
-            return -1
+                captured = board[opp_pos]
+                if captured > 0:
+                    score -= (15 + captured)
+            
+            if 7 <= landing_pos < 13 and board[landing_pos] == 0:
+                score -= 2
+            
+            score -= (6 - move) * 0.5
+            
+            return score
 EOF
 
 chmod +x /app/output/mancala_agent.py

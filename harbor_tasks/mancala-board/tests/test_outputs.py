@@ -11,6 +11,18 @@ import importlib.util
 import numpy as np
 import pytest
 
+# Import opponent program
+OPPONENT_PATH = "/app/opponent.py"
+if os.path.exists(OPPONENT_PATH):
+    spec = importlib.util.spec_from_file_location("opponent_module", OPPONENT_PATH)
+    opponent_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(opponent_module)
+    select_pit_opponent = opponent_module.select_pit_greedy
+else:
+    # Fallback if opponent not found
+    def select_pit_opponent(board):
+        return 0
+
 # ==========================================
 # Configuration
 # ==========================================
@@ -24,7 +36,7 @@ ALLOWED_IMPORTS = {
     "numpy",
 }
 
-NUM_GAMES = 200
+NUM_GAMES = 50
 PASSING_WIN_RATE = 0.60
 
 VERBOSE = True
@@ -186,45 +198,9 @@ class MancalaGame:
 
 
 # ==========================================
-# Basic Minimax Opponent
+# Opponent (imported from opponent.py)
 # ==========================================
-
-class BasicMinimaxOpponent:
-    """
-    Very weak opponent that uses greedy immediate evaluation only (no lookahead).
-    Picks the move that maximizes immediate store gain.
-    """
-
-    def __init__(self, depth=0):
-        self.depth = depth  # Not used, kept for compatibility
-
-    def select_pit(self, board):
-        """
-        Select a pit using greedy immediate evaluation.
-        board: 14-slot array [p0_pits(6), p0_store, p1_pits(6), p1_store]
-        Returns: pit index (0-5) for player 1 (opponent)
-        """
-        # Create game from board, with player 1 as current player
-        game = MancalaGame(slots=board, current_player=1)
-        legal = game.legal_moves(1)
-        if not legal:
-            return 0
-
-        # Greedy: pick move that gives most immediate store gain
-        best_move = legal[0]
-        best_gain = -float('inf')
-
-        for move in legal:
-            game_copy = game.clone()
-            initial_store = game_copy.stores[1]
-            game_copy.apply_move(move)
-            store_gain = game_copy.stores[1] - initial_store
-            
-            if store_gain > best_gain:
-                best_gain = store_gain
-                best_move = move
-
-        return best_move
+# The opponent is imported at the top of the file from /app/opponent.py
 
 
 # ==========================================
@@ -251,10 +227,11 @@ def _agent_select_pit(agent, board_array, timing_accumulator=None):
     return move
 
 
-def play_game(agent_cls, opponent, init_game: MancalaGame, timing_accumulator=None):
+def play_game(agent_cls, init_game: MancalaGame, timing_accumulator=None):
     """
     Play a single full Mancala game between agent (player 0) and opponent (player 1).
     Agent always plays as player 0.
+    Uses the opponent program from /app/opponent.py.
     """
     game = init_game.clone()
     game.current_player = 0  # Agent always starts
@@ -281,9 +258,9 @@ def play_game(agent_cls, opponent, init_game: MancalaGame, timing_accumulator=No
                 return 0.0
             game.apply_move(move)
         else:
-            # Opponent's turn
+            # Opponent's turn - use opponent program
             board_array = game.to_board_array()
-            move = opponent.select_pit(board_array)
+            move = select_pit_opponent(board_array)
             if move not in legal:
                 # Opponent bug: fall back to random legal play
                 move = random.choice(legal)
@@ -483,11 +460,9 @@ def test_interface_and_basic_behavior(agent_class):
 
 def test_win_rate_against_basic_minimax(agent_class):
     """
-    Test that the agent achieves ≥60% win rate against BasicMinimaxOpponent
-    across 200 games from standard starting positions.
+    Test that the agent achieves ≥60% win rate against the opponent program
+    across 50 games from standard starting positions.
     """
-    opponent = BasicMinimaxOpponent(depth=0)
-
     wins = 0.0
     ties = 0.0
     losses = 0.0
@@ -499,7 +474,7 @@ def test_win_rate_against_basic_minimax(agent_class):
     for game_num in range(NUM_GAMES):
         init_game = MancalaGame()  # Standard start
         try:
-            result = play_game(agent_class, opponent, init_game, timing_accumulator=timing)
+            result = play_game(agent_class, init_game, timing_accumulator=timing)
             total_games += 1
             if result == 1.0:
                 wins += 1

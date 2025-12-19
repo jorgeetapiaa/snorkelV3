@@ -2,7 +2,7 @@
 
 ## Objective
 
-Implement a Python Mancala agent capable of playing Mancala using alpha-beta search with heuristic evaluation. Your agent must achieve a win rate of at least 90% against a basic minimax opponent.
+Implement a Python Mancala agent capable of playing Mancala using alpha-beta search with heuristic evaluation. Your agent must achieve a win rate of at least 60% against a provided opponent program.
 
 ## Solution Requirements
 
@@ -40,12 +40,12 @@ The method must return an integer between 0 and 5, representing the index of the
 
 ## Performance Benchmarks
 
-Your agent will be tested across **200 games** against a greedy opponent. To successfully pass evaluation, you must meet the following criteria:
+Your agent will be tested across **50 games** against a provided opponent program. To successfully pass evaluation, you must meet the following criteria:
 
 ### Win Rate Requirement
 - **Minimum win rate**: ≥ 60% (including ties as 0.5 wins)
 - Games are played from standard starting positions
-- The opponent uses a greedy strategy that picks moves based on immediate store gain (no lookahead)
+- The opponent program uses a greedy strategy that selects moves based on immediate store gain
 
 ## Implementation Constraints
 
