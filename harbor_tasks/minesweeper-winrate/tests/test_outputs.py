@@ -17,7 +17,7 @@ CLASS_NAME = "MinesweeperAgent"
 
 # Constraints
 MAX_FILE_SIZE_KB = 25
-MAX_LATENCY_MS = 5.0
+MAX_LATENCY_MS = 5.5
 ALLOWED_IMPORTS = {
     "numpy",
     "math",
@@ -33,7 +33,7 @@ BOARD_ROWS = 16
 BOARD_COLS = 16
 NUM_MINES = 40
 NUM_GAMES = 500
-MIN_SUCCESS_RATE = 0.60  # 60%
+MIN_SUCCESS_RATE = 0.72  # 72%
 
 # ==========================================
 # Static Constraints
@@ -433,8 +433,8 @@ def test_performance_requirements(agent_class):
     """
     Run 500 games with random mine placements.
     Verify:
-    - Success rate ≥ 60%
-    - Average move latency < 5ms
+    - Success rate ≥ 72%
+    - Average move latency < 5.5ms
     """
     rng = np.random.default_rng(42)
     agent = agent_class()

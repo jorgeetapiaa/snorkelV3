@@ -46,10 +46,10 @@ Both coordinates must be valid integers within the board boundaries.
 Your agent will be tested across **500 games** with randomly placed mine configurations. To successfully pass evaluation, you must meet the following criteria:
 
 ### Success Rate
-- **Minimum success rate**: ≥60% of games must be completed successfully (all non-mine cells revealed without hitting a mine)
+- **Minimum success rate**: ≥72% of games must be completed successfully (all non-mine cells revealed without hitting a mine)
 
 ### Execution Speed
-- **Method latency**: The `next_move` method must average no more than 5 milliseconds per call across all evaluation scenarios
+- **Method latency**: The `next_move` method must average no more than 5.5 milliseconds per call across all evaluation scenarios
 
 ## Implementation Constraints
 
