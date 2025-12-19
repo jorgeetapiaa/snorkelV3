@@ -377,7 +377,6 @@ cat << 'EOF' > /app/output/battleship_shot_main.py
 #!/usr/bin/env python3
 import json
 import sys
-import os
 
 # Add /app/output to path for imports
 sys.path.insert(0, '/app/output')

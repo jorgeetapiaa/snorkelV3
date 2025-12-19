@@ -144,8 +144,6 @@ def is_ship_damaged(ship, hits):
 def try_relocate_ship(ship, ships, hits, rng):
     """Try to relocate a damaged ship to a new position, preserving hit cells."""
     length, old_r, old_c, old_orient = ship
-    ship_cells = set(get_ship_cells(ship))
-    hit_cells = ship_cells & hits
     
     # If ship is fully sunk, don't relocate
     if is_ship_sunk(ship, hits):
@@ -167,7 +165,6 @@ def try_relocate_ship(ship, ships, hits, rng):
         
         # Check if we can place the ship here
         if can_place(other_ships, length, r, c, orient):
-            new_cells = set(get_ship_cells((length, r, c, orient)))
             # Check if all hit cells can be preserved (they should be in the new position)
             # Actually, we can't guarantee this easily, so we'll just try to relocate
             # and if hit cells don't match, we keep the old position
@@ -279,7 +276,6 @@ def main():
     hits = set()
     all_shots = set()  # Track all shots to detect duplicates
     turn_count = 0
-    sunk_ships_count = 0  # Track number of fully sunk ships
     three_ships_sunk_turn = None  # Track when 3 ships are sunk
     relocation_turn = None  # When relocation will occur (randomly decided within 2 turns after 3 ships sunk)
     relocation_done = False  # Track if relocation has occurred

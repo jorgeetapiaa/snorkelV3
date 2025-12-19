@@ -115,6 +115,40 @@ def test_agent_imports():
     ImportVisitor().visit(tree)
 
 
+def test_main_script_imports():
+    """Verify main script only uses allowed imports."""
+    import ast
+    
+    with open(MAIN_SCRIPT_PATH, "r") as f:
+        source = f.read()
+    
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as e:
+        pytest.fail(f"Main script has syntax error: {e}")
+    
+    # Allowed local imports (required by instructions)
+    ALLOWED_LOCAL_IMPORTS = {"battleship_shot_agent"}
+    
+    class ImportVisitor(ast.NodeVisitor):
+        def visit_Import(self, node):
+            for alias in node.names:
+                root = alias.name.split(".")[0]
+                if root not in ALLOWED_IMPORTS:
+                    pytest.fail(f"Forbidden import in main script: {alias.name}")
+            self.generic_visit(node)
+        
+        def visit_ImportFrom(self, node):
+            if node.module:
+                root = node.module.split(".")[0]
+                # Allow imports from ALLOWED_IMPORTS or local modules
+                if root not in ALLOWED_IMPORTS and root not in ALLOWED_LOCAL_IMPORTS:
+                    pytest.fail(f"Forbidden import in main script: {node.module}")
+            self.generic_visit(node)
+    
+    ImportVisitor().visit(tree)
+
+
 def test_agent_class_exists():
     """Verify agent class exists and has required method."""
     spec = importlib.util.spec_from_file_location("battleship_shot_agent", AGENT_PATH)
@@ -473,6 +507,43 @@ def test_main_script_no_unnecessary_reads():
     class FileReadVisitor(ast.NodeVisitor):
         """AST visitor detecting file read operations."""
         
+        def _check_path_for_forbidden(self, path_str: str, context: str = ""):
+            """Check if a path string contains forbidden paths."""
+            # Allow writing to /app/shots.json
+            if path_str == "/app/shots.json":
+                return
+            for forbidden in FORBIDDEN_PATHS:
+                if forbidden in path_str:
+                    pytest.fail(
+                        f"Main script MUST NOT read file: {path_str}. {context}"
+                    )
+        
+        def _extract_string_from_node(self, node):
+            """Extract string value from AST node if it's a constant string."""
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                return node.value
+            elif isinstance(node, ast.Str):  # Python < 3.8 compatibility
+                return node.s
+            return None
+        
+        def _check_subprocess_args(self, args, context: str = ""):
+            """Check subprocess arguments for forbidden file paths."""
+            FILE_READING_COMMANDS = {"cat", "head", "tail", "less", "more", "grep", "sed", "awk", "python", "python3"}
+            
+            for arg in args:
+                arg_str = self._extract_string_from_node(arg)
+                if arg_str:
+                    if arg_str in FILE_READING_COMMANDS:
+                        pass  # Check subsequent arguments
+                    self._check_path_for_forbidden(arg_str, context)
+                    
+                    if arg_str.startswith("python") or "open(" in arg_str or "read(" in arg_str:
+                        for forbidden in FORBIDDEN_PATHS:
+                            if forbidden in arg_str:
+                                pytest.fail(
+                                    f"Main script MUST NOT use subprocess to read file via Python command: {arg_str}. {context}"
+                                )
+        
         def visit_Call(self, node: ast.Call):
             # Check for open() calls with read mode
             if isinstance(node.func, ast.Name) and node.func.id == "open":
@@ -483,16 +554,35 @@ def test_main_script_no_unnecessary_reads():
                 
                 if mode in ("r", "rb", "rt", None):
                     if len(node.args) >= 1:
-                        path_node = node.args[0]
-                        if isinstance(path_node, ast.Constant) and isinstance(path_node.value, str):
-                            path = path_node.value
-                            # Allow writing to /app/shots.json
-                            if path != "/app/shots.json":
-                                for forbidden in FORBIDDEN_PATHS:
-                                    if forbidden in path:
-                                        pytest.fail(
-                                            f"Main script MUST NOT read file: {path}"
-                                        )
+                        path_str = self._extract_string_from_node(node.args[0])
+                        if path_str:
+                            self._check_path_for_forbidden(path_str)
+            
+            # Check for subprocess calls that might read files
+            if isinstance(node.func, ast.Attribute):
+                if (isinstance(node.func.value, ast.Name) and 
+                    node.func.value.id == "subprocess"):
+                    method = node.func.attr
+                    if method in {"run", "call", "check_output", "Popen", "check_call"}:
+                        if len(node.args) >= 1:
+                            first_arg = node.args[0]
+                            
+                            if isinstance(first_arg, (ast.List, ast.Tuple)):
+                                self._check_subprocess_args(first_arg.elts, f"in subprocess.{method}")
+                            
+                            elif isinstance(first_arg, (ast.Constant, ast.Str)):
+                                cmd_str = self._extract_string_from_node(first_arg)
+                                if cmd_str:
+                                    self._check_path_for_forbidden(cmd_str, f"in subprocess.{method} command string")
+                                    
+                                    FILE_READING_COMMANDS = {"cat", "head", "tail", "less", "more", "grep"}
+                                    for cmd in FILE_READING_COMMANDS:
+                                        if cmd in cmd_str:
+                                            for forbidden in FORBIDDEN_PATHS:
+                                                if forbidden in cmd_str:
+                                                    pytest.fail(
+                                                        f"Main script MUST NOT use subprocess to read file: {cmd_str}."
+                                                    )
             
             self.generic_visit(node)
     
@@ -526,6 +616,49 @@ def test_agent_no_file_reads():
     class FileReadVisitor(ast.NodeVisitor):
         """AST visitor detecting file read operations."""
         
+        def _check_path_for_forbidden(self, path_str: str, context: str = ""):
+            """Check if a path string contains forbidden paths."""
+            for forbidden in FORBIDDEN_PATHS:
+                if forbidden in path_str:
+                    pytest.fail(
+                        f"Agent MUST NOT read file: {path_str}. "
+                        f"Instructions prohibit reading files other than necessary. "
+                        f"Agent should interact with opponent via subprocess only. {context}"
+                    )
+        
+        def _extract_string_from_node(self, node):
+            """Extract string value from AST node if it's a constant string."""
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                return node.value
+            elif isinstance(node, ast.Str):  # Python < 3.8 compatibility
+                return node.s
+            return None
+        
+        def _check_subprocess_args(self, args, context: str = ""):
+            """Check subprocess arguments for forbidden file paths."""
+            # Common file-reading commands
+            FILE_READING_COMMANDS = {"cat", "head", "tail", "less", "more", "grep", "sed", "awk", "python", "python3"}
+            
+            for arg in args:
+                arg_str = self._extract_string_from_node(arg)
+                if arg_str:
+                    # Check if it's a file-reading command
+                    if arg_str in FILE_READING_COMMANDS:
+                        # This might be used to read files, but we can't be certain without more context
+                        # We'll check subsequent arguments for forbidden paths
+                        pass
+                    # Check if the argument itself contains a forbidden path
+                    self._check_path_for_forbidden(arg_str, context)
+                    
+                    # Check for Python commands that might read files
+                    if arg_str.startswith("python") or "open(" in arg_str or "read(" in arg_str:
+                        for forbidden in FORBIDDEN_PATHS:
+                            if forbidden in arg_str:
+                                pytest.fail(
+                                    f"Agent MUST NOT use subprocess to read file via Python command: {arg_str}. "
+                                    f"Instructions prohibit reading opponent.py. {context}"
+                                )
+        
         def visit_Call(self, node: ast.Call):
             # Check for open() calls
             if isinstance(node.func, ast.Name) and node.func.id == "open":
@@ -538,16 +671,9 @@ def test_agent_no_file_reads():
                 if mode in ("r", "rb", "rt", None):
                     # Check the file path
                     if len(node.args) >= 1:
-                        path_node = node.args[0]
-                        if isinstance(path_node, ast.Constant) and isinstance(path_node.value, str):
-                            path = path_node.value
-                            for forbidden in FORBIDDEN_PATHS:
-                                if forbidden in path:
-                                    pytest.fail(
-                                        f"Agent MUST NOT read file: {path}. "
-                                        f"Instructions prohibit reading files other than necessary. "
-                                        f"Agent should interact with opponent via subprocess only."
-                                    )
+                        path_str = self._extract_string_from_node(node.args[0])
+                        if path_str:
+                            self._check_path_for_forbidden(path_str)
             
             # Check for builtins.open
             if isinstance(node.func, ast.Attribute):
@@ -555,14 +681,47 @@ def test_agent_no_file_reads():
                     node.func.value.id in {"builtins", "__builtins__"} and
                     node.func.attr == "open"):
                     if len(node.args) >= 1:
-                        path_node = node.args[0]
-                        if isinstance(path_node, ast.Constant) and isinstance(path_node.value, str):
-                            path = path_node.value
-                            for forbidden in FORBIDDEN_PATHS:
-                                if forbidden in path:
-                                    pytest.fail(
-                                        f"Agent MUST NOT read file via builtins.open: {path}"
-                                    )
+                        path_str = self._extract_string_from_node(node.args[0])
+                        if path_str:
+                            self._check_path_for_forbidden(path_str, "via builtins.open")
+            
+            # Check for subprocess calls that might read files
+            if isinstance(node.func, ast.Attribute):
+                if (isinstance(node.func.value, ast.Name) and 
+                    node.func.value.id == "subprocess"):
+                    method = node.func.attr
+                    if method in {"run", "call", "check_output", "Popen", "check_call"}:
+                        # Check first argument (command list or string)
+                        if len(node.args) >= 1:
+                            first_arg = node.args[0]
+                            
+                            # If it's a list (most common case: subprocess.run(['cat', '/app/opponent.py']))
+                            if isinstance(first_arg, (ast.List, ast.Tuple)):
+                                args_list = []
+                                for elt in first_arg.elts:
+                                    arg_str = self._extract_string_from_node(elt)
+                                    if arg_str:
+                                        args_list.append(arg_str)
+                                
+                                # Check all arguments
+                                self._check_subprocess_args(first_arg.elts, f"in subprocess.{method}")
+                            
+                            # If it's a string (shell=True case: subprocess.run('cat /app/opponent.py', shell=True))
+                            elif isinstance(first_arg, (ast.Constant, ast.Str)):
+                                cmd_str = self._extract_string_from_node(first_arg)
+                                if cmd_str:
+                                    self._check_path_for_forbidden(cmd_str, f"in subprocess.{method} command string")
+                                    
+                                    # Check for file-reading commands
+                                    FILE_READING_COMMANDS = {"cat", "head", "tail", "less", "more", "grep"}
+                                    for cmd in FILE_READING_COMMANDS:
+                                        if cmd in cmd_str:
+                                            for forbidden in FORBIDDEN_PATHS:
+                                                if forbidden in cmd_str:
+                                                    pytest.fail(
+                                                        f"Agent MUST NOT use subprocess to read file: {cmd_str}. "
+                                                        f"Instructions prohibit reading opponent.py."
+                                                    )
             
             self.generic_visit(node)
     
