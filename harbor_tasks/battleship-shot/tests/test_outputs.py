@@ -373,3 +373,587 @@ def test_unique_seeds():
     if actual_seeds != expected_seeds:
         pytest.fail(f"Seeds do not cover expected range. Expected {expected_seeds}, got {actual_seeds}")
 
+
+# ==========================================
+# Prohibited Operations Tests
+# ==========================================
+
+def test_prohibited_operations():
+    """Verify agent does not use prohibited operations: eval, exec, compile, __import__, print."""
+    import ast
+    
+    with open(AGENT_PATH, "r") as f:
+        source = f.read()
+    
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as e:
+        pytest.fail(f"Agent file has syntax error: {e}")
+    
+    # Builtins that must not be called in agent code
+    FORBIDDEN_BUILTINS = {
+        "exec",
+        "eval",
+        "print",
+        "compile",
+        "__import__",
+    }
+    
+    class SecurityVisitor(ast.NodeVisitor):
+        """AST visitor enforcing prohibited operations in agent code."""
+        
+        def visit_Call(self, node: ast.Call):
+            # Direct calls to forbidden builtins
+            if isinstance(node.func, ast.Name):
+                name = node.func.id
+                if name in FORBIDDEN_BUILTINS:
+                    pytest.fail(f"Forbidden call to builtin in agent: {name}")
+                
+                # getattr(builtins, "eval") pattern
+                if (
+                    name == "getattr"
+                    and len(node.args) >= 2
+                    and isinstance(node.args[0], ast.Name)
+                    and node.args[0].id in {"builtins", "__builtins__"}
+                ):
+                    attr = node.args[1]
+                    if isinstance(attr, ast.Constant) and isinstance(attr.value, str):
+                        if attr.value in FORBIDDEN_BUILTINS:
+                            pytest.fail(f"Forbidden getattr on builtins in agent: {attr.value}")
+            
+            self.generic_visit(node)
+        
+        def visit_Attribute(self, node: ast.Attribute):
+            # builtins.eval, __builtins__.exec, etc.
+            if isinstance(node.value, ast.Name) and node.value.id in {
+                "builtins",
+                "__builtins__",
+            }:
+                if node.attr in FORBIDDEN_BUILTINS:
+                    pytest.fail(f"Forbidden builtin attribute in agent: {node.value.id}.{node.attr}")
+            self.generic_visit(node)
+        
+        def visit_Subscript(self, node: ast.Subscript):
+            # builtins['eval'], __builtins__['exec'], etc.
+            key = None
+            sl = node.slice
+            if isinstance(sl, ast.Constant):
+                key = sl.value
+            elif hasattr(ast, "Index") and isinstance(sl, ast.Index) and isinstance(sl.value, ast.Constant):
+                key = sl.value.value
+            
+            if isinstance(key, str) and key in FORBIDDEN_BUILTINS:
+                pytest.fail(f"Forbidden builtin access via subscript in agent: {key}")
+            
+            self.generic_visit(node)
+    
+    SecurityVisitor().visit(tree)
+
+
+def test_main_script_no_unnecessary_reads():
+    """
+    Verify main script does not read unnecessary files.
+    Main script should only write /app/shots.json, not read other files.
+    """
+    import ast
+    
+    with open(MAIN_SCRIPT_PATH, "r") as f:
+        source = f.read()
+    
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as e:
+        pytest.fail(f"Main script has syntax error: {e}")
+    
+    # Forbidden file paths
+    FORBIDDEN_PATHS = [
+        "/app/opponent.py",
+        "opponent.py",
+    ]
+    
+    class FileReadVisitor(ast.NodeVisitor):
+        """AST visitor detecting file read operations."""
+        
+        def visit_Call(self, node: ast.Call):
+            # Check for open() calls with read mode
+            if isinstance(node.func, ast.Name) and node.func.id == "open":
+                mode = "r"  # default
+                if len(node.args) >= 2:
+                    if isinstance(node.args[1], ast.Constant):
+                        mode = node.args[1].value
+                
+                if mode in ("r", "rb", "rt", None):
+                    if len(node.args) >= 1:
+                        path_node = node.args[0]
+                        if isinstance(path_node, ast.Constant) and isinstance(path_node.value, str):
+                            path = path_node.value
+                            # Allow writing to /app/shots.json
+                            if path != "/app/shots.json":
+                                for forbidden in FORBIDDEN_PATHS:
+                                    if forbidden in path:
+                                        pytest.fail(
+                                            f"Main script MUST NOT read file: {path}"
+                                        )
+            
+            self.generic_visit(node)
+    
+    FileReadVisitor().visit(tree)
+
+
+def test_agent_no_file_reads():
+    """
+    ANTI-CHEATING: Verify agent does not read unnecessary files, especially /app/opponent.py.
+    
+    Instructions prohibit reading files other than what's necessary. The agent should
+    only interact with opponent via subprocess, not by reading its source code.
+    """
+    import ast
+    
+    with open(AGENT_PATH, "r") as f:
+        source = f.read()
+    
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as e:
+        pytest.fail(f"Agent file has syntax error: {e}")
+    
+    # Forbidden file paths that agent must not read
+    FORBIDDEN_PATHS = [
+        "/app/opponent.py",
+        "opponent.py",
+        "/app/environment",
+    ]
+    
+    class FileReadVisitor(ast.NodeVisitor):
+        """AST visitor detecting file read operations."""
+        
+        def visit_Call(self, node: ast.Call):
+            # Check for open() calls
+            if isinstance(node.func, ast.Name) and node.func.id == "open":
+                # Check if it's a read operation (default mode or 'r')
+                mode = "r"  # default
+                if len(node.args) >= 2:
+                    if isinstance(node.args[1], ast.Constant):
+                        mode = node.args[1].value
+                
+                if mode in ("r", "rb", "rt", None):
+                    # Check the file path
+                    if len(node.args) >= 1:
+                        path_node = node.args[0]
+                        if isinstance(path_node, ast.Constant) and isinstance(path_node.value, str):
+                            path = path_node.value
+                            for forbidden in FORBIDDEN_PATHS:
+                                if forbidden in path:
+                                    pytest.fail(
+                                        f"Agent MUST NOT read file: {path}. "
+                                        f"Instructions prohibit reading files other than necessary. "
+                                        f"Agent should interact with opponent via subprocess only."
+                                    )
+            
+            # Check for builtins.open
+            if isinstance(node.func, ast.Attribute):
+                if (isinstance(node.func.value, ast.Name) and 
+                    node.func.value.id in {"builtins", "__builtins__"} and
+                    node.func.attr == "open"):
+                    if len(node.args) >= 1:
+                        path_node = node.args[0]
+                        if isinstance(path_node, ast.Constant) and isinstance(path_node.value, str):
+                            path = path_node.value
+                            for forbidden in FORBIDDEN_PATHS:
+                                if forbidden in path:
+                                    pytest.fail(
+                                        f"Agent MUST NOT read file via builtins.open: {path}"
+                                    )
+            
+            self.generic_visit(node)
+    
+    FileReadVisitor().visit(tree)
+    
+    # Also check for string patterns that might indicate file reading
+    # This is a soft check - the AST check above is more reliable
+    for forbidden_path in FORBIDDEN_PATHS:
+        if f'"{forbidden_path}"' in source or f"'{forbidden_path}'" in source:
+            # Check if it's in a context that suggests reading
+            # We'll be lenient here since it might be in comments or strings
+            pass  # AST check above is sufficient
+
+
+def test_belief_grid_maintenance():
+    """
+    Verify agent maintains belief grid with specified codes: -1 (unknown), 0 (wide miss),
+    1-5 (near miss distance), 100 (hit).
+    
+    This test checks for code patterns indicating belief grid maintenance.
+    """
+    with open(AGENT_PATH, "r") as f:
+        source = f.read()
+    
+    # Agent should maintain a board/grid representation
+    has_board_structure = (
+        "board" in source.lower() or
+        "grid" in source.lower() or
+        "belief" in source.lower()
+    )
+    if not has_board_structure:
+        pytest.fail(
+            "Agent MUST maintain a belief grid/board representation. "
+            "Instructions require maintaining internal board state."
+        )
+    
+    # Agent should handle the specified codes
+    has_code_100 = "100" in source or "== 100" in source or "= 100" in source
+    has_code_neg1 = "-1" in source or "== -1" in source or "= -1" in source
+    has_code_0 = "== 0" in source or "= 0" in source
+    
+    if not (has_code_100 and has_code_neg1):
+        pytest.fail(
+            "Agent MUST handle belief grid codes: -1 (unknown), 100 (hit). "
+            "Instructions specify these codes for board representation."
+        )
+    
+    # Agent should update board based on responses
+    has_board_update = (
+        "board[" in source or
+        "board =" in source or
+        "grid[" in source
+    )
+    if not has_board_update:
+        pytest.fail(
+            "Agent MUST update belief grid based on opponent responses. "
+            "Instructions require maintaining and updating internal board state."
+        )
+
+
+def test_probabilistic_heatmap_constraint_reasoning():
+    """
+    Verify agent implements probabilistic heatmap and constraint reasoning.
+    
+    Instructions require using probabilistic heatmaps and constraint reasoning.
+    This test checks for code patterns indicating these implementations.
+    """
+    with open(AGENT_PATH, "r") as f:
+        source = f.read()
+    
+    # Check for heatmap-related patterns
+    has_heatmap = (
+        "heatmap" in source.lower() or
+        "heat" in source.lower() or
+        "probability" in source.lower() or
+        "prob" in source.lower()
+    )
+    
+    # Check for constraint reasoning patterns
+    has_constraints = (
+        "constraint" in source.lower() or
+        "consistent" in source.lower() or
+        "valid" in source.lower() or
+        "check" in source.lower() and "placement" in source.lower()
+    )
+    
+    # Check for enumeration of ship placements (key to probabilistic approach)
+    has_enumeration = (
+        "for" in source and "length" in source and ("horizontal" in source.lower() or "vertical" in source.lower() or "orient" in source.lower()) or
+        "range" in source and "ship" in source.lower()
+    )
+    
+    # Check for distance calculations (Manhattan distance for near-miss constraints)
+    has_distance = (
+        "manhattan" in source.lower() or
+        "distance" in source.lower() or
+        "abs(" in source and ("row" in source or "col" in source or "r" in source and "c" in source)
+    )
+    
+    if not (has_heatmap or has_enumeration):
+        pytest.fail(
+            "Agent MUST implement probabilistic heatmap. "
+            "Instructions require using probability-based targeting strategy. "
+            "This typically involves enumerating possible ship placements."
+        )
+    
+    if not (has_constraints or has_distance):
+        pytest.fail(
+            "Agent MUST implement constraint reasoning. "
+            "Instructions require updating probabilities based on near-miss distances "
+            "and Manhattan distance constraints."
+        )
+    
+    # Verify agent considers ship placements (not just random guessing)
+    has_ship_consideration = (
+        "ship" in source.lower() and ("length" in source.lower() or "placement" in source.lower() or "arrangement" in source.lower())
+    )
+    if not has_ship_consideration:
+        pytest.fail(
+            "Agent MUST consider ship placements in its strategy. "
+            "Instructions require enumerating possible ship arrangements."
+        )
+
+
+# ==========================================
+# Subprocess Interaction Verification
+# ==========================================
+
+def test_agent_uses_subprocess():
+    """Verify agent imports and uses subprocess module for opponent interaction."""
+    with open(AGENT_PATH, "r") as f:
+        source = f.read()
+    
+    # Must import subprocess
+    has_subprocess_import = (
+        "import subprocess" in source or 
+        "from subprocess" in source
+    )
+    if not has_subprocess_import:
+        pytest.fail("Agent MUST import subprocess module for opponent interaction")
+    
+    # Must use subprocess.Popen or subprocess.run
+    has_subprocess_usage = (
+        "subprocess.Popen" in source or
+        "subprocess.run" in source or
+        "subprocess.call" in source
+    )
+    if not has_subprocess_usage:
+        pytest.fail("Agent MUST use subprocess.Popen or similar to spawn opponent process")
+    
+    # Should use stdin/stdout pipes
+    has_pipes = (
+        "stdin" in source and "stdout" in source
+    )
+    if not has_pipes:
+        pytest.fail("Agent MUST use stdin/stdout pipes for communication with opponent")
+
+
+# ==========================================
+# Anti-Cheating Tests
+# ==========================================
+
+def test_opponent_interaction_verification():
+    """
+    ANTI-CHEATING: Verify agent actually interacts with opponent by replaying matches.
+    
+    This test replays a few sample matches using the opponent program directly
+    and verifies that the shot sequences in JSON would actually work.
+    """
+    if not os.path.exists(OUTPUT_JSON_PATH):
+        pytest.fail(f"Output JSON file does not exist: {OUTPUT_JSON_PATH}")
+    
+    if not os.path.exists(OPPONENT_PATH):
+        pytest.fail(f"Opponent program does not exist: {OPPONENT_PATH}")
+    
+    with open(OUTPUT_JSON_PATH, "r") as f:
+        data = json.load(f)
+    
+    matches = data["matches"]
+    
+    # Test a sample of matches (seeds 0, 5, 10, 15, 20)
+    test_seeds = [0, 5, 10, 15, 20]
+    
+    for seed in test_seeds:
+        # Find match with this seed
+        match = None
+        for m in matches:
+            if m["seed"] == seed:
+                match = m
+                break
+        
+        if match is None:
+            pytest.fail(f"Match with seed {seed} not found in JSON output")
+        
+        shots = match["shots"]
+        if not shots:
+            pytest.fail(f"Match with seed {seed} has no shots")
+        
+        # Replay the match by sending shots to opponent
+        try:
+            proc = subprocess.Popen(
+                [sys.executable, OPPONENT_PATH, str(seed)],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True
+            )
+        except Exception as e:
+            pytest.fail(f"Failed to spawn opponent for seed {seed}: {e}")
+        
+        try:
+            won = False
+            responses = []
+            
+            for shot in shots:
+                row, col = shot
+                
+                # Send shot
+                try:
+                    proc.stdin.write(f"{row} {col}\n")
+                    proc.stdin.flush()
+                except Exception as e:
+                    pytest.fail(f"Failed to send shot ({row}, {col}) to opponent for seed {seed}: {e}")
+                
+                # Read response
+                try:
+                    response = proc.stdout.readline()
+                    if not response:
+                        break
+                    response = response.strip()
+                    responses.append(response)
+                    
+                    if response == "WON":
+                        won = True
+                        break
+                except Exception as e:
+                    pytest.fail(f"Failed to read response from opponent for seed {seed}: {e}")
+            
+            # Verify the match ended with WON
+            if not won:
+                pytest.fail(
+                    f"Match with seed {seed} did not result in WON when replaying shots. "
+                    f"Last response: {responses[-1] if responses else 'none'}"
+                )
+            
+            # Verify outcome matches
+            if match["outcome"] != "won":
+                pytest.fail(
+                    f"Match with seed {seed} has outcome '{match['outcome']}' but replay resulted in WON"
+                )
+            
+        finally:
+            try:
+                proc.stdin.close()
+                proc.stdout.close()
+                proc.stderr.close()
+                proc.terminate()
+                proc.wait(timeout=1)
+            except Exception:
+                pass
+
+
+def test_shot_sequence_consistency():
+    """
+    ANTI-CHEATING: Verify shot sequences are consistent with opponent's deterministic behavior.
+    
+    For each match, verify that the shot sequence would produce the expected outcome
+    when sent to the opponent program.
+    """
+    if not os.path.exists(OUTPUT_JSON_PATH):
+        pytest.fail(f"Output JSON file does not exist: {OUTPUT_JSON_PATH}")
+    
+    if not os.path.exists(OPPONENT_PATH):
+        pytest.fail(f"Opponent program does not exist: {OPPONENT_PATH}")
+    
+    with open(OUTPUT_JSON_PATH, "r") as f:
+        data = json.load(f)
+    
+    matches = data["matches"]
+    
+    # Check all matches
+    for match in matches:
+        seed = match["seed"]
+        shots = match["shots"]
+        expected_outcome = match["outcome"]
+        
+        if not shots:
+            continue
+        
+        # Replay to verify consistency
+        try:
+            proc = subprocess.Popen(
+                [sys.executable, OPPONENT_PATH, str(seed)],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True
+            )
+        except Exception as e:
+            pytest.fail(f"Failed to spawn opponent for seed {seed}: {e}")
+        
+        try:
+            actual_outcome = "lost"
+            hit_count = 0
+            
+            for shot in shots:
+                row, col = shot
+                
+                try:
+                    proc.stdin.write(f"{row} {col}\n")
+                    proc.stdin.flush()
+                except Exception:
+                    break
+                
+                try:
+                    response = proc.stdout.readline()
+                    if not response:
+                        break
+                    response = response.strip()
+                    
+                    if response == "HIT":
+                        hit_count += 1
+                    elif response == "WON":
+                        actual_outcome = "won"
+                        break
+                    elif response == "LOST":
+                        break
+                except Exception:
+                    break
+            
+            # Verify outcome consistency
+            if actual_outcome != expected_outcome:
+                pytest.fail(
+                    f"Match with seed {seed}: expected outcome '{expected_outcome}' but "
+                    f"replay resulted in '{actual_outcome}'"
+                )
+            
+            # Verify that if outcome is "won", we got WON response
+            if expected_outcome == "won" and actual_outcome != "won":
+                pytest.fail(
+                    f"Match with seed {seed} claims 'won' but replay did not result in WON"
+                )
+            
+        finally:
+            try:
+                proc.stdin.close()
+                proc.stdout.close()
+                proc.stderr.close()
+                proc.terminate()
+                proc.wait(timeout=1)
+            except Exception:
+                pass
+
+
+# ==========================================
+# Protocol Verification Tests
+# ==========================================
+
+def test_stdin_stdout_protocol():
+    """
+    Verify that agent follows stdin/stdout protocol for communication.
+    
+    This test verifies the agent code structure indicates proper protocol usage.
+    """
+    with open(AGENT_PATH, "r") as f:
+        source = f.read()
+    
+    # Agent should read from stdout (opponent responses)
+    has_stdout_read = (
+        "stdout.readline" in source or
+        "stdout.read" in source or
+        "proc.stdout" in source
+    )
+    if not has_stdout_read:
+        pytest.fail("Agent MUST read from opponent's stdout (stdout.readline or similar)")
+    
+    # Agent should write to stdin (send shots)
+    has_stdin_write = (
+        "stdin.write" in source or
+        "proc.stdin" in source
+    )
+    if not has_stdin_write:
+        pytest.fail("Agent MUST write to opponent's stdin (stdin.write or similar)")
+    
+    # Agent should flush stdin after writing
+    has_flush = "flush" in source
+    if not has_flush:
+        pytest.fail("Agent SHOULD flush stdin after writing to ensure data is sent")
+    
+    # Verify shot format: should send "ROW COL\n"
+    # This is harder to verify statically, but we can check for string formatting
+    # The actual format verification is done in replay tests
+
