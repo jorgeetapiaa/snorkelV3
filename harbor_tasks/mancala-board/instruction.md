@@ -40,12 +40,12 @@ The method must return an integer between 0 and 5, representing the index of the
 
 ## Performance Benchmarks
 
-Your agent will be tested across **50 games** against a provided opponent program. To successfully pass evaluation, you must meet the following criteria:
+Your agent will be tested across **20 games** against a provided opponent program, with the starting player alternating between games. To successfully pass evaluation, you must meet the following criteria:
 
 ### Win Rate Requirement
 - **Minimum win rate**: ≥ 60% (including ties as 0.5 wins)
 - Games are played from standard starting positions
-- The opponent program uses a greedy strategy that selects moves based on immediate store gain
+- The opponent program uses minimax search with depth 9 (nine-ply lookahead, much stronger than agent's depth 5) and a strong evaluation function matching the agent's, with move ordering for efficiency
 
 ## Implementation Constraints
 

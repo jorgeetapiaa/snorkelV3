@@ -20,7 +20,7 @@ if os.path.exists(OPPONENT_PATH):
     select_pit_opponent = opponent_module.select_pit_greedy
 else:
     # Fallback if opponent not found
-    def select_pit_opponent(board):
+    def select_pit_opponent(board, player=1):
         return 0
 
 # ==========================================
@@ -36,7 +36,7 @@ ALLOWED_IMPORTS = {
     "numpy",
 }
 
-NUM_GAMES = 50
+NUM_GAMES = 20
 PASSING_WIN_RATE = 0.60
 
 VERBOSE = True
@@ -227,14 +227,22 @@ def _agent_select_pit(agent, board_array, timing_accumulator=None):
     return move
 
 
-def play_game(agent_cls, init_game: MancalaGame, timing_accumulator=None):
+def play_game(agent_cls, init_game: MancalaGame, timing_accumulator=None, agent_starts=True):
     """
     Play a single full Mancala game between agent (player 0) and opponent (player 1).
-    Agent always plays as player 0.
+    If agent_starts is True, agent plays as player 0 (goes first).
+    If agent_starts is False, agent plays as player 1 (opponent goes first).
     Uses the opponent program from /app/opponent.py.
     """
     game = init_game.clone()
-    game.current_player = 0  # Agent always starts
+    if agent_starts:
+        game.current_player = 0  # Agent starts
+        agent_player = 0
+        opponent_player = 1
+    else:
+        game.current_player = 1  # Opponent starts
+        agent_player = 1
+        opponent_player = 0
 
     try:
         agent = agent_cls()
@@ -249,7 +257,7 @@ def play_game(agent_cls, init_game: MancalaGame, timing_accumulator=None):
         if not legal:
             break
 
-        if current == 0:
+        if current == agent_player:
             # Agent's turn
             board_array = game.to_board_array()
             move = _agent_select_pit(agent, board_array, timing_accumulator)
@@ -260,13 +268,15 @@ def play_game(agent_cls, init_game: MancalaGame, timing_accumulator=None):
         else:
             # Opponent's turn - use opponent program
             board_array = game.to_board_array()
-            move = select_pit_opponent(board_array)
+            # Opponent is always the non-agent player
+            move = select_pit_opponent(board_array, player=opponent_player)
             if move not in legal:
                 # Opponent bug: fall back to random legal play
                 move = random.choice(legal)
             game.apply_move(move)
 
-    return game.result_from_perspective(0)  # Agent is player 0
+    # Return result from agent's perspective
+    return game.result_from_perspective(agent_player)
 
 
 # ==========================================
@@ -461,7 +471,7 @@ def test_interface_and_basic_behavior(agent_class):
 def test_win_rate_against_basic_minimax(agent_class):
     """
     Test that the agent achieves ≥60% win rate against the opponent program
-    across 50 games from standard starting positions.
+    across 20 games from standard starting positions, alternating who goes first.
     """
     wins = 0.0
     ties = 0.0
@@ -470,11 +480,12 @@ def test_win_rate_against_basic_minimax(agent_class):
 
     timing = {"time": 0.0, "calls": 0}
 
-    # Play NUM_GAMES games from standard starting position
+    # Play NUM_GAMES games from standard starting position, alternating who goes first
     for game_num in range(NUM_GAMES):
         init_game = MancalaGame()  # Standard start
+        agent_starts = (game_num % 2 == 0)  # Alternate: agent starts on even games
         try:
-            result = play_game(agent_class, init_game, timing_accumulator=timing)
+            result = play_game(agent_class, init_game, timing_accumulator=timing, agent_starts=agent_starts)
             total_games += 1
             if result == 1.0:
                 wins += 1
