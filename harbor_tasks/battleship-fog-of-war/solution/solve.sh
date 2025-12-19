@@ -11,12 +11,13 @@ import random
 
 
 class BattleshipFogOfWarAgent:
-    """Battleship agent that plays against deceptive AI opponent with fog-of-war mechanics.
+    """Battleship agent that plays against AI opponent with ship relocation mechanics.
     
-    Handles:
-    - Deceptive feedback (false HITs/MISSes)
-    - Ship relocation every other turn
-    - Uncertainty tracking
+    Strategy:
+    - Accumulate hits on ships while delaying sinking them
+    - Track when 3 ships are sunk (relocation window opens)
+    - After relocation window (2 turns after 3 ships sunk), confidently sink remaining ships
+    - Detect relocation if expected sinks don't occur
     - Shot budget management (150 shots max)
     """
 
@@ -48,49 +49,117 @@ class BattleshipFogOfWarAgent:
                 pass
             return 0, "MISS"  # Default to miss if unclear
 
-    def _build_uncertainty_grid(self, board, shot_history):
+    def _count_sunk_ships(self, board):
+        """Count how many ships are fully sunk based on hits and ship lengths.
+        
+        Heuristic: Group adjacent hits and count groups that match ship lengths.
+        """
+        # Collect all hit cells
+        hit_cells = set()
+        for r in range(self.rows):
+            for c in range(self.cols):
+                if board[r][c] == 100:
+                    hit_cells.add((r, c))
+        
+        if not hit_cells:
+            return 0
+        
+        # Group hits by connectivity (adjacent hits likely same ship)
+        visited = set()
+        ship_groups = []
+        
+        for cell in hit_cells:
+            if cell in visited:
+                continue
+            # BFS to find connected hit cells (likely same ship)
+            group = []
+            queue = [cell]
+            visited.add(cell)
+            
+            while queue:
+                r, c = queue.pop(0)
+                group.append((r, c))
+                # Check orthogonal neighbors only (ships are horizontal or vertical)
+                for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                    nr, nc = r + dr, c + dc
+                    if (0 <= nr < self.rows and 0 <= nc < self.cols and 
+                        (nr, nc) in hit_cells and (nr, nc) not in visited):
+                        visited.add((nr, nc))
+                        queue.append((nr, nc))
+            
+            ship_groups.append(group)
+        
+        # Count groups that match ship lengths (likely fully sunk ships)
+        sunk_count = 0
+        remaining_lengths = list(self.ship_lengths)
+        
+        for group in ship_groups:
+            group_size = len(group)
+            if group_size in remaining_lengths:
+                sunk_count += 1
+                remaining_lengths.remove(group_size)
+        
+        return sunk_count
+    
+    def _build_uncertainty_grid(self, board):
         """Build uncertainty grid tracking confidence for each cell."""
         uncertainty = [[0.5] * self.cols for _ in range(self.rows)]
-        
-        # Process shot history to reconcile deceptive feedback
-        for (r, c), responses in shot_history.items():
-            if len(responses) == 1:
-                # Single shot - moderate confidence
-                if responses[0] == "HIT":
-                    uncertainty[r][c] = 0.7  # Likely hit, but could be false
-                elif responses[0] == "MISS":
-                    uncertainty[r][c] = 0.3  # Likely miss, but could be false
-            else:
-                # Multiple shots at same cell - reconcile
-                hit_count = sum(1 for resp in responses if resp == "HIT")
-                miss_count = sum(1 for resp in responses if resp == "MISS")
-                
-                if hit_count > miss_count:
-                    uncertainty[r][c] = 0.8  # More likely hit
-                elif miss_count > hit_count:
-                    uncertainty[r][c] = 0.2  # More likely miss
-                else:
-                    uncertainty[r][c] = 0.5  # Ambiguous
         
         # Use distance hints (truthful) to increase confidence
         for r in range(self.rows):
             for c in range(self.cols):
                 v = board[r][c]
-                if 1 <= v <= 5:
+                if v == 100:  # Known hit
+                    uncertainty[r][c] = 1.0
+                elif v == 0:  # Known miss
+                    uncertainty[r][c] = 0.0
+                elif 1 <= v <= 5:
                     # Distance hint - increase confidence in nearby cells
-                    for dr in range(-v, v + 1):
-                        for dc in range(-v, v + 1):
-                            if abs(dr) + abs(dc) == v:
+                    dist = v
+                    for dr in range(-dist, dist + 1):
+                        for dc in range(-dist, dist + 1):
+                            if abs(dr) + abs(dc) == dist:
                                 nr, nc = r + dr, c + dc
                                 if 0 <= nr < self.rows and 0 <= nc < self.cols:
                                     if board[nr][nc] == -1:
-                                        uncertainty[nr][nc] = min(1.0, uncertainty[nr][nc] + 0.1)
+                                        uncertainty[nr][nc] = min(1.0, uncertainty[nr][nc] + 0.2)
+        
+        # Prioritize cells adjacent to hits (to accumulate damage, not sink)
+        for r in range(self.rows):
+            for c in range(self.cols):
+                if board[r][c] == 100:
+                    # Increase confidence in adjacent cells
+                    for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                        nr, nc = r + dr, c + dc
+                        if 0 <= nr < self.rows and 0 <= nc < self.cols:
+                            if board[nr][nc] == -1:
+                                uncertainty[nr][nc] = min(1.0, uncertainty[nr][nc] + 0.3)
         
         return uncertainty
 
-    def _select_target(self, board, shot_history, shot_set):
-        """Select next target using uncertainty tracking and heuristics."""
-        uncertainty = self._build_uncertainty_grid(board, shot_history)
+    def _select_target(self, board, shot_set, sunk_count, relocation_window_passed):
+        """Select next target using strategy: accumulate hits, delay sinking."""
+        uncertainty = self._build_uncertainty_grid(board)
+        
+        # Strategy: Before relocation window, prioritize accumulating hits on ships
+        # After relocation window, we can confidently complete ships
+        
+        # Find cells adjacent to hits (to accumulate damage on ships)
+        adjacent_to_hits = []
+        for r in range(self.rows):
+            for c in range(self.cols):
+                if board[r][c] == 100:  # Hit cell
+                    # Check adjacent cells
+                    for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                        nr, nc = r + dr, c + dc
+                        if (0 <= nr < self.rows and 0 <= nc < self.cols and
+                            (nr, nc) not in shot_set and board[nr][nc] == -1):
+                            adjacent_to_hits.append((nr, nc, uncertainty[nr][nc]))
+        
+        # If we have adjacent targets, prioritize them (accumulate hits)
+        if adjacent_to_hits and not relocation_window_passed:
+            adjacent_to_hits.sort(key=lambda x: x[2], reverse=True)
+            return (adjacent_to_hits[0][0], adjacent_to_hits[0][1])
         
         # Find cells with high uncertainty (likely ships) that haven't been shot
         candidates = []
@@ -106,7 +175,7 @@ class BattleshipFogOfWarAgent:
         candidates.sort(key=lambda x: x[2], reverse=True)
         
         # Prefer cells with high uncertainty
-        best_candidates = [c for c in candidates if c[2] >= 0.6]
+        best_candidates = [c for c in candidates if c[2] >= 0.5]
         if best_candidates:
             return (best_candidates[0][0], best_candidates[0][1])
         
@@ -132,14 +201,16 @@ class BattleshipFogOfWarAgent:
         return None
 
     def play_match(self, opponent_path: str, seed: int) -> dict:
-        """Play a single match against the deceptive opponent program."""
+        """Play a single match against the opponent program."""
         # Initialize board (-1 = unknown, 0 = miss, 1-5 = distance, 100 = hit)
         board = [[-1 for _ in range(self.cols)] for _ in range(self.rows)]
         shots = []
         shot_set = set()  # Track all shots to avoid duplicates
-        shot_history = {}  # Track responses for each cell (for reconciliation)
         moves = 0
         outcome = "lost"
+        sunk_count = 0  # Track number of sunk ships
+        three_ships_sunk_turn = None  # When 3 ships were sunk
+        relocation_window_passed = False  # Whether relocation window has passed
         
         # Spawn opponent process
         try:
@@ -161,8 +232,8 @@ class BattleshipFogOfWarAgent:
         
         try:
             while moves < self.max_shots:
-                # Select target
-                target = self._select_target(board, shot_history, shot_set)
+                # Select target based on strategy
+                target = self._select_target(board, shot_set, sunk_count, relocation_window_passed)
                 if target is None:
                     break
                 
@@ -200,11 +271,6 @@ class BattleshipFogOfWarAgent:
                 # Parse response and update board
                 code, raw_response = self._parse_response(response)
                 
-                # Track response history for this cell
-                if (row, col) not in shot_history:
-                    shot_history[(row, col)] = []
-                shot_history[(row, col)].append(raw_response)
-                
                 if code == 200:  # WON
                     outcome = "won"
                     board[row][col] = 100
@@ -212,9 +278,21 @@ class BattleshipFogOfWarAgent:
                 elif code == -100:  # LOST
                     break
                 else:
-                    # Update board with response (may be deceptive)
-                    # We'll reconcile later using shot_history
+                    # Update board with response
                     board[row][col] = code
+                
+                # Track sunk ships (heuristic based on hit groups)
+                current_sunk = self._count_sunk_ships(board)
+                if current_sunk > sunk_count:
+                    sunk_count = current_sunk
+                    # Check if 3 ships are now sunk
+                    if three_ships_sunk_turn is None and sunk_count >= 3:
+                        three_ships_sunk_turn = moves
+                
+                # Check if relocation window has passed (2 turns after 3 ships sunk)
+                if (three_ships_sunk_turn is not None and 
+                    moves >= three_ships_sunk_turn + 2):
+                    relocation_window_passed = True
                     
         finally:
             try:

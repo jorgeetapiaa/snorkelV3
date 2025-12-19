@@ -50,7 +50,7 @@ The agent communicates with the opponent via stdin/stdout:
 ### Main Script Requirements
 
 The main script (`battleship_shot_main.py`) must:
-- Run 500 matches with seeds 0 through 499
+- Run 250 matches with seeds 0 through 249
 - Import and use the `BattleshipShotAgent` class
 - Collect results from all matches
 - Write output to `/app/shots.json` with the following JSON structure:
@@ -66,7 +66,7 @@ The main script (`battleship_shot_main.py`) must:
     ...
   ],
   "average_moves": 32.5,
-  "total_matches": 500
+  "total_matches": 250
 }
 ```
 
@@ -95,16 +95,16 @@ Update this grid based on opponent responses to inform your probabilistic heatma
 
 ## Performance Benchmarks
 
-Your agent will be tested across **500 seeded matches**. To successfully pass evaluation, you must meet the following criteria:
+Your agent will be tested across **250 seeded matches**. To successfully pass evaluation, you must meet the following criteria:
 
 ### Move Efficiency
-- **Average move count**: ≤ 35 moves per game across all 500 matches
+- **Average move count**: ≤ 35 moves per game across all 250 matches
 - **Hard limit per game**: No single game may exceed 150 moves. Games exceeding this limit will be considered failed (safety measure)
-- **Completion requirement**: All 500 matches must complete successfully (all ships sunk)
+- **Completion requirement**: All 250 matches must complete successfully (all ships sunk)
 
 ### Output Requirements
 - `/app/shots.json` must be created with valid JSON
-- All 500 matches must be recorded
+- All 250 matches must be recorded
 - All matches must have outcome "won"
 - Shot sequences must contain valid in-bounds coordinates (0-9 for both row and col)
 

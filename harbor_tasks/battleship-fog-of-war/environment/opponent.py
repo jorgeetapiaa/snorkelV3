@@ -179,18 +179,29 @@ def try_relocate_ship(ship, ships, hits, rng):
     return ship
 
 
-def relocate_damaged_ships(ships, hits, rng):
-    """Relocate all damaged ships, preserving hit state by mapping old hit cells to new positions.
+def relocate_one_damaged_ship(ships, hits, rng):
+    """Relocate one damaged ship (chosen randomly), preserving hit state by mapping old hit cells to new positions.
     
     Returns:
         tuple: (new_ships, hit_mapping) where hit_mapping is a dict mapping
-               old hit cells to new hit cells for relocated ships.
+               old hit cells to new hit cells for the relocated ship.
     """
+    # Find all damaged ships
+    damaged_ships = [ship for ship in ships if is_ship_damaged(ship, hits)]
+    
+    if not damaged_ships:
+        # No damaged ships to relocate
+        return ships, {}
+    
+    # Randomly choose one damaged ship to relocate
+    ship_to_relocate = rng.choice(damaged_ships)
+    
     new_ships = []
     hit_mapping = {}  # Maps old hit cells to new hit cells
     
     for ship in ships:
-        if is_ship_damaged(ship, hits):
+        if ship == ship_to_relocate:
+            # This is the ship we want to relocate
             old_ship = ship
             new_ship = try_relocate_ship(ship, ships, hits, rng)
             new_ships.append(new_ship)
@@ -268,7 +279,9 @@ def main():
     hits = set()
     all_shots = set()  # Track all shots to detect duplicates
     turn_count = 0
-    first_hit_turn = None  # Track when first hit occurs
+    sunk_ships_count = 0  # Track number of fully sunk ships
+    three_ships_sunk_turn = None  # Track when 3 ships are sunk
+    relocation_turn = None  # When relocation will occur (randomly decided within 2 turns after 3 ships sunk)
     relocation_done = False  # Track if relocation has occurred
     
     # Read shots from stdin and respond
@@ -321,9 +334,6 @@ def main():
             # Track actual hits (truthful feedback, no deception)
             if truthful_feedback == "HIT":
                 hits.add(cell)
-                # Record first hit turn if this is the first hit
-                if first_hit_turn is None:
-                    first_hit_turn = turn_count
                 
                 # Check if all ships are sunk
                 if hits.issuperset(ship_cells):
@@ -337,11 +347,20 @@ def main():
             
             turn_count += 1
             
-            # Relocate damaged ships exactly 3 turns after first hit, only once per game
+            # Count sunk ships
+            current_sunk_count = sum(1 for ship in ships if is_ship_sunk(ship, hits))
+            
+            # Check if 3 ships are now sunk (and we haven't set the relocation turn yet)
+            if three_ships_sunk_turn is None and current_sunk_count >= 3:
+                three_ships_sunk_turn = turn_count
+                # Randomly decide relocation turn within next 2 turns (0 or 1 turn after)
+                relocation_turn = three_ships_sunk_turn + rng.randint(0, 1)
+            
+            # Relocate one damaged ship after 3 ships are sunk, within 2 turns, only once per game
             if (not relocation_done and 
-                first_hit_turn is not None and 
-                turn_count == first_hit_turn + 3):
-                ships, hit_mapping = relocate_damaged_ships(ships, hits, rng)
+                relocation_turn is not None and 
+                turn_count == relocation_turn):
+                ships, hit_mapping = relocate_one_damaged_ship(ships, hits, rng)
                 # Update hits set to reflect new ship positions
                 for old_cell, new_cell in hit_mapping.items():
                     if old_cell in hits:

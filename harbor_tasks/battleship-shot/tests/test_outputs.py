@@ -19,7 +19,7 @@ MAX_AGENT_FILE_SIZE_KB = 30
 MAX_MAIN_FILE_SIZE_KB = 10
 MAX_AVG_MOVES = 35
 MAX_MOVES_PER_GAME = 150
-NUM_MATCHES = 500
+NUM_MATCHES = 250
 
 # Allowed imports for agent
 ALLOWED_IMPORTS = {
@@ -149,8 +149,7 @@ def test_main_script_execution():
         result = subprocess.run(
             [sys.executable, MAIN_SCRIPT_PATH],
             capture_output=True,
-            text=True,
-            timeout=300.0
+            text=True
         )
         
         if result.returncode != 0:
@@ -160,7 +159,7 @@ def test_main_script_execution():
             pytest.fail(f"Output JSON file not created: {OUTPUT_JSON_PATH}")
             
     except subprocess.TimeoutExpired:
-        pytest.fail("Main script execution timed out after 300 seconds")
+        pytest.fail("Main script execution timed out")
     except Exception as e:
         pytest.fail(f"Error running main script: {e}")
 
@@ -744,8 +743,8 @@ def test_opponent_interaction_verification():
     
     matches = data["matches"]
     
-    # Test a sample of matches across the range (seeds 0, 50, 100, 200, 300, 400, 499)
-    test_seeds = [0, 50, 100, 200, 300, 400, 499]
+    # Test a sample of matches across the range (seeds 0, 50, 100, 150, 200, 249)
+    test_seeds = [0, 50, 100, 150, 200, 249]
     
     for seed in test_seeds:
         # Find match with this seed

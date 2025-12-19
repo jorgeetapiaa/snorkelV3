@@ -88,14 +88,18 @@ The main script (`battleship_fog_of_war_main.py`) must:
 
 #### Ship Relocation
 - **One relocation per game**: Exactly one relocation occurs during each game
-- **Relocation timing**: The relocation happens exactly **3 player turns after the first successful hit** on any ship
-- **Which ships relocate**: Only ships that have been hit but not fully sunk can relocate
+- **Relocation trigger**: Relocation can only happen **after 3 ships have been completely sunk**
+- **Relocation timing**: After 3 ships are sunk, relocation will occur within **2 turns** (randomly decided by seed: either immediately on the turn when the 3rd ship is sunk, or 1 turn after)
+- **Which ships can relocate**: Only ships that have been **damaged but not fully sunk** are eligible for relocation
 - **Relocation behavior**:
-  - All damaged ships relocate simultaneously to new valid positions
-  - Hit cells remain marked as hit (preserving damage state by mapping old hit positions to new ship positions)
-  - Ships maintain their orientation and length
-  - New positions must be valid (no overlaps, no adjacency violations)
-- **Uncertainty tracking**: The agent must track uncertainty about ship positions, especially after the relocation occurs, since the agent cannot directly observe when relocation happens
+  - **Only one ship relocates**: The opponent AI chooses one damaged ship (randomly, based on seed) to relocate
+  - The chosen ship moves to a new valid position
+  - Hit cells on the relocated ship remain marked as hit (preserving damage state by mapping old hit positions to new ship positions)
+  - The ship maintains its orientation and length
+  - The new position must be valid (no overlaps, no adjacency violations)
+  - Other damaged ships remain in their original positions
+- **Uncertainty tracking**: The agent must track uncertainty about ship positions, especially after the relocation occurs, since the agent cannot directly observe when relocation happens or which ship was relocated
+- **Strategic consideration**: Since relocation only happens after 3 ships are sunk, a good strategy is to accumulate many hits on ships while delaying sinking them. This allows the agent to identify ship positions before relocation can occur. After the relocation window has passed, the agent can confidently sink the remaining ships. If hits that should sink a ship don't result in a sunk ship, the agent can infer that relocation has occurred.
 
 ### Shot Budget
 - **Fixed budget**: 150 shots per game (hard limit)
@@ -150,26 +154,37 @@ Your agent will be tested across **15 seeded matches**. To successfully pass eva
 
 To successfully handle the fog-of-war mechanics, consider implementing:
 
-1. **Uncertainty Tracking**: Maintain confidence scores for each cell, especially tracking uncertainty about ship positions after the relocation occurs. Since relocation happens 3 turns after the first hit, you can anticipate when it might occur.
+1. **Hit Accumulation Strategy**: 
+   - Aim to get as many hits as possible while **delaying sinking ships**
+   - Once you have hits on multiple ships, continue targeting those ships to accumulate damage
+   - Avoid completing ships (sinking them) until you've identified all ship positions
+   - This strategy allows you to map out ship locations before relocation can occur
 
-2. **Ship Relocation Handling**: 
-   - Track when the first hit occurs to predict when relocation will happen (3 turns later)
-   - After relocation occurs, re-evaluate ship positions since damaged ships may have moved
-   - Don't assume ships stay in fixed positions after the first hit
+2. **Relocation Window Management**: 
+   - Track how many ships have been sunk
+   - Once 3 ships are sunk, be aware that relocation will happen within the next 2 turns
+   - After the relocation window has passed (2 turns after 3 ships sunk), you can confidently sink remaining ships
+   - If hits that should sink a ship don't result in a sunk ship, infer that relocation has occurred
 
-3. **Relocation Detection**: 
-   - Monitor for inconsistencies in feedback that might indicate relocation (e.g., a previously hit cell now returns MISS, or distance hints change unexpectedly)
+3. **Uncertainty Tracking**: 
+   - Maintain confidence scores for each cell, tracking which cells are likely ship positions
+   - After accumulating hits on ships, maintain a belief about ship positions
+   - After the relocation window, verify that your hits still correspond to ship positions
+
+4. **Relocation Detection**: 
+   - Monitor for inconsistencies: if you have enough hits to sink a ship but it doesn't sink, the ship may have relocated
    - Use distance hints (1-5) which are truthful to verify ship positions
    - Track shot history to detect when ship positions may have changed
 
-4. **Adaptive Strategy**: 
+5. **Adaptive Strategy**: 
    - Use distance hints (1-5) which are truthful to narrow down ship locations
-   - Prioritize cells with high confidence scores
-   - After relocation, expand search around previously hit areas since ships may have moved
+   - Prioritize accumulating hits on ships rather than completing them early
+   - After relocation window passes, complete ships confidently
+   - If relocation is detected, re-evaluate ship positions
 
-5. **Budget Management**: Monitor shot count and prioritize high-confidence targets as the budget depletes.
+6. **Budget Management**: Monitor shot count and prioritize high-confidence targets as the budget depletes.
 
-6. **Subprocess Management**: Properly handle stdin/stdout communication with the opponent program, ensuring all data is flushed and read correctly.
+7. **Subprocess Management**: Properly handle stdin/stdout communication with the opponent program, ensuring all data is flushed and read correctly.
 
-The key challenge is maintaining an accurate internal model of the board state despite ship relocation. Your agent must track uncertainty about ship positions and adapt its strategy when relocation occurs.
+The key challenge is timing: accumulate hits early to map ship positions, delay sinking ships until after the relocation window, then confidently complete the game. If relocation occurs, detect it and adapt.
 
