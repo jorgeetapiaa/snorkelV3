@@ -45,7 +45,7 @@ Your agent will be tested across **20 games** against a provided opponent progra
 ### Win Rate Requirement
 - **Minimum win rate**: ≥ 60% (including ties as 0.5 wins)
 - Games are played from standard starting positions
-- The opponent program uses minimax search with depth 9 (nine-ply lookahead, much stronger than agent's depth 5) and a strong evaluation function matching the agent's, with move ordering for efficiency
+- The opponent program uses minimax search with depth 4 (four-ply lookahead, slightly weaker than agent's depth 5) and a strong evaluation function matching the agent's, with move ordering for efficiency
 
 ## Implementation Constraints
 
