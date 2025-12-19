@@ -1,8 +1,8 @@
-# Battleship Fog-of-War: Terminal-Based Deceptive AI Opponent
+# Battleship Fog-of-War: Terminal-Based AI Opponent with Ship Relocation
 
 ## Objective
 
-Build a Python agent that plays terminal Battleship against a **deceptive AI opponent** via a line-based terminal protocol. The AI may relocate damaged ships and emit noisy decoy feedback; the agent must track uncertainty and sink all ships within a fixed shot budget without illegal moves.
+Build a Python agent that plays terminal Battleship against an AI opponent via a line-based terminal protocol. The AI may relocate damaged ships once per game; the agent must track uncertainty regarding the relocation and sink all ships within a fixed shot budget without illegal moves.
 
 ## Solution Requirements
 
@@ -27,7 +27,7 @@ The `play_match` method accepts two parameters:
 The method must:
 - Spawn the opponent program as a subprocess with the seed as a command-line argument
 - Communicate via stdin/stdout using the terminal protocol (see below)
-- Track uncertainty due to deceptive feedback
+- Track uncertainty regarding ship relocation (ships may move once per game)
 - Handle ship relocation (ships can move during the game)
 - Track all shots taken during the match
 - Return a dictionary with keys: `"seed"`, `"shots"` (list of [row, col] tuples), `"outcome"` (string: "won" or "lost"), `"moves"` (integer count)
@@ -42,8 +42,8 @@ The agent communicates with the opponent via stdin/stdout:
 - **Illegal moves**: Shots out of bounds or duplicate shots will result in "LOST"
 
 **Opponent → Agent:**
-- `"HIT\n"` - Reported hit (may be deceptive - see Deceptive Feedback below)
-- `"MISS\n"` - Reported miss (may be deceptive - see Deceptive Feedback below)
+- `"HIT\n"` - Direct hit on a ship cell
+- `"MISS\n"` - Miss (no ship within 5 Manhattan distance)
 - `"1\n"` through `"5\n"` - Near miss (closest ship is this many Manhattan units away)
 - `"WON\n"` - All ships sunk, game complete
 - `"LOST\n"` - Game lost (illegal move or shot budget exceeded)
@@ -87,22 +87,15 @@ The main script (`battleship_fog_of_war_main.py`) must:
 ### Fog-of-War Mechanics
 
 #### Ship Relocation
-- **Every other turn** (turn counter % 2 == 0), damaged ships may relocate
-- Only ships that have been hit but not fully sunk can relocate
-- When a damaged ship relocates:
-  - The entire ship moves to a new valid position
-  - Hit cells remain marked as hit (preserving damage state)
-  - The ship maintains its orientation and length
-  - The new position must be valid (no overlaps, no adjacency violations)
-
-#### Deceptive Feedback
-The opponent AI emits **noisy decoy feedback** to mislead the agent:
-
-- **False HITs**: The opponent may report `"HIT\n"` when the shot actually missed (no ship at that location)
-- **False MISSes**: The opponent may report `"MISS\n"` when the shot actually hit a ship
-- **Distance hints** (1-5): These remain truthful and indicate the Manhattan distance to the nearest ship cell
-
-The agent must track uncertainty and cross-reference multiple shots to determine the true state of the board.
+- **One relocation per game**: Exactly one relocation occurs during each game
+- **Relocation timing**: The relocation happens exactly **3 player turns after the first successful hit** on any ship
+- **Which ships relocate**: Only ships that have been hit but not fully sunk can relocate
+- **Relocation behavior**:
+  - All damaged ships relocate simultaneously to new valid positions
+  - Hit cells remain marked as hit (preserving damage state by mapping old hit positions to new ship positions)
+  - Ships maintain their orientation and length
+  - New positions must be valid (no overlaps, no adjacency violations)
+- **Uncertainty tracking**: The agent must track uncertainty about ship positions, especially after the relocation occurs, since the agent cannot directly observe when relocation happens
 
 ### Shot Budget
 - **Fixed budget**: 150 shots per game (hard limit)
@@ -157,21 +150,26 @@ Your agent will be tested across **15 seeded matches**. To successfully pass eva
 
 To successfully handle the fog-of-war mechanics, consider implementing:
 
-1. **Uncertainty Tracking**: Maintain confidence scores for each cell, accounting for deceptive feedback. Cross-reference multiple shots to identify inconsistencies.
+1. **Uncertainty Tracking**: Maintain confidence scores for each cell, especially tracking uncertainty about ship positions after the relocation occurs. Since relocation happens 3 turns after the first hit, you can anticipate when it might occur.
 
-2. **Ship Relocation Handling**: Periodically re-evaluate ship positions, especially after relocation turns. Don't assume ships stay in fixed positions.
+2. **Ship Relocation Handling**: 
+   - Track when the first hit occurs to predict when relocation will happen (3 turns later)
+   - After relocation occurs, re-evaluate ship positions since damaged ships may have moved
+   - Don't assume ships stay in fixed positions after the first hit
 
-3. **Feedback Reconciliation**: When you receive conflicting feedback (e.g., a cell reported as HIT but later evidence suggests MISS), use probabilistic reasoning to determine the true state.
+3. **Relocation Detection**: 
+   - Monitor for inconsistencies in feedback that might indicate relocation (e.g., a previously hit cell now returns MISS, or distance hints change unexpectedly)
+   - Use distance hints (1-5) which are truthful to verify ship positions
+   - Track shot history to detect when ship positions may have changed
 
 4. **Adaptive Strategy**: 
    - Use distance hints (1-5) which are truthful to narrow down ship locations
-   - Track shot history to identify patterns in deception
    - Prioritize cells with high confidence scores
-   - Re-shoot cells that had ambiguous feedback
+   - After relocation, expand search around previously hit areas since ships may have moved
 
 5. **Budget Management**: Monitor shot count and prioritize high-confidence targets as the budget depletes.
 
 6. **Subprocess Management**: Properly handle stdin/stdout communication with the opponent program, ensuring all data is flushed and read correctly.
 
-The key challenge is maintaining an accurate internal model of the board state despite deceptive feedback and ship movement. Your agent must be robust to uncertainty and adapt its strategy accordingly.
+The key challenge is maintaining an accurate internal model of the board state despite ship relocation. Your agent must track uncertainty about ship positions and adapt its strategy when relocation occurs.
 

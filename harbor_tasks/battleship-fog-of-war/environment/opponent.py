@@ -180,15 +180,53 @@ def try_relocate_ship(ship, ships, hits, rng):
 
 
 def relocate_damaged_ships(ships, hits, rng):
-    """Relocate all damaged ships every other turn."""
+    """Relocate all damaged ships, preserving hit state by mapping old hit cells to new positions.
+    
+    Returns:
+        tuple: (new_ships, hit_mapping) where hit_mapping is a dict mapping
+               old hit cells to new hit cells for relocated ships.
+    """
     new_ships = []
+    hit_mapping = {}  # Maps old hit cells to new hit cells
+    
     for ship in ships:
         if is_ship_damaged(ship, hits):
+            old_ship = ship
             new_ship = try_relocate_ship(ship, ships, hits, rng)
             new_ships.append(new_ship)
+            
+            # If ship actually relocated, map old hit cells to new positions
+            if new_ship != old_ship:
+                old_cells = get_ship_cells(old_ship)
+                new_cells = get_ship_cells(new_ship)
+                old_hit_cells = set(old_cells) & hits
+                
+                # Map old hit cells to new positions by preserving relative position
+                # For horizontal ships: preserve column offset
+                # For vertical ships: preserve row offset
+                old_length, old_r, old_c, old_orient = old_ship
+                new_length, new_r, new_c, new_orient = new_ship
+                
+                # Build mapping based on relative position within ship
+                for old_cell in old_hit_cells:
+                    if old_orient == 'H':
+                        # Horizontal: map by column offset
+                        old_col_offset = old_cell[1] - old_c
+                        if 0 <= old_col_offset < old_length:
+                            new_cell = (new_r, new_c + old_col_offset)
+                            if new_cell in new_cells:
+                                hit_mapping[old_cell] = new_cell
+                    else:
+                        # Vertical: map by row offset
+                        old_row_offset = old_cell[0] - old_r
+                        if 0 <= old_row_offset < old_length:
+                            new_cell = (new_r + old_row_offset, new_c)
+                            if new_cell in new_cells:
+                                hit_mapping[old_cell] = new_cell
         else:
             new_ships.append(ship)
-    return new_ships
+    
+    return new_ships, hit_mapping
 
 
 def compute_feedback(cell, ship_cells):
@@ -209,15 +247,7 @@ def compute_feedback(cell, ship_cells):
 
 
 def apply_deception(truthful_feedback, rng):
-    """Apply deceptive feedback: false HITs on misses, false MISSes on hits."""
-    if rng.random() < DECEPTION_PROBABILITY:
-        if truthful_feedback == "HIT":
-            # Report MISS on actual HIT
-            return "MISS"
-        elif truthful_feedback == "MISS":
-            # Report HIT on actual MISS
-            return "HIT"
-        # Distance hints (1-5) remain truthful
+    """No deception - return truthful feedback."""
     return truthful_feedback
 
 
@@ -238,6 +268,8 @@ def main():
     hits = set()
     all_shots = set()  # Track all shots to detect duplicates
     turn_count = 0
+    first_hit_turn = None  # Track when first hit occurs
+    relocation_done = False  # Track if relocation has occurred
     
     # Read shots from stdin and respond
     for line in sys.stdin:
@@ -286,9 +318,13 @@ def main():
             # Apply deception
             feedback = apply_deception(truthful_feedback, rng)
             
-            # Track actual hits (based on truthful feedback, not deceptive)
+            # Track actual hits (truthful feedback, no deception)
             if truthful_feedback == "HIT":
                 hits.add(cell)
+                # Record first hit turn if this is the first hit
+                if first_hit_turn is None:
+                    first_hit_turn = turn_count
+                
                 # Check if all ships are sunk
                 if hits.issuperset(ship_cells):
                     sys.stdout.write("WON\n")
@@ -301,10 +337,17 @@ def main():
             
             turn_count += 1
             
-            # Relocate damaged ships every other turn (after processing the shot)
-            # This happens on turns 2, 4, 6, 8, ... (after shots 1, 2, 3, 4, ...)
-            if turn_count > 1 and turn_count % 2 == 0:
-                ships = relocate_damaged_ships(ships, hits, rng)
+            # Relocate damaged ships exactly 3 turns after first hit, only once per game
+            if (not relocation_done and 
+                first_hit_turn is not None and 
+                turn_count == first_hit_turn + 3):
+                ships, hit_mapping = relocate_damaged_ships(ships, hits, rng)
+                # Update hits set to reflect new ship positions
+                for old_cell, new_cell in hit_mapping.items():
+                    if old_cell in hits:
+                        hits.remove(old_cell)
+                        hits.add(new_cell)
+                relocation_done = True
             sys.stdout.flush()
             
         except (ValueError, IndexError):
@@ -315,4 +358,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
