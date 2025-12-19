@@ -17,9 +17,9 @@ OPPONENT_PATH = "/app/opponent.py"
 # Constraints
 MAX_AGENT_FILE_SIZE_KB = 30
 MAX_MAIN_FILE_SIZE_KB = 10
-MAX_AVG_MOVES = 70
+MAX_AVG_MOVES = 35
 MAX_MOVES_PER_GAME = 150
-NUM_MATCHES = 15
+NUM_MATCHES = 25
 
 # Allowed imports for agent
 ALLOWED_IMPORTS = {
@@ -274,29 +274,90 @@ def test_all_matches_completed():
 
 
 def test_efficiency_requirement():
-    """Verify average moves per game is within limit."""
+    """Verify average moves per game is within limit and print performance statistics."""
     with open(OUTPUT_JSON_PATH, "r") as f:
         data = json.load(f)
     
-    avg_moves = data["average_moves"]
-    
-    if avg_moves > MAX_AVG_MOVES:
-        pytest.fail(
-            f"Average moves {avg_moves:.2f} exceeds maximum allowed {MAX_AVG_MOVES} moves"
-        )
-    
-    # Also verify by calculating from matches
     matches = data["matches"]
-    calculated_avg = sum(m["moves"] for m in matches) / len(matches)
+    move_counts = [m["moves"] for m in matches]
     
+    # Calculate statistics
+    avg_moves = data["average_moves"]
+    calculated_avg = sum(move_counts) / len(move_counts) if move_counts else 0.0
+    
+    # Verify calculated average matches reported
     if abs(calculated_avg - avg_moves) > 0.01:
         pytest.fail(
             f"Reported average_moves {avg_moves:.2f} does not match calculated average {calculated_avg:.2f}"
         )
+    
+    # Calculate additional statistics
+    min_moves = min(move_counts) if move_counts else 0
+    max_moves = max(move_counts) if move_counts else 0
+    
+    # Calculate standard deviation
+    n = len(move_counts)
+    if n > 1:
+        variance = sum((m - avg_moves) ** 2 for m in move_counts) / (n - 1)
+        std_dev = variance ** 0.5
+    else:
+        std_dev = 0.0
+    
+    # Calculate percentiles
+    sorted_moves = sorted(move_counts)
+    p50 = sorted_moves[n // 2] if n > 0 else 0
+    p75 = sorted_moves[int(n * 0.75)] if n > 0 else 0
+    p90 = sorted_moves[int(n * 0.90)] if n > 0 else 0
+    p95 = sorted_moves[int(n * 0.95)] if n > 0 else 0
+    p99 = sorted_moves[int(n * 0.99)] if n > 0 else 0
+    
+    # Phase-based performance tracking
+    # Categorize games by move count: early (fast), mid (normal), late (slow)
+    early_games = [m for m in move_counts if m <= 25]
+    mid_games = [m for m in move_counts if 25 < m <= 40]
+    late_games = [m for m in move_counts if m > 40]
+    
+    early_avg = sum(early_games) / len(early_games) if early_games else 0
+    mid_avg = sum(mid_games) / len(mid_games) if mid_games else 0
+    late_avg = sum(late_games) / len(late_games) if late_games else 0
+    
+    # Count wins
+    wins = sum(1 for m in matches if m["outcome"] == "won")
+    win_rate = (wins / len(matches) * 100.0) if matches else 0.0
+    
+    # Print performance statistics
+    print("\nPerformance Statistics:")
+    print(f"  Matches completed: {len(matches)} / {NUM_MATCHES}")
+    print(f"  Win rate: {win_rate:.2f}%")
+    print("\nMove Efficiency:")
+    print(f"  Average moves per game: {avg_moves:.2f}")
+    print(f"  Standard deviation: {std_dev:.2f}")
+    print(f"  Minimum moves: {min_moves}")
+    print(f"  Maximum moves: {max_moves}")
+    print(f"  Median (50th percentile): {p50}")
+    print(f"  75th percentile: {p75}")
+    print(f"  90th percentile: {p90}")
+    print(f"  95th percentile: {p95}")
+    print(f"  99th percentile: {p99}")
+    print("\nPhase-Based Performance:")
+    print(f"  Early games (≤25 moves): {len(early_games)} games, avg {early_avg:.2f} moves")
+    print(f"  Mid games (26-40 moves): {len(mid_games)} games, avg {mid_avg:.2f} moves")
+    print(f"  Late games (>40 moves): {len(late_games)} games, avg {late_avg:.2f} moves")
+    print(f"\nEfficiency Target: ≤{MAX_AVG_MOVES} average moves")
+    if avg_moves <= MAX_AVG_MOVES:
+        print(f"  ✓ PASSED: {avg_moves:.2f} ≤ {MAX_AVG_MOVES}")
+    else:
+        print(f"  ✗ FAILED: {avg_moves:.2f} > {MAX_AVG_MOVES}")
+    
+    # Verify average moves requirement
+    if avg_moves > MAX_AVG_MOVES:
+        pytest.fail(
+            f"Average moves {avg_moves:.2f} exceeds maximum allowed {MAX_AVG_MOVES} moves"
+        )
 
 
 def test_unique_seeds():
-    """Verify all seeds are unique and cover range 0-14."""
+    """Verify all seeds are unique and cover range 0-24."""
     with open(OUTPUT_JSON_PATH, "r") as f:
         data = json.load(f)
     

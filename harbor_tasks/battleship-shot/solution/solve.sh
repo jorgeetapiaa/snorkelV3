@@ -388,8 +388,8 @@ def main():
     agent = BattleshipShotAgent()
     matches = []
     
-    # Run 15 matches with seeds 0-14
-    for seed in range(15):
+    # Run 25 matches with seeds 0-24
+    for seed in range(25):
         result = agent.play_match("/app/opponent.py", seed)
         matches.append(result)
     
