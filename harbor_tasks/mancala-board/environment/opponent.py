@@ -108,7 +108,7 @@ def evaluate_position(board):
     capture_potential = 0.0
     for i in range(6):
         if board[7 + i] == 0:
-            opp_idx = i
+            opp_idx = 5 - i  # Player 1's pit at 7+i is opposite to player 0's pit at 5-i
             if board[opp_idx] > 0:
                 capture_potential += 0.15 * board[opp_idx]
     
