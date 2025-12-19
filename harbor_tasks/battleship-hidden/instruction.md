@@ -45,12 +45,8 @@ The method must return a tuple `(row, col)` of zero-indexed coordinates indicati
 Your agent will be tested across **1000 games** with randomly placed ship configurations. To successfully pass evaluation, you must meet the following criteria:
 
 ### Move Efficiency
-- **Average move count**: ≤ 60 moves per game across all 1000 games
+- **Average move count**: ≤ 35 moves per game across all 1000 games
 - **Hard limit per game**: No single game may exceed 120 moves. Games exceeding this limit will be considered failed (this is a safety measure to prevent infinite loops)
-
-### Execution Speed
-- **Per-game time limit**: Each complete game must finish in less than 2 seconds
-- **Method latency**: The `target` method must average no more than 5 milliseconds per call across all evaluation scenarios
 
 ## Implementation Constraints
 

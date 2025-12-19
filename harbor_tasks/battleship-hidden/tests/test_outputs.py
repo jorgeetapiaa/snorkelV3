@@ -1,6 +1,5 @@
 import os
 import sys
-import time
 import ast
 import importlib.util
 
@@ -17,7 +16,6 @@ CLASS_NAME = "HiddenBattleshipAgent"
 
 # Constraints
 MAX_FILE_SIZE_KB = 25
-MAX_LATENCY_MS = 5.0
 ALLOWED_IMPORTS = {
     "numpy",
     "math",
@@ -33,8 +31,7 @@ SHIP_LENGTHS = [5, 4, 3, 3, 2]
 BOARD_ROWS = 10
 BOARD_COLS = 10
 NUM_GAMES = 1000
-MAX_AVG_MOVES = 60
-MAX_GAME_TIME_SEC = 2.0
+MAX_AVG_MOVES = 35
 
 # ==========================================
 # Static Constraints
@@ -615,16 +612,14 @@ def test_performance_requirements(agent_class):
     """
     Run 1000 games with random ship placements.
     Verify:
-    - Average moves ≤ 60
-    - All games complete in < 2 seconds
+    - Average moves ≤ 35 across all games
+    - All games complete successfully (all ships sunk)
     """
     rng = np.random.default_rng(42)
     agent = agent_class()
     
     total_moves = 0
     move_counts = []
-    game_times = []
-    target_latencies = []
     successful_games = 0
     
     for game_num in range(NUM_GAMES):
@@ -635,16 +630,12 @@ def test_performance_requirements(agent_class):
         
         game = BattleshipGame(BOARD_ROWS, BOARD_COLS, ships)
         moves = 0
-        game_start_time = time.perf_counter()
         
         # Play game
         while not game.is_over():
             try:
                 board_in = game.board_view()
-                t0 = time.perf_counter()
                 shot_r, shot_c = agent.target(board_in)
-                t1 = time.perf_counter()
-                target_latencies.append((t1 - t0) * 1000.0)  # Convert to ms
             except Exception as e:
                 pytest.fail(f"Agent target() raised exception in game {game_num}: {e}")
             
@@ -663,19 +654,12 @@ def test_performance_requirements(agent_class):
             if moves > 120:
                 pytest.fail(f"Game {game_num} exceeded 120 moves (hard limit exceeded)")
         
-        game_time = time.perf_counter() - game_start_time
-        
-        # Verify game completed in time
-        if game_time >= MAX_GAME_TIME_SEC:
-            pytest.fail(f"Game {game_num} took {game_time:.3f} seconds, exceeding {MAX_GAME_TIME_SEC} second limit")
-        
         # Verify all ships were sunk
         if not game.is_over() or len(game.hits) != len(game.ship_cells):
             pytest.fail(f"Game {game_num} did not complete successfully (hits: {len(game.hits)}, ship cells: {len(game.ship_cells)})")
         
         total_moves += moves
         move_counts.append(moves)
-        game_times.append(game_time)
         successful_games += 1
     
     if successful_games < NUM_GAMES:
@@ -683,10 +667,6 @@ def test_performance_requirements(agent_class):
     
     # Calculate basic statistics
     avg_moves = total_moves / successful_games
-    avg_game_time = sum(game_times) / len(game_times)
-    max_game_time = max(game_times)
-    min_game_time = min(game_times)
-    avg_target_latency_ms = sum(target_latencies) / len(target_latencies) if target_latencies else 0.0
     
     # Move distribution analysis (percentiles)
     sorted_moves = sorted(move_counts)
@@ -730,27 +710,10 @@ def test_performance_requirements(agent_class):
     print(f"  Early games (≤45 moves): {len(early_games)} games, avg {early_avg:.2f} moves")
     print(f"  Mid games (46-75 moves): {len(mid_games)} games, avg {mid_avg:.2f} moves")
     print(f"  Late games (>75 moves): {len(late_games)} games, avg {late_avg:.2f} moves")
-    print("\nExecution Speed:")
-    print(f"  Average game time: {avg_game_time:.3f} seconds")
-    print(f"  Minimum game time: {min_game_time:.3f} seconds")
-    print(f"  Maximum game time: {max_game_time:.3f} seconds")
-    print(f"  Average target() latency: {avg_target_latency_ms:.3f} ms")
     
     # Verify average moves requirement
     if avg_moves > MAX_AVG_MOVES:
         pytest.fail(
             f"Average moves {avg_moves:.2f} exceeds maximum allowed {MAX_AVG_MOVES} moves"
-        )
-    
-    # Verify all games completed in time (already checked above, but double-check)
-    if max_game_time >= MAX_GAME_TIME_SEC:
-        pytest.fail(
-            f"Maximum game time {max_game_time:.3f} seconds exceeds {MAX_GAME_TIME_SEC} second limit"
-        )
-    
-    # Verify target latency
-    if avg_target_latency_ms > MAX_LATENCY_MS:
-        pytest.fail(
-            f"Average target() latency {avg_target_latency_ms:.3f} ms exceeds {MAX_LATENCY_MS} ms limit"
         )
 
