@@ -19,7 +19,7 @@ MAX_AGENT_FILE_SIZE_KB = 30
 MAX_MAIN_FILE_SIZE_KB = 10
 MAX_AVG_MOVES = 35
 MAX_MOVES_PER_GAME = 150
-NUM_MATCHES = 25
+NUM_MATCHES = 500
 
 # Allowed imports for agent
 ALLOWED_IMPORTS = {
@@ -357,7 +357,7 @@ def test_efficiency_requirement():
 
 
 def test_unique_seeds():
-    """Verify all seeds are unique and cover range 0-24."""
+    """Verify all seeds are unique and cover range 0-499."""
     with open(OUTPUT_JSON_PATH, "r") as f:
         data = json.load(f)
     
@@ -744,8 +744,8 @@ def test_opponent_interaction_verification():
     
     matches = data["matches"]
     
-    # Test a sample of matches (seeds 0, 5, 10, 15, 20)
-    test_seeds = [0, 5, 10, 15, 20]
+    # Test a sample of matches across the range (seeds 0, 50, 100, 200, 300, 400, 499)
+    test_seeds = [0, 50, 100, 200, 300, 400, 499]
     
     for seed in test_seeds:
         # Find match with this seed
