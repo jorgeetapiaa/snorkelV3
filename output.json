@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instructions specify agent file path (/app/output/battleship_tcp_agent.py), class/method signature, TCP protocol, belief grid semantics, output file path/format (/app/fleet.txt), allowed/prohibited imports/operations, file size limit, and performance thresholds (avg ≤35, ≤120 per game). Tests check these: file size, allowed imports, banned builtins/NumPy I/O, class/method signature, output path/format, and performance limits. All tested behaviors are described.",
+        "explanation": "Tests check agent path (/app/output/battleship_tcp_agent.py), class/method signature (BattleshipTCPAgent.play_game(host, port)), allowed imports, file size ≤30KB, prohibited builtins/NumPy I/O, TCP interaction, output file (/app/fleet.txt) format, and performance (avg shots ≤35, ≤120 per game). All of these are explicitly specified in instruction.md.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Instructions require: no duplicate shots, in-bounds coordinates, continue until all ships sunk, and all games must result in victory (WON). Tests do not verify duplicates or in-bounds coordinates, do not assert that games end with 'WON' or that ships are sunk, and count shots solely by reading the output file (not server validation). Therefore key specified behaviors are not covered.",
+        "explanation": "Instruction requires all games must result in victory (WON) and no duplicate shots; tests never assert game outcome is WON nor check duplicates. They only count 'X' and '.' in fleet.txt and do not verify the agent actually communicates beyond creating the file.",
         "outcome": "fail"
     },
     "informative_test_structure": {
-        "explanation": "test_outputs.py is organized into clear sections with headers/comments (Configuration, Static Constraints, Agent Loading, TCP tests, Performance, Edge Cases) and descriptive test names.",
+        "explanation": "Tests are organized with clear section headers (Configuration, Static Constraints, Agent Structure, TCP Communication, Performance, Edge Cases) and descriptive test names and comments.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Agent could bypass gameplay by writing a formatted /app/fleet.txt with some '.' to satisfy shot counts; tests don’t verify actual TCP interaction or victory. The referee is copied into the image (/app/referee.py), and tests don’t prevent reading it. Thus trivial shortcuts are possible.",
+        "explanation": "Agent could bypass gameplay by writing a valid /app/fleet.txt with ≤35 '.' per game without connecting; tests don't confirm a TCP exchange or WON status. This allows trivially passing performance checks without solving the task.",
         "outcome": "fail"
     },
     "structured_data_schema": {
-        "explanation": "Instruction defines exact output schema: 10 lines of 10 chars with X/./? and exact file path. Tests enforce this format.",
+        "explanation": "Output schema for /app/fleet.txt is precisely defined: 10 lines, 10 chars each, only X/./?, no spaces. Tests validate accordingly.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Python dependency numpy is pinned in Dockerfile (numpy==2.1.1). Test-time pytest is pinned in test.sh. Apt packages are unpinned, which is acceptable per guidance.",
+        "explanation": "Python deps pinned (numpy==2.1.1 in Dockerfile; pytest==8.4.1 and numpy==2.1.1 in tests). Apt packages (build-essential, curl) are unpinned, which is acceptable per guidance.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "Paths, class/method names, and protocol strings appear consistent; no obvious typos found.",
+        "explanation": "Paths, class/method names, and protocol strings match between instruction and tests. No apparent typos.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; only referee.py is copied.",
+        "explanation": "Dockerfile copies only referee.py; tests/ and solution/ are not copied into the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test dependencies (pytest, uv) are installed in test.sh, not in the image. The image includes runtime numpy only.",
+        "explanation": "Test-only dependencies (pytest, uv, curl) are installed in test.sh, not baked into the image. Image installs numpy for the agent.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "Provided solution implements gameplay logic, connects via TCP, processes responses, and writes output; it does not hardcode a final answer.",
+        "explanation": "Provided solution connects to the TCP server, exchanges messages, updates a belief grid, and writes the output; it does not hardcode final outputs.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly specifies both the agent file path (/app/output/battleship_tcp_agent.py) and output file (/app/fleet.txt).",
+        "explanation": "instruction.md explicitly specifies writing final board to /app/fleet.txt and the agent file path /app/output/battleship_tcp_agent.py.",
         "outcome": "pass"
     }
 }

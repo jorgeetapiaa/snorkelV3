@@ -5,7 +5,6 @@ import importlib.util
 import socket
 import subprocess
 import time
-import threading
 
 import numpy as np
 import pytest
@@ -40,6 +39,9 @@ BOARD_COLS = 10
 NUM_GAMES = 100
 MAX_AVG_SHOTS = 35
 MAX_SHOTS_PER_GAME = 120
+
+# Random seed for reproducible testing
+TEST_SEED = 42
 
 # ==========================================
 # Static Constraints
@@ -179,7 +181,7 @@ def agent_class():
 # ==========================================
 
 def start_referee_server(host, port, seed=None):
-    """Start the referee server in a subprocess."""
+    """Start the referee server in a subprocess with optional seed for reproducibility."""
     cmd = [sys.executable, REFEREE_PATH, host, str(port)]
     if seed is not None:
         cmd.append(str(seed))
@@ -305,7 +307,8 @@ def test_performance_requirements(agent_class):
     - All games complete successfully (all ships sunk)
     - No game exceeds 120 shots
     """
-    rng = np.random.default_rng(42)
+    # Use seeded RNG for reproducible test results
+    rng = np.random.default_rng(TEST_SEED)
     agent = agent_class()
     
     total_shots = 0
@@ -318,6 +321,7 @@ def test_performance_requirements(agent_class):
             s.bind(('127.0.0.1', 0))
             port = s.getsockname()[1]
         
+        # Generate deterministic seed for each game using seeded RNG
         seed = int(rng.integers(0, 2**31))
         server = start_referee_server('127.0.0.1', port, seed=seed)
         
@@ -361,7 +365,7 @@ def test_performance_requirements(agent_class):
     # Calculate statistics
     avg_shots = total_shots / successful_games
     
-    print(f"\nPerformance Statistics:")
+    print("\nPerformance Statistics:")
     print(f"  Games completed: {successful_games}")
     print(f"  Average shots per game: {avg_shots:.2f}")
     print(f"  Minimum shots: {min(shot_counts)}")

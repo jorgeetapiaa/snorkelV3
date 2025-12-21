@@ -92,7 +92,7 @@ Upon game completion (either `"WON\n"` or `"LOST\n"`), your agent must write the
   - Ships may be oriented either horizontally or vertically
   - Ships cannot overlap
   - Ships cannot be adjacent to each other (including diagonal adjacency)
-- **Ship placement**: Generated randomly by the TCP referee server for each game
+- **Ship placement**: Generated randomly by the TCP referee server for each game (seeded for reproducible testing)
 - **Victory condition**: All ship cells must be hit (sunk)
 
 ### Shot Limit

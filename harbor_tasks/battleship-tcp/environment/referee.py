@@ -8,7 +8,6 @@ Each connection plays one game with randomly placed ships.
 
 import socket
 import sys
-import random
 import numpy as np
 
 # Game configuration
@@ -250,10 +249,10 @@ def play_game(conn, seed=None):
                 conn.sendall(b"WON\n")
                 return
 
-    except Exception as e:
+    except Exception:
         try:
             conn.sendall(b"LOST\n")
-        except:
+        except Exception:
             pass
         return
 
@@ -281,7 +280,7 @@ def main():
             print(f"Connection from {addr}")
             play_game(conn, seed)
             conn.close()
-            print(f"Game completed, connection closed")
+            print("Game completed, connection closed")
 
     except KeyboardInterrupt:
         print("\nShutting down...")

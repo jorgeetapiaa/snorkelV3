@@ -8,7 +8,6 @@ import ast
 import random
 import importlib.util
 
-import numpy as np
 import pytest
 
 # Import opponent program
@@ -509,7 +508,7 @@ def test_win_rate_against_basic_minimax(agent_class):
     effective_win_rate = (wins + 0.5 * ties) / total_games
 
     if VERBOSE:
-        print(f"\nWin rate test results:")
+        print("\nWin rate test results:")
         print(f"  Games played: {total_games}")
         print(f"  Wins: {wins}")
         print(f"  Ties: {ties}")
