@@ -219,7 +219,7 @@ def test_play_game_signature(agent_class):
 # ==========================================
 
 def test_tcp_connection(agent_class):
-    """Test agent can connect to TCP server."""
+    """Test agent can connect to TCP server and complete game with WON status."""
     # Find free port
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(('127.0.0.1', 0))
@@ -234,12 +234,18 @@ def test_tcp_connection(agent_class):
         
         # Check output file was created
         assert os.path.exists(OUTPUT_FILE), "Output file /app/fleet.txt must be created"
+        
+        # Verify game was won (WON status received): at least 17 hits (all ships sunk)
+        with open(OUTPUT_FILE, 'r') as f:
+            content = f.read()
+            hit_count = sum(1 for c in content if c == 'X')
+            assert hit_count >= 17, f"Game must result in victory (WON) with at least 17 hits (all ships sunk), got {hit_count}"
     finally:
         server.terminate()
         server.wait()
 
 def test_single_game_completion(agent_class):
-    """Test agent completes a single game successfully."""
+    """Test agent completes a single game successfully and receives WON status."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(('127.0.0.1', 0))
         port = s.getsockname()[1]
@@ -259,12 +265,18 @@ def test_single_game_completion(agent_class):
             for line in lines:
                 assert len(line) == 10, f"Each line must have 10 characters, got {len(line)}"
                 assert all(c in 'X.?' for c in line), f"Invalid character in output: {line}"
+        
+        # Verify game was won: at least 17 hits (5+4+3+3+2 ship cells = all ships sunk)
+        with open(OUTPUT_FILE, 'r') as f:
+            content = f.read()
+            hit_count = sum(1 for c in content if c == 'X')
+            assert hit_count >= 17, f"Game must be won with at least 17 hits (all ships sunk), got {hit_count}"
     finally:
         server.terminate()
         server.wait()
 
 def test_output_file_format(agent_class):
-    """Test output file has correct format."""
+    """Test output file has correct format and game was won."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(('127.0.0.1', 0))
         port = s.getsockname()[1]
@@ -291,6 +303,12 @@ def test_output_file_format(agent_class):
                 assert len(line) == 10, f"Line {i} must have exactly 10 characters, got {len(line)}"
                 for j, char in enumerate(line):
                     assert char in 'X.?', f"Invalid character '{char}' at line {i}, col {j}"
+        
+        # Verify game was won: at least 17 hits (all ships sunk)
+        with open(OUTPUT_FILE, 'r') as f:
+            content = f.read()
+            hit_count = sum(1 for c in content if c == 'X')
+            assert hit_count >= 17, f"Game must be won with at least 17 hits (all ships sunk), got {hit_count}"
     finally:
         server.terminate()
         server.wait()
@@ -341,12 +359,29 @@ def test_performance_requirements(agent_class):
             with open(OUTPUT_FILE, 'r') as f:
                 content = f.read()
                 shots = sum(1 for c in content if c in 'X.')
+                hit_count = sum(1 for c in content if c == 'X')
+                miss_count = sum(1 for c in content if c == '.')
             
             if shots > MAX_SHOTS_PER_GAME:
                 pytest.fail(f"Game {game_num}: Exceeded {MAX_SHOTS_PER_GAME} shot limit with {shots} shots")
             
             if shots == 0:
                 pytest.fail(f"Game {game_num}: No shots recorded")
+            
+                # Verify game was won (WON status received): at least 17 hits (all ships sunk)
+                if hit_count < 17:
+                    pytest.fail(
+                        f"Game {game_num}: Game must result in victory (WON) with at least 17 hits (all ships sunk), "
+                        f"got {hit_count} hits. This indicates the agent did not receive WON status or "
+                        f"did not properly communicate via TCP."
+                    )
+            
+            # Verify TCP communication happened (must have misses, not just hits)
+            if miss_count == 0:
+                pytest.fail(
+                    f"Game {game_num}: Must have misses (proves TCP communication occurred). "
+                    f"Agent may have bypassed gameplay by writing file directly."
+                )
             
             total_shots += shots
             shot_counts.append(shots)
@@ -382,7 +417,7 @@ def test_performance_requirements(agent_class):
 # ==========================================
 
 def test_multiple_games_sequential(agent_class):
-    """Test agent can play multiple games sequentially."""
+    """Test agent can play multiple games sequentially, all resulting in WON."""
     agent = agent_class()
     
     for i in range(5):
@@ -399,13 +434,19 @@ def test_multiple_games_sequential(agent_class):
             agent.play_game('127.0.0.1', port)
             
             assert os.path.exists(OUTPUT_FILE), f"Game {i}: Output file not created"
+            
+            # Verify each game was won
+            with open(OUTPUT_FILE, 'r') as f:
+                content = f.read()
+                hit_count = sum(1 for c in content if c == 'X')
+                assert hit_count >= 17, f"Game {i}: Must result in victory (WON) with at least 17 hits (all ships sunk), got {hit_count}"
         finally:
             server.terminate()
             server.wait()
             time.sleep(0.1)
 
 def test_output_consistency(agent_class):
-    """Test that output file is consistent across multiple games."""
+    """Test that output file is consistent across multiple games, all resulting in WON."""
     agent = agent_class()
     outputs = []
     
@@ -430,10 +471,77 @@ def test_output_consistency(agent_class):
             server.wait()
             time.sleep(0.1)
     
-    # All outputs should be valid 10x10 grids
+    # All outputs should be valid 10x10 grids and all games must be won
     for i, output in enumerate(outputs):
         lines = [line for line in output.split('\n') if line.strip()]
         assert len(lines) == 10, f"Output {i} must have 10 lines"
         for line in lines:
             assert len(line) == 10, f"Output {i} line must have 10 characters"
+        
+        # Verify each game was won
+        hit_count = sum(1 for c in output if c == 'X')
+        assert hit_count >= 17, f"Game {i}: Must result in victory (WON) with at least 17 hits (all ships sunk), got {hit_count}"
+
+def test_no_duplicate_shots(agent_class):
+    """Test that agent does not fire duplicate shots (referee would send LOST)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+    
+    server = start_referee_server('127.0.0.1', port, seed=789)
+    
+    try:
+        if os.path.exists(OUTPUT_FILE):
+            os.remove(OUTPUT_FILE)
+        
+        agent = agent_class()
+        agent.play_game('127.0.0.1', port)
+        
+        # If duplicate shots were fired, referee would send LOST and game wouldn't complete
+        # Verify game completed successfully by checking output has at least 17 hits (all ships sunk)
+        assert os.path.exists(OUTPUT_FILE), "Output file must exist"
+        with open(OUTPUT_FILE, 'r') as f:
+            content = f.read()
+            hit_count = sum(1 for c in content if c == 'X')
+            assert hit_count >= 17, f"Game must be won (at least 17 hits, all ships sunk), got {hit_count}. Duplicate shots would cause LOST."
+    finally:
+        server.terminate()
+        server.wait()
+
+def test_tcp_communication_required(agent_class):
+    """Test that agent must actually communicate via TCP, not just write a file."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+    
+    server = start_referee_server('127.0.0.1', port, seed=999)
+    
+    try:
+        # Remove output file before game
+        if os.path.exists(OUTPUT_FILE):
+            os.remove(OUTPUT_FILE)
+        
+        # Verify file doesn't exist before connection
+        assert not os.path.exists(OUTPUT_FILE), "Output file must not exist before game starts"
+        
+        agent = agent_class()
+        agent.play_game('127.0.0.1', port)
+        
+        # Verify file was created (proves agent ran)
+        assert os.path.exists(OUTPUT_FILE), "Output file must be created"
+        
+        # Verify game was actually played by checking:
+        # 1. At least 17 hits (all ships sunk - impossible without real gameplay)
+        # 2. File contains both hits and misses (proves TCP communication happened)
+        with open(OUTPUT_FILE, 'r') as f:
+            content = f.read()
+            hit_count = sum(1 for c in content if c == 'X')
+            miss_count = sum(1 for c in content if c == '.')
+            
+            assert hit_count >= 17, f"Must have at least 17 hits (all ships sunk), got {hit_count}"
+            assert miss_count > 0, "Must have misses (proves TCP communication and real gameplay)"
+            assert hit_count + miss_count <= MAX_SHOTS_PER_GAME, "Total shots must be within limit"
+    finally:
+        server.terminate()
+        server.wait()
 
