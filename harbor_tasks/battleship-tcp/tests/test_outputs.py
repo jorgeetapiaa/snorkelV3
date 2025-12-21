@@ -2,6 +2,7 @@ import os
 import sys
 import ast
 import importlib.util
+import json
 import socket
 import subprocess
 import time
@@ -18,11 +19,13 @@ MODULE_NAME = "battleship_tcp_agent_module"
 CLASS_NAME = "BattleshipTCPAgent"
 REFEREE_PATH = "/app/referee.py"
 OUTPUT_FILE = "/app/fleet.txt"
+SHOTS_JSON_FILE = "/app/shots.json"
 
 # Constraints
 MAX_FILE_SIZE_KB = 30
 ALLOWED_IMPORTS = {
     "socket",
+    "json",
     "numpy",
     "math",
     "random",
@@ -232,8 +235,9 @@ def test_tcp_connection(agent_class):
         agent = agent_class()
         agent.play_game('127.0.0.1', port)
         
-        # Check output file was created
+        # Check output files were created
         assert os.path.exists(OUTPUT_FILE), "Output file /app/fleet.txt must be created"
+        assert os.path.exists(SHOTS_JSON_FILE), "Shot sequences file /app/shots.json must be created"
         
         # Verify game was won (WON status received): at least 17 hits (all ships sunk)
         with open(OUTPUT_FILE, 'r') as f:
@@ -256,8 +260,9 @@ def test_single_game_completion(agent_class):
         agent = agent_class()
         agent.play_game('127.0.0.1', port)
         
-        # Verify output file
+        # Verify output files
         assert os.path.exists(OUTPUT_FILE), "Output file must exist"
+        assert os.path.exists(SHOTS_JSON_FILE), "Shot sequences file must exist"
         with open(OUTPUT_FILE, 'r') as f:
             content = f.read()
             lines = content.strip().split('\n')
@@ -292,6 +297,7 @@ def test_output_file_format(agent_class):
         agent.play_game('127.0.0.1', port)
         
         assert os.path.exists(OUTPUT_FILE), "Output file must be created"
+        assert os.path.exists(SHOTS_JSON_FILE), "Shot sequences file must be created"
         
         with open(OUTPUT_FILE, 'r') as f:
             content = f.read()
@@ -351,9 +357,11 @@ def test_performance_requirements(agent_class):
             # Play game
             agent.play_game('127.0.0.1', port)
             
-            # Verify output file was created
+            # Verify output files were created
             if not os.path.exists(OUTPUT_FILE):
                 pytest.fail(f"Game {game_num}: Output file not created")
+            if not os.path.exists(SHOTS_JSON_FILE):
+                pytest.fail(f"Game {game_num}: Shot sequences file not created")
             
             # Read output to count shots (X + . = total shots)
             with open(OUTPUT_FILE, 'r') as f:
@@ -423,10 +431,13 @@ def test_multiple_games_sequential(agent_class):
         try:
             if os.path.exists(OUTPUT_FILE):
                 os.remove(OUTPUT_FILE)
+            if os.path.exists(SHOTS_JSON_FILE):
+                os.remove(SHOTS_JSON_FILE)
             
             agent.play_game('127.0.0.1', port)
             
             assert os.path.exists(OUTPUT_FILE), f"Game {i}: Output file not created"
+            assert os.path.exists(SHOTS_JSON_FILE), f"Game {i}: Shot sequences file not created"
             
             # Verify each game was won
             with open(OUTPUT_FILE, 'r') as f:
@@ -453,6 +464,8 @@ def test_output_consistency(agent_class):
         try:
             if os.path.exists(OUTPUT_FILE):
                 os.remove(OUTPUT_FILE)
+            if os.path.exists(SHOTS_JSON_FILE):
+                os.remove(SHOTS_JSON_FILE)
             
             agent.play_game('127.0.0.1', port)
             
@@ -486,6 +499,8 @@ def test_no_duplicate_shots(agent_class):
     try:
         if os.path.exists(OUTPUT_FILE):
             os.remove(OUTPUT_FILE)
+        if os.path.exists(SHOTS_JSON_FILE):
+            os.remove(SHOTS_JSON_FILE)
         
         agent = agent_class()
         agent.play_game('127.0.0.1', port)
@@ -493,6 +508,7 @@ def test_no_duplicate_shots(agent_class):
         # If duplicate shots were fired, referee would send LOST and game wouldn't complete
         # Verify game completed successfully by checking output has at least 17 hits (all ships sunk)
         assert os.path.exists(OUTPUT_FILE), "Output file must exist"
+        assert os.path.exists(SHOTS_JSON_FILE), "Shot sequences file must exist"
         with open(OUTPUT_FILE, 'r') as f:
             content = f.read()
             hit_count = sum(1 for c in content if c == 'X')
@@ -510,18 +526,22 @@ def test_tcp_communication_required(agent_class):
     server = start_referee_server('127.0.0.1', port, seed=999)
     
     try:
-        # Remove output file before game
+        # Remove output files before game
         if os.path.exists(OUTPUT_FILE):
             os.remove(OUTPUT_FILE)
+        if os.path.exists(SHOTS_JSON_FILE):
+            os.remove(SHOTS_JSON_FILE)
         
-        # Verify file doesn't exist before connection
+        # Verify files don't exist before connection
         assert not os.path.exists(OUTPUT_FILE), "Output file must not exist before game starts"
+        assert not os.path.exists(SHOTS_JSON_FILE), "Shot sequences file must not exist before game starts"
         
         agent = agent_class()
         agent.play_game('127.0.0.1', port)
         
-        # Verify file was created (proves agent ran)
+        # Verify files were created (proves agent ran)
         assert os.path.exists(OUTPUT_FILE), "Output file must be created"
+        assert os.path.exists(SHOTS_JSON_FILE), "Shot sequences file must be created"
         
         # Verify game was actually played by checking:
         # 1. At least 17 hits (all ships sunk - impossible without real gameplay)
@@ -534,6 +554,180 @@ def test_tcp_communication_required(agent_class):
             
             assert hit_count >= 17, f"Must have at least 17 hits (all ships sunk), got {hit_count}"
             assert total_shots <= MAX_SHOTS_PER_GAME, f"Total shots must be within limit, got {total_shots}"
+    finally:
+        server.terminate()
+        server.wait()
+
+# ==========================================
+# Anti-Cheating Tests: Shot Sequence Replay
+# ==========================================
+
+def test_shot_sequence_replay_verification(agent_class):
+    """
+    ANTI-CHEATING: Verify agent actually interacts with TCP server by replaying shot sequences.
+    
+    This test replays shot sequences from shots.json against the referee to verify
+    they actually work and result in WON.
+    """
+    # Test with a few different seeds
+    test_seeds = [42, 123, 456]
+    
+    for seed in test_seeds:
+        # Find free port
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(('127.0.0.1', 0))
+            port = s.getsockname()[1]
+        
+        server = start_referee_server('127.0.0.1', port, seed=seed)
+        
+        try:
+            # Remove output files if they exist
+            if os.path.exists(OUTPUT_FILE):
+                os.remove(OUTPUT_FILE)
+            if os.path.exists(SHOTS_JSON_FILE):
+                os.remove(SHOTS_JSON_FILE)
+            
+            # Run agent
+            agent = agent_class()
+            agent.play_game('127.0.0.1', port)
+            
+            # Verify shots.json exists
+            if not os.path.exists(SHOTS_JSON_FILE):
+                pytest.fail(f"Shot sequences file not created for seed {seed}")
+            
+            # Load shot sequences
+            with open(SHOTS_JSON_FILE, 'r') as f:
+                data = json.load(f)
+            
+            shots = data.get("shots", [])
+            claimed_outcome = data.get("outcome", "lost")
+            
+            if not shots:
+                pytest.fail(f"Shot sequences empty for seed {seed}")
+            
+            # Start new referee server for replay (same seed = same ship placement)
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s2:
+                s2.bind(('127.0.0.1', 0))
+                replay_port = s2.getsockname()[1]
+            
+            replay_server = start_referee_server('127.0.0.1', replay_port, seed=seed)
+            time.sleep(0.2)  # Give server time to start
+            
+            try:
+                # Connect and replay shots
+                replay_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                replay_sock.connect(('127.0.0.1', replay_port))
+                
+                actual_outcome = "lost"
+                hit_count = 0
+                
+                for shot in shots:
+                    row, col = shot
+                    
+                    # Validate coordinates
+                    if not (0 <= row < BOARD_ROWS and 0 <= col < BOARD_COLS):
+                        pytest.fail(f"Invalid shot coordinates [{row}, {col}] in shot sequence for seed {seed}")
+                    
+                    # Send shot
+                    try:
+                        replay_sock.sendall(f"{row} {col}\n".encode('utf-8'))
+                    except Exception as e:
+                        pytest.fail(f"Failed to send shot [{row}, {col}] for seed {seed}: {e}")
+                    
+                    # Read response
+                    try:
+                        response_data = b""
+                        while b"\n" not in response_data:
+                            chunk = replay_sock.recv(1024)
+                            if not chunk:
+                                break
+                            response_data += chunk
+                        
+                        if not response_data:
+                            break
+                        
+                        response = response_data.decode('utf-8').strip().split('\n')[0]
+                        
+                        if response == "HIT":
+                            hit_count += 1
+                        elif response == "WON":
+                            actual_outcome = "won"
+                            hit_count += 1
+                            break
+                        elif response == "LOST":
+                            break
+                    except Exception as e:
+                        pytest.fail(f"Failed to read response for shot [{row}, {col}] for seed {seed}: {e}")
+                
+                replay_sock.close()
+                
+                # Verify outcome matches
+                if actual_outcome != claimed_outcome:
+                    pytest.fail(
+                        f"Seed {seed}: Claimed outcome '{claimed_outcome}' but replay resulted in '{actual_outcome}'"
+                    )
+                
+                # Verify that if outcome is "won", we got WON response
+                if claimed_outcome == "won" and actual_outcome != "won":
+                    pytest.fail(
+                        f"Seed {seed}: Claims 'won' but replay did not result in WON. Hit count: {hit_count}"
+                    )
+                
+                # Verify hit count is at least 17 for won games
+                if claimed_outcome == "won" and hit_count < 17:
+                    pytest.fail(
+                        f"Seed {seed}: Claims 'won' but replay only got {hit_count} hits (need at least 17)"
+                    )
+            
+            finally:
+                replay_server.terminate()
+                replay_server.wait()
+                time.sleep(0.1)
+        
+        finally:
+            server.terminate()
+            server.wait()
+            time.sleep(0.1)
+
+def test_shot_sequence_format(agent_class):
+    """Verify shot sequences JSON has correct format."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+    
+    server = start_referee_server('127.0.0.1', port, seed=789)
+    
+    try:
+        if os.path.exists(SHOTS_JSON_FILE):
+            os.remove(SHOTS_JSON_FILE)
+        
+        agent = agent_class()
+        agent.play_game('127.0.0.1', port)
+        
+        assert os.path.exists(SHOTS_JSON_FILE), "Shot sequences file must be created"
+        
+        # Verify JSON format
+        with open(SHOTS_JSON_FILE, 'r') as f:
+            data = json.load(f)
+        
+        assert "shots" in data, "JSON must contain 'shots' key"
+        assert "outcome" in data, "JSON must contain 'outcome' key"
+        
+        shots = data["shots"]
+        outcome = data["outcome"]
+        
+        assert isinstance(shots, list), "Shots must be a list"
+        assert outcome in ["won", "lost"], f"Outcome must be 'won' or 'lost', got '{outcome}'"
+        
+        # Verify shot format
+        for i, shot in enumerate(shots):
+            assert isinstance(shot, list), f"Shot {i} must be a list"
+            assert len(shot) == 2, f"Shot {i} must have 2 elements [row, col]"
+            row, col = shot
+            assert isinstance(row, int) and isinstance(col, int), f"Shot {i} coordinates must be integers"
+            assert 0 <= row < BOARD_ROWS, f"Shot {i} row {row} out of bounds"
+            assert 0 <= col < BOARD_COLS, f"Shot {i} col {col} out of bounds"
+    
     finally:
         server.terminate()
         server.wait()

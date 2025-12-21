@@ -4,6 +4,7 @@ cat << 'EOF' > /app/output/battleship_tcp_agent.py
 from __future__ import annotations
 
 import socket
+import json
 import random
 
 
@@ -286,6 +287,8 @@ class BattleshipTCPAgent:
         # Initialize belief grid
         board = [[-1 for _ in range(self.cols)] for _ in range(self.rows)]
         fired_shots = set()
+        shot_sequence = []
+        outcome = "lost"
         
         # Connect to referee
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -301,6 +304,7 @@ class BattleshipTCPAgent:
                 shot_msg = f"{row} {col}\n"
                 sock.sendall(shot_msg.encode('utf-8'))
                 fired_shots.add((row, col))
+                shot_sequence.append([row, col])
                 
                 # Receive response (read until newline)
                 response_data = b""
@@ -319,8 +323,10 @@ class BattleshipTCPAgent:
                 if response == "WON":
                     game_over = True
                     board[row][col] = 100
+                    outcome = "won"
                 elif response == "LOST":
                     game_over = True
+                    outcome = "lost"
                 elif response == "HIT":
                     board[row][col] = 100
                 elif response == "MISS":
@@ -330,6 +336,13 @@ class BattleshipTCPAgent:
                 else:
                     # Unexpected response, treat as lost
                     game_over = True
+            
+            # Write shot sequences to JSON
+            with open("/app/shots.json", "w") as f:
+                json.dump({
+                    "shots": shot_sequence,
+                    "outcome": outcome
+                }, f)
             
             # Write output file
             with open("/app/fleet.txt", "w") as f:

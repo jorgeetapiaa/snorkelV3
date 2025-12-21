@@ -28,8 +28,10 @@ The method must:
 - Use a probability-density hunt/target strategy to select shots
 - Fire one coordinate per turn via TCP
 - Track all shots to avoid duplicates
+- Record all shots fired during the game (in order)
 - Continue until all ships are sunk or the shot limit is reached
 - Output the final reconstructed board to `/app/fleet.txt` upon game completion
+- Output shot sequences to `/app/shots.json` in JSON format (see Output Requirements below)
 
 ### TCP Communication Protocol
 
@@ -59,7 +61,25 @@ Update this grid based on referee responses to inform your probability heatmap.
 
 ### Output Requirements
 
-Upon game completion (either `"WON\n"` or `"LOST\n"`), your agent must write the final reconstructed board to `/app/fleet.txt` in the following format:
+Upon game completion (either `"WON\n"` or `"LOST\n"`), your agent must write two output files:
+
+**1. Shot Sequences (`/app/shots.json`):**
+
+Your agent must write shot sequences to `/app/shots.json` in the following JSON format:
+```json
+{
+  "shots": [[5, 7], [3, 2], [1, 4], ...],
+  "outcome": "won"
+}
+```
+
+Where:
+- `"shots"`: A list of shot coordinates, each as `[row, col]` (zero-indexed integers 0-9), in the order they were fired
+- `"outcome"`: String indicating game outcome: `"won"` if `"WON\n"` was received, `"lost"` otherwise
+
+**2. Final Board (`/app/fleet.txt`):**
+
+Your agent must write the final reconstructed board to `/app/fleet.txt` in the following format:
 
 - A 10x10 text grid with one row per line
 - `X` for cells that were hit (value `100` in belief grid)
@@ -108,16 +128,19 @@ Your agent will be tested across multiple games with randomly placed ship config
 - **Completion requirement**: All test games must complete successfully (all ships sunk)
 
 ### Output Requirements
+- `/app/shots.json` must be created with valid JSON containing shot sequences and outcome
 - `/app/fleet.txt` must be created with valid 10x10 text grid format
 - All games must result in victory (`"WON\n"`)
 - Shot sequences must contain valid in-bounds coordinates (0-9 for both row and col)
 - No duplicate shots within a single game
+- Shot sequences will be replayed against the referee to verify actual TCP communication occurred
 
 ## Implementation Constraints
 
 ### Code Restrictions
 - **Allowed imports**: You may use the following modules:
   - `socket` (required for TCP communication)
+  - `json` (required for writing shot sequences)
   - `numpy`
   - `math`
   - `random`
@@ -126,7 +149,7 @@ Your agent will be tested across multiple games with randomly placed ship config
   - `__future__`
   - `itertools`
 - **Required operations**:
-  - File I/O is allowed for writing `/app/fleet.txt`
+  - File I/O is allowed for writing `/app/fleet.txt` and `/app/shots.json`
   - TCP socket communication is required for referee interaction
 - **Prohibited operations**:
   - Any imports beyond the allowed list
