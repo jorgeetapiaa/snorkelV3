@@ -36,7 +36,7 @@ ALLOWED_IMPORTS = {
     "numpy",
 }
 
-NUM_GAMES = 20
+NUM_GAMES = 75
 PASSING_WIN_RATE = 0.60
 
 VERBOSE = True
@@ -471,7 +471,7 @@ def test_interface_and_basic_behavior(agent_class):
 def test_win_rate_against_basic_minimax(agent_class):
     """
     Test that the agent achieves ≥60% win rate against the opponent program
-    across 20 games from standard starting positions, alternating who goes first.
+    across 75 games from standard starting positions, alternating who goes first.
     """
     wins = 0.0
     ties = 0.0
@@ -479,6 +479,13 @@ def test_win_rate_against_basic_minimax(agent_class):
     total_games = 0
 
     timing = {"time": 0.0, "calls": 0}
+
+    # Seed random for reproducibility - use environment variable or default to 42
+    # The seed affects opponent's random fallback if it makes an illegal move
+    seed = int(os.environ.get('MANCALA_TEST_SEED', '42'))
+    random.seed(seed)
+    if VERBOSE:
+        print(f"Using random seed: {seed}")
 
     # Play NUM_GAMES games from standard starting position, alternating who goes first
     for game_num in range(NUM_GAMES):

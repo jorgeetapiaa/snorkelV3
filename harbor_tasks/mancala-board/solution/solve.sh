@@ -11,12 +11,12 @@ class MancalaAgent:
     
     The agent uses alpha-beta pruning to search game trees efficiently,
     with a heuristic that considers store difference, pit advantage, and
-    capture opportunities.
+    capture opportunities. Evaluation is from player 0's perspective.
     """
 
     def __init__(self):
-        self.search_depth = 5
-        self.max_depth = 8
+        self.search_depth = 7  # Search depth for agent
+        self.max_depth = 10
 
     def select_pit(self, board):
         """
@@ -30,7 +30,19 @@ class MancalaAgent:
             int: Pit index (0-5) for player 0
         """
         board_arr = np.array(board, dtype=np.int32)
-        legal = [i for i in range(6) if board_arr[i] > 0]
+        
+        # Determine which player we are by checking which side has legal moves
+        side0_has_stones = np.any(board_arr[0:6] > 0)
+        side1_has_stones = np.any(board_arr[7:13] > 0)
+        
+        if side0_has_stones:
+            player = 0
+            legal = [i for i in range(6) if board_arr[i] > 0]
+        elif side1_has_stones:
+            player = 1
+            legal = [i for i in range(6) if board_arr[7 + i] > 0]
+        else:
+            return 0
         
         if not legal:
             return 0
@@ -43,15 +55,16 @@ class MancalaAgent:
         # Try moves in order of immediate value (move ordering for better pruning)
         move_scores = []
         for move in legal:
-            score = self._quick_evaluate_move(board_arr, move)
+            score = self._quick_evaluate_move(board_arr, move, player)
             move_scores.append((score, move))
         move_scores.sort(reverse=True)
 
         for _, move in move_scores:
-            new_board, extra_turn = self._apply_move(board_arr.copy(), move, player=0)
+            new_board, extra_turn = self._apply_move(board_arr.copy(), move, player=player)
             # After agent's move: if extra_turn, next player is still agent (maximizing=True)
             # Otherwise, next player is opponent (maximizing=False)
-            value = self._alpha_beta(new_board, self.search_depth - 1, extra_turn, extra_turn, alpha, beta)
+            maximizing = True  # Agent always maximizes from its perspective
+            value = self._alpha_beta(new_board, self.search_depth - 1, maximizing, extra_turn, alpha, beta)
             
             if value > best_value:
                 best_value = value
@@ -66,11 +79,12 @@ class MancalaAgent:
     def _alpha_beta(self, board, depth, maximizing, extra_turn, alpha, beta):
         """
         Alpha-beta search with proper extra turn handling.
+        Evaluation is from player 0's perspective (positive = good for player 0).
         
         Args:
             board: 14-slot numpy array
             depth: Remaining search depth
-            maximizing: True if current player is maximizing (player 0)
+            maximizing: True if current player is maximizing (player 0), False if player 1
             extra_turn: True if current player gets another turn
             alpha: Alpha value for pruning
             beta: Beta value for pruning
@@ -78,11 +92,7 @@ class MancalaAgent:
         Returns:
             float: Evaluation score from player 0's perspective
         """
-        # Terminal conditions
-        if depth <= 0:
-            return self._evaluate(board)
-        
-        # Check game over
+        # Check game over first
         side0_empty = np.all(board[0:6] == 0)
         side1_empty = np.all(board[7:13] == 0)
         if side0_empty or side1_empty:
@@ -94,11 +104,18 @@ class MancalaAgent:
                 board[13] += np.sum(board[7:13])
                 board[7:13] = 0
             return self._evaluate(board)
+        
+        # Terminal conditions
+        if depth <= 0:
+            return self._evaluate(board)
 
         # Determine current player
+        # If extra_turn is True, the same player who just moved continues
+        # If extra_turn is False, it's the other player's turn
         if extra_turn:
             current_player = 0 if maximizing else 1
         else:
+            # Switch to the other player
             current_player = 1 if maximizing else 0
             maximizing = not maximizing
 
@@ -122,8 +139,9 @@ class MancalaAgent:
             max_eval = float('-inf')
             for _, move in move_scores:
                 new_board, extra = self._apply_move(board.copy(), move, current_player)
-                # After maximizing player's move: if extra, still maximizing; else minimizing
-                eval_score = self._alpha_beta(new_board, depth - 1, extra, extra, alpha, beta)
+                # After maximizing player's move: if extra, still maximizing; else it's opponent's turn (minimizing)
+                next_maximizing = True if extra else False
+                eval_score = self._alpha_beta(new_board, depth - 1, next_maximizing, extra, alpha, beta)
                 max_eval = max(max_eval, eval_score)
                 alpha = max(alpha, eval_score)
                 if beta <= alpha:
@@ -133,8 +151,9 @@ class MancalaAgent:
             min_eval = float('inf')
             for _, move in move_scores:
                 new_board, extra = self._apply_move(board.copy(), move, current_player)
-                # After minimizing player's move: if extra, still minimizing; else maximizing
-                eval_score = self._alpha_beta(new_board, depth - 1, not extra, extra, alpha, beta)
+                # After minimizing player's move: if extra, still minimizing; else it's agent's turn (maximizing)
+                next_maximizing = False if extra else True
+                eval_score = self._alpha_beta(new_board, depth - 1, next_maximizing, extra, alpha, beta)
                 min_eval = min(min_eval, eval_score)
                 beta = min(beta, eval_score)
                 if beta <= alpha:
@@ -201,7 +220,8 @@ class MancalaAgent:
 
     def _evaluate(self, board):
         """
-        Improved heuristic evaluation function from player 0's perspective.
+        Heuristic evaluation function from player 0's perspective.
+        Positive = good for player 0, negative = good for player 1.
         
         Considers:
         - Store difference (most important)
@@ -210,31 +230,44 @@ class MancalaAgent:
         - Positional factors (stones near store)
         - Endgame considerations
         """
-        store_diff = float(board[6] - board[13])
+        store_diff = float(board[6] - board[13])  # Player 0's perspective
         
         # Pit advantage: stones in own pits vs opponent pits
-        own_pits = float(np.sum(board[0:6]))
-        opp_pits = float(np.sum(board[7:13]))
-        pit_advantage = (own_pits - opp_pits) * 0.15
+        # Weighted by proximity to store (stones closer to store are more valuable)
+        own_pits_weighted = 0.0
+        for i in range(6):
+            if board[i] > 0:
+                weight = 1.0 + (6 - i) * 0.1
+                own_pits_weighted += board[i] * weight
+        
+        opp_pits_weighted = 0.0
+        for i in range(6):
+            if board[7 + i] > 0:
+                weight = 1.0 + (6 - i) * 0.1
+                opp_pits_weighted += board[7 + i] * weight
+        
+        pit_advantage = (own_pits_weighted - opp_pits_weighted) * 0.25
         
         # Endgame: if one side is empty, value remaining stones highly
         side0_empty = np.all(board[0:6] == 0)
         side1_empty = np.all(board[7:13] == 0)
         if side0_empty or side1_empty:
-            # Endgame - store difference is most important
-            return store_diff * 2.0
+            remaining_bonus = 0.0
+            if side0_empty:
+                remaining_bonus = -float(np.sum(board[7:13])) * 0.3
+            else:
+                remaining_bonus = float(np.sum(board[0:6])) * 0.3
+            return store_diff * 5.0 + remaining_bonus
         
         # Bonus for stones near store (can reach store easily)
         near_store_bonus = 0.0
         for i in range(6):
             if board[i] > 0:
-                # Stones in pit i can reach store if board[i] >= (6 - i)
                 dist_to_store = 6 - i
                 if board[i] >= dist_to_store:
-                    near_store_bonus += 0.08 * board[i]
-                # Also bonus for being close to store
+                    near_store_bonus += 0.12 * board[i]
                 elif board[i] + i >= 5:
-                    near_store_bonus += 0.03 * board[i]
+                    near_store_bonus += 0.05 * board[i]
         
         # Penalty for opponent stones near their store
         opp_near_store_penalty = 0.0
@@ -242,9 +275,9 @@ class MancalaAgent:
             if board[7 + i] > 0:
                 dist_to_store = 6 - i
                 if board[7 + i] >= dist_to_store:
-                    opp_near_store_penalty += 0.08 * board[7 + i]
+                    opp_near_store_penalty += 0.12 * board[7 + i]
                 elif board[7 + i] + i >= 5:
-                    opp_near_store_penalty += 0.03 * board[7 + i]
+                    opp_near_store_penalty += 0.05 * board[7 + i]
         
         # Capture opportunities: empty pits with stones opposite
         capture_potential = 0.0
@@ -252,19 +285,20 @@ class MancalaAgent:
             if board[i] == 0:
                 opp_idx = 7 + (5 - i)
                 if board[opp_idx] > 0:
-                    # Can potentially capture if we land here
-                    capture_potential += 0.15 * board[opp_idx]
+                    capture_potential += 0.4 * board[opp_idx]
         
         # Mobility: having more legal moves is good
         own_moves = sum(1 for i in range(6) if board[i] > 0)
         opp_moves = sum(1 for i in range(6) if board[7 + i] > 0)
-        mobility = (own_moves - opp_moves) * 0.05
+        mobility = (own_moves - opp_moves) * 0.1
         
-        return store_diff + pit_advantage + near_store_bonus - opp_near_store_penalty + capture_potential + mobility
+        # Store difference is most important - weight it heavily
+        base_eval = store_diff * 3.5
+        return base_eval + pit_advantage + near_store_bonus - opp_near_store_penalty + capture_potential + mobility
 
-    def _quick_evaluate_move(self, board, move, player=0):
+    def _quick_evaluate_move(self, board, move, player):
         """
-        Improved quick evaluation of a move's immediate value for move ordering.
+        Quick evaluation of a move's immediate value for move ordering.
         """
         if player == 0:
             if board[move] == 0:
@@ -274,14 +308,14 @@ class MancalaAgent:
             
             # Will it reach store? (extra turn)
             if stones >= (6 - move):
-                score += 20  # Extra turn is very valuable
+                score += 40
             
-            # Will it capture? Simulate the move more accurately
+            # Will it capture?
             landing_pos = move
             stones_remaining = stones
             while stones_remaining > 0:
                 landing_pos = (landing_pos + 1) % 14
-                if landing_pos == 13:  # Skip opponent store
+                if landing_pos == 13:
                     continue
                 stones_remaining -= 1
             
@@ -289,15 +323,12 @@ class MancalaAgent:
                 opp_pos = 12 - landing_pos
                 captured = board[opp_pos]
                 if captured > 0:
-                    score += 15 + captured  # Capture is valuable
+                    score += 30 + captured * 3
             
-            # Bonus for moves that set up future captures
             if landing_pos < 6 and board[landing_pos] == 0:
-                score += 2
+                score += 3
             
-            # Prefer moves from pits closer to store (more strategic)
             score += (6 - move) * 0.5
-            
             return score
         else:
             if board[7 + move] == 0:
@@ -306,14 +337,13 @@ class MancalaAgent:
             score = 0
             
             if stones >= (6 - move):
-                score -= 20
+                score += 40
             
-            # Simulate the move for opponent
             landing_pos = 7 + move
             stones_remaining = stones
             while stones_remaining > 0:
                 landing_pos = (landing_pos + 1) % 14
-                if landing_pos == 6:  # Skip opponent store
+                if landing_pos == 6:
                     continue
                 stones_remaining -= 1
             
@@ -321,13 +351,12 @@ class MancalaAgent:
                 opp_pos = 12 - landing_pos
                 captured = board[opp_pos]
                 if captured > 0:
-                    score -= (15 + captured)
+                    score += 30 + captured * 3
             
             if 7 <= landing_pos < 13 and board[landing_pos] == 0:
-                score -= 2
+                score += 3
             
-            score -= (6 - move) * 0.5
-            
+            score += (6 - move) * 0.5
             return score
 EOF
 
