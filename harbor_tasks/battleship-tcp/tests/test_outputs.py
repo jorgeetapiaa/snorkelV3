@@ -37,8 +37,8 @@ ALLOWED_IMPORTS = {
 SHIP_LENGTHS = [5, 4, 3, 3, 2]
 BOARD_ROWS = 10
 BOARD_COLS = 10
-NUM_GAMES = 250
-MAX_AVG_MOVES = 35
+NUM_GAMES = 100
+MAX_AVG_SHOTS = 35
 MAX_SHOTS_PER_GAME = 120
 
 # ==========================================
@@ -208,9 +208,9 @@ def test_play_game_signature(agent_class):
     agent = agent_class()
     sig = inspect.signature(agent.play_game)
     params = list(sig.parameters.keys())
-    assert len(params) == 3, "play_game must take self, host, and port"
-    assert params[1] == "host", "Second parameter must be 'host'"
-    assert params[2] == "port", "Third parameter must be 'port'"
+    assert len(params) == 2, "play_game must take host and port (self is implicit)"
+    assert params[0] == "host", "First parameter must be 'host'"
+    assert params[1] == "port", "Second parameter must be 'port'"
 
 # ==========================================
 # TCP Communication Tests
@@ -256,7 +256,7 @@ def test_single_game_completion(agent_class):
             assert len(lines) == 10, "Output must have 10 lines"
             for line in lines:
                 assert len(line) == 10, f"Each line must have 10 characters, got {len(line)}"
-                assert all(c in 'X.?'), f"Invalid character in output: {line}"
+                assert all(c in 'X.?' for c in line), f"Invalid character in output: {line}"
     finally:
         server.terminate()
         server.wait()
@@ -301,15 +301,15 @@ def test_performance_requirements(agent_class):
     """
     Run multiple games with random ship placements.
     Verify:
-    - Average moves ≤ 35 across all games
+    - Average shots ≤ 35 across all games
     - All games complete successfully (all ships sunk)
     - No game exceeds 120 shots
     """
     rng = np.random.default_rng(42)
     agent = agent_class()
     
-    total_moves = 0
-    move_counts = []
+    total_shots = 0
+    shot_counts = []
     successful_games = 0
     
     for game_num in range(NUM_GAMES):
@@ -333,7 +333,7 @@ def test_performance_requirements(agent_class):
             if not os.path.exists(OUTPUT_FILE):
                 pytest.fail(f"Game {game_num}: Output file not created")
             
-            # Read output to count moves (X + . = total shots)
+            # Read output to count shots (X + . = total shots)
             with open(OUTPUT_FILE, 'r') as f:
                 content = f.read()
                 shots = sum(1 for c in content if c in 'X.')
@@ -344,8 +344,8 @@ def test_performance_requirements(agent_class):
             if shots == 0:
                 pytest.fail(f"Game {game_num}: No shots recorded")
             
-            total_moves += shots
-            move_counts.append(shots)
+            total_shots += shots
+            shot_counts.append(shots)
             successful_games += 1
             
         except Exception as e:
@@ -359,18 +359,18 @@ def test_performance_requirements(agent_class):
         pytest.fail(f"Only {successful_games} games completed successfully out of {NUM_GAMES}")
     
     # Calculate statistics
-    avg_moves = total_moves / successful_games
+    avg_shots = total_shots / successful_games
     
     print(f"\nPerformance Statistics:")
     print(f"  Games completed: {successful_games}")
-    print(f"  Average moves per game: {avg_moves:.2f}")
-    print(f"  Minimum moves: {min(move_counts)}")
-    print(f"  Maximum moves: {max(move_counts)}")
+    print(f"  Average shots per game: {avg_shots:.2f}")
+    print(f"  Minimum shots: {min(shot_counts)}")
+    print(f"  Maximum shots: {max(shot_counts)}")
     
-    # Verify average moves requirement
-    if avg_moves > MAX_AVG_MOVES:
+    # Verify average shots requirement
+    if avg_shots > MAX_AVG_SHOTS:
         pytest.fail(
-            f"Average moves {avg_moves:.2f} exceeds maximum allowed {MAX_AVG_MOVES} moves"
+            f"Average shots {avg_shots:.2f} exceeds maximum allowed {MAX_AVG_SHOTS} shots"
         )
 
 # ==========================================

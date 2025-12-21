@@ -15,5 +15,7 @@ RUN mkdir -p /app/output
 # Copy referee server
 COPY referee.py /app/referee.py
 
+# RUN chmod +x /app/referee.py
+
 WORKDIR /app
 

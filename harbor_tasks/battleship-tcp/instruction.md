@@ -45,7 +45,7 @@ The agent communicates with the referee via a line-based TCP protocol:
 - `"MISS\n"` - Wide miss (no ship within 5 Manhattan distance units)
 - `"1\n"` through `"5\n"` - Near miss (the closest ship cell is located exactly this many Manhattan distance units away)
 - `"WON\n"` - All ships sunk, game complete
-- `"LOST\n"` - Game lost (e.g., shot limit exceeded, invalid move, or connection error)
+- `"LOST\n"` - Game lost (e.g., shot limit exceeded, invalid shot, or connection error)
 
 ### Internal Belief Grid
 
@@ -102,9 +102,9 @@ Upon game completion (either `"WON\n"` or `"LOST\n"`), your agent must write the
 
 Your agent will be tested across multiple games with randomly placed ship configurations. To successfully pass evaluation, you must meet the following criteria:
 
-### Move Efficiency
-- **Average move count**: ≤ 35 moves per game across all test games
-- **Hard limit per game**: No single game may exceed 120 moves
+### Shot Efficiency
+- **Average shot count**: ≤ 35 shots per game across all test games
+- **Hard limit per game**: No single game may exceed 120 shots
 - **Completion requirement**: All test games must complete successfully (all ships sunk)
 
 ### Output Requirements
