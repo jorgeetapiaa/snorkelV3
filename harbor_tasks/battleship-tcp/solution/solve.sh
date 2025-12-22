@@ -6,6 +6,7 @@ from __future__ import annotations
 import socket
 import json
 import random
+import time
 
 
 class BattleshipTCPAgent:
@@ -327,6 +328,14 @@ class BattleshipTCPAgent:
         shot_sequence = []
         outcome = "lost"
         
+        # Profiling counters
+        total_target_time = 0.0
+        total_send_time = 0.0
+        total_recv_time = 0.0
+        total_update_time = 0.0
+        total_io_time = 0.0
+        shot_count = 0
+        
         # Connect to referee
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
@@ -335,15 +344,21 @@ class BattleshipTCPAgent:
             game_over = False
             while not game_over:
                 # Select target
+                t0 = time.time()
                 row, col = self.target(board, fired_shots)
+                total_target_time += time.time() - t0
                 
                 # Send shot
+                t0 = time.time()
                 shot_msg = f"{row} {col}\n"
                 sock.sendall(shot_msg.encode('utf-8'))
+                total_send_time += time.time() - t0
                 fired_shots.add((row, col))
                 shot_sequence.append([row, col])
+                shot_count += 1
                 
                 # Receive response (may receive multiple lines, e.g., "HIT\nWON\n")
+                t0 = time.time()
                 response_buffer = b""
                 # Read until we get at least one complete line
                 while b"\n" not in response_buffer:
@@ -354,6 +369,7 @@ class BattleshipTCPAgent:
                     response_buffer += chunk
                 
                 if game_over:
+                    total_recv_time += time.time() - t0
                     break
                 
                 # After getting first response, check if there's more data (WON might come next)
@@ -373,7 +389,10 @@ class BattleshipTCPAgent:
                     finally:
                         sock.settimeout(None)  # Reset to blocking
                 
+                total_recv_time += time.time() - t0
+                
                 # Process all lines in the response
+                t0 = time.time()
                 response_lines = response_buffer.decode('utf-8').strip().split('\n')
                 got_won_or_lost = False
                 
@@ -399,17 +418,42 @@ class BattleshipTCPAgent:
                         board[row][col] = 0
                     elif response in ["1", "2", "3", "4", "5"]:
                         board[row][col] = int(response)
+                total_update_time += time.time() - t0
                 
                 # If we got WON or LOST, stop playing
                 if got_won_or_lost:
                     break
             
-            # Write shot sequences to JSON
+            # Write shot sequences to JSON with profiling data
+            t0 = time.time()
+            total_time = total_target_time + total_send_time + total_recv_time + total_update_time + total_io_time
             with open("/app/shots.json", "w") as f:
                 json.dump({
                     "shots": shot_sequence,
-                    "outcome": outcome
-                }, f)
+                    "outcome": outcome,
+                    "profiling": {
+                        "total_shots": shot_count,
+                        "total_time_seconds": round(total_time, 4),
+                        "target_time_seconds": round(total_target_time, 4),
+                        "send_time_seconds": round(total_send_time, 4),
+                        "recv_time_seconds": round(total_recv_time, 4),
+                        "update_time_seconds": round(total_update_time, 4),
+                        "io_time_seconds": round(total_io_time, 4),
+                        "breakdown_percent": {
+                            "target": round(total_target_time/total_time*100, 1) if total_time > 0 else 0,
+                            "send": round(total_send_time/total_time*100, 1) if total_time > 0 else 0,
+                            "recv": round(total_recv_time/total_time*100, 1) if total_time > 0 else 0,
+                            "update": round(total_update_time/total_time*100, 1) if total_time > 0 else 0,
+                            "io": round(total_io_time/total_time*100, 1) if total_time > 0 else 0
+                        },
+                        "avg_per_shot_seconds": {
+                            "target": round(total_target_time/max(shot_count, 1), 6),
+                            "send": round(total_send_time/max(shot_count, 1), 6),
+                            "recv": round(total_recv_time/max(shot_count, 1), 6),
+                            "update": round(total_update_time/max(shot_count, 1), 6)
+                        }
+                    }
+                }, f, indent=2)
             
             # Write output file
             # Only mark cells that were actually shot (in fired_shots)
@@ -429,6 +473,7 @@ class BattleshipTCPAgent:
                             # Cell was not shot - mark as unknown
                             line += "?"
                     f.write(line + "\n")
+            total_io_time += time.time() - t0
         
         finally:
             sock.close()
