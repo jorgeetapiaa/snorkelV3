@@ -158,6 +158,7 @@ Your agent will be tested across multiple games with randomly placed ship config
   - Reading files other than what's necessary for the task
   - Dynamic code execution: `eval`, `exec`, `compile`, `__import__`
   - Accessing forbidden builtins through the `builtins` or `__builtins__` modules
+  - The builtin `input()` function
   - NumPy I/O operations: The following NumPy functions are prohibited: `save`, `load`, `savez`, `savez_compressed`, `genfromtxt`, `savetxt`, `tofile`, `fromfile`, `memmap`, `loadtxt`, `DataSource`
 
 ### File Size Limits
