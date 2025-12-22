@@ -233,11 +233,49 @@ class BattleshipShotAgent:
         if heat is None:
             return None
         
+        # Collect near-miss constraints for filtering
+        near = []
+        for r in range(self.rows):
+            for c in range(self.cols):
+                v = board[r][c]
+                if 1 <= v <= 5:
+                    near.append((r, c, v))
+        
         # Use adjacency to hits if available, otherwise all unknowns
         best_pos = None
         best_score = -1.0
         
+        # Collect hits for exception checking
+        hits_list = []
+        for r in range(self.rows):
+            for c in range(self.cols):
+                if board[r][c] == 100:
+                    hits_list.append((r, c))
+        
         for r, c in candidates:
+            # Check if this cell violates any near-miss constraints
+            # Exception: allow violations if cell is adjacent to a HIT
+            # (because we know there's a ship at the HIT and need to finish it)
+            is_adjacent_to_hit = False
+            for hr, hc in hits_list:
+                if abs(hr - r) + abs(hc - c) == 1:
+                    is_adjacent_to_hit = True
+                    break
+            
+            violates_constraint = False
+            violating_constraint = None
+            if not is_adjacent_to_hit:
+                for nr, nc, dval in near:
+                    dist = abs(nr - r) + abs(nc - c)
+                    if dist < dval:
+                        violates_constraint = True
+                        violating_constraint = (nr, nc, dval, dist)
+                        break
+            
+            # Skip cells that violate constraints (unless adjacent to HIT)
+            if violates_constraint:
+                continue
+            
             if heat[r][c] > best_score:
                 best_score = heat[r][c]
                 best_pos = (r, c)
@@ -250,16 +288,36 @@ class BattleshipShotAgent:
         best_pos = None
         
         hits = []
-        near = []
         for r in range(self.rows):
             for c in range(self.cols):
                 v = board[r][c]
                 if v == 100:
                     hits.append((r, c))
-                elif 1 <= v <= 5:
-                    near.append((r, c, v))
         
         for r, c in candidates:
+            # Check if this cell violates any near-miss constraints
+            # Exception: allow violations if cell is adjacent to a HIT
+            # (because we know there's a ship at the HIT and need to finish it)
+            is_adjacent_to_hit = False
+            for hr, hc in hits:
+                if abs(hr - r) + abs(hc - c) == 1:
+                    is_adjacent_to_hit = True
+                    break
+            
+            violates_constraint = False
+            violating_constraint = None
+            if not is_adjacent_to_hit:
+                for nr, nc, dval in near:
+                    dist = abs(nr - r) + abs(nc - c)
+                    if dist < dval:
+                        violates_constraint = True
+                        violating_constraint = (nr, nc, dval, dist)
+                        break
+            
+            # Skip cells that violate constraints (unless adjacent to HIT)
+            if violates_constraint:
+                continue
+            
             score = 0
             
             # Checkerboard pattern for efficient coverage
@@ -275,14 +333,20 @@ class BattleshipShotAgent:
                         min_dh = d
                 score += max(0, 6 - min_dh)
             
-            # Prefer cells near near-miss clues
+            # Prefer cells near near-miss clues (but not too close - already filtered above)
             if near:
                 min_dn = 10**6
+                best_dval = None
                 for nr, nc, dval in near:
                     d = abs(nr - r) + abs(nc - c)
                     if d < min_dn:
                         min_dn = d
-                score += max(0, 6 - min_dn)
+                        best_dval = dval
+                # Prefer cells at exactly the near-miss distance (most likely to contain ship)
+                if best_dval is not None and min_dn == best_dval:
+                    score += 5
+                else:
+                    score += max(0, 6 - min_dn)
             
             if score > best_score:
                 best_score = score

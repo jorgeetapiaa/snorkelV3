@@ -390,7 +390,7 @@ def test_efficiency_requirement():
 
 
 def test_unique_seeds():
-    """Verify all seeds are unique and cover range 0-499."""
+    """Verify all seeds are unique and cover range 0-249."""
     with open(OUTPUT_JSON_PATH, "r") as f:
         data = json.load(f)
     
@@ -843,6 +843,368 @@ def test_probabilistic_heatmap_constraint_reasoning():
         pytest.fail(
             "Agent MUST consider ship placements in its strategy. "
             "Instructions require enumerating possible ship arrangements."
+        )
+
+
+# ==========================================
+# Functional Behavior Verification
+# ==========================================
+
+def _replay_match_with_responses(seed: int, shots: list) -> list:
+    """
+    Replay a match and collect all shot-response pairs.
+    
+    Returns list of tuples: [(row, col, response), ...]
+    """
+    if not os.path.exists(OPPONENT_PATH):
+        pytest.fail(f"Opponent program does not exist: {OPPONENT_PATH}")
+    
+    try:
+        proc = subprocess.Popen(
+            [sys.executable, OPPONENT_PATH, str(seed)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True
+        )
+    except Exception as e:
+        pytest.fail(f"Failed to spawn opponent for seed {seed}: {e}")
+    
+    shot_responses = []
+    try:
+        for shot in shots:
+            row, col = shot
+            
+            try:
+                proc.stdin.write(f"{row} {col}\n")
+                proc.stdin.flush()
+            except Exception:
+                break
+            
+            try:
+                response = proc.stdout.readline()
+                if not response:
+                    break
+                response = response.strip()
+                shot_responses.append((row, col, response))
+                
+                if response == "WON":
+                    break
+            except Exception:
+                break
+    finally:
+        try:
+            proc.stdin.close()
+            proc.stdout.close()
+            proc.stderr.close()
+            proc.terminate()
+            proc.wait(timeout=1)
+        except Exception:
+            pass
+    
+    return shot_responses
+
+
+def _manhattan_distance(r1: int, c1: int, r2: int, c2: int) -> int:
+    """Calculate Manhattan distance between two cells."""
+    return abs(r1 - r2) + abs(c1 - c2)
+
+
+def test_constraint_reasoning_respects_near_misses():
+    """
+    FUNCTIONAL TEST: Verify agent respects near-miss constraints.
+    
+    After a near-miss response (1-5), the agent must never shoot at cells
+    closer than the reported Manhattan distance. This functionally tests
+    that constraint reasoning is working.
+    """
+    if not os.path.exists(OUTPUT_JSON_PATH):
+        pytest.fail(f"Output JSON file does not exist: {OUTPUT_JSON_PATH}")
+    
+    with open(OUTPUT_JSON_PATH, "r") as f:
+        data = json.load(f)
+    
+    matches = data["matches"]
+    
+    # Test a sample of matches across the range
+    test_seeds = [0, 25, 50, 100, 150, 200, 249]
+    violations = []
+    
+    for seed in test_seeds:
+        # Find match with this seed
+        match = None
+        for m in matches:
+            if m["seed"] == seed:
+                match = m
+                break
+        
+        if match is None:
+            continue
+        
+        shots = match["shots"]
+        if not shots:
+            continue
+        
+        # Replay match to get all responses
+        shot_responses = _replay_match_with_responses(seed, shots)
+        
+        # Track near-miss constraints: (row, col, min_distance)
+        near_miss_constraints = []
+        # Track hits: (row, col) - cells with HIT responses
+        hits = []
+        
+        for i, (row, col, response) in enumerate(shot_responses):
+            # Check constraints BEFORE making this shot
+            # (using knowledge from all previous shots)
+            # Exception: allow constraint violations if cell is adjacent to a HIT
+            # (because we know there's a ship at the HIT location and need to finish it)
+            is_adjacent_to_hit = False
+            for hr, hc in hits:
+                if _manhattan_distance(hr, hc, row, col) == 1:
+                    is_adjacent_to_hit = True
+                    break
+            
+            for nm_row, nm_col, min_dist in near_miss_constraints:
+                dist = _manhattan_distance(nm_row, nm_col, row, col)
+                if dist < min_dist and not is_adjacent_to_hit:
+                    violations.append(
+                        f"Seed {seed}: Shot {i} at ({row}, {col}) violates "
+                        f"near-miss constraint from ({nm_row}, {nm_col}) with distance {min_dist}. "
+                        f"Actual distance: {dist}"
+                    )
+            
+            # Track hits and near-misses
+            if response == "HIT":
+                hits.append((row, col))
+            elif response in ["1", "2", "3", "4", "5"]:
+                min_distance = int(response)
+                near_miss_constraints.append((row, col, min_distance))
+    
+    if violations:
+        pytest.fail(
+            "Agent violated near-miss constraints. Agent MUST respect Manhattan distance "
+            "constraints from near-miss responses (1-5). Violations:\n" + "\n".join(violations[:10])
+        )
+
+
+def test_probabilistic_targeting_efficiency():
+    """
+    FUNCTIONAL TEST: Verify probabilistic heatmap targeting behavior.
+    
+    Tests that:
+    1. After a HIT, agent prioritizes adjacent cells (orthogonal neighbors)
+    2. Agent avoids shooting at cells that are known wide misses (within 5 Manhattan distance of MISS)
+    """
+    if not os.path.exists(OUTPUT_JSON_PATH):
+        pytest.fail(f"Output JSON file does not exist: {OUTPUT_JSON_PATH}")
+    
+    with open(OUTPUT_JSON_PATH, "r") as f:
+        data = json.load(f)
+    
+    matches = data["matches"]
+    
+    # Test a sample of matches
+    test_seeds = [0, 25, 50, 100, 150, 200, 249]
+    
+    hit_adjacency_scores = []  # Track how quickly agent targets adjacent cells after hits
+    wide_miss_violations = []  # Track violations of wide miss constraints
+    
+    for seed in test_seeds:
+        match = None
+        for m in matches:
+            if m["seed"] == seed:
+                match = m
+                break
+        
+        if match is None:
+            continue
+        
+        shots = match["shots"]
+        if not shots:
+            continue
+        
+        # Replay match to get all responses
+        shot_responses = _replay_match_with_responses(seed, shots)
+        
+        # Track wide misses: cells that returned "MISS" (no ship within 5 Manhattan distance)
+        wide_miss_cells = set()
+        
+        # Track hits and when adjacent cells were targeted
+        hit_positions = []
+        shots_taken = set()
+        
+        for i, (row, col, response) in enumerate(shot_responses):
+            shots_taken.add((row, col))
+            
+            if response == "MISS":
+                # Mark all cells within 5 Manhattan distance as wide misses
+                for r in range(10):
+                    for c in range(10):
+                        if _manhattan_distance(row, col, r, c) <= 5:
+                            wide_miss_cells.add((r, c))
+            
+            elif response == "HIT":
+                hit_positions.append((row, col, i))
+            
+            # Check for wide miss violations (should not shoot at known wide misses)
+            if (row, col) in wide_miss_cells:
+                wide_miss_violations.append(
+                    f"Seed {seed}: Shot at ({row}, {col}) is within 5 Manhattan distance "
+                    f"of a previous MISS response"
+                )
+        
+        # Check hit adjacency: after a HIT, agent should prioritize adjacent cells
+        for hit_row, hit_col, hit_index in hit_positions:
+            # Find adjacent cells (orthogonal neighbors)
+            adjacent_cells = [
+                (hit_row - 1, hit_col),  # up
+                (hit_row + 1, hit_col),  # down
+                (hit_row, hit_col - 1),  # left
+                (hit_row, hit_col + 1),  # right
+            ]
+            
+            # Filter to valid cells
+            valid_adjacent = [
+                (r, c) for r, c in adjacent_cells
+                if 0 <= r < 10 and 0 <= c < 10
+            ]
+            
+            # Find when adjacent cells were targeted (if at all)
+            for adj_row, adj_col in valid_adjacent:
+                for j in range(hit_index + 1, len(shot_responses)):
+                    future_row, future_col, _ = shot_responses[j]
+                    if (future_row, future_col) == (adj_row, adj_col):
+                        # Agent targeted this adjacent cell j - hit_index shots after the hit
+                        hit_adjacency_scores.append(j - hit_index)
+                        break
+    
+    # Verify agent prioritizes adjacent cells after hits
+    # If agent uses probabilistic heatmap correctly, it should target adjacent cells quickly
+    if hit_adjacency_scores:
+        avg_adjacency_delay = sum(hit_adjacency_scores) / len(hit_adjacency_scores)
+        # Agent should target adjacent cells within first few shots after a hit
+        # Allow some flexibility but expect most to be within 3-4 shots
+        if avg_adjacency_delay > 8:
+            pytest.fail(
+                f"Agent does not prioritize adjacent cells after hits. "
+                f"Average delay: {avg_adjacency_delay:.2f} shots. "
+                f"Agent using probabilistic heatmap should target adjacent cells quickly after hits."
+            )
+    
+    # Verify agent avoids wide misses
+    if wide_miss_violations:
+        pytest.fail(
+            "Agent shot at cells that are known wide misses (within 5 Manhattan distance of MISS). "
+            "Agent using probabilistic heatmap should avoid these cells. Violations:\n" + 
+            "\n".join(wide_miss_violations[:10])
+        )
+
+
+def test_belief_grid_codes_functional():
+    """
+    FUNCTIONAL TEST: Verify belief grid codes are used correctly.
+    
+    Tests that agent's shot selection respects belief grid semantics:
+    - After a MISS (wide miss), agent shouldn't shoot within 5 Manhattan distance
+    - After a near-miss (1-5), agent should respect the distance constraint
+    - After a HIT, agent should prioritize adjacent cells
+    """
+    if not os.path.exists(OUTPUT_JSON_PATH):
+        pytest.fail(f"Output JSON file does not exist: {OUTPUT_JSON_PATH}")
+    
+    with open(OUTPUT_JSON_PATH, "r") as f:
+        data = json.load(f)
+    
+    matches = data["matches"]
+    
+    # Test a sample of matches
+    test_seeds = [0, 25, 50, 100, 150, 200, 249]
+    
+    belief_violations = []
+    
+    for seed in test_seeds:
+        match = None
+        for m in matches:
+            if m["seed"] == seed:
+                match = m
+                break
+        
+        if match is None:
+            continue
+        
+        shots = match["shots"]
+        if not shots:
+            continue
+        
+        # Replay match to get all responses
+        shot_responses = _replay_match_with_responses(seed, shots)
+        
+        # Build belief grid state as we go
+        # -1: unknown, 0: wide miss, 1-5: near miss, 100: hit
+        belief_grid = [[-1 for _ in range(10)] for _ in range(10)]
+        
+        # Track near-miss constraints: (row, col, min_distance)
+        near_miss_constraints = []
+        # Track hits: (row, col) - cells with HIT responses
+        hits = []
+        
+        for i, (row, col, response) in enumerate(shot_responses):
+            # Check constraints BEFORE making this shot
+            # (using knowledge from all previous shots)
+
+            # Should not shoot at known wide misses (value 0)
+            if belief_grid[row][col] == 0:
+                belief_violations.append(
+                    f"Seed {seed}: Shot {i} at ({row}, {col}) violates belief grid - "
+                    f"cell is marked as wide miss (0) but was targeted"
+                )
+
+            # Exception: allow constraint violations if cell is adjacent to a HIT
+            # (because we know there's a ship at the HIT location and need to finish it)
+            is_adjacent_to_hit = False
+            for hr, hc in hits:
+                if _manhattan_distance(hr, hc, row, col) == 1:
+                    is_adjacent_to_hit = True
+                    break
+
+            # Should respect near-miss constraints
+            # If we have a near-miss at (nm_row, nm_col) with distance d,
+            # we shouldn't shoot at cells closer than d
+            # (unless the cell is adjacent to a HIT, in which case finishing the ship takes priority)
+            for nm_row, nm_col, nm_dist in near_miss_constraints:
+                actual_dist = _manhattan_distance(nm_row, nm_col, row, col)
+                if actual_dist < nm_dist and not is_adjacent_to_hit:
+                    belief_violations.append(
+                        f"Seed {seed}: Shot {i} at ({row}, {col}) violates belief grid - "
+                        f"near-miss at ({nm_row}, {nm_col}) with distance {nm_dist}, "
+                        f"but shot is only {actual_dist} away"
+                    )
+            
+            # Update belief grid based on response
+            if response == "MISS":
+                belief_grid[row][col] = 0
+                # All cells within 5 Manhattan distance should be marked as wide misses
+                for r in range(10):
+                    for c in range(10):
+                        if _manhattan_distance(row, col, r, c) <= 5 and belief_grid[r][c] == -1:
+                            belief_grid[r][c] = 0
+            elif response in ["1", "2", "3", "4", "5"]:
+                belief_grid[row][col] = int(response)
+                # Add to near-miss constraints
+                near_miss_constraints.append((row, col, int(response)))
+            elif response == "HIT":
+                belief_grid[row][col] = 100
+                # Track hits
+                hits.append((row, col))
+            elif response == "WON":
+                break
+    
+    if belief_violations:
+        pytest.fail(
+            "Agent's shot selection violates belief grid semantics. "
+            "Agent MUST maintain and respect belief grid codes (-1: unknown, 0: wide miss, "
+            "1-5: near miss distance, 100: hit). Violations:\n" + 
+            "\n".join(belief_violations[:10])
         )
 
 

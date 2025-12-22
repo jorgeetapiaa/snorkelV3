@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "instruction.md specifies agent path/class/method, TCP protocol (ROW COL newline, responses HIT/MISS/1-5/WON/LOST), belief grid codes (-1/0/1-5/100), output filenames and exact formats (/app/fleet.txt 10x10 with X/.?/rules; /app/shots.json with keys shots and outcome), performance targets (≤35 avg, ≤50 per game, all WON), allowed imports and prohibited ops. Tests check these behaviors directly.",
+        "explanation": "Instructions explicitly specify file paths, class/method signature, stdin/stdout protocol strings, seeds 0–249, JSON schema for /app/shots.json, belief grid codes, probabilistic heatmap/constraint reasoning, move limits, allowed imports, prohibited operations, and file size limits (instruction.md). Tests check these behaviors accordingly.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "tests validate: class/signature, TCP gameplay with referee.py, creation/content of fleet.txt and shots.json (schema, in-bounds shots), replay of shots, no duplicates, win condition (≥17 X), shot limits and average ≤35 across 20 games, static constraints (file size 30KB, allowed imports only, forbid print/eval/exec/__import__, forbid numpy I/O), belief grid codes and probability/heatmap strategy via source checks. All key behaviors from instruction are covered.",
+        "explanation": "Tests cover file presence/size, allowed imports, syntax, class/method existence, subprocess I/O usage, JSON schema/values, seeds coverage, win/efficiency requirements, belief grid semantics, probabilistic heatmap/constraint logic (including near-miss and wide-miss), anti-cheating via replay and AST checks, and move limits. Only minor omissions (e.g., dynamic code execution in main) but not impactful here.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "test_outputs.py is organized with clear section headers and comments: Configuration, Static Constraints, Agent Loading, TCP Communication, Performance, Edge Cases, Anti-Cheating, making intent and coverage easy to follow.",
+        "explanation": "test_outputs.py is organized into clear sections with headings/comments: Configuration, Static Constraints, Execution, Prohibited Operations, Functional Behavior, Subprocess Interaction, Anti-Cheating, Protocol Verification.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "AST checks forbid reading /app/referee.py and dynamic execution; shot sequence replay ensures real TCP interaction; seeds randomized; no tests are included in image. This makes trivial cheating difficult.",
+        "explanation": "AST checks prevent reading opponent.py and forbidden builtins; replay-based verification ensures sequences actually win; main script read checks; no tests/solutions copied into image; deterministic opponent used only via subprocess.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "instruction.md explicitly defines shots.json schema (shots list of [row,col], outcome 'won'/'lost') and fleet.txt exact 10x10 character grid rules; tests enforce these formats.",
+        "explanation": "instruction.md provides an explicit JSON structure for /app/shots.json (keys and types). Tests validate exact structure and values.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Dockerfile pins numpy==2.1.1; tests pin pytest==8.4.1 and uv 0.7.13 installer URL. Apt packages are unpinned as acceptable. Python base image is specific (python:3.13-slim-bookworm).",
+        "explanation": "Dockerfile pins numpy==2.1.1; tests pin pytest==8.4.1 and numpy==2.1.1 via uv. Apt packages are unpinned, which is acceptable per guidance.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "Paths and names are consistent: /app/output/battleship_tcp_agent.py, class BattleshipTCPAgent, /app/fleet.txt, /app/shots.json. No apparent typos found.",
+        "explanation": "No critical typos in filenames/paths. Minor duplicate import (time) in solution script, but does not affect function. Paths like /app/shots.json, /app/opponent.py, and module names are consistent.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile only copies referee.py; no tests/ or solution/ directory copied into image.",
+        "explanation": "Dockerfile copies only opponent.py; tests/ and solution are not included in image. Tests are run later by harness.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only tools (pytest, uv) are installed in tests/test.sh, not in the image. Numpy in image is a runtime dep allowed by instruction.",
+        "explanation": "Test-only tools (uv, pytest) installed in test.sh, not baked into image. Image only installs numpy and build-essential.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "solution/solve.sh writes an agent that connects via sockets, processes responses, maintains a grid, computes a heatmap, and writes outputs. It does not echo a precomputed answer.",
+        "explanation": "solve.sh writes an agent that computes shots via heatmap/constraints and interacts with the opponent; it does not echo hardcoded outputs.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly names required files: implement at /app/output/battleship_tcp_agent.py and output /app/fleet.txt and /app/shots.json with specified formats.",
+        "explanation": "instruction.md explicitly names required files and output path: /app/output/battleship_shot_agent.py, /app/output/battleship_shot_main.py, and /app/shots.json.",
         "outcome": "pass"
     }
 }
