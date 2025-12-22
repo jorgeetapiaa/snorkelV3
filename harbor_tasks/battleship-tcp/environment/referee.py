@@ -14,7 +14,7 @@ import numpy as np
 SHIP_LENGTHS = [5, 4, 3, 3, 2]
 BOARD_ROWS = 10
 BOARD_COLS = 10
-MAX_SHOTS = 120
+MAX_SHOTS = 50
 
 
 def placement_is_valid(ships, rows, cols):

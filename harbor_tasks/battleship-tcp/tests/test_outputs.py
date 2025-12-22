@@ -41,7 +41,7 @@ BOARD_ROWS = 10
 BOARD_COLS = 10
 NUM_GAMES = 20
 MAX_AVG_SHOTS = 35
-MAX_SHOTS_PER_GAME = 120
+MAX_SHOTS_PER_GAME = 50
 
 # Random seed for reproducible testing
 TEST_SEED = 42
@@ -329,7 +329,7 @@ def test_performance_requirements(agent_class):
     Verify:
     - Average shots ≤ 35 across all games
     - All games complete successfully (all ships sunk)
-    - No game exceeds 120 shots
+    - No game exceeds 50 shots
     """
     # Use seeded RNG for reproducible test results
     rng = np.random.default_rng(TEST_SEED)

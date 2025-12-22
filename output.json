@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "instruction.md clearly specifies agent path/class/method, TCP protocol (messages and responses), output files and exact formats (/app/fleet.txt, /app/shots.json with schema), shot limits, performance requirements, allowed imports, prohibited operations, and file size; these align with what tests check.",
+        "explanation": "Instructions clearly specify agent path/class/method, TCP protocol, output files and formats, constraints (imports, file size, prohibited ops), and performance criteria. Tests check these exact behaviors (paths, signature, TCP, format, replay, performance).",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests verify interface, TCP play, outputs, performance, import/AST restrictions, replay anti-cheating, and file formats. However, they do not check the mandated internal behavior (probability-density hunt/target strategy or maintaining the belief grid with the specified -1/0-5/100 semantics).",
+        "explanation": "Tests cover most required behaviors (signature, TCP play/win, output formats, schema, bounds, no-duplicates via WIN requirement, performance, replay). However, they do not verify mandated internal behaviors like maintaining the specified belief grid or using a probability-density strategy.",
         "outcome": "fail"
     },
     "informative_test_structure": {
-        "explanation": "tests/test_outputs.py is well organized with clear section headers and comments (Static Constraints, TCP Communication, Performance, Edge Cases, Anti-Cheating) describing what is being checked.",
+        "explanation": "Tests are well-organized with clear section headers and descriptive test names/comments (Static constraints, TCP, Performance, Edge cases, Anti-cheating).",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Shot sequence replay against a seeded referee verifies real TCP interaction and outcomes; allowed imports restriction prevents importing referee.py; no tests/solutions embedded; outcomes and shot counts are validated, making cheating difficult.",
+        "explanation": "Shot sequence replay against the same seed verifies real TCP interaction; strict allowed imports and banned builtins (eval/exec/print) reduce backdoors; results require WIN and shot limits. No tests or solutions are exposed to the agent.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "instruction.md defines exact JSON schema for shots.json and precise 10x10 grid format for fleet.txt; tests validate presence and structure.",
+        "explanation": "Instruction explicitly defines shots.json schema (shots as [row,col] list and outcome as 'won'/'lost') and fleet.txt 10x10 grid format; tests validate these.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Python packages are pinned (numpy==2.1.1 in Dockerfile and tests; pytest==8.4.1 in tests). Apt packages are unpinned, which is acceptable.",
+        "explanation": "Python package versions are pinned (numpy==2.1.1, pytest==8.4.1, uv installer pinned to 0.7.13). Apt packages (curl) are unpinned, which is acceptable.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "File paths and names match between instruction.md and tests (/app/output/battleship_tcp_agent.py, /app/fleet.txt, /app/shots.json); no evident typos.",
+        "explanation": "No apparent typos; file paths and names match between instructions and tests (/app/output/battleship_tcp_agent.py, /app/fleet.txt, /app/shots.json).",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile only copies referee.py; tests/ and solution/ are not baked into the image.",
+        "explanation": "Dockerfile only copies referee.py; tests/ and solution/ are not copied into the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-time tools (uv, pytest) are installed in test.sh, not in the image. Dockerfile installs runtime deps only.",
+        "explanation": "Test-only deps (pytest, uv) are installed in test.sh, not baked into the image. Numpy in image is acceptable as runtime dep.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "The provided solution implements TCP communication and target selection logic; it does not hardcode outputs.",
+        "explanation": "Provided solution connects via TCP, selects shots, processes responses, and writes outputs; no hardcoded final answers.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly names required output files and locations (/app/fleet.txt and /app/shots.json).",
+        "explanation": "Instruction explicitly names required output files (/app/fleet.txt, /app/shots.json) and the agent file path.",
         "outcome": "pass"
     }
 }

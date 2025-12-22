@@ -117,7 +117,7 @@ Your agent must write the final reconstructed board to `/app/fleet.txt` in the f
 - **Victory condition**: All ship cells must be hit (sunk)
 
 ### Shot Limit
-- **Hard limit per game**: No single game may exceed 120 shots. Games exceeding this limit will result in `"LOST\n"` from the referee.
+- **Hard limit per game**: No single game may exceed 50 shots. Games exceeding this limit will result in `"LOST\n"` from the referee.
 
 ## Performance Benchmarks
 
@@ -125,7 +125,7 @@ Your agent will be tested across multiple games with randomly placed ship config
 
 ### Shot Efficiency
 - **Average shot count**: ≤ 35 shots per game across all test games
-- **Hard limit per game**: No single game may exceed 120 shots
+- **Hard limit per game**: No single game may exceed 50 shots
 - **Completion requirement**: All test games must complete successfully (all ships sunk)
 
 ### Output Requirements
