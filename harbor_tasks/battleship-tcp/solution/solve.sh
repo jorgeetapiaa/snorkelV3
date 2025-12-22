@@ -344,7 +344,11 @@ class BattleshipTCPAgent:
                     "outcome": outcome
                 }, f)
             
+            # Count hits to determine if game was won
+            hit_count = sum(1 for r in range(self.rows) for c in range(self.cols) if board[r][c] == 100)
+            
             # Write output file
+            # If game was won (17+ hits), convert all unknown cells to misses (.)
             with open("/app/fleet.txt", "w") as f:
                 for r in range(self.rows):
                     line = ""
@@ -352,7 +356,11 @@ class BattleshipTCPAgent:
                         if board[r][c] == 100:
                             line += "X"
                         elif board[r][c] == -1:
-                            line += "?"
+                            # If game was won, unknown cells are misses
+                            if outcome == "won" or hit_count >= 17:
+                                line += "."
+                            else:
+                                line += "?"
                         else:
                             line += "."
                     f.write(line + "\n")

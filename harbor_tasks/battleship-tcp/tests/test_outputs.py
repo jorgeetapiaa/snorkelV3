@@ -244,6 +244,8 @@ def test_tcp_connection(agent_class):
             content = f.read()
             hit_count = sum(1 for c in content if c == 'X')
             assert hit_count >= 17, f"Game must result in victory (WON) with at least 17 hits (all ships sunk), got {hit_count}"
+            # Verify no unknown cells ('?') in output
+            assert '?' not in content, "Output file must not contain '?' characters upon successful completion"
     finally:
         server.terminate()
         server.wait()
@@ -276,6 +278,8 @@ def test_single_game_completion(agent_class):
             content = f.read()
             hit_count = sum(1 for c in content if c == 'X')
             assert hit_count >= 17, f"Game must be won with at least 17 hits (all ships sunk), got {hit_count}"
+            # Verify no unknown cells ('?') in output
+            assert '?' not in content, "Output file must not contain '?' characters upon successful completion"
     finally:
         server.terminate()
         server.wait()
@@ -315,6 +319,8 @@ def test_output_file_format(agent_class):
             content = f.read()
             hit_count = sum(1 for c in content if c == 'X')
             assert hit_count >= 17, f"Game must be won with at least 17 hits (all ships sunk), got {hit_count}"
+            # Verify no unknown cells ('?') in output
+            assert '?' not in content, "Output file must not contain '?' characters upon successful completion"
     finally:
         server.terminate()
         server.wait()
@@ -376,13 +382,20 @@ def test_performance_requirements(agent_class):
             if shots == 0:
                 pytest.fail(f"Game {game_num}: No shots recorded")
             
-                # Verify game was won (WON status received): at least 17 hits (all ships sunk)
-                if hit_count < 17:
-                    pytest.fail(
-                        f"Game {game_num}: Game must result in victory (WON) with at least 17 hits (all ships sunk), "
-                        f"got {hit_count} hits. This indicates the agent did not receive WON status or "
-                        f"did not properly communicate via TCP."
-                    )
+            # Verify game was won (WON status received): at least 17 hits (all ships sunk)
+            if hit_count < 17:
+                pytest.fail(
+                    f"Game {game_num}: Game must result in victory (WON) with at least 17 hits (all ships sunk), "
+                    f"got {hit_count} hits. This indicates the agent did not receive WON status or "
+                    f"did not properly communicate via TCP."
+                )
+            
+            # Verify no unknown cells ('?') in output (game completed successfully)
+            if '?' in content:
+                pytest.fail(
+                    f"Game {game_num}: Output file contains '?' characters, indicating incomplete gameplay. "
+                    f"All cells should be either 'X' (hit) or '.' (miss) upon successful completion."
+                )
             
             total_shots += shots
             shot_counts.append(shots)
@@ -444,6 +457,8 @@ def test_multiple_games_sequential(agent_class):
                 content = f.read()
                 hit_count = sum(1 for c in content if c == 'X')
                 assert hit_count >= 17, f"Game {i}: Must result in victory (WON) with at least 17 hits (all ships sunk), got {hit_count}"
+                # Verify no unknown cells ('?') in output
+                assert '?' not in content, f"Game {i}: Output file must not contain '?' characters upon successful completion"
         finally:
             server.terminate()
             server.wait()
@@ -487,6 +502,8 @@ def test_output_consistency(agent_class):
         # Verify each game was won
         hit_count = sum(1 for c in output if c == 'X')
         assert hit_count >= 17, f"Game {i}: Must result in victory (WON) with at least 17 hits (all ships sunk), got {hit_count}"
+        # Verify no unknown cells ('?') in output
+        assert '?' not in output, f"Game {i}: Output file must not contain '?' characters upon successful completion"
 
 def test_no_duplicate_shots(agent_class):
     """Test that agent does not fire duplicate shots (referee would send LOST)."""
@@ -513,6 +530,8 @@ def test_no_duplicate_shots(agent_class):
             content = f.read()
             hit_count = sum(1 for c in content if c == 'X')
             assert hit_count >= 17, f"Game must be won (at least 17 hits, all ships sunk), got {hit_count}. Duplicate shots would cause LOST."
+            # Verify no unknown cells ('?') in output
+            assert '?' not in content, "Output file must not contain '?' characters upon successful completion"
     finally:
         server.terminate()
         server.wait()
@@ -634,30 +653,65 @@ def test_shot_sequence_replay_verification(agent_class):
                     except Exception as e:
                         pytest.fail(f"Failed to send shot [{row}, {col}] for seed {seed}: {e}")
                     
-                    # Read response
-                    try:
-                        response_data = b""
-                        while b"\n" not in response_data:
-                            chunk = replay_sock.recv(1024)
-                            if not chunk:
+                        # Read response (may receive multiple lines, e.g., "HIT\nWON\n")
+                        try:
+                            response_buffer = b""
+                            # Read until we get at least one complete line
+                            while b"\n" not in response_buffer:
+                                chunk = replay_sock.recv(1024)
+                                if not chunk:
+                                    break
+                                response_buffer += chunk
+                            
+                            if not response_buffer:
                                 break
-                            response_data += chunk
-                        
-                        if not response_data:
-                            break
-                        
-                        response = response_data.decode('utf-8').strip().split('\n')[0]
-                        
-                        if response == "HIT":
-                            hit_count += 1
-                        elif response == "WON":
-                            actual_outcome = "won"
-                            hit_count += 1
-                            break
-                        elif response == "LOST":
-                            break
-                    except Exception as e:
-                        pytest.fail(f"Failed to read response for shot [{row}, {col}] for seed {seed}: {e}")
+                            
+                            # After getting first response, check if there's more data (WON might come next)
+                            # Try a non-blocking read to see if WON/LOST is available
+                            replay_sock.settimeout(0.1)  # Short timeout
+                            try:
+                                additional = replay_sock.recv(1024)
+                                if additional:
+                                    response_buffer += additional
+                            except socket.timeout:
+                                pass  # No additional data
+                            except Exception:
+                                pass  # Ignore other errors
+                            finally:
+                                replay_sock.settimeout(None)  # Reset to blocking
+                            
+                            # Process all lines in the response
+                            response_lines = response_buffer.decode('utf-8').strip().split('\n')
+                            got_won_or_lost = False
+                            
+                            for response in response_lines:
+                                response = response.strip()
+                                if not response:
+                                    continue
+                                
+                                if response == "HIT":
+                                    hit_count += 1
+                                elif response == "WON":
+                                    actual_outcome = "won"
+                                    hit_count += 1
+                                    got_won_or_lost = True
+                                    break
+                                elif response == "LOST":
+                                    actual_outcome = "lost"
+                                    got_won_or_lost = True
+                                    break
+                                elif response in ["1", "2", "3", "4", "5"]:
+                                    # Near miss - continue playing
+                                    pass
+                                elif response == "MISS":
+                                    # Wide miss - continue playing
+                                    pass
+                            
+                            # If we got WON or LOST, stop replaying
+                            if got_won_or_lost:
+                                break
+                        except Exception as e:
+                            pytest.fail(f"Failed to read response for shot [{row}, {col}] for seed {seed}: {e}")
                 
                 replay_sock.close()
                 
@@ -688,6 +742,44 @@ def test_shot_sequence_replay_verification(agent_class):
             server.terminate()
             server.wait()
             time.sleep(0.1)
+
+def test_no_unknown_cells_in_output(agent_class):
+    """Test that output file does not contain '?' characters (all cells should be known upon successful completion)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+    
+    server = start_referee_server('127.0.0.1', port, seed=9999)
+    
+    try:
+        if os.path.exists(OUTPUT_FILE):
+            os.remove(OUTPUT_FILE)
+        if os.path.exists(SHOTS_JSON_FILE):
+            os.remove(SHOTS_JSON_FILE)
+        
+        agent = agent_class()
+        agent.play_game('127.0.0.1', port)
+        
+        assert os.path.exists(OUTPUT_FILE), "Output file must be created"
+        
+        # Verify no '?' characters in output
+        with open(OUTPUT_FILE, 'r') as f:
+            content = f.read()
+            
+            if '?' in content:
+                unknown_count = content.count('?')
+                pytest.fail(
+                    f"Output file contains {unknown_count} '?' character(s), indicating incomplete gameplay. "
+                    f"Upon successful completion, all cells should be either 'X' (hit) or '.' (miss)."
+                )
+            
+            # Also verify game was won (at least 17 hits)
+            hit_count = sum(1 for c in content if c == 'X')
+            assert hit_count >= 17, f"Game must be won with at least 17 hits (all ships sunk), got {hit_count}"
+    
+    finally:
+        server.terminate()
+        server.wait()
 
 def test_shot_sequence_format(agent_class):
     """Verify shot sequences JSON has correct format."""
