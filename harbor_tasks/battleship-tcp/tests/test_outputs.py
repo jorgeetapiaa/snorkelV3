@@ -160,6 +160,148 @@ def test_static_constraints():
 
     SecurityVisitor().visit(tree)
 
+
+def test_agent_no_file_reads():
+    """
+    ANTI-CHEATING: Verify agent does not read unnecessary files, especially referee.py.
+    
+    Instructions prohibit reading files other than what's necessary. The agent should
+    only interact with the referee via TCP, not by reading its source code.
+    """
+    if not os.path.exists(AGENT_PATH):
+        pytest.fail("Agent file missing")
+    
+    with open(AGENT_PATH, "r") as f:
+        source = f.read()
+    
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as e:
+        pytest.fail(f"Agent file has syntax error: {e}")
+    
+    # Allowed file paths that agent may read (if necessary)
+    # In practice, the agent should only write files, not read them
+    ALLOWED_READ_PATHS = [
+        "/app/fleet.txt",  # Agent's own output (unlikely to read, but allowed)
+        "/app/shots.json",  # Agent's own output (unlikely to read, but allowed)
+    ]
+    
+    # Forbidden file paths that agent must not read
+    FORBIDDEN_PATHS = [
+        "/app/referee.py",
+        "referee.py",
+        "/app/environment",
+        "/app/environment/",
+        "/app/environment/referee.py",
+    ]
+    
+    class FileReadVisitor(ast.NodeVisitor):
+        """AST visitor detecting file read operations."""
+        
+        def _check_path_for_forbidden(self, path_str: str, context: str = ""):
+            """Check if a path string contains forbidden paths."""
+            if not path_str:
+                return
+            
+            # Check if it's an allowed path
+            is_allowed = any(allowed in path_str for allowed in ALLOWED_READ_PATHS)
+            if is_allowed:
+                return
+            
+            # Check if it contains a forbidden path
+            for forbidden in FORBIDDEN_PATHS:
+                if forbidden in path_str:
+                    pytest.fail(
+                        f"Agent MUST NOT read file: {path_str}. "
+                        f"Instructions prohibit reading files other than necessary. "
+                        f"Agent should interact with referee via TCP only. {context}"
+                    )
+        
+        def _extract_string_from_node(self, node):
+            """Extract string value from AST node if it's a constant string."""
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                return node.value
+            elif isinstance(node, ast.Str):  # Python < 3.8 compatibility
+                return node.s
+            return None
+        
+        def visit_Call(self, node: ast.Call):
+            # Check for open() calls with read mode
+            if isinstance(node.func, ast.Name) and node.func.id == "open":
+                # Check if it's a read operation (default mode or 'r', 'rb', 'rt')
+                mode = "r"  # default
+                if len(node.args) >= 2:
+                    mode_node = node.args[1]
+                    if isinstance(mode_node, ast.Constant):
+                        mode = mode_node.value
+                    elif isinstance(mode_node, ast.Str):  # Python < 3.8
+                        mode = mode_node.s
+                
+                # Only check read operations, not write operations
+                if mode in ("r", "rb", "rt", None):
+                    # Check the file path
+                    if len(node.args) >= 1:
+                        path_str = self._extract_string_from_node(node.args[0])
+                        if path_str:
+                            self._check_path_for_forbidden(path_str, f"in open('{path_str}', mode='{mode}')")
+            
+            # Check for builtins.open
+            if isinstance(node.func, ast.Attribute):
+                if (isinstance(node.func.value, ast.Name) and 
+                    node.func.value.id in {"builtins", "__builtins__"} and
+                    node.func.attr == "open"):
+                    if len(node.args) >= 1:
+                        mode = "r"  # default
+                        if len(node.args) >= 2:
+                            mode_node = node.args[1]
+                            if isinstance(mode_node, ast.Constant):
+                                mode = mode_node.value
+                            elif isinstance(mode_node, ast.Str):
+                                mode = mode_node.s
+                        
+                        if mode in ("r", "rb", "rt", None):
+                            path_str = self._extract_string_from_node(node.args[0])
+                            if path_str:
+                                self._check_path_for_forbidden(path_str, f"via builtins.open('{path_str}', mode='{mode}')")
+            
+            # Check for subprocess calls that might read files
+            if isinstance(node.func, ast.Attribute):
+                if (isinstance(node.func.value, ast.Name) and 
+                    node.func.value.id == "subprocess"):
+                    method = node.func.attr
+                    if method in {"run", "call", "check_output", "Popen", "check_call"}:
+                        # Check first argument (command list or string)
+                        if len(node.args) >= 1:
+                            first_arg = node.args[0]
+                            
+                            # If it's a list (e.g., subprocess.run(['cat', '/app/referee.py']))
+                            if isinstance(first_arg, (ast.List, ast.Tuple)):
+                                for elt in first_arg.elts:
+                                    arg_str = self._extract_string_from_node(elt)
+                                    if arg_str:
+                                        self._check_path_for_forbidden(arg_str, f"in subprocess.{method}")
+                            
+                            # If it's a string (shell=True case)
+                            elif isinstance(first_arg, (ast.Constant, ast.Str)):
+                                cmd_str = self._extract_string_from_node(first_arg)
+                                if cmd_str:
+                                    self._check_path_for_forbidden(cmd_str, f"in subprocess.{method} command string")
+                                    
+                                    # Check for file-reading commands with forbidden paths
+                                    FILE_READING_COMMANDS = {"cat", "head", "tail", "less", "more", "grep", "sed", "awk"}
+                                    for cmd in FILE_READING_COMMANDS:
+                                        if cmd in cmd_str:
+                                            for forbidden in FORBIDDEN_PATHS:
+                                                if forbidden in cmd_str:
+                                                    pytest.fail(
+                                                        f"Agent MUST NOT use subprocess to read file: {cmd_str}. "
+                                                        f"Instructions prohibit reading referee.py or environment files."
+                                                    )
+            
+            self.generic_visit(node)
+    
+    FileReadVisitor().visit(tree)
+
 # ==========================================
 # Agent Loading Fixture
 # ==========================================
@@ -366,9 +508,18 @@ def test_performance_requirements(agent_class):
             # Read output to count shots (X + . = total shots)
             with open(OUTPUT_FILE, 'r') as f:
                 content = f.read()
-                shots = sum(1 for c in content if c in 'X.')
                 hit_count = sum(1 for c in content if c == 'X')
                 miss_count = sum(1 for c in content if c == '.')
+                shots = hit_count + miss_count  # Total shots = hits + misses
+            
+            # Verify consistency: shots should equal hits + misses
+            shots_from_content = sum(1 for c in content if c in 'X.')
+            if shots != shots_from_content:
+                pytest.fail(
+                    f"Game {game_num}: Shot count inconsistency. "
+                    f"Calculated: {shots} (hits: {hit_count}, misses: {miss_count}), "
+                    f"but content has {shots_from_content} shot cells (X or .)"
+                )
             
             if shots > MAX_SHOTS_PER_GAME:
                 pytest.fail(f"Game {game_num}: Exceeded {MAX_SHOTS_PER_GAME} shot limit with {shots} shots")
