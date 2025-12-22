@@ -816,3 +816,134 @@ def test_shot_sequence_format(agent_class):
         server.terminate()
         server.wait()
 
+
+def test_belief_grid_maintenance():
+    """
+    Verify agent maintains belief grid with specified codes: -1 (unknown), 0 (wide miss),
+    1-5 (near miss distance), 100 (hit).
+    
+    This test checks for code patterns indicating belief grid maintenance.
+    Instructions require maintaining an internal 10x10 belief grid with these specific values.
+    """
+    if not os.path.exists(AGENT_PATH):
+        pytest.fail("Agent file missing")
+    
+    with open(AGENT_PATH, "r") as f:
+        source = f.read()
+    
+    # Agent should maintain a board/grid representation
+    has_board_structure = (
+        "board" in source.lower() or
+        "grid" in source.lower() or
+        "belief" in source.lower()
+    )
+    if not has_board_structure:
+        pytest.fail(
+            "Agent MUST maintain a belief grid/board representation. "
+            "Instructions require maintaining internal board state (same representation as battleship-hidden)."
+        )
+    
+    # Agent should handle the specified codes
+    has_code_100 = "100" in source or "== 100" in source or "= 100" in source or "board[" in source and "100" in source
+    has_code_neg1 = "-1" in source or "== -1" in source or "= -1" in source
+    has_code_0 = "== 0" in source or "= 0" in source or "board[" in source and "0" in source
+    
+    if not (has_code_100 and has_code_neg1 and has_code_0):
+        pytest.fail(
+            "Agent MUST handle belief grid codes: -1 (unknown), 0 (wide miss), 100 (hit). "
+            "Instructions specify these codes for board representation. "
+            f"Found: code_100={has_code_100}, code_neg1={has_code_neg1}, code_0={has_code_0}"
+        )
+    
+    # Agent should update board based on responses
+    has_board_update = (
+        "board[" in source or
+        "board =" in source or
+        "grid[" in source or
+        "grid =" in source
+    )
+    if not has_board_update:
+        pytest.fail(
+            "Agent MUST update belief grid based on referee responses. "
+            "Instructions require maintaining and updating internal board state based on TCP responses."
+        )
+
+
+def test_probabilistic_heatmap_strategy():
+    """
+    Verify agent implements probability-density hunt/target strategy.
+    
+    Instructions require using a probability-density hunt/target strategy to select shots.
+    This test checks for code patterns indicating these implementations.
+    """
+    if not os.path.exists(AGENT_PATH):
+        pytest.fail("Agent file missing")
+    
+    with open(AGENT_PATH, "r") as f:
+        source = f.read()
+    
+    # Check for heatmap/probability patterns
+    has_heatmap = (
+        "heatmap" in source.lower() or
+        "heat" in source.lower() or
+        "probability" in source.lower() or
+        "prob" in source.lower() or
+        "density" in source.lower()
+    )
+    
+    # Check for ship placement enumeration (key to probabilistic approach)
+    # Agents should enumerate possible ship placements consistent with current knowledge
+    has_enumeration = (
+        ("for" in source and "length" in source and 
+         ("horizontal" in source.lower() or "vertical" in source.lower() or "orient" in source.lower())) or
+        ("range" in source and "ship" in source.lower() and "placement" in source.lower()) or
+        ("enumerate" in source.lower() and "ship" in source.lower()) or
+        ("possible" in source.lower() and "ship" in source.lower() and "placement" in source.lower())
+    )
+    
+    # Check for Manhattan distance calculations (for near-miss constraints)
+    # Instructions specify using Manhattan distance from near-miss responses (values 1-5)
+    has_distance = (
+        "manhattan" in source.lower() or
+        ("distance" in source.lower() and "abs(" in source) or
+        ("abs(" in source and ("row" in source or "col" in source) and 
+         ("response" in source.lower() or "miss" in source.lower()))
+    )
+    
+    # Check for constraint reasoning (updating probabilities based on responses)
+    has_constraints = (
+        "constraint" in source.lower() or
+        "consistent" in source.lower() or
+        ("update" in source.lower() and "prob" in source.lower()) or
+        ("possible" in source.lower() and "arrangement" in source.lower())
+    )
+    
+    # Check for targeting based on probability (selecting highest probability cells)
+    has_targeting = (
+        "target" in source.lower() or
+        "select" in source.lower() and ("prob" in source.lower() or "max" in source.lower()) or
+        "argmax" in source.lower() or
+        ("max(" in source and "prob" in source.lower())
+    )
+    
+    if not (has_heatmap or has_enumeration):
+        pytest.fail(
+            "Agent MUST implement probability-density strategy. "
+            "Instructions require using a probability-density hunt/target strategy to select shots. "
+            "This typically involves enumerating possible ship placements consistent with current knowledge."
+        )
+    
+    if not (has_distance or has_constraints):
+        pytest.fail(
+            "Agent MUST use Manhattan distance constraints from near-miss responses. "
+            "Instructions specify that responses '1' through '5' indicate the closest ship cell "
+            "is located exactly this many Manhattan distance units away, and agents should use "
+            "this to update probabilities."
+        )
+    
+    if not has_targeting:
+        pytest.fail(
+            "Agent MUST select targets based on probability scores. "
+            "Instructions require prioritizing cells with the highest probability scores from the heatmap."
+        )
+
