@@ -83,10 +83,11 @@ Your agent must write the final reconstructed board to `/app/fleet.txt` in the f
 
 - A 10x10 text grid with one row per line
 - `X` for cells that were hit (value `100` in belief grid)
-- `.` for cells that were missed (value `0` in belief grid)
-- `?` for cells that remain unknown (value `-1` in belief grid) — should not occur if game completed successfully
+- `.` for cells that were missed (value `0` or `1-5` in belief grid)
+- `?` for cells that were never shot (value `-1` in belief grid) — these represent cells that were not targeted during gameplay
 - No spaces between characters
 - Exactly 10 lines, each with exactly 10 characters
+- Only cells that were actually shot should be marked as `X` or `.`; all other cells should be `?`
 
 **Example output:**
 ```

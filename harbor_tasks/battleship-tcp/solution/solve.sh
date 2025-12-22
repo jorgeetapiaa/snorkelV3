@@ -306,36 +306,63 @@ class BattleshipTCPAgent:
                 fired_shots.add((row, col))
                 shot_sequence.append([row, col])
                 
-                # Receive response (read until newline)
-                response_data = b""
-                while b"\n" not in response_data:
+                # Receive response (may receive multiple lines, e.g., "HIT\nWON\n")
+                response_buffer = b""
+                # Read until we get at least one complete line
+                while b"\n" not in response_buffer:
                     chunk = sock.recv(1024)
                     if not chunk:
                         game_over = True
                         break
-                    response_data += chunk
+                    response_buffer += chunk
                 
                 if game_over:
                     break
                 
-                response = response_data.decode('utf-8').strip().split('\n')[0]
+                # After getting first response, check if there's more data (WON might come next)
+                # Try a non-blocking read to see if WON/LOST is available
+                sock.settimeout(0.1)  # Short timeout
+                try:
+                    additional = sock.recv(1024)
+                    if additional:
+                        response_buffer += additional
+                except socket.timeout:
+                    pass  # No additional data
+                except Exception:
+                    pass  # Ignore other errors
+                finally:
+                    sock.settimeout(None)  # Reset to blocking
                 
-                if response == "WON":
-                    game_over = True
-                    board[row][col] = 100
-                    outcome = "won"
-                elif response == "LOST":
-                    game_over = True
-                    outcome = "lost"
-                elif response == "HIT":
-                    board[row][col] = 100
-                elif response == "MISS":
-                    board[row][col] = 0
-                elif response in ["1", "2", "3", "4", "5"]:
-                    board[row][col] = int(response)
-                else:
-                    # Unexpected response, treat as lost
-                    game_over = True
+                # Process all lines in the response
+                response_lines = response_buffer.decode('utf-8').strip().split('\n')
+                got_won_or_lost = False
+                
+                for response in response_lines:
+                    response = response.strip()
+                    if not response:
+                        continue
+                    
+                    if response == "WON":
+                        game_over = True
+                        board[row][col] = 100
+                        outcome = "won"
+                        got_won_or_lost = True
+                        break
+                    elif response == "LOST":
+                        game_over = True
+                        outcome = "lost"
+                        got_won_or_lost = True
+                        break
+                    elif response == "HIT":
+                        board[row][col] = 100
+                    elif response == "MISS":
+                        board[row][col] = 0
+                    elif response in ["1", "2", "3", "4", "5"]:
+                        board[row][col] = int(response)
+                
+                # If we got WON or LOST, stop playing
+                if got_won_or_lost:
+                    break
             
             # Write shot sequences to JSON
             with open("/app/shots.json", "w") as f:
@@ -344,25 +371,23 @@ class BattleshipTCPAgent:
                     "outcome": outcome
                 }, f)
             
-            # Count hits to determine if game was won
-            hit_count = sum(1 for r in range(self.rows) for c in range(self.cols) if board[r][c] == 100)
-            
             # Write output file
-            # If game was won (17+ hits), convert all unknown cells to misses (.)
+            # Only mark cells that were actually shot (in fired_shots)
+            # For cells that were shot: X if hit (100), . if miss (0 or 1-5)
+            # For cells that were NOT shot: ? (unknown)
             with open("/app/fleet.txt", "w") as f:
                 for r in range(self.rows):
                     line = ""
                     for c in range(self.cols):
-                        if board[r][c] == 100:
-                            line += "X"
-                        elif board[r][c] == -1:
-                            # If game was won, unknown cells are misses
-                            if outcome == "won" or hit_count >= 17:
-                                line += "."
+                        if (r, c) in fired_shots:
+                            # Cell was actually shot
+                            if board[r][c] == 100:
+                                line += "X"
                             else:
-                                line += "?"
+                                line += "."
                         else:
-                            line += "."
+                            # Cell was not shot - mark as unknown
+                            line += "?"
                     f.write(line + "\n")
         
         finally:
