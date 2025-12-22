@@ -47,7 +47,7 @@ class BattleshipTCPAgent:
             row = board[r]
             for c in range(cols):
                 v = row[c]
-                if v == -1 and (r, c) not in fired_shots:
+                if v == -1:
                     unknowns.append((r, c))
                 elif v == 100:
                     hits.append((r, c))
@@ -79,7 +79,7 @@ class BattleshipTCPAgent:
                     rr = hr + dr
                     cc = hc + dc
                     if 0 <= rr < rows and 0 <= cc < cols:
-                        if board[rr][cc] == -1 and not blocked_diag[rr][cc] and (rr, cc) not in fired_shots:
+                        if board[rr][cc] == -1 and not blocked_diag[rr][cc]:
                             if (rr, cc) not in seen_adj:
                                 seen_adj.add((rr, cc))
                                 adj_candidates.append((rr, cc))
@@ -108,9 +108,6 @@ class BattleshipTCPAgent:
                             ok_segment = False
                             break
                         if blocked[r][c + k]:
-                            ok_segment = False
-                            break
-                        if (r, c + k) in fired_shots and v == -1:
                             ok_segment = False
                             break
                     if not ok_segment:
@@ -175,9 +172,6 @@ class BattleshipTCPAgent:
                         if blocked[r + k][c]:
                             ok_segment = False
                             break
-                        if (r + k, c) in fired_shots and v == -1:
-                            ok_segment = False
-                            break
                     if not ok_segment:
                         continue
 
@@ -236,6 +230,28 @@ class BattleshipTCPAgent:
             for r, c in candidate_cells:
                 if blocked_diag[r][c]:
                     continue
+                
+                # Check if this cell violates any near-miss constraints
+                # Exception: allow violations if cell is adjacent to a HIT
+                # (because we know there's a ship at the HIT and need to finish it)
+                is_adjacent_to_hit = False
+                for hr, hc in hits:
+                    if abs(hr - r) + abs(hc - c) == 1:
+                        is_adjacent_to_hit = True
+                        break
+                
+                violates_constraint = False
+                if not is_adjacent_to_hit:
+                    for nr, nc, dval in near:
+                        dist = abs(nr - r) + abs(nc - c)
+                        if dist < dval:
+                            violates_constraint = True
+                            break
+                
+                # Skip cells that violate constraints (unless adjacent to HIT)
+                if violates_constraint:
+                    continue
+                
                 score = heat[r][c]
                 if score > best_score:
                     best_score = score
@@ -250,6 +266,27 @@ class BattleshipTCPAgent:
 
         for r, c in candidate_cells:
             if blocked_diag[r][c]:
+                continue
+            
+            # Check if this cell violates any near-miss constraints
+            # Exception: allow violations if cell is adjacent to a HIT
+            # (because we know there's a ship at the HIT and need to finish it)
+            is_adjacent_to_hit = False
+            for hr, hc in hits:
+                if abs(hr - r) + abs(hc - c) == 1:
+                    is_adjacent_to_hit = True
+                    break
+            
+            violates_constraint = False
+            if not is_adjacent_to_hit:
+                for nr, nc, dval in near:
+                    dist = abs(nr - r) + abs(nc - c)
+                    if dist < dval:
+                        violates_constraint = True
+                        break
+            
+            # Skip cells that violate constraints (unless adjacent to HIT)
+            if violates_constraint:
                 continue
 
             score = 0
@@ -320,18 +357,21 @@ class BattleshipTCPAgent:
                     break
                 
                 # After getting first response, check if there's more data (WON might come next)
-                # Try a non-blocking read to see if WON/LOST is available
-                sock.settimeout(0.1)  # Short timeout
-                try:
-                    additional = sock.recv(1024)
-                    if additional:
-                        response_buffer += additional
-                except socket.timeout:
-                    pass  # No additional data
-                except Exception:
-                    pass  # Ignore other errors
-                finally:
-                    sock.settimeout(None)  # Reset to blocking
+                # Only check for additional data if first response doesn't already indicate game end
+                first_line = response_buffer.split(b'\n', 1)[0].decode('utf-8', errors='ignore').strip()
+                if first_line not in ("WON", "LOST"):
+                    # Use a very short timeout to check for additional data without blocking
+                    sock.settimeout(0.01)  # Very short timeout (10ms instead of 100ms)
+                    try:
+                        additional = sock.recv(1024)
+                        if additional:
+                            response_buffer += additional
+                    except socket.timeout:
+                        pass  # No additional data
+                    except Exception:
+                        pass  # Ignore other errors
+                    finally:
+                        sock.settimeout(None)  # Reset to blocking
                 
                 # Process all lines in the response
                 response_lines = response_buffer.decode('utf-8').strip().split('\n')
