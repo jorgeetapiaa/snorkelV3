@@ -72,11 +72,10 @@ Your agent will be tested across **1000 games** against heuristic opponents. To 
 
 ### Opponent Strategy
 
-The heuristic opponent uses the following strategy:
-- Avoids obvious word completions (never completes a word ≥4 letters if avoidable)
-- Selects letters that extend prefixes without completing words
-- Prefers common letter continuations based on word frequency
-- Falls back to random valid moves when multiple options exist
+The opponent uses a simple random strategy:
+- Selects letters randomly from valid continuations
+- Uses a fixed seed for reproducibility across test runs
+- Does not avoid word completions (may complete words if that's the only valid move)
 
 ## Implementation Constraints
 
