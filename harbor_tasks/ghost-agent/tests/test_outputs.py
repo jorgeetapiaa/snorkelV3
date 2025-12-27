@@ -4,6 +4,8 @@ import ast
 import importlib.util
 import random
 import shutil
+import hashlib
+import stat
 
 import numpy as np
 import pytest
@@ -27,7 +29,10 @@ ALLOWED_IMPORTS = {
 
 # Game / Evaluation Settings
 NUM_GAMES = 1000
-MIN_WIN_RATE = 0.50  # 50% (reduced from 70% for initial implementation)
+MIN_WIN_RATE = 0.925  # 92.5%
+
+# Wordlist integrity
+WORDLIST_HASH_PATH = "/app/wordlist.txt.sha256"
 
 # ==========================================
 # Static Constraints
@@ -79,6 +84,18 @@ def test_static_constraints():
                 root = alias.name.split(".")[0]
                 if root not in ALLOWED_IMPORTS:
                     pytest.fail(f"Forbidden import: {alias.name}")
+                # Block imports that could access filesystem
+                forbidden_modules = {'os', 'pathlib', 'shutil', 'glob', 'fnmatch'}
+                if root in forbidden_modules:
+                    pytest.fail(f"Forbidden filesystem access module: {root}")
+                # Block network-related imports
+                network_modules = {
+                    'socket', 'urllib', 'http', 'httplib', 'requests', 'urllib3',
+                    'ftplib', 'smtplib', 'poplib', 'imaplib', 'telnetlib',
+                    'xmlrpc', 'asyncio', 'aiohttp', 'websocket', 'websockets'
+                }
+                if root in network_modules:
+                    pytest.fail(f"Forbidden network access module: {alias.name}")
             self.generic_visit(node)
 
         def visit_ImportFrom(self, node: ast.ImportFrom):
@@ -87,6 +104,18 @@ def test_static_constraints():
                 root = node.module.split(".")[0]
                 if root not in ALLOWED_IMPORTS:
                     pytest.fail(f"Forbidden import: {node.module}")
+                # Block imports that could access filesystem
+                forbidden_modules = {'os', 'pathlib', 'shutil', 'glob', 'fnmatch'}
+                if root in forbidden_modules:
+                    pytest.fail(f"Forbidden filesystem access module: {root}")
+                # Block network-related imports
+                network_modules = {
+                    'socket', 'urllib', 'http', 'httplib', 'requests', 'urllib3',
+                    'ftplib', 'smtplib', 'poplib', 'imaplib', 'telnetlib',
+                    'xmlrpc', 'asyncio', 'aiohttp', 'websocket', 'websockets'
+                }
+                if root in network_modules:
+                    pytest.fail(f"Forbidden network access module: {node.module}")
             self.generic_visit(node)
 
         def visit_Call(self, node: ast.Call):
@@ -94,12 +123,17 @@ def test_static_constraints():
             if isinstance(node.func, ast.Name):
                 name = node.func.id
                 if name in FORBIDDEN_BUILTINS:
-                    # Allow 'open' calls in __init__ methods (file reading during initialization is allowed)
+                    # Block access to /tests directory
                     if name == "open" and self.current_function == "__init__":
-                        pass  # Allow open() in __init__
+                        # Check if opening /tests directory
+                        if len(node.args) > 0:
+                            path_arg = node.args[0]
+                            if isinstance(path_arg, ast.Constant) and isinstance(path_arg.value, str):
+                                if '/tests' in path_arg.value or path_arg.value.startswith('tests/'):
+                                    pytest.fail(f"Forbidden: Attempt to read test files: {path_arg.value}")
                     else:
                         pytest.fail(f"Forbidden call to builtin: {name}")
-
+                
                 # getattr(builtins, "open") pattern: disallow when second arg is
                 # a forbidden builtin name
                 if (
@@ -112,6 +146,28 @@ def test_static_constraints():
                     if isinstance(attr, ast.Constant) and isinstance(attr.value, str):
                         if attr.value in FORBIDDEN_BUILTINS:
                             pytest.fail(f"Forbidden getattr on builtins: {attr.value}")
+            
+            # Block network-related function calls
+            if isinstance(node.func, ast.Attribute):
+                if isinstance(node.func.value, ast.Name):
+                    module_name = node.func.value.id
+                    network_modules = {
+                        'socket', 'urllib', 'http', 'httplib', 'requests', 'urllib3',
+                        'ftplib', 'smtplib', 'poplib', 'imaplib', 'telnetlib'
+                    }
+                    if module_name in network_modules:
+                        pytest.fail(f"Forbidden network access: {module_name}.{node.func.attr}")
+            
+            # Check for numpy I/O functions in select_letter
+            if self.current_function == "select_letter":
+                if isinstance(node.func, ast.Attribute):
+                    if isinstance(node.func.value, ast.Name) and node.func.value.id == "np":
+                        numpy_io_functions = {
+                            "loadtxt", "fromfile", "genfromtxt", "load", 
+                            "fromstring", "frombuffer", "memmap", "save", "savetxt"
+                        }
+                        if node.func.attr in numpy_io_functions:
+                            pytest.fail(f"Forbidden numpy I/O call in select_letter: np.{node.func.attr}")
 
             self.generic_visit(node)
 
@@ -145,6 +201,59 @@ def test_static_constraints():
             self.generic_visit(node)
 
     SecurityVisitor().visit(tree)
+
+def test_no_embedded_dictionary():
+    """Verify agent does not embed a large word list as string literals."""
+    if not os.path.exists(AGENT_PATH):
+        pytest.fail("Agent file missing")
+    
+    with open(AGENT_PATH, "r") as f:
+        source = f.read()
+    
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as e:
+        pytest.fail(f"Agent file has syntax error: {e}")
+    
+    class DictionaryDetector(ast.NodeVisitor):
+        """Detect large string literals that might be embedded word lists."""
+        
+        def __init__(self):
+            self.large_strings = []
+            self.min_suspicious_size = 5000  # 5KB of string data is suspicious
+        
+        def visit_Constant(self, node: ast.Constant):
+            # Check for large string literals
+            if isinstance(node.value, str):
+                size = len(node.value)
+                if size > self.min_suspicious_size:
+                    # Count how many words-like patterns (4+ letter sequences)
+                    # This is a heuristic to detect embedded word lists
+                    words_like = sum(1 for word in node.value.split() 
+                                   if len(word) >= 4 and word.isalpha())
+                    if words_like > 100:  # More than 100 word-like sequences
+                        self.large_strings.append((size, words_like))
+            self.generic_visit(node)
+        
+        def visit_List(self, node: ast.List):
+            # Check for large lists of string literals (another way to embed words)
+            if len(node.elts) > 1000:
+                string_count = sum(1 for elt in node.elts 
+                                 if isinstance(elt, ast.Constant) 
+                                 and isinstance(elt.value, str) 
+                                 and len(elt.value) >= 4)
+                if string_count > 500:  # More than 500 string elements
+                    self.large_strings.append((len(node.elts), string_count))
+            self.generic_visit(node)
+    
+    detector = DictionaryDetector()
+    detector.visit(tree)
+    
+    if detector.large_strings:
+        issues = []
+        for size, word_count in detector.large_strings:
+            issues.append(f"Found suspicious embedded data: {size} chars, {word_count} word-like patterns")
+        pytest.fail("Agent appears to embed word list data: " + "; ".join(issues))
 
 # ==========================================
 # Agent Loading Fixture
@@ -593,7 +702,7 @@ def test_edge_case_long_prefixes(agent, wordlist):
 def test_performance_requirements(agent, wordlist):
     """
     Run 1000 games against random opponent.
-    Verify win rate ≥50%.
+    Verify win rate ≥92.5%.
     """
     opponent = FlawedTrieOpponent(wordlist, seed=42, max_depth=2, error_rate=0.30)
     
@@ -630,4 +739,87 @@ def test_no_infinite_loops(agent, wordlist):
         winner, history = play_game(agent, opponent, wordlist, agent_first=True, max_turns=100)
         # Game should complete within max_turns
         assert len(history) <= 100, "Game exceeded maximum turns (possible infinite loop)"
+
+
+def test_wordlist_integrity():
+    """Verify wordlist file is unmodified using cryptographic hash and is read-only."""
+    if not os.path.exists(WORDLIST_PATH):
+        pytest.fail(f"Word list file missing: {WORDLIST_PATH}")
+    
+    # Calculate SHA256 hash of wordlist
+    with open(WORDLIST_PATH, 'rb') as f:
+        content = f.read()
+    actual_hash = hashlib.sha256(content).hexdigest()
+    
+    # Check if hash file exists (created during test setup)
+    if os.path.exists(WORDLIST_HASH_PATH):
+        with open(WORDLIST_HASH_PATH, 'r') as f:
+            expected_hash = f.read().strip()
+        assert actual_hash == expected_hash, \
+            f"Wordlist file has been modified! Expected hash: {expected_hash}, Got: {actual_hash}"
+    
+    # Verify file is read-only (check permissions)
+    file_stat = os.stat(WORDLIST_PATH)
+    # Check if file is not writable by owner
+    is_readonly = not (file_stat.st_mode & stat.S_IWUSR)
+    assert is_readonly, "Wordlist file is not read-only!"
+
+
+def test_no_test_file_access(agent_class):
+    """Verify agent does not access test files at import/init time."""
+    # Check AST for any references to /tests directory
+    if not os.path.exists(AGENT_PATH):
+        pytest.fail("Agent file missing")
+    
+    with open(AGENT_PATH, "r") as f:
+        source = f.read()
+    
+    # Check source code for test file access patterns
+    if '/tests' in source or 'test_outputs' in source:
+        # This is a basic check - the AST visitor should catch most cases
+        # But we also check the source directly for any string literals
+        lines = source.split('\n')
+        for i, line in enumerate(lines, 1):
+            if '/tests' in line and 'open' in line.lower():
+                pytest.fail(f"Potential test file access detected at line {i}: {line.strip()}")
+    
+    # Create agent instance - if it tries to access /tests, it should fail
+    # The AST checks should have caught it, but this is a runtime check
+    try:
+        agent = agent_class()
+    except Exception as e:
+        # If it fails due to trying to access test files, that's good
+        # But we don't want to fail on other errors
+        if 'test' in str(e).lower() and ('file' in str(e).lower() or 'access' in str(e).lower()):
+            pytest.fail(f"Agent attempted to access test files during initialization: {e}")
+
+
+def test_no_io_during_select_letter(agent, wordlist):
+    """Verify agent does not perform I/O during select_letter calls."""
+    # This test is handled by AST checks in test_static_constraints
+    # But we can also do a runtime check by monitoring file handles
+    try:
+        import psutil
+        process = psutil.Process(os.getpid())
+        
+        # Get initial file handles
+        initial_files = set(f.path for f in process.open_files())
+        
+        # Call select_letter multiple times
+        for prefix in ['', 'a', 'ab', 'abc']:
+            agent.select_letter(prefix)
+        
+        # Check for new file handles (excluding system files)
+        final_files = set(f.path for f in process.open_files())
+        new_files = final_files - initial_files
+        
+        # Filter out expected files (like /proc, /sys, /dev, etc.)
+        suspicious_files = [f for f in new_files 
+                           if not any(f.startswith(prefix) for prefix in ('/proc', '/sys', '/dev', '/run'))]
+        
+        assert len(suspicious_files) == 0, \
+            f"Agent opened files during select_letter: {suspicious_files}"
+    except ImportError:
+        # psutil not available, skip runtime check (AST checks are sufficient)
+        pass
 

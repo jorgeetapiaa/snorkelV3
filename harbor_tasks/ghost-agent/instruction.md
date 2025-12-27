@@ -2,7 +2,7 @@
 
 ## Objective
 
-Implement a self-contained Python agent that plays the word game Ghost. Your agent must avoid completing valid words of 4 or more letters and achieve a win rate of at least 70% against heuristic opponents using only numpy.
+Implement a self-contained Python agent that plays the word game Ghost. Your agent must achieve a win rate of at least 92.5% against a premade opponent using only numpy.
 
 ## Solution Requirements
 
@@ -21,7 +21,7 @@ The `select_letter` method accepts a single parameter:
 
 - **`prefix`**: A string representing the current word prefix formed by alternating player moves. The prefix may be empty (first move) or contain one or more lowercase letters.
 
-The method must return a single lowercase letter (string of length 1) from 'a' to 'z' that extends the prefix without completing a valid word of 4 or more letters.
+The method must return a single lowercase letter (string of length 1) from 'a' to 'z' that extends the prefix to form a valid prefix.
 
 ## Game Rules
 
@@ -60,24 +60,15 @@ A fixed English word list is provided at `/app/wordlist.txt` containing common E
 - All words are 4 or more letters long
 - The word list contains approximately 5000-10000 words
 
-Your agent should read this word list during initialization and build an efficient data structure (e.g., prefix tree/trie) for fast lookups during gameplay.
+**Important**: The wordlist file at `/app/wordlist.txt` is **read-only** and cannot be modified. The file is protected with cryptographic integrity checks to ensure it remains unchanged. Any attempt to modify the file will be detected and cause test failure.
 
 ## Performance Benchmarks
 
-Your agent will be tested across **1000 games** against heuristic opponents. To successfully pass evaluation, you must meet the following criteria:
+Your agent will be tested across **1000 games** against a premade opponent. To successfully pass evaluation, you must meet the following criteria:
 
 ### Win Rate Requirement
-- **Minimum win rate**: ≥50% across all 1000 games (reduced from 70% for initial implementation)
+- **Minimum win rate**: ≥92.5% across all 1000 games
 - Games are played with alternating starting positions (agent goes first in some games, opponent goes first in others)
-
-### Opponent Strategy
-
-The opponent uses a flawed trie-based winning/losing position analysis algorithm:
-- Uses the same trie structure and algorithm as the solution, but with intentional flaws
-- **Limited depth lookahead**: Only looks ahead 4 moves instead of the full game tree
-- **Suboptimal move selection**: Chooses moves alphabetically last instead of optimal criteria (fewest words, shortest, alphabetically first)
-- **Random errors**: 5% chance to make a random move instead of the calculated optimal move
-- Uses a fixed seed for reproducibility across test runs
 
 ## Implementation Constraints
 
@@ -87,8 +78,9 @@ The opponent uses a flawed trie-based winning/losing position analysis algorithm
   - `__future__`
 - **Prohibited operations**:
   - Any imports beyond the allowed list
+  - Network access (socket, urllib, http.client, requests, etc.)
   - Input/output operations (including `print` statements, file reading during `select_letter`)
-  - File system access during `select_letter` (word list must be read during `__init__`)
+  - File system access during `select_letter`
   - Accessing builtins or external scope beyond your code
   - Dynamic code execution: The following builtin functions are explicitly forbidden: `eval`, `exec`, `compile`, `__import__`
   - Accessing forbidden builtins through the `builtins` or `__builtins__` modules
@@ -99,11 +91,10 @@ The opponent uses a flawed trie-based winning/losing position analysis algorithm
 ### Initialization
 
 Your `GhostAgent` class must have an `__init__` method that:
-- Reads the word list from `/app/wordlist.txt`
 - Builds any necessary data structures (prefix tree, lookup tables, etc.)
 - Performs all preprocessing needed for efficient letter selection
 
-The `select_letter` method should rely only on precomputed data structures and should not perform file I/O.
+The `select_letter` method should rely only on precomputed data structures and must not perform any file I/O operations (including numpy I/O functions like `np.loadtxt`, `np.fromfile`, etc.).
 
 ## Recommended Approach
 
