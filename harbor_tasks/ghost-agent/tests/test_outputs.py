@@ -598,6 +598,11 @@ def play_game(agent, opponent, wordlist, agent_first=True, max_turns=100):
         new_prefix = prefix + letter
         history.append(new_prefix)
         
+        # Check if move creates a valid prefix
+        if not is_valid_prefix(new_prefix, wordlist):
+            # Invalid move - current player loses
+            return ('opponent' if current_player is agent else 'agent'), history
+        
         # Check if word completed
         if completes_word(new_prefix, wordlist):
             # Current player loses
