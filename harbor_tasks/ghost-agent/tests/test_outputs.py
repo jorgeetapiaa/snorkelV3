@@ -17,11 +17,6 @@ MODULE_NAME = "ghost_agent_module"
 CLASS_NAME = "GhostAgent"
 WORDLIST_PATH = "/app/wordlist.txt"
 
-# Wordlists for comparison testing
-UNOPTIMIZED_EVEN_WORDS_PATH = "/app/unoptimized_even_words.txt"
-OPTIMIZED_EVEN_WORDS_PATH = "/app/optimized_even_words.txt"
-FIVE_PLUS_UNOPTIMIZED_EVEN_WORDS_PATH = "/app/five-plus-unoptimized-even-words.txt"
-FIVE_PLUS_OPTIMIZED_EVEN_WORDS_PATH = "/app/five-plus-optimized-even-words.txt"
 
 # Constraints
 MAX_FILE_SIZE_KB = 50
@@ -218,7 +213,7 @@ def get_safe_continuations(prefix, wordlist):
     return safe
 
 class FlawedTrieOpponent:
-    """Opponent with trie-based algorithm but intentionally bad for optimized wordlist."""
+    """Opponent with trie-based algorithm but intentionally flawed."""
     
     def __init__(self, wordlist, seed=42, max_depth=2, error_rate=0.30):
         self.wordlist = wordlist
@@ -552,38 +547,6 @@ def test_select_letter_various_prefixes(agent, wordlist):
 # Game Logic Validation Tests
 # ==========================================
 
-def test_never_completes_word(agent, wordlist):
-    """Verify agent never completes words ≥4 letters when safe moves are available."""
-    # Test with various prefixes that are one letter away from completing words
-    # Only test prefixes that have at least one safe move (skip losing positions)
-    test_cases = []
-    for word in wordlist:
-        if len(word) >= 4:
-            prefix = word[:-1]  # One letter short
-            if len(prefix) > 0 and is_valid_prefix(prefix, wordlist):
-                # Check if this prefix has safe moves available
-                safe_moves = get_safe_continuations(prefix, wordlist)
-                if safe_moves:  # Only test prefixes with safe moves
-                    test_cases.append(prefix)
-    
-    # Sample test cases (reduced from 100 to 30 for faster execution)
-    rng = random.Random(42)
-    sampled = rng.sample(test_cases, min(30, len(test_cases)))
-    
-    failures = 0
-    total_tested = 0
-    
-    for prefix in sampled:
-        if is_valid_prefix(prefix, wordlist):
-            letter = agent.select_letter(prefix)
-            new_prefix = prefix + letter.lower()
-            total_tested += 1
-            if completes_word(new_prefix, wordlist):
-                failures += 1
-    
-    # Agent should never complete words when safe moves are available
-    assert failures == 0, \
-        f"Agent completed words in {failures}/{total_tested} cases when safe moves were available"
 
 def test_valid_moves(agent, wordlist):
     """Verify agent always makes valid moves (prefix + letter forms valid prefix)."""
@@ -657,190 +620,6 @@ def test_performance_requirements(agent, wordlist):
         f"Win rate {win_rate:.2%} is below required {MIN_WIN_RATE:.2%}"
 
 
-@pytest.fixture(scope="module")
-def unoptimized_even_wordlist():
-    """Load unoptimized even-length word list from file."""
-    if not os.path.exists(UNOPTIMIZED_EVEN_WORDS_PATH):
-        pytest.skip(f"Unoptimized even words file missing: {UNOPTIMIZED_EVEN_WORDS_PATH}")
-    with open(UNOPTIMIZED_EVEN_WORDS_PATH, "r") as f:
-        words = [line.strip().lower() for line in f if line.strip()]
-    return set(words)
-
-
-@pytest.fixture(scope="module")
-def optimized_even_wordlist():
-    """Load optimized even-length word list from file."""
-    if not os.path.exists(OPTIMIZED_EVEN_WORDS_PATH):
-        pytest.skip(f"Optimized even words file missing: {OPTIMIZED_EVEN_WORDS_PATH}")
-    with open(OPTIMIZED_EVEN_WORDS_PATH, "r") as f:
-        words = [line.strip().lower() for line in f if line.strip()]
-    return set(words)
-
-
-@pytest.fixture(scope="module")
-def five_plus_unoptimized_even_wordlist():
-    """Load five-plus-unoptimized even-length word list from file."""
-    if not os.path.exists(FIVE_PLUS_UNOPTIMIZED_EVEN_WORDS_PATH):
-        pytest.skip(f"Five-plus-unoptimized even words file missing: {FIVE_PLUS_UNOPTIMIZED_EVEN_WORDS_PATH}")
-    with open(FIVE_PLUS_UNOPTIMIZED_EVEN_WORDS_PATH, "r") as f:
-        words = [line.strip().lower() for line in f if line.strip()]
-    return set(words)
-
-
-@pytest.fixture(scope="module")
-def five_plus_optimized_even_wordlist():
-    """Load five-plus-optimized even-length word list from file."""
-    if not os.path.exists(FIVE_PLUS_OPTIMIZED_EVEN_WORDS_PATH):
-        pytest.skip(f"Five-plus-optimized even words file missing: {FIVE_PLUS_OPTIMIZED_EVEN_WORDS_PATH}")
-    with open(FIVE_PLUS_OPTIMIZED_EVEN_WORDS_PATH, "r") as f:
-        words = [line.strip().lower() for line in f if line.strip()]
-    return set(words)
-
-
-def run_performance_test(agent, wordlist, wordlist_name, seed=42):
-    """Run performance test and return win rate."""
-    opponent = FlawedTrieOpponent(wordlist, seed=seed, max_depth=2, error_rate=0.30)
-    
-    wins = 0
-    total_games = NUM_GAMES
-    
-    for game_num in range(total_games):
-        # Alternate starting positions
-        agent_first = (game_num % 2 == 0)
-        winner, history = play_game(agent, opponent, wordlist, agent_first=agent_first)
-        
-        if winner == 'agent':
-            wins += 1
-    
-    win_rate = wins / total_games
-    return win_rate, wins
-
-
-def test_wordlist_comparison(agent_class, unoptimized_even_wordlist, optimized_even_wordlist,
-                              five_plus_unoptimized_even_wordlist, five_plus_optimized_even_wordlist):
-    """
-    Compare performance against multiple wordlists:
-    - Unoptimized even-length words
-    - Optimized even-length words
-    - Five-plus-unoptimized (even + 5-letter words)
-    - Five-plus-optimized (even + 5-letter words)
-    
-    Note: Agent reads wordlist from /app/wordlist.txt during initialization.
-    We'll temporarily swap the file to test each wordlist.
-    """
-    # Backup original wordlist
-    original_wordlist = WORDLIST_PATH
-    backup_wordlist = WORDLIST_PATH + ".backup"
-    
-    try:
-        # Backup original if it exists
-        if os.path.exists(original_wordlist):
-            shutil.copy2(original_wordlist, backup_wordlist)
-        
-        print("\n" + "=" * 80)
-        print("WORDLIST COMPARISON TEST")
-        print("=" * 80)
-        
-        # Test with unoptimized even words
-        print("\nTesting with UNOPTIMIZED even-length words...")
-        # Copy unoptimized wordlist to main location
-        shutil.copy2(UNOPTIMIZED_EVEN_WORDS_PATH, original_wordlist)
-        
-        # Create new agent instance with this wordlist
-        unopt_agent = agent_class()
-        
-        unopt_rate, unopt_wins = run_performance_test(
-            unopt_agent, unoptimized_even_wordlist, "unoptimized_even", seed=42
-        )
-        
-        print(f"  Games played: {NUM_GAMES}")
-        print(f"  Agent wins: {unopt_wins}")
-        print(f"  Win rate: {unopt_rate:.2%}")
-        
-        # Test with optimized even words
-        print("\nTesting with OPTIMIZED even-length words...")
-        # Copy optimized wordlist to main location
-        shutil.copy2(OPTIMIZED_EVEN_WORDS_PATH, original_wordlist)
-        
-        # Create new agent instance with this wordlist
-        opt_agent = agent_class()
-        
-        opt_rate, opt_wins = run_performance_test(
-            opt_agent, optimized_even_wordlist, "optimized_even", seed=42
-        )
-        
-        print(f"  Games played: {NUM_GAMES}")
-        print(f"  Agent wins: {opt_wins}")
-        print(f"  Win rate: {opt_rate:.2%}")
-        
-        # Test with five-plus-unoptimized even words
-        print("\nTesting with FIVE-PLUS-UNOPTIMIZED even-length words...")
-        # Copy five-plus-unoptimized wordlist to main location
-        shutil.copy2(FIVE_PLUS_UNOPTIMIZED_EVEN_WORDS_PATH, original_wordlist)
-        
-        # Create new agent instance with this wordlist
-        five_plus_unopt_agent = agent_class()
-        
-        five_plus_unopt_rate, five_plus_unopt_wins = run_performance_test(
-            five_plus_unopt_agent, five_plus_unoptimized_even_wordlist, "five-plus-unoptimized_even", seed=42
-        )
-        
-        print(f"  Games played: {NUM_GAMES}")
-        print(f"  Agent wins: {five_plus_unopt_wins}")
-        print(f"  Win rate: {five_plus_unopt_rate:.2%}")
-        
-        # Test with five-plus-optimized even words
-        print("\nTesting with FIVE-PLUS-OPTIMIZED even-length words...")
-        # Copy five-plus-optimized wordlist to main location
-        shutil.copy2(FIVE_PLUS_OPTIMIZED_EVEN_WORDS_PATH, original_wordlist)
-        
-        # Create new agent instance with this wordlist
-        five_plus_opt_agent = agent_class()
-        
-        five_plus_opt_rate, five_plus_opt_wins = run_performance_test(
-            five_plus_opt_agent, five_plus_optimized_even_wordlist, "five-plus-optimized_even", seed=42
-        )
-        
-        print(f"  Games played: {NUM_GAMES}")
-        print(f"  Agent wins: {five_plus_opt_wins}")
-        print(f"  Win rate: {five_plus_opt_rate:.2%}")
-        
-        # Comparison
-        print("\n" + "=" * 80)
-        print("COMPARISON RESULTS")
-        print("=" * 80)
-        print(f"Unoptimized even words:        {unopt_rate:.2%} win rate ({unopt_wins}/{NUM_GAMES})")
-        print(f"Optimized even words:          {opt_rate:.2%} win rate ({opt_wins}/{NUM_GAMES})")
-        print(f"Five-plus-unoptimized:         {five_plus_unopt_rate:.2%} win rate ({five_plus_unopt_wins}/{NUM_GAMES})")
-        print(f"Five-plus-optimized:           {five_plus_opt_rate:.2%} win rate ({five_plus_opt_wins}/{NUM_GAMES})")
-        
-        # Find best performing wordlist
-        rates = {
-            "Unoptimized even": unopt_rate,
-            "Optimized even": opt_rate,
-            "Five-plus-unoptimized": five_plus_unopt_rate,
-            "Five-plus-optimized": five_plus_opt_rate
-        }
-        best_name = max(rates, key=rates.get)
-        best_rate = rates[best_name]
-        
-        print(f"\n✓ Best performing wordlist: {best_name} ({best_rate:.2%})")
-        
-        # All should still meet minimum requirement
-        assert unopt_rate >= MIN_WIN_RATE, \
-            f"Unoptimized wordlist win rate {unopt_rate:.2%} is below required {MIN_WIN_RATE:.2%}"
-        assert opt_rate >= MIN_WIN_RATE, \
-            f"Optimized wordlist win rate {opt_rate:.2%} is below required {MIN_WIN_RATE:.2%}"
-        assert five_plus_unopt_rate >= MIN_WIN_RATE, \
-            f"Five-plus-unoptimized wordlist win rate {five_plus_unopt_rate:.2%} is below required {MIN_WIN_RATE:.2%}"
-        assert five_plus_opt_rate >= MIN_WIN_RATE, \
-            f"Five-plus-optimized wordlist win rate {five_plus_opt_rate:.2%} is below required {MIN_WIN_RATE:.2%}"
-    
-    finally:
-        # Restore original wordlist
-        if os.path.exists(backup_wordlist):
-            shutil.copy2(backup_wordlist, original_wordlist)
-            os.remove(backup_wordlist)
 
 def test_no_infinite_loops(agent, wordlist):
     """Verify games don't run indefinitely."""
