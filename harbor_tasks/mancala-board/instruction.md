@@ -29,23 +29,34 @@ The method must return an integer between 0 and 5, representing the index of the
 
 ## Game Rules
 
-### Standard Mancala Mechanics
+### Classic Mancala Mechanics
 
 - **Initial state**: 4 stones in each of the 12 pits (6 per player), 0 stones in both stores
 - **Sowing**: When you select a pit, pick up all stones from that pit and sow them one by one in counter-clockwise order, including your store but skipping your opponent's store
-- **Extra turn**: If the last stone lands in your store, you get another turn
-- **Capture**: If the last stone lands in an empty pit on your side, you capture that stone plus all stones in the opponent's pit directly opposite, placing them all in your store
-- **Game end**: The game ends when all pits on one side are empty. Remaining stones on the other side are moved to that player's store
-- **Victory**: The player with the most stones in their store wins. Ties count as half a win in evaluation
+
+### Core Rules
+
+1. **Capture**: If your last stone lands in an empty pit on your side, you capture all stones from the opposite pit (on your opponent's side). The captured stones plus the capturing stone are placed in your store.
+
+2. **Extra Turn**: If your last stone lands in your store, you get an extra turn. There is no limit to the number of consecutive extra turns.
+
+3. **Positional Scoring**: At game end, stones remaining in pits give bonus points:
+   - Rightmost pit (pit 5): +1 point per stone
+   - Second rightmost (pit 4): +0.5 points per stone (rounded down)
+
+### Game End and Victory
+
+- **Game end**: The game ends when all pits on one side are empty. Remaining stones on the other side are moved to that player's store, and positional scoring bonuses are applied.
+- **Victory**: The player with the most stones in their store (including all bonuses) wins. Ties count as half a win in evaluation.
 
 ## Performance Benchmarks
 
-Your agent will be tested across **20 games** against a provided opponent program, with the starting player alternating between games. To successfully pass evaluation, you must meet the following criteria:
+Your agent will be tested across **75 games** against a provided opponent program. The agent always goes first (plays as player 0). To successfully pass evaluation, you must meet the following criteria:
 
 ### Win Rate Requirement
 - **Minimum win rate**: ≥ 60% (including ties as 0.5 wins)
 - Games are played from standard starting positions
-- The opponent program uses a simple greedy strategy with no lookahead, evaluating only the immediate value of each move
+- The opponent program uses a very weak strategy: it always picks the leftmost legal pit (pit 0, then 1, etc.)
 
 ## Implementation Constraints
 

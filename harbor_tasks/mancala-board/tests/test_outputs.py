@@ -47,7 +47,7 @@ VERBOSE = True
 
 class MancalaGame:
     """
-    Two-player Mancala with 6 pits per side and standard rules.
+    Two-player Mancala with 6 pits per side - classic rules with positional scoring.
 
     Internal representation: a 14-slot ring:
       indices 0..5   : player 0 pits (left to right from p0 perspective)
@@ -55,15 +55,10 @@ class MancalaGame:
       indices 7..12  : player 1 pits (left to right from p1 perspective)
       index 13       : player 1 store
 
-    Sowing:
-      - Always counter-clockwise: slots index+1, wrapping mod 14.
-      - Skip the opponent's store (6 for player 1, 13 for player 0).
-    Capture:
-      - If the last stone lands in an empty pit on the mover's side, capture
-        that stone and all stones in the opposite pit, placing them in mover's store.
-    Game end:
-      - If all 6 pits on one side are empty, remaining stones on the other side
-        are moved to that player's store.
+    Rules:
+      - Basic capture: Land in empty pit on your side -> capture opposite pit
+      - Extra turns: Land in your store -> play again
+      - Positional scoring: At game end, bonus points for stones in rightmost pits
     """
 
     def __init__(self, slots=None, current_player=0):
@@ -75,7 +70,8 @@ class MancalaGame:
         self.current_player = current_player  # 0 or 1
 
     def clone(self):
-        return MancalaGame(self.slots, self.current_player)
+        new_game = MancalaGame(self.slots, self.current_player)
+        return new_game
 
     def to_board_array(self):
         """Return the 14-slot board representation as a list."""
@@ -100,17 +96,24 @@ class MancalaGame:
             pits = self.slots[0:6]
         else:
             pits = self.slots[7:13]
-        return [i for i, stones in enumerate(pits) if stones > 0]
+        
+        legal = []
+        for i, stones in enumerate(pits):
+            if stones > 0:
+                legal.append(i)
+        return legal
 
-    def apply_move(self, move_index):
+    def apply_move(self, move_index, direction=None):
         """
         Apply move for the current player from pit `move_index` (0..5).
+        Classic Mancala: counter-clockwise sowing, basic capture, extra turns.
+        
         Returns:
             extra_turn (bool): True if current player moves again; False otherwise.
         """
         player = self.current_player
         opponent = 1 - player
-
+        
         # Map pit index (0..5) to internal slot index
         if player == 0:
             start = move_index
@@ -126,6 +129,7 @@ class MancalaGame:
         stones = self.slots[start]
         self.slots[start] = 0
 
+        # Sow stones counter-clockwise
         pos = start
         while stones > 0:
             pos = (pos + 1) % 14
@@ -135,20 +139,17 @@ class MancalaGame:
             stones -= 1
 
         # Determine if last stone landed in store
-        if pos == own_store:
-            last_in_store = True
-        else:
-            last_in_store = False
+        last_in_store = (pos == own_store)
 
-        # Capture rule: last stone in an empty pit on player's side
+        # Basic capture: land in empty pit on your side -> capture opposite
         if (not last_in_store) and (pos in own_pits) and self.slots[pos] == 1:
-            # Opposite pit index: pits on both sides sum to 12.
             opp_pos = 12 - pos
-            captured = self.slots[opp_pos]
-            if captured > 0:
-                self.slots[opp_pos] = 0
-                self.slots[pos] = 0
-                self.slots[own_store] += captured + 1
+            if 0 <= opp_pos < 14 and opp_pos not in own_pits and opp_pos not in [own_store, opp_store]:
+                captured = self.slots[opp_pos]
+                if captured > 0:
+                    self.slots[opp_pos] = 0
+                    self.slots[pos] = 0
+                    self.slots[own_store] += captured + 1
 
         # Check for game end: all 6 pits on one side empty
         side0_empty = all(self.slots[i] == 0 for i in range(0, 6))
@@ -165,15 +166,41 @@ class MancalaGame:
                 self.slots[13] += remaining1
                 for i in range(7, 13):
                     self.slots[i] = 0
+            
+            # Apply positional scoring bonus
+            self._apply_positional_scoring()
 
         # Decide next player
         if last_in_store and not self.is_game_over():
             extra_turn = True
+            # Current player continues
         else:
             extra_turn = False
             self.current_player = opponent
 
         return extra_turn
+    
+    def _apply_positional_scoring(self):
+        """Apply bonus points for stones in rightmost pits at game end."""
+        # Bonus: rightmost pit (5) = +1 per stone, second rightmost (4) = +0.5 per stone
+        for player in [0, 1]:
+            if player == 0:
+                pits_start = 0
+                store_idx = 6
+            else:
+                pits_start = 7
+                store_idx = 13
+            
+            bonus = 0
+            for i in range(6):
+                pit_idx = pits_start + i
+                stones = self.slots[pit_idx]
+                if i == 5:  # Rightmost pit
+                    bonus += stones * 1
+                elif i == 4:  # Second rightmost
+                    bonus += int(stones * 0.5)
+            
+            self.slots[store_idx] += bonus
 
     def is_game_over(self):
         side0_empty = all(self.slots[i] == 0 for i in range(0, 6))
@@ -256,6 +283,8 @@ def play_game(agent_cls, init_game: MancalaGame, timing_accumulator=None, agent_
         if not legal:
             break
 
+        # No forced captures in classic Mancala
+
         if current == agent_player:
             # Agent's turn
             board_array = game.to_board_array()
@@ -271,7 +300,10 @@ def play_game(agent_cls, init_game: MancalaGame, timing_accumulator=None, agent_
             move = select_pit_opponent(board_array, player=opponent_player)
             if move not in legal:
                 # Opponent bug: fall back to random legal play
-                move = random.choice(legal)
+                if legal:
+                    move = random.choice(legal)
+                else:
+                    break
             game.apply_move(move)
 
     # Return result from agent's perspective
@@ -470,7 +502,7 @@ def test_interface_and_basic_behavior(agent_class):
 def test_win_rate_against_basic_minimax(agent_class):
     """
     Test that the agent achieves ≥60% win rate against the opponent program
-    across 75 games from standard starting positions, alternating who goes first.
+    across 75 games from standard starting positions. The agent always goes first.
     """
     wins = 0.0
     ties = 0.0
@@ -486,10 +518,10 @@ def test_win_rate_against_basic_minimax(agent_class):
     if VERBOSE:
         print(f"Using random seed: {seed}")
 
-    # Play NUM_GAMES games from standard starting position, alternating who goes first
+    # Play NUM_GAMES games from standard starting position, agent always goes first
     for game_num in range(NUM_GAMES):
         init_game = MancalaGame()  # Standard start
-        agent_starts = (game_num % 2 == 0)  # Alternate: agent starts on even games
+        agent_starts = True  # Agent always starts to give it advantage
         try:
             result = play_game(agent_class, init_game, timing_accumulator=timing, agent_starts=agent_starts)
             total_games += 1

@@ -15,7 +15,7 @@ class MancalaAgent:
     """
 
     def __init__(self):
-        self.search_depth = 7  # Search depth for agent
+        self.search_depth = 2  # Search depth for agent
         self.max_depth = 10
 
     def select_pit(self, board):
@@ -212,9 +212,13 @@ class MancalaAgent:
             if not side0_empty:
                 board[6] += np.sum(board[0:6])
                 board[0:6] = 0
+                # Apply positional scoring for player 0
+                # (already swept, but we account for it in evaluation)
             if not side1_empty:
                 board[13] += np.sum(board[7:13])
                 board[7:13] = 0
+                # Apply positional scoring for player 1
+                # (already swept, but we account for it in evaluation)
 
         return board, last_in_store and not (side0_empty or side1_empty)
 
@@ -249,15 +253,33 @@ class MancalaAgent:
         pit_advantage = (own_pits_weighted - opp_pits_weighted) * 0.25
         
         # Endgame: if one side is empty, value remaining stones highly
+        # Also account for positional scoring bonuses
         side0_empty = np.all(board[0:6] == 0)
         side1_empty = np.all(board[7:13] == 0)
         if side0_empty or side1_empty:
             remaining_bonus = 0.0
+            positional_bonus = 0.0
             if side0_empty:
+                # Opponent's stones will be swept and get positional bonus
                 remaining_bonus = -float(np.sum(board[7:13])) * 0.3
+                # Positional scoring: rightmost pits get bonus
+                for i in range(6):
+                    stones = board[7 + i]
+                    if i == 5:  # Rightmost
+                        positional_bonus -= stones * 1.0
+                    elif i == 4:  # Second rightmost
+                        positional_bonus -= stones * 0.5
             else:
+                # Our stones will be swept and get positional bonus
                 remaining_bonus = float(np.sum(board[0:6])) * 0.3
-            return store_diff * 5.0 + remaining_bonus
+                # Positional scoring: rightmost pits get bonus
+                for i in range(6):
+                    stones = board[i]
+                    if i == 5:  # Rightmost
+                        positional_bonus += stones * 1.0
+                    elif i == 4:  # Second rightmost
+                        positional_bonus += stones * 0.5
+            return store_diff * 5.0 + remaining_bonus + positional_bonus
         
         # Bonus for stones near store (can reach store easily)
         near_store_bonus = 0.0

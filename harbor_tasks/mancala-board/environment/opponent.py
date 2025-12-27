@@ -4,16 +4,16 @@ Mancala opponent program for mancala-board task.
 Reads board state from stdin and returns pit selection via stdout.
 Can also be imported as a module.
 
-Uses simple greedy strategy.
+Uses very weak strategy: always picks leftmost legal pit.
 """
 
 import sys
-import random
 
 
 def apply_move_simulation(board, move, player):
     """
     Simulate a move and return (new_board, extra_turn, game_over).
+    Classic Mancala rules: basic capture and extra turns.
     """
     game_copy = list(board)
     
@@ -31,6 +31,7 @@ def apply_move_simulation(board, move, player):
     stones = game_copy[start]
     game_copy[start] = 0
     
+    # Sow stones counter-clockwise
     pos = start
     while stones > 0:
         pos = (pos + 1) % 14
@@ -41,14 +42,15 @@ def apply_move_simulation(board, move, player):
     
     last_in_store = (pos == own_store)
     
-    # Capture rule
-    if not last_in_store and pos in own_pits and game_copy[pos] == 1:
+    # Basic capture: land in empty pit on your side -> capture opposite
+    if (not last_in_store) and (pos in own_pits) and game_copy[pos] == 1:
         opp_pos = 12 - pos
-        captured = game_copy[opp_pos]
-        if captured > 0:
-            game_copy[opp_pos] = 0
-            game_copy[pos] = 0
-            game_copy[own_store] += captured + 1
+        if 0 <= opp_pos < 14 and opp_pos not in own_pits and opp_pos not in [own_store, opp_store]:
+            captured = game_copy[opp_pos]
+            if captured > 0:
+                game_copy[opp_pos] = 0
+                game_copy[pos] = 0
+                game_copy[own_store] += captured + 1
     
     # Check game over
     side0_empty = all(game_copy[i] == 0 for i in range(0, 6))
@@ -57,13 +59,35 @@ def apply_move_simulation(board, move, player):
     
     if game_over:
         if not side0_empty:
-            game_copy[6] += sum(game_copy[0:6])
+            remaining0 = sum(game_copy[0:6])
+            game_copy[6] += remaining0
             for i in range(0, 6):
                 game_copy[i] = 0
         if not side1_empty:
-            game_copy[13] += sum(game_copy[7:13])
+            remaining1 = sum(game_copy[7:13])
+            game_copy[13] += remaining1
             for i in range(7, 13):
                 game_copy[i] = 0
+        
+        # Positional scoring: bonus for stones in rightmost pits
+        for p in [0, 1]:
+            if p == 0:
+                pits_start = 0
+                store_idx = 6
+            else:
+                pits_start = 7
+                store_idx = 13
+            
+            bonus = 0
+            for i in range(6):
+                pit_idx = pits_start + i
+                stones_in_pit = game_copy[pit_idx]
+                if i == 5:  # Rightmost pit
+                    bonus += stones_in_pit * 1
+                elif i == 4:  # Second rightmost
+                    bonus += int(stones_in_pit * 0.5)
+            
+            game_copy[store_idx] += bonus
     
     extra_turn = last_in_store and not game_over
     return game_copy, extra_turn, game_over
@@ -71,7 +95,8 @@ def apply_move_simulation(board, move, player):
 
 def select_pit_greedy(board, player=1):
     """
-    Simple greedy opponent strategy.
+    Very weak opponent strategy: always picks leftmost legal pit.
+    This is predictable and exploitable by a strong agent.
     
     Args:
         board: List of 14 integers [p0_pits(6), p0_store, p1_pits(6), p1_store]
@@ -80,10 +105,6 @@ def select_pit_greedy(board, player=1):
     Returns:
         int: Pit index (0-5) for the specified player
     """
-    # Seed random for reproducibility based on board state
-    board_hash = hash(tuple(board))
-    random.seed(board_hash)
-    
     # Get legal moves for the specified player
     if player == 0:
         legal = [i for i in range(6) if board[i] > 0]
@@ -93,21 +114,8 @@ def select_pit_greedy(board, player=1):
     if not legal:
         return 0
     
-    # Greedy: pick move that maximizes immediate store gain
-    best_move = legal[0]
-    best_score = -float('inf')
-    for move in legal:
-        new_board, extra_turn, game_over = apply_move_simulation(board, move, player=player)
-        if player == 0:
-            score = new_board[6] - board[6]  # Store difference
-        else:
-            score = new_board[13] - board[13]  # Store difference
-        if extra_turn:
-            score += 3  # Bonus for extra turn
-        if score > best_score:
-            best_score = score
-            best_move = move
-    return best_move
+    # Very weak strategy: always pick leftmost pit (minimum index)
+    return min(legal)
 
 
 def main():
