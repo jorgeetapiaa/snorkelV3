@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instruction clearly specifies path (/app/output/ghost_agent.py), class/method signature, game rules, valid move definition, allowed imports, strict I/O and builtin restrictions, file size limit, wordlist path/immutability, performance target (≥92.5% over 1000 games) and max turns (≤100). These match behaviors enforced by tests.",
+        "explanation": "instruction.md specifies exact file path (/app/output/ghost_agent.py), class/method signature, allowed imports, strict I/O constraints (open only in __init__), wordlist path, game rules, performance targets (1000 games, ≥95% win rate, ≤100 turns), and preprocessing expectations. These align with behaviors the tests check.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests verify file presence/size, allowed imports and forbidden builtins (open only in __init__), no embedded wordlist, no test-file access, wordlist integrity, valid letter/type, valid-prefix behavior, gameplay rules via simulated games, win-rate ≥92.5% over 1000 games, and termination within 100 turns. All key requirements from the instruction are exercised.",
+        "explanation": "Tests cover file path and presence, file size limit, allowed imports via AST, forbidden builtins/dynamic exec, open only in __init__ to /app/wordlist.txt, no embedded wordlist, wordlist integrity/read-only, basic select_letter validity, valid move enforcement, performance over 1000 games with alternating starts (≥95% win rate), and a separate ≤100 turns check. Minor point: they do not explicitly assert avoiding completing a word when alternatives exist, but this is exercised via gameplay/performance.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "test_outputs.py is organized with clear section headers (Configuration, Static Constraints, Agent Loading, Game Logic, Basic Functionality, Validation, Edge Cases, Performance) and descriptive test names/comments.",
+        "explanation": "test_outputs.py is well organized with clear section headers (Configuration, Static Constraints, Fixtures, Game Logic, Basic, Validation, Edge Cases, Performance, Integrity) and descriptive docstrings/comments.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Agent cannot see tests; AST blocks non-allowed imports (including filesystem/network modules), forbids open except in __init__ and disallows reading /tests, bans dynamic execution and print, and wordlist is hashed and chmod 444. Tests/solution are not baked into the image.",
+        "explanation": "Wordlist is hashed and made read-only in test.sh; AST forbids accessing /tests, dynamic builtins, network/file-system modules; open allowed only with constant '/app/wordlist.txt' in __init__; embedded wordlists are detected. Tests are not in the image. These measures make trivial cheating difficult.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "Task requires implementing a Python class/method, not producing structured data like JSON/CSV; no schema needed.",
+        "explanation": "Task does not require producing structured data formats; it defines a Python class/method interface instead.",
         "outcome": "not_applicable"
     },
     "pinned_dependencies": {
-        "explanation": "Dockerfile pins numpy==2.1.1; tests pin pytest==8.4.1 and numpy==2.1.1. Apt packages (curl) are unpinned, which is acceptable per guidance.",
+        "explanation": "Python deps are pinned: numpy==2.1.1 in Dockerfile and tests; pytest==8.4.1 pinned in tests. Apt packages (curl) are installed in tests (pinning not required).",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "Paths, class/method names, and commands appear consistent (e.g., /app/output/ghost_agent.py, /app/wordlist.txt, method select_letter). No misspellings observed.",
+        "explanation": "Paths, class/method names, and instructions match tests. No spelling/path typos found. Minor comment says 'random opponent' but uses FlawedTrieOpponent (not affecting behavior).",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies only wordlist.txt into the image; it does not include tests/ or solution/.",
+        "explanation": "Dockerfile only copies wordlist.txt; it does not include tests/ or solution/. Tests are run later by the harness.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only tools (uv, pytest) are installed in test.sh, not in the Docker image.",
+        "explanation": "Test-only deps (pytest, uv, curl) are installed in test.sh, not baked into the image. The image only has numpy (runtime need).",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "Provided solution builds a trie, computes winning moves, and selects letters algorithmically; no hardcoded outputs.",
+        "explanation": "The provided solution builds a trie and computes winning moves; it does not hardcode outputs or trivialize the task.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly requires the agent file at /app/output/ghost_agent.py and references /app/wordlist.txt.",
+        "explanation": "instruction.md explicitly states the agent file must be at /app/output/ghost_agent.py and the wordlist at /app/wordlist.txt.",
         "outcome": "pass"
     }
 }

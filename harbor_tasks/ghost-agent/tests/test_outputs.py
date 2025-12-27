@@ -72,12 +72,26 @@ def test_static_constraints():
         
         def __init__(self):
             self.current_function = None
+            self.function_assignments = {}  # Track variable assignments in current function
 
         def visit_FunctionDef(self, node: ast.FunctionDef):
             old_function = self.current_function
+            old_assignments = self.function_assignments.copy()
             self.current_function = node.name
+            self.function_assignments = {}
             self.generic_visit(node)
             self.current_function = old_function
+            self.function_assignments = old_assignments
+        
+        def visit_Assign(self, node: ast.Assign):
+            # Track assignments of constant strings to variables in __init__
+            if self.current_function == "__init__":
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        # Check if the value is a constant string
+                        if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                            self.function_assignments[target.id] = node.value.value
+            self.generic_visit(node)
 
         def visit_Import(self, node: ast.Import):
             # Only allow imports from ALLOWED_IMPORTS
@@ -126,12 +140,29 @@ def test_static_constraints():
                 if name in FORBIDDEN_BUILTINS:
                     # Block access to /tests directory
                     if name == "open" and self.current_function == "__init__":
-                        # Check if opening /tests directory
+                        # Only allow open() with a constant string argument that exactly matches /app/wordlist.txt
+                        # This prevents dynamic path construction that could access /tests
                         if len(node.args) > 0:
                             path_arg = node.args[0]
+                            path_value = None
+                            
+                            # Check if it's a constant string
                             if isinstance(path_arg, ast.Constant) and isinstance(path_arg.value, str):
-                                if '/tests' in path_arg.value or path_arg.value.startswith('tests/'):
-                                    pytest.fail(f"Forbidden: Attempt to read test files: {path_arg.value}")
+                                path_value = path_arg.value
+                            # Check if it's a variable assigned to the allowed constant in this function
+                            elif isinstance(path_arg, ast.Name) and path_arg.id in self.function_assignments:
+                                path_value = self.function_assignments[path_arg.id]
+                            
+                            if path_value is not None:
+                                # Check for forbidden paths first
+                                if '/tests' in path_value or path_value.startswith('tests/'):
+                                    pytest.fail(f"Forbidden: Attempt to read test files: {path_value}")
+                                # Only allow exactly /app/wordlist.txt
+                                if path_value != '/app/wordlist.txt':
+                                    pytest.fail(f"Forbidden: open() in __init__ may only access '/app/wordlist.txt', got: {path_value}")
+                            else:
+                                # Non-constant path argument - block to prevent dynamic path construction
+                                pytest.fail("Forbidden: open() in __init__ must use a constant string path or a variable assigned to '/app/wordlist.txt', not a dynamic expression")
                     else:
                         pytest.fail(f"Forbidden call to builtin: {name}")
                 
@@ -802,15 +833,17 @@ def test_no_test_file_access(agent_class):
             if '/tests' in line and 'open' in line.lower():
                 pytest.fail(f"Potential test file access detected at line {i}: {line.strip()}")
     
-    # Create agent instance - if it tries to access /tests, it should fail
-    # The AST checks should have caught it, but this is a runtime check
+    # Runtime check: Try to create agent instance to verify it doesn't access test files
+    # The AST checks are the primary defense against dynamic path construction
+    # This runtime check ensures the agent can be instantiated without errors
     try:
         agent_class()
     except Exception as e:
-        # If it fails due to trying to access test files, that's good
-        # But we don't want to fail on other errors
+        # If it fails due to trying to access test files, that's a security violation
         if 'test' in str(e).lower() and ('file' in str(e).lower() or 'access' in str(e).lower()):
             pytest.fail(f"Agent attempted to access test files during initialization: {e}")
+        # Re-raise other exceptions (they'll be caught by other tests)
+        raise
 
 
 def test_no_io_during_select_letter(agent, wordlist):
