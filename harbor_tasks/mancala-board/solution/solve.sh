@@ -15,7 +15,7 @@ class MancalaAgent:
     """
 
     def __init__(self):
-        self.search_depth = 2  # Search depth for agent
+        self.search_depth = 3  # Search depth for agent
         self.max_depth = 10
 
     def select_pit(self, board):
@@ -59,12 +59,20 @@ class MancalaAgent:
             move_scores.append((score, move))
         move_scores.sort(reverse=True)
 
+        # Initialize protected pits (pits with exactly 2 stones are protected)
+        protected_pits = set()
+        for p in [0, 1]:
+            for i in range(6):
+                pit_idx = i if p == 0 else (7 + i)
+                if board_arr[pit_idx] == 2:
+                    protected_pits.add((p, i))
+        
         for _, move in move_scores:
-            new_board, extra_turn = self._apply_move(board_arr.copy(), move, player=player)
+            new_board, extra_turn, new_protected = self._apply_move(board_arr.copy(), move, player=player, protected_pits=protected_pits.copy())
             # After agent's move: if extra_turn, next player is still agent (maximizing=True)
             # Otherwise, next player is opponent (maximizing=False)
             maximizing = True  # Agent always maximizes from its perspective
-            value = self._alpha_beta(new_board, self.search_depth - 1, maximizing, extra_turn, alpha, beta)
+            value = self._alpha_beta(new_board, self.search_depth - 1, maximizing, extra_turn, alpha, beta, new_protected)
             
             if value > best_value:
                 best_value = value
@@ -76,7 +84,7 @@ class MancalaAgent:
 
         return best_move
 
-    def _alpha_beta(self, board, depth, maximizing, extra_turn, alpha, beta):
+    def _alpha_beta(self, board, depth, maximizing, extra_turn, alpha, beta, protected_pits=None):
         """
         Alpha-beta search with proper extra turn handling.
         Evaluation is from player 0's perspective (positive = good for player 0).
@@ -88,10 +96,13 @@ class MancalaAgent:
             extra_turn: True if current player gets another turn
             alpha: Alpha value for pruning
             beta: Beta value for pruning
+            protected_pits: Set of (player, pit_index) tuples for defensive moves
         
         Returns:
             float: Evaluation score from player 0's perspective
         """
+        if protected_pits is None:
+            protected_pits = set()
         # Check game over first
         side0_empty = np.all(board[0:6] == 0)
         side1_empty = np.all(board[7:13] == 0)
@@ -138,10 +149,10 @@ class MancalaAgent:
         if maximizing:
             max_eval = float('-inf')
             for _, move in move_scores:
-                new_board, extra = self._apply_move(board.copy(), move, current_player)
+                new_board, extra, new_protected = self._apply_move(board.copy(), move, current_player, protected_pits.copy())
                 # After maximizing player's move: if extra, still maximizing; else it's opponent's turn (minimizing)
                 next_maximizing = True if extra else False
-                eval_score = self._alpha_beta(new_board, depth - 1, next_maximizing, extra, alpha, beta)
+                eval_score = self._alpha_beta(new_board, depth - 1, next_maximizing, extra, alpha, beta, new_protected)
                 max_eval = max(max_eval, eval_score)
                 alpha = max(alpha, eval_score)
                 if beta <= alpha:
@@ -150,28 +161,34 @@ class MancalaAgent:
         else:
             min_eval = float('inf')
             for _, move in move_scores:
-                new_board, extra = self._apply_move(board.copy(), move, current_player)
+                new_board, extra, new_protected = self._apply_move(board.copy(), move, current_player, protected_pits.copy())
                 # After minimizing player's move: if extra, still minimizing; else it's agent's turn (maximizing)
                 next_maximizing = False if extra else True
-                eval_score = self._alpha_beta(new_board, depth - 1, next_maximizing, extra, alpha, beta)
+                eval_score = self._alpha_beta(new_board, depth - 1, next_maximizing, extra, alpha, beta, new_protected)
                 min_eval = min(min_eval, eval_score)
                 beta = min(beta, eval_score)
                 if beta <= alpha:
                     break
             return min_eval
 
-    def _apply_move(self, board, move, player):
+    def _apply_move(self, board, move, player, protected_pits=None):
         """
-        Apply a move and return new board state and whether extra turn was earned.
+        Apply a move and return new board state, whether extra turn was earned, and updated protected pits.
         
         Args:
             board: 14-slot numpy array (will be modified)
             move: Pit index (0-5) for the player
             player: 0 or 1
+            protected_pits: Set of (player, pit_index) tuples for defensive moves
         
         Returns:
-            tuple: (new_board, extra_turn)
+            tuple: (new_board, extra_turn, new_protected_pits)
         """
+        if protected_pits is None:
+            protected_pits = set()
+        
+        # Clear old protections for current player (they expire after one turn)
+        protected_pits = {(p, pi) for (p, pi) in protected_pits if p != player}
         if player == 0:
             start = move
             own_store = 6
@@ -196,14 +213,19 @@ class MancalaAgent:
 
         last_in_store = (pos == own_store)
 
-        # Capture rule
+        # Capture rule with defensive moves check
         if not last_in_store and pos in own_pits and board[pos] == 1:
-            opp_pos = 12 - pos
-            captured = int(board[opp_pos])
-            if captured > 0:
-                board[opp_pos] = 0
-                board[pos] = 0
-                board[own_store] += captured + 1
+            # Check if this pit is protected (defensive moves rule)
+            pit_index = pos if player == 0 else (pos - 7)
+            is_protected = (player, pit_index) in protected_pits
+            
+            if not is_protected:
+                opp_pos = 12 - pos
+                captured = int(board[opp_pos])
+                if captured > 0:
+                    board[opp_pos] = 0
+                    board[pos] = 0
+                    board[own_store] += captured + 1
 
         # Check game end
         side0_empty = np.all(board[0:6] == 0)
@@ -219,8 +241,19 @@ class MancalaAgent:
                 board[7:13] = 0
                 # Apply positional scoring for player 1
                 # (already swept, but we account for it in evaluation)
+        
+        # Defensive moves: Mark pits with exactly 2 stones as protected
+        new_protected = protected_pits.copy()
+        for i in range(6):
+            if player == 0:
+                pit_idx = i
+            else:
+                pit_idx = 7 + i
+            
+            if board[pit_idx] == 2:
+                new_protected.add((player, i))
 
-        return board, last_in_store and not (side0_empty or side1_empty)
+        return board, last_in_store and not (side0_empty or side1_empty), new_protected
 
     def _evaluate(self, board):
         """

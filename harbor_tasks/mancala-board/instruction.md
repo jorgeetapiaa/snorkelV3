@@ -31,16 +31,30 @@ The method must return an integer between 0 and 5, representing the index of the
 
 ### Classic Mancala Mechanics
 
-- **Initial state**: 4 stones in each of the 12 pits (6 per player), 0 stones in both stores
+- **Initial state**: 4 stones in each of the 12 pits (6 per player). Player 0's store starts with 0 stones. Player 1's store starts with 2 stones (starting bonus to balance the first-player advantage).
 - **Sowing**: When you select a pit, pick up all stones from that pit and sow them one by one in counter-clockwise order, including your store but skipping your opponent's store
 
 ### Core Rules
 
-1. **Capture**: If your last stone lands in an empty pit on your side, you capture all stones from the opposite pit (on your opponent's side). The captured stones plus the capturing stone are placed in your store.
+1. **Starting Bonus**: Player 1 (the second player) starts with 2 stones in their store. This compensates for the first-player advantage in Mancala.
 
-2. **Extra Turn**: If your last stone lands in your store, you get an extra turn. There is no limit to the number of consecutive extra turns.
+2. **First Move Restrictions**: To further balance the first-player advantage, the first move of the game has restrictions:
+   - Cannot move from the rightmost pit (pit 5)
+   - Cannot capture on the first move
+   - Cannot get an extra turn on the first move (stones that would land in store are skipped)
 
-3. **Positional Scoring**: At game end, stones remaining in pits give bonus points:
+3. **Compensatory Turn**: After the first player's first move, the second player gets an automatic extra turn. This means:
+   - First player moves once
+   - Second player moves twice in a row (their normal turn + compensatory turn)
+   - Then normal alternating continues
+
+4. **Capture**: If your last stone lands in an empty pit on your side, you capture all stones from the opposite pit (on your opponent's side). The captured stones plus the capturing stone are placed in your store.
+
+5. **Extra Turn**: If your last stone lands in your store, you get an extra turn. There is no limit to the number of consecutive extra turns.
+
+6. **Defensive Moves**: Pits with exactly 2 stones are protected from capture on the next turn. This protection expires after one turn. This rule adds strategic depth by allowing players to defend valuable pits.
+
+7. **Positional Scoring**: At game end, stones remaining in pits give bonus points:
    - Rightmost pit (pit 5): +1 point per stone
    - Second rightmost (pit 4): +0.5 points per stone (rounded down)
 
@@ -51,12 +65,12 @@ The method must return an integer between 0 and 5, representing the index of the
 
 ## Performance Benchmarks
 
-Your agent will be tested across **75 games** against a provided opponent program. The agent always goes first (plays as player 0). To successfully pass evaluation, you must meet the following criteria:
+Your agent will be tested across **75 games** against a provided opponent program. Players alternate going first each game (agent goes first in even-numbered games, opponent goes first in odd-numbered games). To successfully pass evaluation, you must meet the following criteria:
 
 ### Win Rate Requirement
 - **Minimum win rate**: ≥ 60% (including ties as 0.5 wins)
 - Games are played from standard starting positions
-- The opponent program uses a very weak strategy: it always picks the leftmost legal pit (pit 0, then 1, etc.)
+- The opponent program uses minimax search with depth 5 plies and an enhanced evaluation function, making it more challenging but still beatable by a strong agent with deeper search (7+ plies)
 
 ## Implementation Constraints
 
