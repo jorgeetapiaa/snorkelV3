@@ -69,6 +69,10 @@ Your agent will be tested across **100 random TSP instances**. To successfully p
   - Dynamic code execution: The following builtin functions are explicitly forbidden: `eval`, `exec`, `compile`, `__import__`
   - Accessing forbidden builtins through the `builtins` or `__builtins__` modules (e.g., `builtins.open`, `__builtins__['eval']`)
   - NumPy I/O operations: The following NumPy functions are prohibited: `save`, `load`, `savez`, `savez_compressed`, `genfromtxt`, `savetxt`, `tofile`, `fromfile`, `memmap`, `loadtxt`, `DataSource`
+- **Anti-cheating measures**: The following operations are explicitly forbidden to prevent bypassing the query oracle mechanism:
+  - **Function introspection attributes**: You may not access the following attributes on any function or object: `__closure__`, `__globals__`, `__code__`, `__self__`, `__func__`, `__dict__`. These attributes could be used to extract the oracle instance and access the full distance matrix without consuming your query budget.
+  - **Bypassing attribute access restrictions**: You may not use `object.__getattribute__()` or `object.getattr()` to bypass normal attribute access restrictions. These methods could be used to access private attributes of the query oracle wrapper.
+  - **Rationale**: The `query_oracle` parameter is wrapped in a security wrapper to prevent direct access to the underlying distance matrix. Attempting to bypass this wrapper through introspection or attribute manipulation will result in test failure.
 
 ### File Size Limit
 - Maximum solution file size: **25 KB**

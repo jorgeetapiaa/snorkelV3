@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instructions specify file path (/app/output/tsp_agent.py), class/method signature, allowed imports, prohibited I/O/dynamic exec, file size limit, TSP setup (10 cities, Euclidean), budget (22), and detailed success metrics (avg ≤1.50; ≤10% >2.00; ≥85 instances within avg). All items the tests check are described.",
+        "explanation": "Instruction specifies exact file path (/app/output/tsp_agent.py), class and method signature, allowed imports, forbidden I/O and dynamic execution, anti-cheating via introspection restrictions, query budget, TSP instance (10 cities, Euclidean), tour validity, and performance thresholds (avg ≤1.45, hard limit 1.80 with ≤10%). Tests check all of these.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover file size, import/builtin restrictions, class/method presence, budget compliance, and performance thresholds matching the instructions. However, tour validity check (is_valid_tour) does not ensure the middle cities are exactly {1..n−1}; it only checks uniqueness count and allows 0 to appear in the middle if another city is omitted, violating the instruction 'visit each city exactly once.'",
-        "outcome": "fail"
+        "explanation": "Tests verify file exists and size ≤25KB, enforce allowed imports and forbidden builtins/numpy I/O/introspection, class name and solve signature, tour validity (start/end 0, unique visit, ints), budget compliance, and performance over 100 instances with the same thresholds in instruction. No major requirement from instruction is untested.",
+        "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are clearly sectioned with comments: Configuration, Static Constraints, Agent Loading, Core Logic, Helper Functions, Validity, and Performance Evaluation, with explanatory docstrings and prints.",
+        "explanation": "test_outputs.py is clearly organized with sections and comments: Configuration, Static Constraints, Agent Loading, TSP Core Logic, Helpers, Basic Validity, and Performance Evaluation; each block explains purpose.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Oracle is wrapped (create_query_wrapper) to block attribute access; random instances are generated at runtime; no tests/solutions in image; imports and dangerous builtins are restricted via AST checks. This discourages trivial shortcuts.",
+        "explanation": "AST checks forbid introspection (__closure__, __globals__, __code__, __self__, __func__, __dict__), object.__getattribute__/object.getattr, builtins access via builtins/__builtins__, and disallowed imports. Query oracle is wrapped to hide internals with __getattribute__ restrictions. No solution/tests copied into image. This discourages bypassing the oracle or test leakage.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "The required API (class TravelingSalesmanAgent with solve signature) and exact file path are explicitly defined in instruction.md.",
+        "explanation": "The API schema is explicit: class TravelingSalesmanAgent with solve(num_cities, query_oracle, budget) returning a list tour [0,...,0] visiting each city once. Tests enforce this interface.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Python deps are pinned: numpy==2.1.1 in Dockerfile and tests; pytest==8.4.1 in tests. Apt packages are unpinned, which is acceptable per guidance.",
+        "explanation": "Python deps are pinned: numpy==2.1.1 in Dockerfile and tests; pytest==8.4.1 pinned in tests. Apt packages are unpinned as expected.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "No typos found in filenames, paths, or variable names; thresholds and counts are consistent (budget 22, 10 cities, 100 instances).",
+        "explanation": "File paths, class/method names, thresholds, and commands appear correct and consistent across instruction, solution, and tests; no typos found.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; tests are run later via harness.",
+        "explanation": "Dockerfile does not copy tests/ or solution/. The solution is written at runtime by solve.sh; tests are only used during testing.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only tools (uv, pytest, curl) are installed in test.sh, not in the image. Image only installs numpy and build-essential.",
+        "explanation": "Test-only deps (pytest, uv) are installed in test.sh, not baked into the image. Image only includes numpy and build-essential.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "Provided solution writes an agent implementing a heuristic with actual query logic; it does not echo a final answer.",
+        "explanation": "The provided solution implements a heuristic querying strategy and constructs a tour; it does not echo a precomputed answer.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "Instruction explicitly requires the agent file at /app/output/tsp_agent.py and class/method names; tests reference the same path.",
+        "explanation": "instruction.md explicitly requires the agent file at /app/output/tsp_agent.py and class/method definition used by tests.",
         "outcome": "pass"
     }
 }

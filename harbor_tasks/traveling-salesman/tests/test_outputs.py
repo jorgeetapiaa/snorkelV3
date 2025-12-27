@@ -137,6 +137,22 @@ def test_static_constraints():
                 }:
                     if node.func.attr in FORBIDDEN_NUMPY_IO:
                         pytest.fail(f"Forbidden numpy I/O: {node.func.attr}")
+                
+                # Block object.__getattribute__ calls (used to bypass __getattribute__ restrictions)
+                if (
+                    isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "object"
+                    and node.func.attr == "__getattribute__"
+                ):
+                    pytest.fail("Forbidden call to object.__getattribute__ (anti-cheating measure)")
+                
+                # Block getattr(object, ...) pattern
+                if (
+                    isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "object"
+                    and node.func.attr == "getattr"
+                ):
+                    pytest.fail("Forbidden call to object.getattr (anti-cheating measure)")
 
             self.generic_visit(node)
 
@@ -148,6 +164,27 @@ def test_static_constraints():
             }:
                 if node.attr in FORBIDDEN_BUILTINS:
                     pytest.fail(f"Forbidden builtin attribute: {node.value.id}.{node.attr}")
+            
+            # Block access to function introspection attributes
+            forbidden_func_attrs = {
+                "__closure__",
+                "__globals__",
+                "__code__",
+                "__self__",
+                "__func__",
+                "__dict__",
+            }
+            if node.attr in forbidden_func_attrs:
+                pytest.fail(f"Forbidden function introspection attribute: {node.attr} (anti-cheating measure)")
+            
+            # Block object.__getattribute__ attribute access
+            if (
+                isinstance(node.value, ast.Name)
+                and node.value.id == "object"
+                and node.attr == "__getattribute__"
+            ):
+                pytest.fail("Forbidden access to object.__getattribute__ (anti-cheating measure)")
+            
             self.generic_visit(node)
 
         def visit_Subscript(self, node: ast.Subscript):
@@ -338,28 +375,43 @@ def create_query_wrapper(oracle):
     """
     Create a query wrapper that prevents agents from accessing the oracle instance
     via closure inspection or attribute access.
+    
+    Uses a closure-based approach that doesn't store the bound method,
+    preventing access via object.__getattribute__ or __self__ inspection.
     """
+    # Create a closure that captures the oracle but doesn't expose it
+    # We'll wrap this in a class that prevents introspection
+    def _query_func(city1: int, city2: int) -> float:
+        return oracle.query(city1, city2)
+    
     class QueryWrapper:
-        __slots__ = ('_query_method',)  # Prevent attribute access
+        __slots__ = ('_func',)  # Store the function, not the bound method
         
-        def __init__(self, query_method):
-            object.__setattr__(self, '_query_method', query_method)
+        def __init__(self, func):
+            # Store the function in a way that prevents access
+            object.__setattr__(self, '_func', func)
         
         def __call__(self, city1: int, city2: int) -> float:
-            # Use object.__getattribute__ to bypass our custom __getattribute__ for internal access
-            return object.__getattribute__(self, '_query_method')(city1, city2)
+            # Call the function directly - it's a closure, not a bound method
+            func = object.__getattribute__(self, '_func')
+            return func(city1, city2)
         
-        # Prevent introspection of internal state from external code
         def __getattribute__(self, name):
-            # Allow access to special methods and public attributes
-            if name in ('__call__', '__class__', '__dict__', '__doc__', '__module__', '__slots__'):
+            # Allow access to special methods only
+            allowed = ('__call__', '__class__', '__doc__', '__module__', '__slots__')
+            if name in allowed:
                 return object.__getattribute__(self, name)
-            # Block access to private attributes from external code
-            if name.startswith('_'):
+            # Block all other access, including __dict__ and private attributes
+            if name.startswith('_') or name == '__dict__':
                 raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
-            return object.__getattribute__(self, name)
+            # For any other attribute, raise error
+            raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
+        
+        def __setattr__(self, name, value):
+            # Prevent setting any attributes
+            raise AttributeError(f"'{type(self).__name__}' object does not support attribute assignment")
     
-    return QueryWrapper(oracle.query)
+    return QueryWrapper(_query_func)
 
 
 # ==========================================
