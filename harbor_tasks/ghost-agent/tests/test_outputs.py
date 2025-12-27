@@ -8,6 +8,9 @@ import stat
 
 import pytest
 
+# Seed random number generator for reproducibility
+random.seed(42)
+
 # ==========================================
 # Configuration
 # ==========================================
@@ -27,7 +30,7 @@ ALLOWED_IMPORTS = {
 
 # Game / Evaluation Settings
 NUM_GAMES = 1000
-MIN_WIN_RATE = 0.925  # 92.5%
+MIN_WIN_RATE = 0.95  # 95%
 
 # Wordlist integrity
 WORDLIST_HASH_PATH = "/app/wordlist.txt.sha256"
@@ -264,7 +267,8 @@ def wordlist():
         pytest.fail(f"Word list file missing: {WORDLIST_PATH}")
     with open(WORDLIST_PATH, "r") as f:
         words = [line.strip().lower() for line in f if line.strip()]
-    return set(words)
+    # Return sorted list for deterministic iteration order
+    return sorted(set(words))
 
 @pytest.fixture(scope="module")
 def agent_class():
@@ -308,7 +312,8 @@ def get_valid_continuations(prefix, wordlist):
         if word.startswith(prefix_lower) and len(word) > len(prefix_lower):
             next_letter = word[len(prefix_lower)]
             continuations.add(next_letter.lower())
-    return continuations
+    # Return sorted list for deterministic order
+    return sorted(continuations)
 
 def get_safe_continuations(prefix, wordlist):
     """Get continuations that don't complete a word ≥4 letters."""
@@ -334,7 +339,8 @@ class FlawedTrieOpponent:
     def _build_trie(self, words):
         """Build a trie structure from word list."""
         trie = {}
-        for word in words:
+        # Sort words to ensure deterministic insertion order
+        for word in sorted(words):
             node = trie
             for char in word:
                 if char not in node:
@@ -361,7 +367,8 @@ class FlawedTrieOpponent:
         node = self._get_trie_node(prefix)
         if node is None:
             return []
-        return list(node.keys())
+        # Sort keys for deterministic order
+        return sorted(node.keys())
     
     def _get_safe_continuations(self, prefix):
         """Get continuations that don't complete words ≥4 letters."""
@@ -390,7 +397,8 @@ class FlawedTrieOpponent:
         is_player_move = self._is_players_move(prefix, player_goes_first)
         result_node = {}
         
-        for letter in node.keys():
+        # Sort keys for deterministic iteration order
+        for letter in sorted(node.keys()):
             new_prefix = prefix + letter
             
             # Check if this completes a word
@@ -451,7 +459,8 @@ class FlawedTrieOpponent:
         is_player_move = self._is_players_move(prefix, player_goes_first)
         result_node = {}
         
-        for letter in node.keys():
+        # Sort keys for deterministic iteration order
+        for letter in sorted(node.keys()):
             new_prefix = prefix + letter
             sub_node = node[letter]
             
@@ -496,7 +505,8 @@ class FlawedTrieOpponent:
         worst_letter = None
         max_opponent_options = -1
         
-        for letter in winning_trie.keys():
+        # Sort keys for deterministic iteration order
+        for letter in sorted(winning_trie.keys()):
             new_prefix = prefix + letter
             # Count how many options opponent will have after this move
             opponent_options = len(self._get_safe_continuations(new_prefix))
@@ -524,8 +534,10 @@ class FlawedTrieOpponent:
                 # Pick from top 50% worst moves
                 if scored:
                     worst_moves = scored[:max(1, len(scored) // 2)]
-                    return self.rng.choice([m[0] for m in worst_moves])
-                return self.rng.choice(list(valid))
+                    # Sort for deterministic order before random choice
+                    return self.rng.choice(sorted([m[0] for m in worst_moves]))
+                # Sort for deterministic order before random choice
+                return self.rng.choice(sorted(valid))
         
         # Try both possibilities (we go first or second) since we don't know
         # Try we go first
@@ -558,12 +570,14 @@ class FlawedTrieOpponent:
             if scored:
                 # Pick from worst moves (top of sorted list)
                 return scored[0][0]
-            return self.rng.choice(safe)
+            # Sort for deterministic order before random choice
+            return self.rng.choice(sorted(safe))
         
         # No safe moves - must complete word (losing position)
         valid = self._get_valid_continuations(prefix)
         if valid:
-            return self.rng.choice(list(valid))
+            # Sort for deterministic order before random choice
+            return self.rng.choice(sorted(valid))
         
         # Last resort
         return self.rng.choice('abcdefghijklmnopqrstuvwxyz')
@@ -705,8 +719,10 @@ def test_edge_case_long_prefixes(agent, wordlist):
 def test_performance_requirements(agent, wordlist):
     """
     Run 1000 games against random opponent.
-    Verify win rate ≥92.5%.
+    Verify win rate ≥95%.
     """
+    # Ensure random state is reset for reproducibility
+    random.seed(42)
     opponent = FlawedTrieOpponent(wordlist, seed=42, max_depth=2, error_rate=0.30)
     
     wins = 0

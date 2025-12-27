@@ -2,7 +2,7 @@
 
 ## Objective
 
-Implement a self-contained Python agent that plays the word game Ghost. Your agent must achieve a win rate of at least 92.5% against a premade opponent using only numpy.
+Implement a self-contained Python agent that plays the word game Ghost. Your agent must achieve a win rate of at least 95% against a premade opponent using only numpy.
 
 ## Solution Requirements
 
@@ -70,7 +70,7 @@ A fixed English word list is provided at `/app/wordlist.txt` containing common E
 Your agent will be tested across **1000 games** against a premade opponent. To successfully pass evaluation, you must meet the following criteria:
 
 ### Win Rate Requirement
-- **Minimum win rate**: ≥92.5% across all 1000 games
+- **Minimum win rate**: ≥95% across all 1000 games
 - Games are played with alternating starting positions (agent goes first in some games, opponent goes first in others)
 
 ### Game Completion Requirement
