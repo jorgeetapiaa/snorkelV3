@@ -53,27 +53,38 @@ class TravelingSalesmanAgent:
         # Sort cities by distance from city 0 (nearest first)
         sorted_by_distance = sorted(hub_distances.items(), key=lambda x: x[1])
         
-        # Strategy: Query distances to build connectivity for nearest neighbor
-        # Query distances from each city to its nearest neighbors (helps with greedy construction)
-        # Focus on cities closest to 0, as they're likely in optimal tour
-        for i in range(min(queries_remaining, len(sorted_by_distance))):
+        # Strategy 1: Query distances between consecutive cities in sorted order
+        # This builds a chain of known distances which helps nearest neighbor
+        for i in range(min(queries_remaining, len(sorted_by_distance) - 1)):
             if queries_remaining <= 0:
                 break
             city1 = sorted_by_distance[i][0]
-            # Query distance to next few cities in sorted order
-            for j in range(i + 1, min(i + 3, len(sorted_by_distance))):
+            city2 = sorted_by_distance[i + 1][0]
+            if (city1, city2) not in known_distances:
+                dist = query_oracle(city1, city2)
+                known_distances[(city1, city2)] = dist
+                known_distances[(city2, city1)] = dist
+                queries_remaining -= 1
+        
+        # Strategy 2: Query distances from closest cities to others to improve connectivity
+        # Focus on the closest 5 cities and query their distances to other close cities
+        if queries_remaining > 0:
+            closest_cities = [sorted_by_distance[i][0] for i in range(min(5, len(sorted_by_distance)))]
+            for i, city1 in enumerate(closest_cities):
                 if queries_remaining <= 0:
                     break
-                city2 = sorted_by_distance[j][0]
-                if (city1, city2) not in known_distances:
-                    dist = query_oracle(city1, city2)
-                    known_distances[(city1, city2)] = dist
-                    known_distances[(city2, city1)] = dist
-                    queries_remaining -= 1
-                    break  # One query per city to maximize coverage
+                # Query to next 2-3 closest cities
+                for j in range(i + 1, min(i + 4, len(closest_cities))):
+                    if queries_remaining <= 0:
+                        break
+                    city2 = closest_cities[j]
+                    if (city1, city2) not in known_distances:
+                        dist = query_oracle(city1, city2)
+                        known_distances[(city1, city2)] = dist
+                        known_distances[(city2, city1)] = dist
+                        queries_remaining -= 1
         
-        # Phase 3: Build tour using improved nearest neighbor
-        # Use known distances when available, otherwise estimate using triangle inequality
+        # Phase 3: Build tour using improved nearest neighbor with better estimation
         tour = [0]
         unvisited = set(range(1, num_cities))
         current = 0
@@ -88,13 +99,16 @@ class TravelingSalesmanAgent:
                     dist = known_distances[(current, city)]
                     score = dist
                 else:
-                    # Estimate using triangle inequality: |d(0,current) - d(0,city)| <= d(current,city) <= d(0,current) + d(0,city)
+                    # Estimate using triangle inequality
+                    # Lower bound: |d(0,current) - d(0,city)| <= d(current,city)
+                    # Upper bound: d(current,city) <= d(0,current) + d(0,city)
                     if (0, current) in known_distances and (0, city) in known_distances:
                         d0c = known_distances[(0, current)]
                         d0city = known_distances[(0, city)]
-                        # Use upper bound as conservative estimate (prefer cities with known distances)
-                        est_upper = d0c + d0city
-                        score = est_upper + 1000  # Penalty for unknown distances
+                        # Use lower bound as estimate (more optimistic, helps find better tours)
+                        est_lower = abs(d0c - d0city)
+                        # Add small penalty for unknown distances to prefer known ones
+                        score = est_lower + 50.0
                     else:
                         # Fallback: use large penalty
                         score = float('inf')
