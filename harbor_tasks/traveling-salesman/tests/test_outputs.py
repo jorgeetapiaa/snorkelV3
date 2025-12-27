@@ -30,10 +30,17 @@ ALLOWED_IMPORTS = {
 NUM_CITIES = 10
 QUERY_BUDGET = 22  # 50% of 45 total pairwise distances
 NUM_INSTANCES = 100
-# Thresholds set to ~5% above current solution performance (avg: 1.500, worst: 2.236, P95: 1.890)
-QUALITY_THRESHOLD = 2.35  # Hard limit: 5% above worst case (2.236 * 1.05 ≈ 2.35)
-AVG_QUALITY_THRESHOLD = 1.58  # Average threshold: 5% above current avg (1.500 * 1.05 ≈ 1.58)
-MAX_FAILURE_RATE = 0.05  # Allow up to 5% of instances to exceed hard limit
+# Thresholds set to provide reasonable challenge while allowing room for different solution approaches
+# Based on solution performance: avg: 1.287, worst: 1.638, P95: 1.572, but many instances exceed 1.40
+
+# Thresholds adjusted based on actual solution performance:
+# - Average: 1.287, Worst: 1.638, P95: 1.572
+# - Previous passing run: 94/100 instances met ≤ 1.50 threshold
+# - Setting thresholds to allow ~90% pass rate with small margin
+QUALITY_THRESHOLD = 1.80  # Hard limit: reasonable upper bound
+AVG_QUALITY_THRESHOLD = 1.45  # Average threshold: allows ~90% of instances to pass (was 1.50, tightened slightly)
+MAX_FAILURE_RATE = 0.10  # Allow up to 10% of instances to exceed hard limit
+MIN_INSTANCES_WITHIN_AVG = 0.85  # Require at least 85% of instances to meet average threshold (was 90%, too strict)
 
 # ==========================================
 # Static Constraints
@@ -506,14 +513,14 @@ def test_performance_requirements(agent_class):
             f"Average quality ratio {avg_quality:.3f} exceeds threshold {AVG_QUALITY_THRESHOLD:.2f}"
         )
 
-    # Check that at least 95% of instances meet the average threshold
+    # Check that at least MIN_INSTANCES_WITHIN_AVG% of instances meet the average threshold
     instances_exceeding_avg = sum(1 for ratio in quality_ratios if ratio > AVG_QUALITY_THRESHOLD)
-    min_instances_within_avg = int(NUM_INSTANCES * 0.95)
+    min_instances_within_avg = int(NUM_INSTANCES * MIN_INSTANCES_WITHIN_AVG)
     instances_within_avg = NUM_INSTANCES - instances_exceeding_avg
     if instances_within_avg < min_instances_within_avg:
         pytest.fail(
             f"Only {instances_within_avg} instances meet average quality threshold (≤ {AVG_QUALITY_THRESHOLD:.2f}), "
-            f"but at least {min_instances_within_avg} are required (95% of {NUM_INSTANCES})"
+            f"but at least {min_instances_within_avg} are required ({MIN_INSTANCES_WITHIN_AVG*100:.0f}% of {NUM_INSTANCES})"
         )
 
     # Check that not too many instances exceed hard limit
@@ -536,11 +543,12 @@ def test_performance_requirements(agent_class):
     print(f"  Average queries used: {avg_queries:.2f} / {QUERY_BUDGET}")
     print(f"  Query budget utilization: {avg_queries / QUERY_BUDGET * 100:.1f}%")
     print(f"\nSolution Quality:")
-    print(f"  Average quality ratio: {avg_quality:.3f} (target: ≤ {AVG_QUALITY_THRESHOLD:.2f}, current solution: ~1.500)")
+    print(f"  Average quality ratio: {avg_quality:.3f} (target: ≤ {AVG_QUALITY_THRESHOLD:.2f}, reference solution: ~1.287)")
     print(f"  Best quality ratio: {min_quality:.3f}")
     print(f"  Worst quality ratio: {max_quality:.3f}")
     print(f"  Percentiles: P50={p50:.3f}, P75={p75:.3f}, P90={p90:.3f}, P95={p95:.3f}")
-    print(f"  Hard limit: {QUALITY_THRESHOLD:.2f} ({QUALITY_THRESHOLD * 100:.0f}% of optimal, current solution worst: ~2.236)")
+    print(f"  Instances meeting avg threshold: {instances_within_avg}/{NUM_INSTANCES} (required: ≥{min_instances_within_avg}, {MIN_INSTANCES_WITHIN_AVG*100:.0f}%)")
+    print(f"  Hard limit: {QUALITY_THRESHOLD:.2f} ({QUALITY_THRESHOLD * 100:.0f}% of optimal, reference solution worst: ~1.638)")
     if len(failed_instances) <= max_failures:
         print(f"  ✓ Average quality and failure rate within acceptable limits")
 

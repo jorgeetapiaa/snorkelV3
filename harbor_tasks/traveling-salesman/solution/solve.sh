@@ -51,7 +51,8 @@ class TravelingSalesmanAgent:
         
         # Phase 2: Query additional distances strategically
         # Sort cities by distance from city 0 (nearest first)
-        sorted_by_distance = sorted(hub_distances.items(), key=lambda x: x[1])
+        # Use tuple key (distance, city) to ensure deterministic ordering when distances are equal
+        sorted_by_distance = sorted(hub_distances.items(), key=lambda x: (x[1], x[0]))
         
         # Strategy 1: Query distances between consecutive cities in sorted order
         # This builds a chain of known distances which helps nearest neighbor
@@ -90,10 +91,16 @@ class TravelingSalesmanAgent:
         current = 0
         
         while unvisited:
-            best_city = None
+            # Sort unvisited cities to ensure deterministic iteration order
+            # This ensures reproducible results when scores are tied
+            sorted_unvisited = sorted(unvisited)
+            
+            # Use tuple comparison for deterministic tie-breaking: (score, city_index)
+            # This ensures that when scores are equal (or very close), we always pick the same city
+            best_candidate = None
             best_score = float('inf')
             
-            for city in unvisited:
+            for city in sorted_unvisited:
                 # Prefer known distances
                 if (current, city) in known_distances:
                     dist = known_distances[(current, city)]
@@ -113,13 +120,15 @@ class TravelingSalesmanAgent:
                         # Fallback: use large penalty
                         score = float('inf')
                 
-                if score < best_score:
+                # Use tuple comparison: (score, city) ensures deterministic tie-breaking
+                # When scores are equal, lower city index wins automatically
+                candidate = (score, city)
+                if best_candidate is None or candidate < best_candidate:
+                    best_candidate = candidate
                     best_score = score
-                    best_city = city
             
-            # Fallback: pick any unvisited city
-            if best_city is None:
-                best_city = next(iter(unvisited))
+            # Extract city from best candidate tuple
+            best_city = best_candidate[1] if best_candidate is not None else min(unvisited)
             
             tour.append(best_city)
             unvisited.remove(best_city)
