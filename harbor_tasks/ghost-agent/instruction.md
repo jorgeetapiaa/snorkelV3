@@ -72,10 +72,12 @@ Your agent will be tested across **1000 games** against heuristic opponents. To 
 
 ### Opponent Strategy
 
-The opponent uses a simple random strategy:
-- Selects letters randomly from valid continuations
+The opponent uses a flawed trie-based winning/losing position analysis algorithm:
+- Uses the same trie structure and algorithm as the solution, but with intentional flaws
+- **Limited depth lookahead**: Only looks ahead 4 moves instead of the full game tree
+- **Suboptimal move selection**: Chooses moves alphabetically last instead of optimal criteria (fewest words, shortest, alphabetically first)
+- **Random errors**: 5% chance to make a random move instead of the calculated optimal move
 - Uses a fixed seed for reproducibility across test runs
-- Does not avoid word completions (may complete words if that's the only valid move)
 
 ## Implementation Constraints
 

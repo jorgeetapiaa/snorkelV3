@@ -27,7 +27,10 @@ class GhostAgent:
                 node = node[char]
             # Empty dict marks end of word (no continuations)
         
-        # Precompute winning moves for each starting letter
+        # Initialize cache for winning moves
+        self.winning_cache = {}
+        
+        # Precompute winning moves for each starting letter and common prefixes
         self._precompute_winning_moves()
     
     def _is_end_of_word(self, prefix):
@@ -61,6 +64,11 @@ class GhostAgent:
         Returns: dict mapping letters to winning subtrees, or None if no winning moves.
         Algorithm based on: https://www.petertheobald.com/tech/ghost-game-solver/
         """
+        # Check cache first
+        cache_key = (prefix, player_goes_first)
+        if cache_key in self.winning_cache:
+            return self.winning_cache[cache_key]
+        
         # Check if current position is end-of-word (previous player completed it)
         if self._is_end_of_word(prefix):
             # Determine who completed the word based on prefix length
@@ -73,11 +81,15 @@ class GhostAgent:
             
             # If opponent completed word, we win (return empty dict to mark win)
             # If we completed word, we lose (return None)
-            return {} if opponent_completed else None
+            result = {} if opponent_completed else None
+            self.winning_cache[cache_key] = result
+            return result
         
         node = self._get_trie_node(prefix)
         if node is None:
-            return None  # Invalid prefix
+            result = None
+            self.winning_cache[cache_key] = result
+            return result
         
         # Check if this is a leaf node (no continuations = end of word path)
         # Note: We already checked if prefix itself is end-of-word above
@@ -89,7 +101,9 @@ class GhostAgent:
                 opponent_completed = (len(prefix) % 2 == 0)
             else:
                 opponent_completed = (len(prefix) % 2 == 1)
-            return {} if opponent_completed else None
+            result = {} if opponent_completed else None
+            self.winning_cache[cache_key] = result
+            return result
         
         is_player_move = self._is_players_move(prefix, player_goes_first)
         result_node = {}
@@ -129,12 +143,27 @@ class GhostAgent:
                 result_node[letter] = sub_result
         
         # Return winning moves if any found
-        return result_node if result_node else None
+        result = result_node if result_node else None
+        self.winning_cache[cache_key] = result
+        return result
+    
+    def _calculate_win_depth(self, node, prefix):
+        """Calculate minimum depth to win from this position."""
+        if not node:
+            return 0  # Immediate win
+        
+        min_depth = float('inf')
+        for letter in node.keys():
+            depth = 1 + self._calculate_win_depth(node[letter], prefix + letter)
+            min_depth = min(min_depth, depth)
+        
+        return min_depth if min_depth != float('inf') else 0
     
     def _best_word(self, winning_trie, prefix):
         """
         Choose the best word from winning moves.
-        Best is defined as: fewest words, shortest word, alphabetically first.
+        Enhanced: considers depth to exploit opponent's limited lookahead.
+        Best is defined as: fewer words, shorter word, alphabetically first, deeper wins.
         """
         if not winning_trie:
             return None
@@ -143,21 +172,27 @@ class GhostAgent:
         best_count = float('inf')
         best_shortest = float('inf')
         best_alpha = None
+        best_depth = -1
         
         for letter in winning_trie.keys():
             # Count words in this branch
             words_in_branch = self._count_words(winning_trie[letter], prefix + letter)
             shortest = self._shortest_word(winning_trie[letter], prefix + letter)
             alpha_first = self._alpha_first_word(winning_trie[letter], prefix + letter)
+            depth = self._calculate_win_depth(winning_trie[letter], prefix + letter)
             
-            # Compare: fewer words is better, then shorter, then alphabetically first
+            # Prefer deeper wins (harder for opponent with limited depth to see)
+            # Compare: fewer words is better, then shorter, then alphabetically first, then deeper
             if (words_in_branch < best_count or
                 (words_in_branch == best_count and shortest < best_shortest) or
                 (words_in_branch == best_count and shortest == best_shortest and 
-                 (best_alpha is None or alpha_first < best_alpha))):
+                 (best_alpha is None or alpha_first < best_alpha)) or
+                (words_in_branch == best_count and shortest == best_shortest and
+                 best_alpha == alpha_first and depth > best_depth)):
                 best_count = words_in_branch
                 best_shortest = shortest
                 best_alpha = alpha_first
+                best_depth = depth
                 best_letter = letter
         
         return best_letter
@@ -192,11 +227,69 @@ class GhostAgent:
                 first = word
         return first
     
+    def _get_safe_continuations(self, prefix):
+        """Get continuations that don't complete words ≥4 letters."""
+        safe = []
+        valid = self._get_valid_continuations(prefix)
+        for letter in valid:
+            new_prefix = prefix + letter
+            if not self._is_end_of_word(new_prefix):
+                safe.append(letter)
+        return safe
+    
+    def _heuristic_best_move(self, prefix):
+        """Choose best move when no winning moves available."""
+        valid = self._get_valid_continuations(prefix)
+        safe = [l for l in valid if not self._is_end_of_word(prefix + l)]
+        
+        if not safe:
+            return valid[0] if valid else 'a'
+        
+        # Choose move that minimizes opponent's safe options
+        best_letter = None
+        best_score = float('inf')
+        
+        for letter in safe:
+            new_prefix = prefix + letter
+            opponent_safe = self._get_safe_continuations(new_prefix)
+            # Fewer safe moves for opponent = better for us
+            score = len(opponent_safe)
+            
+            # Also prefer moves that give us more options later
+            our_options = len(self._get_valid_continuations(new_prefix))
+            score -= our_options * 0.1  # Bonus for more options
+            
+            if score < best_score:
+                best_score = score
+                best_letter = letter
+        
+        return best_letter if best_letter else safe[0]
+    
+    def _exploit_opponent_depth(self, prefix, player_goes_first):
+        """Find moves that exploit opponent's limited depth (4 moves)."""
+        winning = self._winning_moves(prefix, player_goes_first)
+        if winning:
+            # Among winning moves, prefer ones that are deeper than opponent can see
+            best_letter = None
+            max_depth = -1
+            
+            for letter in winning.keys():
+                depth = self._calculate_win_depth(winning[letter], prefix + letter)
+                if depth > max_depth and depth > 4:  # Deeper than opponent can see
+                    max_depth = depth
+                    best_letter = letter
+            
+            if best_letter:
+                return best_letter
+        
+        return None
+    
     def _precompute_winning_moves(self):
-        """Precompute winning moves for each starting letter."""
+        """Precompute winning moves for each starting letter and common prefixes."""
         self.winning_first = {}  # When agent goes first
         self.winning_second = {}  # When agent goes second
         
+        # Precompute for all single letters
         for letter in 'abcdefghijklmnopqrstuvwxyz':
             if letter in self.trie:
                 # Agent goes first
@@ -208,6 +301,14 @@ class GhostAgent:
                 winning = self._winning_moves(letter, player_goes_first=False)
                 if winning:
                     self.winning_second[letter] = winning
+        
+        # Precompute for common 2-letter prefixes (vowels are common)
+        for letter1 in 'aeiou':
+            if letter1 in self.trie:
+                for letter2 in list(self.trie[letter1].keys())[:5]:  # Limit to first 5 to avoid too much computation
+                    prefix = letter1 + letter2
+                    self._winning_moves(prefix, player_goes_first=True)
+                    self._winning_moves(prefix, player_goes_first=False)
     
     def select_letter(self, prefix: str) -> str:
         """
@@ -234,49 +335,35 @@ class GhostAgent:
             return 'a'
         
         # Try both possibilities (we go first or second) and pick best
-        # If prefix length is even: could be our turn (we go first) or opponent's turn (we go second)
-        # If prefix length is odd: could be opponent's turn (we go first) or our turn (we go second)
+        # Strategy: Check which assumption gives us winning moves
         
-        winning_first = None
-        winning_second = None
+        # Try assuming we go first
+        winning_as_first = self._winning_moves(prefix, player_goes_first=True)
+        # Try assuming we go second
+        winning_as_second = self._winning_moves(prefix, player_goes_first=False)
         
-        if len(prefix) % 2 == 0:
-            # Even length: try we go first (our turn)
-            winning_first = self._winning_moves(prefix, player_goes_first=True)
-        else:
-            # Odd length: try we go second (our turn)
-            winning_second = self._winning_moves(prefix, player_goes_first=False)
-        
-        # Also try the other possibility to see if it gives better moves
-        if winning_first is None:
-            winning_first = self._winning_moves(prefix, player_goes_first=True)
-        if winning_second is None:
-            winning_second = self._winning_moves(prefix, player_goes_first=False)
-        
-        # Prefer winning moves from either scenario
-        if winning_first:
-            best_letter = self._best_word(winning_first, prefix)
+        # Prefer the one that gives us winning moves
+        if winning_as_first:
+            # Try to exploit opponent's limited depth
+            exploit_letter = self._exploit_opponent_depth(prefix, player_goes_first=True)
+            if exploit_letter:
+                return exploit_letter
+            
+            best_letter = self._best_word(winning_as_first, prefix)
             if best_letter:
                 return best_letter
         
-        if winning_second:
-            best_letter = self._best_word(winning_second, prefix)
+        if winning_as_second:
+            # Try to exploit opponent's limited depth
+            exploit_letter = self._exploit_opponent_depth(prefix, player_goes_first=False)
+            if exploit_letter:
+                return exploit_letter
+            
+            best_letter = self._best_word(winning_as_second, prefix)
             if best_letter:
                 return best_letter
         
-        # No winning moves - choose any safe continuation
-        valid = self._get_valid_continuations(prefix)
-        safe = [l for l in valid if not self._is_end_of_word(prefix + l)]
-        
-        if safe:
-            # Return first safe letter
-            return safe[0]
-        
-        # No safe moves - must complete word (losing position)
-        if valid:
-            return valid[0]
-        
-        # No valid moves - return default
-        return 'a'
+        # No winning moves - use improved heuristic
+        return self._heuristic_best_move(prefix)
 EOF
 
