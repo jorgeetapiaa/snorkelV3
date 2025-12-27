@@ -1,0 +1,86 @@
+# Traveling Salesman Problem: Query-Limited Optimization Agent
+
+## Objective
+
+Implement a Python agent capable of solving a Traveling Salesman Problem (TSP) with limited query budget. Your agent must efficiently discover pairwise city distances through a query oracle, then construct a near-optimal tour that balances query efficiency with solution quality.
+
+## Solution Requirements
+
+### File Location and Structure
+
+Your implementation must be saved at `/app/output/tsp_agent.py` and define a class named `TravelingSalesmanAgent` with the following method:
+
+**Method Signature:**
+```python
+def solve(self, num_cities: int, query_oracle: Callable[[int, int], float], budget: int) -> list[int]
+```
+
+### Method Specification
+
+The `solve` method accepts three parameters:
+
+- **`num_cities`**: An integer representing the total number of cities in the TSP instance. Cities are numbered from `0` to `num_cities - 1`.
+- **`query_oracle`**: A callable function that takes two city indices `(city1, city2)` and returns the Euclidean distance between them as a float. Each call to `query_oracle` consumes exactly 1 query from your budget. The function will raise an exception if you exceed the budget.
+- **`budget`**: An integer representing the maximum number of queries you are allowed to make. The budget is set to 50% of the total number of pairwise distances (for 10 cities, this is 22 queries out of 45 possible pairs).
+
+The method must return a list of integers representing a complete tour. The tour must:
+- Start and end at city `0`
+- Visit each city exactly once
+- Be a valid permutation of all city indices `[0, 1, 2, ..., num_cities - 1]` with `0` at both the start and end
+
+**Example:** For 5 cities, a valid tour might be `[0, 2, 4, 1, 3, 0]` or `[0, 1, 3, 2, 4, 0]`.
+
+## Problem Configuration
+
+### TSP Instance Setup
+- **Number of cities**: 10 cities per instance
+- **City coordinates**: Cities are placed randomly in 2D Euclidean space
+- **Distance metric**: Euclidean distance (symmetric, satisfies triangle inequality)
+- **Query budget**: 22 queries (50% of 45 total pairwise distances)
+- **Distance precision**: Distances are computed as floating-point values
+
+### Success Criteria
+
+Your agent will be tested across **100 random TSP instances**. To successfully pass evaluation, you must meet the following criteria:
+
+1. **Tour Validity**: Every tour must be valid (visits all cities exactly once, starts and ends at city 0)
+2. **Budget Compliance**: You must never exceed the query budget. Attempting to query beyond the budget will result in test failure
+3. **Solution Quality**: 
+   - **Average Quality**: The average tour length across all instances must be within **158% of the optimal solution** (average quality ratio ≤ 1.58)
+   - **Individual Instance Limit**: Most instances should remain below **235% of optimal** (quality ratio ≤ 2.35). However, up to **5% of instances** (5 out of 100) may exceed this hard limit before the test fails
+   - **Failure Tolerance**: The evaluation allows some leniency for difficult instances, but excessive violations will result in test failure
+4. **Consistency**: At least 95 out of 100 instances must meet the average quality threshold (≤ 1.58), and no more than 5 instances may exceed the hard limit (2.35)
+
+## Implementation Constraints
+
+### Code Restrictions
+- **Allowed imports**: You may only use the following modules:
+  - `numpy`
+  - `math`
+  - `random`
+  - `collections`
+  - `itertools`
+  - `__future__`
+- **Prohibited operations**:
+  - Any imports beyond the allowed list
+  - Input/output operations (including `print` statements)
+  - File system access
+  - Accessing builtins or external scope beyond your code
+  - Dynamic code execution: The following builtin functions are explicitly forbidden: `eval`, `exec`, `compile`, `__import__`
+  - Accessing forbidden builtins through the `builtins` or `__builtins__` modules (e.g., `builtins.open`, `__builtins__['eval']`)
+  - NumPy I/O operations: The following NumPy functions are prohibited: `save`, `load`, `savez`, `savez_compressed`, `genfromtxt`, `savetxt`, `tofile`, `fromfile`, `memmap`, `loadtxt`, `DataSource`
+
+### File Size Limit
+- Maximum solution file size: **25 KB**
+
+## Recommended Approach
+
+To meet the performance targets, consider implementing a strategy that:
+
+1. **Strategic Query Selection**: Query distances that provide maximum information value (e.g., distances from a central hub city, or distances forming a spanning tree)
+2. **Distance Estimation**: Use triangle inequality and known distances to estimate unknown distances when possible
+3. **Heuristic Construction**: Use greedy algorithms (nearest neighbor, minimum spanning tree-based) with the available distance information
+4. **Budget Management**: Track remaining queries and prioritize queries that will most improve solution quality
+
+The key challenge is deciding which distances to learn versus constructing a tour with partial information. A naive approach might query all distances from city 0 (10 queries), then use nearest-neighbor heuristics. More sophisticated approaches might query distances to build a minimum spanning tree or use sampling strategies.
+
