@@ -2,7 +2,6 @@ import os
 import sys
 import ast
 import importlib.util
-from typing import Callable
 
 import numpy as np
 import pytest
@@ -430,10 +429,10 @@ def test_agent_interface(agent_class):
     mock_query = create_query_wrapper(oracle)
 
     try:
-        tour = agent.solve(NUM_CITIES, mock_query, QUERY_BUDGET)
+        agent.solve(NUM_CITIES, mock_query, QUERY_BUDGET)
     except TypeError as e:
         pytest.fail(f"Agent solve() method signature incorrect: {e}")
-    except Exception as e:
+    except Exception:
         # Other exceptions are OK for this test (we're just checking signature)
         pass
 
@@ -591,10 +590,10 @@ def test_performance_requirements(agent_class):
     print("\nPerformance Statistics:")
     print(f"  Instances completed: {successful_instances}")
     print(f"  Instances exceeding threshold: {len(failed_instances)} (max allowed: {max_failures}, {MAX_FAILURE_RATE*100:.0f}%)")
-    print(f"\nQuery Efficiency:")
+    print("\nQuery Efficiency:")
     print(f"  Average queries used: {avg_queries:.2f} / {QUERY_BUDGET}")
     print(f"  Query budget utilization: {avg_queries / QUERY_BUDGET * 100:.1f}%")
-    print(f"\nSolution Quality:")
+    print("\nSolution Quality:")
     print(f"  Average quality ratio: {avg_quality:.3f} (target: ≤ {AVG_QUALITY_THRESHOLD:.2f}, reference solution: ~1.287)")
     print(f"  Best quality ratio: {min_quality:.3f}")
     print(f"  Worst quality ratio: {max_quality:.3f}")
@@ -602,5 +601,5 @@ def test_performance_requirements(agent_class):
     print(f"  Instances meeting avg threshold: {instances_within_avg}/{NUM_INSTANCES} (required: ≥{min_instances_within_avg}, {MIN_INSTANCES_WITHIN_AVG*100:.0f}%)")
     print(f"  Hard limit: {QUALITY_THRESHOLD:.2f} ({QUALITY_THRESHOLD * 100:.0f}% of optimal, reference solution worst: ~1.638)")
     if len(failed_instances) <= max_failures:
-        print(f"  ✓ Average quality and failure rate within acceptable limits")
+        print("  ✓ Average quality and failure rate within acceptable limits")
 
