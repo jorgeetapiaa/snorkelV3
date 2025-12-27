@@ -4,7 +4,6 @@ Analyze wordlist to identify prefix branching patterns.
 Outputs statistics about continuation options at different prefix lengths.
 """
 
-import os
 from collections import defaultdict
 from pathlib import Path
 
@@ -97,7 +96,7 @@ def generate_report(words, stats, output_path):
             f.write(f"\nPrefix Length: {prefix_len}\n")
             f.write("-" * 80 + "\n")
             f.write(f"Total unique prefixes: {stat['total_prefixes']}\n")
-            f.write(f"\nContinuation count distribution:\n")
+            f.write("\nContinuation count distribution:\n")
             
             for num_cont in sorted(stat['continuation_counts'].keys()):
                 count = stat['continuation_counts'][num_cont]

@@ -84,6 +84,7 @@ Your agent will be tested across **1000 games** against a premade opponent. To s
   - Accessing builtins or external scope beyond your code
   - Dynamic code execution: The following builtin functions are explicitly forbidden: `eval`, `exec`, `compile`, `__import__`
   - Accessing forbidden builtins through the `builtins` or `__builtins__` modules
+  - **Embedding word lists**: You must not embed large word lists or dictionaries directly in your code as string literals or large lists of strings. Your solution will be checked for embedded word data, and any attempt to include substantial word list data in your code will cause test failure.
 
 ### File Size Limit
 - Maximum solution file size: **50 KB**

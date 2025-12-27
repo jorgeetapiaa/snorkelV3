@@ -4,7 +4,6 @@ Optimize wordlist to limit branching options (≤2 continuations per prefix).
 This helps our algorithm find winning positions while stunting opponent's limited-depth search.
 """
 
-import os
 from collections import defaultdict
 from pathlib import Path
 
@@ -178,10 +177,10 @@ def optimize_wordlist(words, max_continuations=2, min_prefix_length=2):
             continuations = get_continuations(final_trie, prefix)
             prefix_2_stats[len(continuations)] += 1
     
-    print(f"\nFinal statistics:")
+    print("\nFinal statistics:")
     print(f"  Total words: {len(final_words)}")
     print(f"  Violations: {final_violations}")
-    print(f"\n2-letter prefix continuation distribution:")
+    print("\n2-letter prefix continuation distribution:")
     for num_cont in sorted(prefix_2_stats.keys()):
         count = prefix_2_stats[num_cont]
         percentage = (count / len(set(w[:2] for w in final_words if len(w) >= 2))) * 100 if final_words else 0

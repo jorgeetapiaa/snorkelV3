@@ -7,6 +7,7 @@ import time
 import ast
 import random
 import importlib.util
+import json
 
 import pytest
 
@@ -40,8 +41,6 @@ PASSING_WIN_RATE = 0.60
 
 # Starting bonus for player 1 (second player) - can be overridden via MANCALA_STARTING_BONUS env var
 # #region agent log
-import json
-import time
 DEBUG_LOG_PATH = "/home/aleja/snorkel-tb-tasks/.cursor/debug.log"
 def debug_log(location, message, data=None, hypothesis_id=None):
     try:

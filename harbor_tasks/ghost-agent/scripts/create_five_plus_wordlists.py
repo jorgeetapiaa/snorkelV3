@@ -52,7 +52,7 @@ def main():
     five_plus_unopt = sorted(set(unopt_even_words + five_letter_words))
     five_plus_opt = sorted(set(opt_even_words + five_letter_words))
     
-    print(f"\nCombined wordlists:")
+    print("\nCombined wordlists:")
     print(f"  Five-plus-unoptimized: {len(five_plus_unopt)} words")
     print(f"  Five-plus-optimized: {len(five_plus_opt)} words")
     

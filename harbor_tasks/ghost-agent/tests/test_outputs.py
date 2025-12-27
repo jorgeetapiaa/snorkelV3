@@ -3,11 +3,9 @@ import sys
 import ast
 import importlib.util
 import random
-import shutil
 import hashlib
 import stat
 
-import numpy as np
 import pytest
 
 # ==========================================
@@ -585,7 +583,7 @@ def play_game(agent, opponent, wordlist, agent_first=True, max_turns=100):
     for turn in range(max_turns):
         try:
             letter = current_player.select_letter(prefix)
-        except Exception as e:
+        except Exception:
             # Agent error - opponent wins
             return 'opponent', history
         
@@ -719,7 +717,7 @@ def test_performance_requirements(agent, wordlist):
     
     win_rate = wins / total_games
     
-    print(f"\nPerformance Statistics:")
+    print("\nPerformance Statistics:")
     print(f"  Games played: {total_games}")
     print(f"  Agent wins: {wins}")
     print(f"  Win rate: {win_rate:.2%}")
@@ -786,7 +784,7 @@ def test_no_test_file_access(agent_class):
     # Create agent instance - if it tries to access /tests, it should fail
     # The AST checks should have caught it, but this is a runtime check
     try:
-        agent = agent_class()
+        agent_class()
     except Exception as e:
         # If it fails due to trying to access test files, that's good
         # But we don't want to fail on other errors
