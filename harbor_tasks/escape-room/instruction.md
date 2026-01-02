@@ -33,10 +33,11 @@ You are trapped in an ancient temple with four interconnected chambers. Each cha
   - Movement is blocked if coordinates are outside room boundaries
 
 - **Doors**: Located at specific coordinates in each room and represented in the game state:
-  - Cipher → Lab: Door at (0, 2) in Cipher room
-  - Lab → Vault: Door at (5, 3) in Lab room
-  - Vault → Garden: Door at (0, 3) in Vault room
-  - Garden → Exit: Door at (4, 4) in Garden room
+  - Cipher → Lab: Door at (0, 2) in Cipher room (unlocks when Cipher disc reaches position 7)
+  - Lab → Vault: Door at (5, 3) in Lab room (unlocks when Lab disc reaches position 5)
+  - Vault → Garden: Door at (0, 3) in Vault room (unlocks when Vault disc reaches position 9)
+  - Garden → Exit: Door at (4, 4) in Garden room (unlocks when Garden disc reaches position 11)
+- Doors start in "locked" status and change to "unlocked" when their corresponding disc reaches its target position
 
 ### Commands
 
@@ -56,6 +57,13 @@ The simulator must accept the following commands (case-insensitive):
 
 ### Game Mechanics
 
+#### Move Limit
+
+- The game has a maximum of **80 moves**
+- When the player reaches 80 moves, the game status changes to "failed"
+- `time_remaining` is calculated as `max_moves - moves` where `max_moves = 80`
+- The game starts with `time_remaining = 80` and `moves = 0`
+
 #### Rotating Cipher Discs
 
 - Each room has a cipher disc at a specific coordinate:
@@ -64,9 +72,20 @@ The simulator must accept the following commands (case-insensitive):
   - Vault room: disc at (3, 3)
   - Garden room: disc at (2, 2)
 
-- Discs have a current position (0-11, representing 12 positions like a clock) and a target position
+- Discs have a current position (0-11, representing 12 positions like a clock) and a **target position**
+- **Disc target positions** (must be implemented exactly as specified):
+  - Cipher disc: target position = 7
+  - Lab disc: target position = 5
+  - Vault disc: target position = 9
+  - Garden disc: target position = 11
 - You must be at the disc's coordinates to rotate it
 - Discs can be rotated by a specified number of positions (wrapping around from 11 to 0)
+- **Door Unlocking**: Each door is associated with a disc. When a disc's current position matches its target position, the corresponding door unlocks:
+  - Cipher disc at target (7) → unlocks Cipher_to_Lab door
+  - Lab disc at target (5) → unlocks Lab_to_Vault door
+  - Vault disc at target (9) → unlocks Vault_to_Garden door
+  - Garden disc at target (11) → unlocks Garden_to_Exit door
+- Doors remain locked if their disc is not at the target position
 
 #### Decoding Puzzles
 
@@ -125,7 +144,7 @@ After each command, the program must output a JSON object to stdout with the fol
 - `position`: Current coordinates as `{"x": int, "y": int}`
 - `room_dimensions`: Width and height of current room
 - `moves`: Number of moves taken so far (integer)
-- `time_remaining`: Moves remaining (calculated as max_moves - moves)
+- `time_remaining`: Moves remaining (calculated as max_moves - moves, where max_moves = 80)
 - `inventory`: List of items/clues collected (list of strings)
 - `discs`: Dictionary mapping room names to disc state (position, target, location)
 - `doors`: Dictionary mapping door names to door state (status, location, room)

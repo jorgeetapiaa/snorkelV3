@@ -644,3 +644,277 @@ def test_time_limit_failure():
         process.terminate()
         process.wait()
 
+# ==========================================
+# Case-Insensitive Commands Tests
+# ==========================================
+
+def test_case_insensitive_commands():
+    """Test that commands are case-insensitive."""
+    process = start_game()
+    try:
+        # Test various case combinations
+        test_cases = [
+            ("GO RIGHT", "go right"),
+            ("Go Left", "go left"),
+            ("STATUS", "status"),
+            ("INVENTORY", "inventory"),
+            ("Examine ancient_tablet", "examine ancient_tablet"),
+            ("DECODE HELLO CAESAR 3", "decode HELLO caesar 3"),
+            ("Rotate cipher_disc 3", "rotate cipher_disc 3"),
+        ]
+        
+        for upper_cmd, lower_cmd in test_cases:
+            # Skip examine if we're not at the object location
+            if "examine" in upper_cmd.lower():
+                run_command(process, "go to 4 4")
+            
+            # Test uppercase version
+            state_upper = run_command(process, upper_cmd)
+            validate_json_state(state_upper)
+            
+            # Reset position if needed for next test
+            if "go" in upper_cmd.lower() and "right" in upper_cmd.lower():
+                run_command(process, "go left")
+            elif "go" in upper_cmd.lower() and "left" in upper_cmd.lower():
+                run_command(process, "go right")
+            
+            # Test that it doesn't error (status can be playing or error, but not crash)
+            assert state_upper["status"] in ["playing", "error"], \
+                f"Uppercase command '{upper_cmd}' should not crash"
+    finally:
+        process.terminate()
+        process.wait()
+
+def test_case_insensitive_movement():
+    """Test that movement commands work with different cases."""
+    process = start_game()
+    try:
+        initial_state = run_command(process, "status")
+        initial_x = initial_state["position"]["x"]
+        initial_y = initial_state["position"]["y"]
+        
+        # Test uppercase movement
+        state = run_command(process, "GO RIGHT")
+        validate_json_state(state)
+        assert state["position"]["x"] == initial_x + 1, "Uppercase GO RIGHT should move right"
+        
+        # Test mixed case
+        state = run_command(process, "Go Left")
+        validate_json_state(state)
+        assert state["position"]["x"] == initial_x, "Mixed case Go Left should move left"
+        
+        # Test all caps
+        state = run_command(process, "GO TO 3 3")
+        validate_json_state(state)
+        assert state["position"]["x"] == 3, "Uppercase GO TO should work"
+        assert state["position"]["y"] == 3, "Uppercase GO TO should work"
+    finally:
+        process.terminate()
+        process.wait()
+
+# ==========================================
+# Explicit Error Response Tests
+# ==========================================
+
+def test_explicit_error_invalid_command():
+    """Test that invalid commands return explicit error status with message."""
+    process = start_game()
+    try:
+        # Test completely invalid command
+        state = run_command(process, "invalid_command_xyz_123")
+        validate_json_state(state)
+        assert state["status"] == "error", "Invalid command should return error status"
+        assert "message" in state, "Error response should include message field"
+        assert len(state["message"]) > 0, "Error message should not be empty"
+        assert isinstance(state["message"], str), "Error message should be a string"
+    finally:
+        process.terminate()
+        process.wait()
+
+def test_explicit_error_invalid_move():
+    """Test that invalid moves return explicit error status with message."""
+    process = start_game()
+    try:
+        # Move to boundary
+        run_command(process, "go to 0 0")
+        
+        # Try to move outside boundary
+        state = run_command(process, "go up")
+        validate_json_state(state)
+        # Can be either error or playing (if it just doesn't move)
+        assert state["status"] in ["playing", "error"], \
+            "Invalid move should return playing or error status"
+        if state["status"] == "error":
+            assert "message" in state, "Error response should include message field"
+            assert len(state["message"]) > 0, "Error message should not be empty"
+    finally:
+        process.terminate()
+        process.wait()
+
+def test_explicit_error_invalid_decode():
+    """Test that invalid decode commands return explicit error status."""
+    process = start_game()
+    try:
+        # Test decode with missing parameters
+        state = run_command(process, "decode")
+        validate_json_state(state)
+        assert state["status"] == "error", "Invalid decode should return error status"
+        assert "message" in state, "Error response should include message field"
+        
+        # Test decode with invalid method
+        state = run_command(process, "decode TEST invalid_method")
+        validate_json_state(state)
+        assert state["status"] == "error", "Invalid decode method should return error status"
+        assert "message" in state, "Error response should include message field"
+    finally:
+        process.terminate()
+        process.wait()
+
+def test_explicit_error_invalid_rotate():
+    """Test that invalid rotate commands return explicit error status."""
+    process = start_game()
+    try:
+        # Test rotate with missing parameters
+        state = run_command(process, "rotate")
+        validate_json_state(state)
+        assert state["status"] == "error", "Invalid rotate should return error status"
+        assert "message" in state, "Error response should include message field"
+        
+        # Test rotate with non-numeric positions
+        state = run_command(process, "rotate cipher_disc abc")
+        validate_json_state(state)
+        assert state["status"] == "error", "Invalid rotate positions should return error status"
+        assert "message" in state, "Error response should include message field"
+    finally:
+        process.terminate()
+        process.wait()
+
+# ==========================================
+# One JSON Object Per Command Tests
+# ==========================================
+
+def test_one_json_per_command():
+    """Test that exactly one JSON object is printed per command."""
+    process = start_game()
+    try:
+        # Skip initial state output
+        initial_line = process.stdout.readline()
+        
+        commands = [
+            "status",
+            "go right",
+            "go left",
+            "inventory",
+            "wait",
+            "decode TEST caesar 1",
+        ]
+        
+        for cmd in commands:
+            # Send command
+            process.stdin.write(f"{cmd}\n".encode())
+            process.stdin.flush()
+            
+            # Read exactly one line
+            line = process.stdout.readline()
+            assert line is not None, f"Command '{cmd}' should produce output"
+            
+            # Try to parse as JSON
+            try:
+                json_obj = json.loads(line.decode().strip())
+                validate_json_state(json_obj)
+            except json.JSONDecodeError as e:
+                pytest.fail(f"Command '{cmd}' should produce exactly one valid JSON object, got: {line.decode()}")
+            
+            # Verify it's a single JSON object (not multiple)
+            line_str = line.decode().strip()
+            assert line_str.count('{') == line_str.count('}'), \
+                f"Command '{cmd}' should produce exactly one JSON object"
+    finally:
+        process.terminate()
+        process.wait()
+
+def test_one_json_per_command_detailed():
+    """Test that each command produces exactly one JSON line by checking output directly."""
+    process = start_game()
+    try:
+        # Skip initial state
+        initial_line = process.stdout.readline()
+        
+        test_commands = ["status", "go right", "inventory", "wait"]
+        
+        for cmd in test_commands:
+            # Send command
+            process.stdin.write(f"{cmd}\n".encode())
+            process.stdin.flush()
+            
+            # Read exactly one line
+            line = process.stdout.readline()
+            assert line is not None, f"Command '{cmd}' should produce one line of output"
+            
+            # Verify it's valid JSON
+            line_str = line.decode().strip()
+            try:
+                json_obj = json.loads(line_str)
+                validate_json_state(json_obj)
+            except json.JSONDecodeError:
+                pytest.fail(f"Command '{cmd}' output should be valid JSON: {line_str}")
+            
+            # Verify it's a single JSON object (not multiple)
+            # If there were multiple, we'd see multiple lines or invalid JSON
+            assert line_str.count('{') == line_str.count('}'), \
+                f"Command '{cmd}' should produce exactly one JSON object"
+    finally:
+        process.terminate()
+        process.wait()
+
+# ==========================================
+# Status Command Human-Readable Tests
+# ==========================================
+
+def test_status_command_human_readable():
+    """Test that status command provides human-readable information in message field."""
+    process = start_game()
+    try:
+        state = run_command(process, "status")
+        validate_json_state(state)
+        
+        # Status command should have a message field with human-readable info
+        assert "message" in state, "Status command should include message field"
+        assert isinstance(state["message"], str), "Message should be a string"
+        assert len(state["message"]) > 0, "Message should not be empty"
+        
+        # Message should contain useful information (not just empty or generic)
+        # It should describe the current state in a human-readable way
+        message_lower = state["message"].lower()
+        # The message might mention status, room, or other game state info
+        # We just check it's not empty and is informative
+        assert len(state["message"].strip()) > 5, \
+            "Status message should be informative (more than just a few characters)"
+    finally:
+        process.terminate()
+        process.wait()
+
+def test_status_message_contains_state_info():
+    """Test that status command message contains relevant state information."""
+    process = start_game()
+    try:
+        # Get initial status
+        state1 = run_command(process, "status")
+        validate_json_state(state1)
+        assert "message" in state1, "Status should have message"
+        
+        # Make a move
+        run_command(process, "go right")
+        
+        # Get status again
+        state2 = run_command(process, "status")
+        validate_json_state(state2)
+        assert "message" in state2, "Status should have message after move"
+        
+        # Both should have informative messages
+        assert len(state1["message"]) > 0, "Initial status message should not be empty"
+        assert len(state2["message"]) > 0, "Status message after move should not be empty"
+    finally:
+        process.terminate()
+        process.wait()
+

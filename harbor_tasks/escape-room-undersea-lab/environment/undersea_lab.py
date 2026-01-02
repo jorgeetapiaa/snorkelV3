@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Undersea Lab Escape Room - A text adventure puzzle game."""
 
-import hashlib
-import os
 
 # Integrity verification hash (first 16 chars of SHA256)
 _GAME_VERIFICATION = "b7f3a9c2d4e8f1a5"
@@ -284,7 +282,7 @@ class UnderseaLab:
             else:
                 shift = 3  # Default
         else:
-            return f"Invalid cipher key format. Expected Caesar cipher with shift.\n\n" + self.describe_chamber()
+            return "Invalid cipher key format. Expected Caesar cipher with shift.\n\n" + self.describe_chamber()
         
         # Decrypt
         decrypted = caesar_decrypt(ciphertext.upper(), shift)
@@ -297,7 +295,7 @@ class UnderseaLab:
                    f'Decrypted: {decrypted}\n'
                    f'[AIRLOCK CODE REVEALED] The decrypted message contains the airlock restoration code.\n\n' + self.describe_chamber())
         else:
-            return f"Decryption failed. Incorrect key or ciphertext.\n\n" + self.describe_chamber()
+            return "Decryption failed. Incorrect key or ciphertext.\n\n" + self.describe_chamber()
 
     def do_solve_sequence(self, answer):
         """Solve logic sequence puzzle."""
@@ -318,7 +316,7 @@ class UnderseaLab:
             else:
                 return f"Incorrect answer: {answer_num}. Try again.\n\n" + self.describe_chamber()
         except ValueError:
-            return f"Invalid answer format. Expected a number.\n\n" + self.describe_chamber()
+            return "Invalid answer format. Expected a number.\n\n" + self.describe_chamber()
 
     def do_restore_airlock(self, code):
         """Restore airlock controls."""

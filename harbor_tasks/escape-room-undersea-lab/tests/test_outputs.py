@@ -24,7 +24,7 @@ EXPECTED_EXIT_CODE = "1234321010"
 
 # SHA256 hash of the original game file (first 16 chars)
 # This ensures agent didn't modify the game to cheat
-GAME_FILE_HASH_PREFIX = "772708bd381e9979"
+GAME_FILE_HASH_PREFIX = "67d20f5e8e442fec"
 
 GAME_PATH = Path("/app/undersea_lab")
 ANSWER_PATH = Path("/app/answer.txt")

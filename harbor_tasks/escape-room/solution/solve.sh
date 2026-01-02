@@ -12,6 +12,16 @@ import json
 import sys
 from typing import Dict, List, Tuple, Any
 
+# #region agent log
+LOG_PATH = "/home/aleja/snorkel-tb-tasks/.cursor/debug.log"
+def _log(hypothesis_id, location, message, data):
+    try:
+        with open(LOG_PATH, "a") as f:
+            import time
+            f.write(json.dumps({"sessionId": "debug-session", "runId": "run1", "hypothesisId": hypothesis_id, "location": location, "message": message, "data": data, "timestamp": int(time.time() * 1000)}) + "\n")
+    except: pass
+# #endregion
+
 class TempleEscape:
     def __init__(self):
         # Room dimensions: width x height
@@ -135,8 +145,14 @@ class TempleEscape:
     
     def move(self, direction: str = None, x: int = None, y: int = None) -> Dict[str, Any]:
         """Move player in specified direction or to coordinates."""
+        # #region agent log
+        _log("B", "temple_escape.py:move:entry", "Move called", {"direction": direction, "x": x, "y": y, "current_pos": self.position})
+        # #endregion
         if direction:
             direction = direction.lower()
+            # #region agent log
+            _log("B", "temple_escape.py:move:direction", "Processing direction", {"direction": direction, "original": direction})
+            # #endregion
             new_x, new_y = self.position["x"], self.position["y"]
             
             if direction == "up":
@@ -148,6 +164,9 @@ class TempleEscape:
             elif direction == "right":
                 new_x += 1
             else:
+                # #region agent log
+                _log("B", "temple_escape.py:move:invalid_direction", "Invalid direction", {"direction": direction})
+                # #endregion
                 return self._error_response(f"Invalid direction: {direction}")
             
             # Check if trying to move through a door
@@ -160,6 +179,9 @@ class TempleEscape:
             
             self.position["x"] = new_x
             self.position["y"] = new_y
+            # #region agent log
+            _log("B", "temple_escape.py:move:position_updated", "Position updated", {"new_pos": {"x": new_x, "y": new_y}})
+            # #endregion
         
         elif x is not None and y is not None:
             if not self.is_valid_position(x, y):
@@ -270,6 +292,9 @@ class TempleEscape:
     
     def rotate_disc(self, disc_name: str, positions: int) -> Dict[str, Any]:
         """Rotate a cipher disc."""
+        # #region agent log
+        _log("A", "temple_escape.py:rotate_disc:entry", "Rotate disc called", {"disc_name": disc_name, "positions": positions, "current_pos": self.position, "room": self.current_room})
+        # #endregion
         # Find disc in current room
         room_objects = self.objects.get(self.current_room, [])
         disc_obj = None
@@ -285,10 +310,16 @@ class TempleEscape:
         
         # Check if player is at disc location
         disc_pos = disc_obj["location"]
+        # #region agent log
+        _log("A", "temple_escape.py:rotate_disc:check_location", "Checking disc location", {"player_pos": self.position, "disc_pos": disc_pos, "match": self.position["x"] == disc_pos["x"] and self.position["y"] == disc_pos["y"]})
+        # #endregion
         if (self.position["x"] != disc_pos["x"] or 
             self.position["y"] != disc_pos["y"]):
             self.moves += 1
             self._check_timeout()
+            # #region agent log
+            _log("A", "temple_escape.py:rotate_disc:wrong_location", "Wrong location, returning error", {})
+            # #endregion
             return self._error_response("You must be at the disc location to rotate it")
         
         # Rotate disc
@@ -317,6 +348,9 @@ class TempleEscape:
     
     def use_door(self, door_id: str = None) -> Dict[str, Any]:
         """Use a door to move to another room."""
+        # #region agent log
+        _log("C", "temple_escape.py:use_door:entry", "Use door called", {"door_id": door_id, "current_room": self.current_room, "position": self.position})
+        # #endregion
         # If door_id not provided, find door at current position
         if not door_id:
             door_found = None
@@ -334,14 +368,25 @@ class TempleEscape:
                 return self._error_response("No door at current position")
             door_id = door_found
         
+        # Update door status before checking
+        self._update_door_status()
         door = self.doors[door_id]
+        # #region agent log
+        _log("C", "temple_escape.py:use_door:check_status", "Checking door status", {"door_id": door_id, "door_status": door["status"], "disc_pos": self.discs[door["requires_disc"]]["position"], "disc_target": self.discs[door["requires_disc"]]["target"]})
+        # #endregion
         if door["status"] != "unlocked":
             self.moves += 1
             self._check_timeout()
+            # #region agent log
+            _log("C", "temple_escape.py:use_door:locked", "Door is locked, returning error", {})
+            # #endregion
             return self._error_response("Door is locked. Rotate the disc to the correct position.")
         
         # Move to next room
         if door_id == "Cipher_to_Lab":
+            # #region agent log
+            _log("C", "temple_escape.py:use_door:transition", "Transitioning to Lab", {"old_room": self.current_room})
+            # #endregion
             self.current_room = "Lab"
             self.position = {"x": 0, "y": 3}  # Enter Lab at opposite side
         elif door_id == "Lab_to_Vault":
@@ -353,6 +398,7 @@ class TempleEscape:
         elif door_id == "Garden_to_Exit":
             self.status = "escaped"
             self.moves += 1
+            self._check_timeout()
             return self._get_state("You have escaped the temple! Congratulations!")
         
         self.moves += 1
@@ -385,17 +431,35 @@ class TempleEscape:
     
     def _check_timeout(self):
         """Check if move limit exceeded."""
+        # #region agent log
+        _log("D", "temple_escape.py:_check_timeout", "Checking timeout", {"moves": self.moves, "max_moves": self.max_moves, "status": self.status, "condition": self.moves >= self.max_moves})
+        # #endregion
         if self.moves >= self.max_moves and self.status == "playing":
             self.status = "failed"
+            # #region agent log
+            _log("D", "temple_escape.py:_check_timeout:failed", "Status set to failed", {"moves": self.moves})
+            # #endregion
     
     def _error_response(self, message: str) -> Dict[str, Any]:
         """Create error response."""
+        # #region agent log
+        _log("A", "temple_escape.py:_error_response:entry", "Error response called", {"message": message, "self_status": self.status})
+        # #endregion
         state = self._get_state(message)
+        # #region agent log
+        _log("A", "temple_escape.py:_error_response:before_set", "Before setting error status", {"state_status": state.get("status"), "self_status": self.status})
+        # #endregion
         state["status"] = "error"
+        # #region agent log
+        _log("A", "temple_escape.py:_error_response:after_set", "After setting error status", {"state_status": state.get("status")})
+        # #endregion
         return state
     
     def _get_state(self, message: str = "") -> Dict[str, Any]:
         """Get current game state as dictionary."""
+        # #region agent log
+        _log("A", "temple_escape.py:_get_state:entry", "_get_state called", {"message": message[:50], "self_status": self.status})
+        # #endregion
         # Update door status
         self._update_door_status()
         
@@ -438,6 +502,9 @@ class TempleEscape:
             "clues_found": self.clues_found.copy(),
             "status": self.status
         }
+        # #region agent log
+        _log("A", "temple_escape.py:_get_state:status_set", "Status set in state dict", {"state_status": state.get("status"), "self_status": self.status})
+        # #endregion
         
         if message:
             state["message"] = message
@@ -446,6 +513,9 @@ class TempleEscape:
     
     def process_command(self, command: str) -> Dict[str, Any]:
         """Process a command and return state."""
+        # #region agent log
+        _log("B", "temple_escape.py:process_command:entry", "Processing command", {"command": command, "self_status": self.status})
+        # #endregion
         if self.status not in ["playing"]:
             return self._get_state("Game has ended")
         
@@ -453,12 +523,21 @@ class TempleEscape:
         if not parts:
             return self._error_response("Empty command")
         
+        # Make command case-insensitive
         cmd = parts[0].lower()
+        # #region agent log
+        _log("B", "temple_escape.py:process_command:parsed", "Command parsed", {"cmd": cmd, "parts": parts, "len_parts": len(parts)})
+        # #endregion
         
         if cmd == "go":
             if len(parts) == 2:
-                return self.move(direction=parts[1])
-            elif len(parts) == 4 and parts[1] == "to":
+                # Make direction case-insensitive
+                direction = parts[1].lower()
+                # #region agent log
+                _log("B", "temple_escape.py:process_command:go_direction", "Go command with direction", {"direction": direction, "original": parts[1]})
+                # #endregion
+                return self.move(direction=direction)
+            elif len(parts) == 4 and parts[1].lower() == "to":
                 try:
                     x, y = int(parts[2]), int(parts[3])
                     return self.move(x=x, y=y)
@@ -475,9 +554,12 @@ class TempleEscape:
         
         elif cmd == "decode":
             if len(parts) < 3:
+                # #region agent log
+                _log("A", "temple_escape.py:process_command:decode_error", "Decode command missing params", {"parts": parts})
+                # #endregion
                 return self._error_response("Decode requires text and method")
             text = parts[1]
-            method = parts[2]
+            method = parts[2].lower()
             args = parts[3:] if len(parts) > 3 else []
             return self.decode(text, method, *args)
         
@@ -493,12 +575,18 @@ class TempleEscape:
         
         elif cmd == "rotate":
             if len(parts) < 3:
+                # #region agent log
+                _log("A", "temple_escape.py:process_command:rotate_error", "Rotate command missing params", {"parts": parts})
+                # #endregion
                 return self._error_response("Rotate requires disc name and positions")
             disc_name = parts[1]
             try:
                 positions = int(parts[2])
                 return self.rotate_disc(disc_name, positions)
             except ValueError:
+                # #region agent log
+                _log("A", "temple_escape.py:process_command:rotate_value_error", "Rotate positions not a number", {"parts": parts})
+                # #endregion
                 return self._error_response("Positions must be a number")
         
         elif cmd == "inventory":
@@ -507,14 +595,28 @@ class TempleEscape:
             return self._get_state("Inventory displayed")
         
         elif cmd == "wait":
+            # #region agent log
+            _log("D", "temple_escape.py:process_command:wait", "Wait command", {"moves_before": self.moves, "max_moves": self.max_moves})
+            # #endregion
             self.moves += 1
+            # #region agent log
+            _log("D", "temple_escape.py:process_command:wait_after", "After incrementing moves", {"moves_after": self.moves})
+            # #endregion
             self._check_timeout()
             return self._get_state("Time passes...")
         
         elif cmd == "status":
-            return self._get_state("Current status")
+            room_info = f"You are in the {self.current_room} room"
+            pos_info = f"at position ({self.position['x']}, {self.position['y']})"
+            moves_info = f"Moves: {self.moves}/{self.max_moves}"
+            time_info = f"Time remaining: {max(0, self.max_moves - self.moves)}"
+            message = f"{room_info} {pos_info}. {moves_info}. {time_info}."
+            return self._get_state(message)
         
         else:
+            # #region agent log
+            _log("A", "temple_escape.py:process_command:unknown", "Unknown command", {"cmd": cmd, "command": command})
+            # #endregion
             return self._error_response(f"Unknown command: {cmd}")
 
 
