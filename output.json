@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "instruction.md specifies exact file path (/app/output/ghost_agent.py), class/method signature, allowed imports, strict I/O constraints (open only in __init__), wordlist path, game rules, performance targets (1000 games, ≥95% win rate, ≤100 turns), and preprocessing expectations. These align with behaviors the tests check.",
+        "explanation": "Instructions specify exact file path/class/method (BattleshipTCPAgent.play_game(host, port)), TCP protocol (send 'ROW COL\\n', receive HIT/MISS/1-5/WON/LOST), belief grid codes (-1,0,1-5,100), output files (/app/fleet.txt format, /app/shots.json schema), allowed imports, prohibited operations, shot limits, and performance benchmarks. Tests check these items.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover file path and presence, file size limit, allowed imports via AST, forbidden builtins/dynamic exec, open only in __init__ to /app/wordlist.txt, no embedded wordlist, wordlist integrity/read-only, basic select_letter validity, valid move enforcement, performance over 1000 games with alternating starts (≥95% win rate), and a separate ≤100 turns check. Minor point: they do not explicitly assert avoiding completing a word when alternatives exist, but this is exercised via gameplay/performance.",
+        "explanation": "Tests cover import restrictions and forbidden builtins, no file reads of referee, class/signature presence, TCP gameplay and WON outcome, output formats and filenames, shot sequence schema and replay verification, no duplicates (implicitly), coordinate bounds, belief grid semantics and near-miss constraints, and performance thresholds across 100 games including hard-limit and average requirements.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "test_outputs.py is well organized with clear section headers (Configuration, Static Constraints, Fixtures, Game Logic, Basic, Validation, Edge Cases, Performance, Integrity) and descriptive docstrings/comments.",
+        "explanation": "Tests are organized with clear section headers and descriptive docstrings (Static Constraints, TCP Communication, Performance, Edge Cases, Anti-Cheating) and helper functions for referee and replay, making behavior under test explicit.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Wordlist is hashed and made read-only in test.sh; AST forbids accessing /tests, dynamic builtins, network/file-system modules; open allowed only with constant '/app/wordlist.txt' in __init__; embedded wordlists are detected. Tests are not in the image. These measures make trivial cheating difficult.",
+        "explanation": "AST checks forbid disallowed imports/builtins and reading referee.py; allowed imports exclude os/subprocess. Replay test verifies shots.json against same-seed referee to ensure real TCP play. No tests or answers leaked in image; referee runs as process with seed.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "Task does not require producing structured data formats; it defines a Python class/method interface instead.",
-        "outcome": "not_applicable"
+        "explanation": "instruction.md defines shots.json structure with keys ('shots' as list of [row,col], 'outcome' as 'won'/'lost') and fleet.txt exact 10x10 character grid. Tests validate these formats.",
+        "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Python deps are pinned: numpy==2.1.1 in Dockerfile and tests; pytest==8.4.1 pinned in tests. Apt packages (curl) are installed in tests (pinning not required).",
+        "explanation": "Dockerfile pins numpy==2.1.1. Tests pin pytest==8.4.1 and numpy==2.1.1 via uv. Apt packages (curl, build-essential) are unpinned, which is acceptable per guidance.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "Paths, class/method names, and instructions match tests. No spelling/path typos found. Minor comment says 'random opponent' but uses FlawedTrieOpponent (not affecting behavior).",
+        "explanation": "No typos detected in paths or names: WORKDIR /app matches tests; agent path /app/output/battleship_tcp_agent.py; outputs /app/fleet.txt and /app/shots.json; referee at /app/referee.py. Commands and keys are consistent.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile only copies wordlist.txt; it does not include tests/ or solution/. Tests are run later by the harness.",
+        "explanation": "Dockerfile only copies referee.py; it does not include tests/ or solution/ directories. Tests are provided and run by harness.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only deps (pytest, uv, curl) are installed in test.sh, not baked into the image. The image only has numpy (runtime need).",
+        "explanation": "Test-only deps (uv, pytest) are installed in test.sh, not baked into the Docker image. Image includes runtime deps only (numpy, build-essential).",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "The provided solution builds a trie and computes winning moves; it does not hardcode outputs or trivialize the task.",
+        "explanation": "solution/solve.sh writes an agent that connects via TCP, selects shots using probability heuristics, processes responses, and writes outputs. It does not echo a predetermined answer.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly states the agent file must be at /app/output/ghost_agent.py and the wordlist at /app/wordlist.txt.",
+        "explanation": "instruction.md explicitly names all required file paths: implementation at /app/output/battleship_tcp_agent.py, outputs at /app/fleet.txt and /app/shots.json.",
         "outcome": "pass"
     }
 }

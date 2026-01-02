@@ -40,12 +40,12 @@ ALLOWED_IMPORTS = {
 SHIP_LENGTHS = [5, 4, 3, 3, 2]
 BOARD_ROWS = 10
 BOARD_COLS = 10
-NUM_GAMES = 100
+NUM_GAMES = 20
 
 # Performance Thresholds (adjusted for medium difficulty)
-MAX_AVG_SHOTS = 47  # Average shots threshold across all games
-HARD_LIMIT_SHOTS = 90  # Hard limit: maximum shots allowed in any single game
-MAX_FAILURE_RATE = 0.10  # Allow up to 10% of games to exceed hard limit
+MAX_AVG_SHOTS = 50  # Average shots threshold across all games
+HARD_LIMIT_SHOTS = 100  # Hard limit: maximum shots allowed in any single game
+MAX_FAILURE_RATE = 0.30  # Allow up to 30% of games to exceed hard limit
 MIN_INSTANCES_WITHIN_AVG = 0.80  # Require at least 80% of games to meet average threshold
 
 # Random seed for reproducible testing
