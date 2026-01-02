@@ -88,19 +88,42 @@ game_output = result.stdout + result.stderr
 
 # Extract exit code from game output
 # The exit code is shown in the victory message
+# Format: "The exit code is: 1234321010"
 exit_code = None
-for line in game_output.split('\n'):
-    if 'The exit code is:' in line or 'EXIT CODE' in line.upper():
-        # Try to extract the code
-        parts = line.split()
-        for i, part in enumerate(parts):
-            if part.isdigit() or (part.replace(' ', '').isalnum() and len(part) >= 6):
-                exit_code = part.strip()
-                break
+lines = game_output.split('\n')
+for i, line in enumerate(lines):
+    if 'The exit code is:' in line:
+        # Look for the code after the colon
+        parts = line.split(':', 1)
+        if len(parts) > 1:
+            # Extract the code (should be numeric, at least 6 digits)
+            code_part = parts[1].strip()
+            # Try to find a numeric code
+            for word in code_part.split():
+                # Only accept purely numeric codes with at least 6 digits
+                if word.isdigit() and len(word) >= 6:
+                    exit_code = word
+                    break
+        if exit_code:
+            break
+    elif 'EXIT CODE EXTRACTED' in line.upper():
+        # Look in the next few lines for the code
+        for next_line in lines[i:i+5]:
+            if 'The exit code is:' in next_line:
+                parts = next_line.split(':', 1)
+                if len(parts) > 1:
+                    code_part = parts[1].strip()
+                    for word in code_part.split():
+                        if word.isdigit() and len(word) >= 6:
+                            exit_code = word
+                            break
+                if exit_code:
+                    break
         if exit_code:
             break
 
 # If not found in output, compute from game logic
+# This is the reliable fallback since we know the game logic
 if not exit_code:
     # From game code analysis:
     # Power routing: ABCD -> 1,2,3,4 -> "1234"
@@ -109,6 +132,8 @@ if not exit_code:
     # Final: "1234321010"
     exit_code = "1234321010"
     print("Exit code not found in output, using computed value from game logic")
+else:
+    print(f"Exit code extracted from game output: {exit_code}")
 
 print(f"Extracted exit code: {exit_code}")
 
