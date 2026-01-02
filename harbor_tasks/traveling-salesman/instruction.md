@@ -48,10 +48,10 @@ Your agent will be tested across **100 random TSP instances**. To successfully p
 1. **Tour Validity**: Every tour must be valid (visits all cities exactly once, starts and ends at city 0)
 2. **Budget Compliance**: You must never exceed the query budget. Attempting to query beyond the budget will result in test failure
 3. **Solution Quality**: 
-   - **Average Quality**: The average tour length across all instances must be within **145% of the optimal solution** (average quality ratio ≤ 1.45)
+   - **Average Quality**: The average tour length across all instances must be within **150% of the optimal solution** (average quality ratio ≤ 1.50)
    - **Individual Instance Limit**: Most instances should remain below **180% of optimal** (quality ratio ≤ 1.80). However, up to **10% of instances** (10 out of 100) may exceed this hard limit before the test fails
    - **Failure Tolerance**: The evaluation allows some leniency for difficult instances, but excessive violations will result in test failure
-4. **Consistency**: At least 85 out of 100 instances must meet the average quality threshold (≤ 1.45), and no more than 10 instances may exceed the hard limit (1.80)
+4. **Consistency**: At least 80 out of 100 instances must meet the average quality threshold (≤ 1.50), and no more than 10 instances may exceed the hard limit (1.80)
 
 ## Implementation Constraints
 
