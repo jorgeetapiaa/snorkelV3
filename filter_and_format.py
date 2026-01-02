@@ -263,7 +263,7 @@ def main():
     with open(jobs_output_file, 'w', encoding='utf-8') as f:
         f.write(jobs_output)
     
-    print(f"Done! Output written to:")
+    print("Done! Output written to:")
     print(f"  - {logs_output_file}")
     print(f"  - {jobs_output_file}")
     print(f"Found {len(organized)} sections")

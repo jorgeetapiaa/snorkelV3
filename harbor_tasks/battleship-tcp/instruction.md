@@ -117,16 +117,19 @@ Your agent must write the final reconstructed board to `/app/fleet.txt` in the f
 - **Victory condition**: All ship cells must be hit (sunk)
 
 ### Shot Limit
-- **Hard limit per game**: No single game may exceed 50 shots. Games exceeding this limit will result in `"LOST\n"` from the referee.
+- **Hard limit per game**: No single game may exceed 90 shots. Games exceeding this limit will result in `"LOST\n"` from the referee.
 
 ## Performance Benchmarks
 
-Your agent will be tested across multiple games with randomly placed ship configurations. To successfully pass evaluation, you must meet the following criteria:
+Your agent will be tested across 100 games with randomly placed ship configurations. To successfully pass evaluation, you must meet the following criteria:
 
 ### Shot Efficiency
-- **Average shot count**: ≤ 35 shots per game across all test games
-- **Hard limit per game**: No single game may exceed 50 shots
-- **Completion requirement**: All test games must complete successfully (all ships sunk)
+- **Hard limit per game**: No single game may exceed 90 shots (prevents infinite loops)
+- **Completion requirement**: All 100 test games must complete successfully (all ships sunk)
+- **Average shots threshold**: Average shots per game must be ≤ 47 (calculated excluding games exceeding hard limit and the 10 worst games)
+- **Instance threshold**: At least 80% of games (80 out of 100) must meet the average threshold (≤ 47 shots)
+- **Failure rate**: Up to 10% of games (10 out of 100) may exceed the hard limit (90 shots). These games are excluded from average calculation.
+- **Note**: The evaluation excludes games exceeding the hard limit and the 10 worst-performing games when calculating the average, allowing for some difficult game instances while still requiring consistent performance.
 
 ### Output Requirements
 - `/app/shots.json` must be created with valid JSON containing shot sequences and outcome
@@ -162,11 +165,11 @@ Your agent will be tested across multiple games with randomly placed ship config
   - NumPy I/O operations: The following NumPy functions are prohibited: `save`, `load`, `savez`, `savez_compressed`, `genfromtxt`, `savetxt`, `tofile`, `fromfile`, `memmap`, `loadtxt`, `DataSource`
 
 ### File Size Limits
-- Maximum agent file size: **30 KB**
+- **File size limit removed**: Focus on implementing correct algorithms rather than code size optimization. Write clear, maintainable code.
 
 ## Recommended Approach
 
-To meet the performance targets, consider implementing:
+To successfully implement the agent, consider implementing:
 
 1. **Probabilistic Heatmap**: Track the likelihood of ship placements across all board cells by enumerating all possible ship arrangements consistent with current knowledge.
 

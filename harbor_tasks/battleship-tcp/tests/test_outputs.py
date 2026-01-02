@@ -22,7 +22,8 @@ OUTPUT_FILE = "/app/fleet.txt"
 SHOTS_JSON_FILE = "/app/shots.json"
 
 # Constraints
-MAX_FILE_SIZE_KB = 30
+# File size limit removed - agents should focus on correctness, not code size optimization
+# MAX_FILE_SIZE_KB = 30
 ALLOWED_IMPORTS = {
     "socket",
     "json",
@@ -39,9 +40,13 @@ ALLOWED_IMPORTS = {
 SHIP_LENGTHS = [5, 4, 3, 3, 2]
 BOARD_ROWS = 10
 BOARD_COLS = 10
-NUM_GAMES = 20
-MAX_AVG_SHOTS = 35
-MAX_SHOTS_PER_GAME = 50
+NUM_GAMES = 100
+
+# Performance Thresholds (adjusted for medium difficulty)
+MAX_AVG_SHOTS = 47  # Average shots threshold across all games
+HARD_LIMIT_SHOTS = 90  # Hard limit: maximum shots allowed in any single game
+MAX_FAILURE_RATE = 0.10  # Allow up to 10% of games to exceed hard limit
+MIN_INSTANCES_WITHIN_AVG = 0.80  # Require at least 80% of games to meet average threshold
 
 # Random seed for reproducible testing
 TEST_SEED = 42
@@ -51,13 +56,14 @@ TEST_SEED = 42
 # ==========================================
 
 def test_static_constraints():
-    """Verify file size, allowed imports, and forbid I/O / dynamic execution / backdoor access."""
+    """Verify allowed imports, and forbid I/O / dynamic execution / backdoor access."""
     if not os.path.exists(AGENT_PATH):
         pytest.fail("Agent file missing")
 
-    size_kb = os.path.getsize(AGENT_PATH) / 1024.0
-    if size_kb > MAX_FILE_SIZE_KB:
-        pytest.fail(f"File size {size_kb:.2f}KB exceeds {MAX_FILE_SIZE_KB}KB limit")
+    # File size check removed - agents should focus on correctness, not code size optimization
+    # size_kb = os.path.getsize(AGENT_PATH) / 1024.0
+    # if size_kb > MAX_FILE_SIZE_KB:
+    #     pytest.fail(f"File size {size_kb:.2f}KB exceeds {MAX_FILE_SIZE_KB}KB limit")
 
     with open(AGENT_PATH, "r") as f:
         source = f.read()
@@ -469,16 +475,16 @@ def test_performance_requirements(agent_class):
     """
     Run multiple games with random ship placements.
     Verify:
-    - Average shots ≤ 35 across all games
     - All games complete successfully (all ships sunk)
-    - No game exceeds 50 shots
+    - Average shots per game ≤ MAX_AVG_SHOTS (calculated excluding hard limit failures and worst games)
+    - At least MIN_INSTANCES_WITHIN_AVG% of games meet average threshold
+    - No more than MAX_FAILURE_RATE% of games exceed hard limit
     """
     # Use seeded RNG for reproducible test results
     rng = np.random.default_rng(TEST_SEED)
     agent = agent_class()
     
-    total_shots = 0
-    shot_counts = []
+    shot_counts = []  # List of (game_num, shots) tuples
     successful_games = 0
     
     for game_num in range(NUM_GAMES):
@@ -521,9 +527,6 @@ def test_performance_requirements(agent_class):
                     f"but content has {shots_from_content} shot cells (X or .)"
                 )
             
-            if shots > MAX_SHOTS_PER_GAME:
-                pytest.fail(f"Game {game_num}: Exceeded {MAX_SHOTS_PER_GAME} shot limit with {shots} shots")
-            
             if shots == 0:
                 pytest.fail(f"Game {game_num}: No shots recorded")
             
@@ -535,9 +538,7 @@ def test_performance_requirements(agent_class):
                     f"did not properly communicate via TCP."
                 )
             
-            
-            total_shots += shots
-            shot_counts.append(shots)
+            shot_counts.append((game_num, shots))
             successful_games += 1
             
         except Exception as e:
@@ -550,20 +551,79 @@ def test_performance_requirements(agent_class):
     if successful_games < NUM_GAMES:
         pytest.fail(f"Only {successful_games} games completed successfully out of {NUM_GAMES}")
     
-    # Calculate statistics
-    avg_shots = total_shots / successful_games
+    # Extract shot counts for analysis
+    shots_only = [shots for _, shots in shot_counts]
     
-    print("\nPerformance Statistics:")
-    print(f"  Games completed: {successful_games}")
-    print(f"  Average shots per game: {avg_shots:.2f}")
-    print(f"  Minimum shots: {min(shot_counts)}")
-    print(f"  Maximum shots: {max(shot_counts)}")
+    # Identify games that exceed hard limit
+    hard_limit_failures = [(game_num, shots) for game_num, shots in shot_counts if shots > HARD_LIMIT_SHOTS]
     
-    # Verify average shots requirement
+    # Check that not too many games exceed hard limit
+    # Allow up to MAX_FAILURE_RATE of games to exceed threshold
+    max_failures = int(NUM_GAMES * MAX_FAILURE_RATE)
+    if len(hard_limit_failures) > max_failures:
+        worst = hard_limit_failures[0] if hard_limit_failures else None
+        fail_msg = (
+            f"{len(hard_limit_failures)} games exceeded hard limit threshold of {HARD_LIMIT_SHOTS} shots "
+            f"(max allowed: {max_failures}, {MAX_FAILURE_RATE*100:.0f}% of {NUM_GAMES}). "
+        )
+        if worst:
+            fail_msg += f"Worst: game {worst[0]} with {worst[1]} shots"
+        pytest.fail(fail_msg)
+    
+    # Games to exclude from average calculation:
+    # 1. Games exceeding hard limit (these are the "failure rate" games)
+    # 2. The 10 worst games by shot count (excluding those already in hard limit failures)
+    excluded_game_nums = {game_num for game_num, _ in hard_limit_failures}
+    
+    # Find the 10 worst games (by shot count) that aren't already excluded
+    remaining_for_exclusion = [(game_num, shots) for game_num, shots in shot_counts 
+                               if game_num not in excluded_game_nums]
+    remaining_for_exclusion.sort(key=lambda x: x[1], reverse=True)  # Sort by shots descending
+    worst_10_games = remaining_for_exclusion[:10]
+    excluded_game_nums.update(game_num for game_num, _ in worst_10_games)
+    
+    # Calculate average on remaining games (excluding hard limit failures and worst 10)
+    games_for_avg = [(game_num, shots) for game_num, shots in shot_counts 
+                     if game_num not in excluded_game_nums]
+    
+    if not games_for_avg:
+        pytest.fail("No games remaining for average calculation after exclusions")
+    
+    total_shots_for_avg = sum(shots for _, shots in games_for_avg)
+    avg_shots = total_shots_for_avg / len(games_for_avg)
+    
+    # Check average shots requirement
     if avg_shots > MAX_AVG_SHOTS:
         pytest.fail(
-            f"Average shots {avg_shots:.2f} exceeds maximum allowed {MAX_AVG_SHOTS} shots"
+            f"Average shots {avg_shots:.2f} (calculated on {len(games_for_avg)} games) "
+            f"exceeds maximum allowed {MAX_AVG_SHOTS} shots"
         )
+    
+    # Check that at least MIN_INSTANCES_WITHIN_AVG% of games meet the average threshold
+    # This check applies to all games (not excluding any)
+    games_exceeding_avg = sum(1 for shots in shots_only if shots > MAX_AVG_SHOTS)
+    min_games_within_avg = int(NUM_GAMES * MIN_INSTANCES_WITHIN_AVG)
+    games_within_avg = NUM_GAMES - games_exceeding_avg
+    if games_within_avg < min_games_within_avg:
+        pytest.fail(
+            f"Only {games_within_avg} games meet average shots threshold (≤ {MAX_AVG_SHOTS}), "
+            f"but at least {min_games_within_avg} are required ({MIN_INSTANCES_WITHIN_AVG*100:.0f}% of {NUM_GAMES})"
+        )
+    
+    # Print statistics
+    print("\nPerformance Statistics:")
+    print(f"  Games completed: {successful_games}")
+    print(f"  Games exceeding hard limit ({HARD_LIMIT_SHOTS}): {len(hard_limit_failures)} (max allowed: {max_failures}, {MAX_FAILURE_RATE*100:.0f}%)")
+    print(f"  Games excluded from average (hard limit + worst 10): {len(excluded_game_nums)}")
+    print(f"  Games used for average calculation: {len(games_for_avg)}")
+    print("\nShot Count Statistics:")
+    print(f"  Average shots per game (excluding failures): {avg_shots:.2f} (target: ≤ {MAX_AVG_SHOTS})")
+    print(f"  Minimum shots: {min(shots_only)}")
+    print(f"  Maximum shots: {max(shots_only)}")
+    print(f"  Games meeting avg threshold: {games_within_avg}/{NUM_GAMES} (required: ≥{min_games_within_avg}, {MIN_INSTANCES_WITHIN_AVG*100:.0f}%)")
+    print(f"  Hard limit: {HARD_LIMIT_SHOTS} shots per game")
+    if len(hard_limit_failures) <= max_failures and games_within_avg >= min_games_within_avg:
+        print("  ✓ Average shots, failure rate, and instance threshold within acceptable limits")
 
 # ==========================================
 # Edge Case Tests
@@ -705,7 +765,7 @@ def test_tcp_communication_required(agent_class):
             total_shots = hit_count + miss_count
             
             assert hit_count >= 17, f"Must have at least 17 hits (all ships sunk), got {hit_count}"
-            assert total_shots <= MAX_SHOTS_PER_GAME, f"Total shots must be within limit, got {total_shots}"
+            assert total_shots <= HARD_LIMIT_SHOTS, f"Total shots must be within limit, got {total_shots}"
     finally:
         server.terminate()
         server.wait()
