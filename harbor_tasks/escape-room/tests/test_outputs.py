@@ -691,7 +691,6 @@ def test_case_insensitive_movement():
     try:
         initial_state = run_command(process, "status")
         initial_x = initial_state["position"]["x"]
-        initial_y = initial_state["position"]["y"]
         
         # Test uppercase movement
         state = run_command(process, "GO RIGHT")
@@ -798,7 +797,7 @@ def test_one_json_per_command():
     process = start_game()
     try:
         # Skip initial state output
-        initial_line = process.stdout.readline()
+        _ = process.stdout.readline()
         
         commands = [
             "status",
@@ -822,7 +821,7 @@ def test_one_json_per_command():
             try:
                 json_obj = json.loads(line.decode().strip())
                 validate_json_state(json_obj)
-            except json.JSONDecodeError as e:
+            except json.JSONDecodeError:
                 pytest.fail(f"Command '{cmd}' should produce exactly one valid JSON object, got: {line.decode()}")
             
             # Verify it's a single JSON object (not multiple)
@@ -838,7 +837,7 @@ def test_one_json_per_command_detailed():
     process = start_game()
     try:
         # Skip initial state
-        initial_line = process.stdout.readline()
+        _ = process.stdout.readline()
         
         test_commands = ["status", "go right", "inventory", "wait"]
         
@@ -885,7 +884,6 @@ def test_status_command_human_readable():
         
         # Message should contain useful information (not just empty or generic)
         # It should describe the current state in a human-readable way
-        message_lower = state["message"].lower()
         # The message might mention status, room, or other game state info
         # We just check it's not empty and is informative
         assert len(state["message"].strip()) > 5, \

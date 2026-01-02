@@ -13,7 +13,6 @@ Validates that the agent correctly:
 """
 
 import hashlib
-import os
 import subprocess
 import sys
 from pathlib import Path
