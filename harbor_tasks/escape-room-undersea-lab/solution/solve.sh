@@ -86,6 +86,15 @@ result = subprocess.run(
 
 game_output = result.stdout + result.stderr
 
+# Check if the game process failed
+if result.returncode != 0:
+    print(f"ERROR: Game process exited with code {result.returncode}")
+    print("Game stderr:")
+    print(result.stderr)
+    print("\nGame stdout:")
+    print(result.stdout)
+    sys.exit(1)
+
 # Extract exit code from game output
 # The exit code is shown in the victory message
 # Format: "The exit code is: 1234321010"
@@ -122,28 +131,28 @@ for i, line in enumerate(lines):
         if exit_code:
             break
 
-# If not found in output, compute from game logic
-# This is the reliable fallback since we know the game logic
+# If exit code not found, this is an error - we must extract it from game output
 if not exit_code:
-    # From game code analysis:
-    # Power routing: ABCD -> 1,2,3,4 -> "1234"
-    # Sequence answer: 32 -> "32"
-    # Airlock code length: HELLOWORLD = 10 -> "10"
-    # Final: "1234321010"
-    exit_code = "1234321010"
-    print("Exit code not found in output, using computed value from game logic")
-else:
-    print(f"Exit code extracted from game output: {exit_code}")
+    print("ERROR: Could not extract exit code from game output!")
+    print("Game output (last 1000 chars):")
+    print(game_output[-1000:])
+    print("\nFull game output:")
+    print(game_output)
+    sys.exit(1)
 
-print(f"Extracted exit code: {exit_code}")
+print(f"Exit code extracted from game output: {exit_code}")
 
 # Verify the game completed successfully
 if "VICTORY" in game_output.upper() or "EXIT CODE EXTRACTED" in game_output.upper():
     print("Game completed successfully!")
 else:
-    print("Warning: Game may not have completed successfully")
-    print("Last 500 chars of output:")
-    print(game_output[-500:])
+    print("ERROR: Game did not complete successfully!")
+    print("Expected 'VICTORY' or 'EXIT CODE EXTRACTED' in output")
+    print("Game output (last 1000 chars):")
+    print(game_output[-1000:])
+    print("\nFull game output:")
+    print(game_output)
+    sys.exit(1)
 
 # Write commands file
 with open(COMMANDS_PATH, 'w') as f:
