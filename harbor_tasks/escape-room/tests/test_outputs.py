@@ -275,6 +275,24 @@ def test_disc_rotation():
         process.terminate()
         process.wait()
 
+def test_disc_rotation_wrong_location():
+    """Test that disc rotation fails with error when not at disc location."""
+    process = start_game()
+    try:
+        # Move away from disc location (disc is at 2, 2, we start there)
+        run_command(process, "go to 0 0")
+        
+        # Try to rotate disc from wrong location
+        state = run_command(process, "rotate cipher_disc 3")
+        validate_json_state(state)
+        assert state["status"] == "error", "Should return error status when not at disc location"
+        assert "message" in state, "Should have error message"
+        assert "disc location" in state["message"].lower() or "must be at" in state["message"].lower(), \
+            "Error message should mention disc location requirement"
+    finally:
+        process.terminate()
+        process.wait()
+
 # ==========================================
 # Door Tests
 # ==========================================
@@ -293,6 +311,73 @@ def test_door_access():
         door = state["doors"]["Cipher_to_Lab"]
         assert door["location"]["x"] == 0, "Door should be at x=0"
         assert door["location"]["y"] == 2, "Door should be at y=2"
+    finally:
+        process.terminate()
+        process.wait()
+
+def test_door_unlocking_via_disc_target():
+    """Test that doors unlock when disc reaches target position."""
+    process = start_game()
+    try:
+        # Cipher disc target is 7, current position is 0
+        # Move to disc location (2, 2)
+        run_command(process, "go to 2 2")
+        
+        # Check initial door status
+        state = run_command(process, "status")
+        assert state["doors"]["Cipher_to_Lab"]["status"] == "locked", "Door should start locked"
+        
+        # Rotate disc to target position (7 positions from 0)
+        state = run_command(process, "rotate cipher_disc 7")
+        validate_json_state(state)
+        
+        # Check that door is now unlocked
+        state = run_command(process, "status")
+        assert state["doors"]["Cipher_to_Lab"]["status"] == "unlocked", \
+            "Door should unlock when disc reaches target position"
+        assert state["discs"]["Cipher"]["position"] == 7, "Disc should be at target position 7"
+        assert state["discs"]["Cipher"]["target"] == 7, "Disc target should be 7"
+    finally:
+        process.terminate()
+        process.wait()
+
+def test_room_transition_via_door():
+    """Test that using an unlocked door transitions to the next room."""
+    process = start_game()
+    try:
+        # First unlock the Cipher to Lab door by rotating disc to target
+        run_command(process, "go to 2 2")
+        run_command(process, "rotate cipher_disc 7")
+        
+        # Move to door location
+        run_command(process, "go to 0 2")
+        
+        # Use the door
+        state = run_command(process, "use door")
+        validate_json_state(state)
+        
+        # Should transition to Lab room
+        assert state["current_room"] == "Lab", "Should transition to Lab room"
+        assert state["room_dimensions"]["width"] == 6, "Lab room should be 6x6"
+        assert state["room_dimensions"]["height"] == 6, "Lab room should be 6x6"
+        assert state["status"] == "playing", "Should still be playing"
+    finally:
+        process.terminate()
+        process.wait()
+
+def test_door_locked_error():
+    """Test that using a locked door returns an error."""
+    process = start_game()
+    try:
+        # Move to door location without unlocking
+        run_command(process, "go to 0 2")
+        
+        # Try to use locked door
+        state = run_command(process, "use door")
+        validate_json_state(state)
+        assert state["status"] == "error", "Should return error for locked door"
+        assert "locked" in state["message"].lower(), "Error message should mention door is locked"
+        assert state["current_room"] == "Cipher", "Should remain in Cipher room"
     finally:
         process.terminate()
         process.wait()
@@ -492,6 +577,69 @@ def test_disc_state_structure():
         
         assert 0 <= cipher_disc["position"] <= 11, "Disc position should be 0-11"
         assert 0 <= cipher_disc["target"] <= 11, "Disc target should be 0-11"
+    finally:
+        process.terminate()
+        process.wait()
+
+# ==========================================
+# Objects Mapping Tests
+# ==========================================
+
+def test_objects_mapping_all_rooms():
+    """Test that objects are mapped across all rooms in JSON output."""
+    process = start_game()
+    try:
+        state = run_command(process, "status")
+        validate_json_state(state)
+        
+        # Should have objects for all rooms
+        assert "objects" in state, "State should have objects"
+        assert isinstance(state["objects"], dict), "Objects should be a dictionary"
+        
+        # Check that all rooms have objects listed
+        expected_rooms = ["Cipher", "Lab", "Vault", "Garden"]
+        for room in expected_rooms:
+            assert room in state["objects"], f"Objects should include {room} room"
+            assert isinstance(state["objects"][room], list), f"Objects for {room} should be a list"
+            assert len(state["objects"][room]) > 0, f"{room} room should have at least one object"
+            
+            # Verify object structure
+            for obj in state["objects"][room]:
+                assert "name" in obj, "Object should have name"
+                assert "location" in obj, "Object should have location"
+                assert "description" in obj, "Object should have description"
+                assert "x" in obj["location"], "Object location should have x"
+                assert "y" in obj["location"], "Object location should have y"
+    finally:
+        process.terminate()
+        process.wait()
+
+# ==========================================
+# Time Limit Tests
+# ==========================================
+
+def test_time_limit_failure():
+    """Test that game fails when move limit is exceeded."""
+    process = start_game()
+    try:
+        # Make moves until we reach the limit
+        # Start with 0 moves, max is 80
+        # After 80 moves, status should be "failed"
+        state = None
+        for i in range(MAX_MOVES):
+            state = run_command(process, "wait")
+            validate_json_state(state)
+            # Before reaching max, status should still be playing
+            if state["moves"] < MAX_MOVES:
+                assert state["status"] == "playing", \
+                    f"Status should be 'playing' when moves ({state['moves']}) < max_moves ({MAX_MOVES})"
+        
+        # After MAX_MOVES moves, status should be "failed"
+        assert state is not None, "Should have made moves"
+        assert state["moves"] >= MAX_MOVES, f"Moves ({state['moves']}) should be >= max_moves ({MAX_MOVES})"
+        assert state["status"] == "failed", \
+            f"Game should fail when moves ({state['moves']}) >= max_moves ({MAX_MOVES})"
+        assert state["time_remaining"] == 0, "Time remaining should be 0"
     finally:
         process.terminate()
         process.wait()

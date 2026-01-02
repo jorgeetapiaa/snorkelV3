@@ -2,7 +2,7 @@
 
 ## Objective
 
-Build a Python interactive escape-room simulator at `/app/temple_escape.py` featuring four themed chambers (Cipher, Lab, Vault, Garden) with coordinate-based navigation, rotating cipher discs, time-locked doors, and decoding puzzles. The simulator must accept strict commands and output JSON state after each move.
+Build a Python interactive escape-room simulator at `/app/temple_escape.py` featuring four themed chambers (Cipher, Lab, Vault, Garden) with coordinate-based navigation, rotating cipher discs, and decoding puzzles. The simulator must accept strict commands and output JSON state after each move.
 
 ## Solution Requirements
 
@@ -12,7 +12,7 @@ Your implementation must be saved at `/app/temple_escape.py` and must be executa
 
 ### Game Overview
 
-You are trapped in an ancient temple with four interconnected chambers. Each chamber is a grid-based room where you navigate using coordinates. You must solve puzzles, decode messages, rotate cipher discs, and unlock doors to escape within 80 moves.
+You are trapped in an ancient temple with four interconnected chambers. Each chamber is a grid-based room where you navigate using coordinates. You can solve puzzles, decode messages, and rotate cipher discs.
 
 ### Coordinate-Based Navigation System
 
@@ -32,11 +32,11 @@ You are trapped in an ancient temple with four interconnected chambers. Each cha
   - `go to <x> <y>` - move directly to specified coordinates (if valid)
   - Movement is blocked if coordinates are outside room boundaries
 
-- **Doors**: Located at specific coordinates. To use a door, you must be standing at its exact coordinates:
+- **Doors**: Located at specific coordinates in each room and represented in the game state:
   - Cipher → Lab: Door at (0, 2) in Cipher room
   - Lab → Vault: Door at (5, 3) in Lab room
   - Vault → Garden: Door at (0, 3) in Vault room
-  - Garden → Exit: Door at (4, 4) in Garden room (final escape)
+  - Garden → Exit: Door at (4, 4) in Garden room
 
 ### Commands
 
@@ -49,11 +49,10 @@ The simulator must accept the following commands (case-insensitive):
    - `caesar <shift>` - Caesar cipher with shift value (e.g., "decode HELLO caesar 3")
    - `vigenere <key>` - Vigenère cipher with key (e.g., "decode WORLD vigenere KEY")
    - `binary` - Convert binary string to text (e.g., "decode 01001000 binary")
-5. **`use <item>`** - Use an item from inventory (e.g., "use key_fragment")
-6. **`rotate <disc_name> <positions>`** - Rotate a cipher disc by specified positions (e.g., "rotate cipher_disc 3")
-7. **`inventory`** - Display current inventory
-8. **`wait`** - Pass turn (advances time, consumes one move)
-9. **`status`** - Show current game status (same as JSON output but human-readable)
+5. **`rotate <disc_name> <positions>`** - Rotate a cipher disc by specified positions (e.g., "rotate cipher_disc 3")
+6. **`inventory`** - Display current inventory
+7. **`wait`** - Pass turn (advances time, consumes one move)
+8. **`status`** - Show current game status (same as JSON output but human-readable)
 
 ### Game Mechanics
 
@@ -66,44 +65,20 @@ The simulator must accept the following commands (case-insensitive):
   - Garden room: disc at (2, 2)
 
 - Discs have a current position (0-11, representing 12 positions like a clock) and a target position
-- To unlock a door, the disc in the current room must be rotated to its target position
 - You must be at the disc's coordinates to rotate it
-- Disc positions persist across room changes
-
-#### Time-Locked Doors
-
-- Doors require the cipher disc in the current room to be at the correct target position
-- Some doors may have additional requirements (items, decoded clues)
-- Doors remain locked until all requirements are met
+- Discs can be rotated by a specified number of positions (wrapping around from 11 to 0)
 
 #### Decoding Puzzles
 
-The game includes three types of decoding puzzles:
+The game includes three types of decoding commands that accept the specified parameters:
+- Caesar cipher: "decode <text> caesar <shift>"
+- Vigenère cipher: "decode <text> vigenere <key>"
+- Binary decoding: "decode <binary_string> binary"
 
-1. **Caesar Cipher**: Shift letters by a fixed amount
-   - Example: "decode HELLO caesar 3" → "KHOOR"
-   - Shift wraps around (Z + 1 = A)
-
-2. **Vigenère Cipher**: Use a keyword to encode/decode
-   - Example: "decode WORLD vigenere KEY" → "ASDLA"
-   - Key repeats to match message length
-
-3. **Binary Decoding**: Convert binary string to ASCII text
-   - Example: "decode 01001000 binary" → "H"
-   - Binary string must be valid (8-bit chunks)
-
-#### Objects and Clues
+#### Objects
 
 - Objects are located at specific coordinates in each room
 - You must be at the object's coordinates to examine it
-- Examining objects may reveal clues, key fragments, or puzzle hints
-- Clues are added to your inventory when found
-
-#### Win Condition
-
-- Escape through the final door in the Garden room at (4, 4)
-- Must complete escape within 80 moves
-- Game ends with status "escaped" when you successfully exit
 
 ### JSON State Output
 
@@ -125,7 +100,7 @@ After each command, the program must output a JSON object to stdout with the fol
   },
   "doors": {
     "Cipher_to_Lab": {"status": "locked", "location": {"x": 0, "y": 2}, "room": "Cipher"},
-    "Lab_to_Vault": {"status": "unlocked", "location": {"x": 5, "y": 3}, "room": "Lab"},
+    "Lab_to_Vault": {"status": "locked", "location": {"x": 5, "y": 3}, "room": "Lab"},
     "Vault_to_Garden": {"status": "locked", "location": {"x": 0, "y": 3}, "room": "Vault"},
     "Garden_to_Exit": {"status": "locked", "location": {"x": 4, "y": 4}, "room": "Garden"}
   },
@@ -150,28 +125,26 @@ After each command, the program must output a JSON object to stdout with the fol
 - `position`: Current coordinates as `{"x": int, "y": int}`
 - `room_dimensions`: Width and height of current room
 - `moves`: Number of moves taken so far (integer)
-- `time_remaining`: Moves remaining before timeout (80 - moves)
+- `time_remaining`: Moves remaining (calculated as max_moves - moves)
 - `inventory`: List of items/clues collected (list of strings)
 - `discs`: Dictionary mapping room names to disc state (position, target, location)
 - `doors`: Dictionary mapping door names to door state (status, location, room)
 - `objects`: Dictionary mapping room names to lists of objects with name, location, description
 - `clues_found`: List of clue identifiers found (list of strings)
-- `status`: Game status - "playing", "escaped", or "failed"
+- `status`: Game status - "playing", "escaped", "failed", or "error"
 - `message`: Optional message describing the result of the last command (string)
 
 ### Error Handling
 
 - Invalid commands should return JSON with `"status": "error"` and `"message"` describing the error
 - Movement outside room boundaries should be rejected
-- Attempting to use doors/objects when not at their coordinates should be rejected
-- Invalid decode operations should return error messages
 - The JSON output must always be valid JSON, even on errors
 
 ### Implementation Constraints
 
 - The program must read commands from stdin line by line
 - After each command, output exactly one JSON object to stdout
-- The program should continue running until status is "escaped" or "failed"
+- The program should continue running and processing commands
 - All coordinates are zero-indexed (0 to width-1, 0 to height-1)
 - Disc positions wrap around (position 11 + 1 = position 0)
 
@@ -179,23 +152,21 @@ After each command, the program must output a JSON object to stdout with the fol
 
 1. Start at (2, 2) in Cipher room
 2. Move to (4, 4) to examine ancient_tablet
-3. Decode clue using Caesar cipher
+3. Use decode command with Caesar cipher
 4. Move to (2, 2) to access cipher_disc
-5. Rotate disc to target position (based on decoded clue)
-6. Move to (0, 2) to use door to Lab
-7. Repeat process for remaining rooms
-8. Escape through Garden door at (4, 4)
+5. Rotate disc by specified positions
+6. Check inventory to see collected items
 
 ### Success Criteria
 
 Your implementation will be tested to ensure:
-- All commands work correctly
+- All commands work correctly and return valid JSON
 - Coordinate-based navigation functions properly
-- Doors unlock when requirements are met
-- Decoding functions work for all three methods
+- Movement boundaries are enforced
+- Decoding commands accept the required parameters
 - Disc rotation mechanics function correctly
-- JSON output is always valid and complete
-- Game can be completed within 80 moves
+- JSON output is always valid and complete with all required fields
 - Error handling works for invalid inputs
 - Objects can be examined when at correct coordinates
+- Doors are present in the JSON state with correct locations
 

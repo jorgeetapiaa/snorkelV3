@@ -376,13 +376,12 @@ class TempleEscape:
     def _update_door_status(self):
         """Update door status based on disc positions."""
         for door_id, door in self.doors.items():
-            if door["room"] == self.current_room:
-                required_disc = door["requires_disc"]
-                disc = self.discs[required_disc]
-                if disc["position"] == disc["target"]:
-                    door["status"] = "unlocked"
-                else:
-                    door["status"] = "locked"
+            required_disc = door["requires_disc"]
+            disc = self.discs[required_disc]
+            if disc["position"] == disc["target"]:
+                door["status"] = "unlocked"
+            else:
+                door["status"] = "locked"
     
     def _check_timeout(self):
         """Check if move limit exceeded."""
@@ -400,14 +399,17 @@ class TempleEscape:
         # Update door status
         self._update_door_status()
         
-        # Get objects in current room
-        room_objects = []
-        for obj in self.objects.get(self.current_room, []):
-            room_objects.append({
-                "name": obj["name"],
-                "location": obj["location"],
-                "description": obj["description"]
-            })
+        # Get objects for all rooms
+        all_objects = {}
+        for room_name in self.objects.keys():
+            room_objects = []
+            for obj in self.objects.get(room_name, []):
+                room_objects.append({
+                    "name": obj["name"],
+                    "location": obj["location"],
+                    "description": obj["description"]
+                })
+            all_objects[room_name] = room_objects
         
         state = {
             "current_room": self.current_room,
@@ -432,9 +434,7 @@ class TempleEscape:
                 }
                 for door_id, door in self.doors.items()
             },
-            "objects": {
-                self.current_room: room_objects
-            },
+            "objects": all_objects,
             "clues_found": self.clues_found.copy(),
             "status": self.status
         }
