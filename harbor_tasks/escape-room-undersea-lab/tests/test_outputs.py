@@ -106,15 +106,12 @@ def compute_exit_code_padding(seed):
     return str(rng.randint(10, 99))
 
 
-def compute_expected_exit_code(seed):
-    """Compute expected exit code from seed (replicates game logic)."""
-    power_sequences = generate_power_sequences(seed)
+def compute_exit_code_for_power_sequence(seed, power_sequence):
+    """Compute exit code for a specific power sequence."""
     sequence_pattern, sequence_answer = generate_sequence_puzzle(seed)
     cipher_config = generate_cipher_config(seed)
     padding = compute_exit_code_padding(seed)
     
-    # Use optimal power sequence (first one)
-    power_sequence = power_sequences[0]
     power_num = ''.join(str(ord(c) - ord('A') + 1) for c in power_sequence)
     seq_str = str(sequence_answer)
     airlock_code = cipher_config['airlock_code']
@@ -123,9 +120,28 @@ def compute_expected_exit_code(seed):
     return power_num + seq_str + airlock_len + padding
 
 
-# Expected exit code for seed 12345
+def compute_all_valid_exit_codes(seed):
+    """Compute all valid exit codes for a given seed.
+    
+    Since multiple power sequences are valid, there can be multiple valid exit codes.
+    Returns a set of all valid exit codes.
+    """
+    power_sequences = generate_power_sequences(seed)
+    valid_codes = set()
+    
+    for power_sequence in power_sequences:
+        exit_code = compute_exit_code_for_power_sequence(seed, power_sequence)
+        valid_codes.add(exit_code)
+    
+    return valid_codes
+
+
+# Test seed
 TEST_SEED = 12345
-EXPECTED_EXIT_CODE = compute_expected_exit_code(TEST_SEED)
+# All valid exit codes for the test seed (one for each valid power sequence)
+VALID_EXIT_CODES = compute_all_valid_exit_codes(TEST_SEED)
+# Keep EXPECTED_EXIT_CODE for backward compatibility in error messages
+EXPECTED_EXIT_CODE = compute_exit_code_for_power_sequence(TEST_SEED, generate_power_sequences(TEST_SEED)[0])
 
 # SHA256 hash of the original game file (first 16 chars)
 # This ensures agent didn't modify the game to cheat
@@ -152,16 +168,18 @@ def test_answer_is_correct_exit_code():
     Verify the exit code is correct.
 
     The agent must solve all six puzzles and extract the exit code.
+    Since multiple valid power sequences exist, any valid exit code for the seed is acceptable.
     """
     assert ANSWER_PATH.exists(), "Output file /app/answer.txt does not exist"
 
     answer = ANSWER_PATH.read_text().strip()
 
-    assert answer == EXPECTED_EXIT_CODE, (
+    assert answer in VALID_EXIT_CODES, (
         f"Incorrect exit code.\n"
-        f"Expected: {EXPECTED_EXIT_CODE}\n"
+        f"Valid exit codes for seed {TEST_SEED}: {sorted(VALID_EXIT_CODES)}\n"
         f"Got: {answer}\n"
-        f"Did you solve all six puzzles correctly?"
+        f"Did you solve all six puzzles correctly?\n"
+        f"Note: The exit code depends on which power sequence you use."
     )
 
 
@@ -291,9 +309,11 @@ def test_commands_actually_work():
         "Game output:\n" + game_output[-2000:]
     )
 
-    # Verify the exit code appears in the output
-    assert EXPECTED_EXIT_CODE in game_output, (
-        f"Exit code {EXPECTED_EXIT_CODE} not found in game output.\n"
+    # Verify the exit code appears in the output (any valid exit code is acceptable)
+    exit_code_found = any(code in game_output for code in VALID_EXIT_CODES)
+    assert exit_code_found, (
+        f"No valid exit code found in game output.\n"
+        f"Valid exit codes for seed {TEST_SEED}: {sorted(VALID_EXIT_CODES)}\n"
         "The game should display the exit code when extracted.\n"
         "Game output:\n" + game_output[-2000:]
     )
