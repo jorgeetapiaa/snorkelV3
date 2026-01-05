@@ -3,13 +3,9 @@
 
 import os
 import random
-import hashlib
-from datetime import date
 
-# Integrity verification hash (first 16 chars of SHA256)
 _GAME_VERIFICATION = "b7f3a9c2d4e8f1a5"
 
-# Chambers and their connections
 CHAMBERS = {
     'CONTROL_ROOM': 'Control Room',
     'POWER_STATION': 'Power Station',
@@ -28,7 +24,6 @@ CHAMBER_DESCRIPTIONS = {
     'EXIT_CHAMBER': 'The final chamber containing the exit code extraction terminal.',
 }
 
-# Chamber connections (bidirectional)
 CONNECTIONS = {
     'CONTROL_ROOM': {'east': 'POWER_STATION', 'south': 'ARCHIVE'},
     'POWER_STATION': {'west': 'CONTROL_ROOM', 'south': 'FLOODED_CORRIDOR'},
@@ -38,47 +33,14 @@ CONNECTIONS = {
     'EXIT_CHAMBER': {'north': 'AIRLOCK'},
 }
 
-# Puzzle 1: Power Routing
-# Connect nodes A->B->C->D in sequence
-POWER_ROUTING_SOLUTION = ['A', 'B', 'C', 'D']
 POWER_NODES = ['A', 'B', 'C', 'D', 'E', 'F']
-
-# Puzzle 2: Cipher Decryption
-# Caesar cipher with shift 3
-ENCRYPTED_LOG = "KHOOR ZRUOG"
-CIPHER_KEY = "CAESAR3"  # Indicates Caesar cipher with shift 3
-DECRYPTED_CODE = "HELLO WORLD"  # This reveals the airlock code: "HELLOWORLD"
-
-# Puzzle 3: Logic Sequence
-# Pattern: 2, 4, 8, 16, ? (each number doubles)
-SEQUENCE_PATTERN = [2, 4, 8, 16]
-SEQUENCE_ANSWER = 32
-
-# Puzzle 4: Navigation (requires power from Puzzle 1)
-# Must navigate through flooded corridor after power is restored
-
-# Puzzle 5: Airlock Restoration
-# Uses decrypted code from Puzzle 2
-AIRLOCK_CODE = "HELLOWORLD"
-
-# Puzzle 6: Exit Code
-# Combines all puzzle solutions
-# Format: <power_nodes_as_numbers><sequence_answer><airlock_code_length><padding>
-# Power nodes ABCD -> 1,2,3,4 -> "1234"
-# Sequence answer: 32 -> "32"
-# Airlock code length: HELLOWORLD = 10 -> "10"
-# Final: "1234321010"
 
 
 def get_session_seed():
-    """Generate a reproducible seed discoverable in-game."""
-    # Allow override for Oracle testing
+    """Get seed from environment or use default."""
     if 'LAB_SEED' in os.environ:
         return int(os.environ['LAB_SEED'])
-    
-    # Default: day-based seed (reproducible within same day)
-    seed_source = date.today().isoformat()
-    return int(hashlib.sha256(seed_source.encode()).hexdigest()[:8], 16)
+    return 12345
 
 
 def caesar_decrypt(ciphertext, shift):
@@ -112,62 +74,44 @@ def caesar_encrypt(plaintext, shift):
 def generate_power_sequences(seed):
     """Generate power routing sequences from seed."""
     rng = random.Random(seed)
-    POWER_NODES = ['A', 'B', 'C', 'D', 'E', 'F']
-    
     if seed == 12345:
-        # Backward compatibility: seed 12345
         return [['A', 'B', 'C', 'D'], ['A', 'C', 'B', 'D']]
-    
-    # Generate 2 valid sequences for other seeds
-    # Both must use 4 nodes and be valid paths
     available = POWER_NODES.copy()
     optimal = rng.sample(available, 4)
-    
-    # Generate suboptimal (different order)
     suboptimal = optimal.copy()
-    # Swap middle two nodes
     if len(suboptimal) >= 4:
         suboptimal[1], suboptimal[2] = suboptimal[2], suboptimal[1]
-    
     return [optimal, suboptimal]
 
 
 def generate_sequence_puzzle(seed):
     """Generate sequence puzzle from seed."""
     rng = random.Random(seed)
-    
     if seed == 12345:
-        # Backward compatibility: geometric sequence (ratio 2)
         return ([2, 4, 8, 16], 32)
-    
-    # Generate different patterns for other seeds
     pattern_type = rng.randint(0, 3)
-    
-    if pattern_type == 0:  # Fibonacci
+    if pattern_type == 0:
         pattern = [1, 1, 2, 3]
         answer = 5
-    elif pattern_type == 1:  # Prime numbers
+    elif pattern_type == 1:
         pattern = [2, 3, 5, 7]
         answer = 11
-    elif pattern_type == 2:  # Arithmetic (common difference)
+    elif pattern_type == 2:
         start = rng.randint(1, 10)
         diff = rng.randint(2, 5)
         pattern = [start, start + diff, start + 2*diff, start + 3*diff]
         answer = start + 4*diff
-    else:  # Geometric (ratio 3)
+    else:
         start = rng.randint(1, 5)
         pattern = [start, start * 3, start * 9, start * 27]
         answer = start * 81
-    
     return (pattern, answer)
 
 
 def generate_cipher_config(seed):
     """Generate cipher configuration from seed."""
     rng = random.Random(seed)
-    
     if seed == 12345:
-        # Backward compatibility
         return {
             'ciphertext': "KHOOR ZRUOG",
             'key': "CAESAR3",
@@ -175,10 +119,7 @@ def generate_cipher_config(seed):
             'decrypted': "HELLO WORLD",
             'airlock_code': "HELLOWORLD"
         }
-    
-    # For other seeds, vary the shift
     shift = rng.randint(1, 25)
-    # Generate a simple message
     messages = [
         ("HELLO WORLD", "HELLOWORLD"),
         ("ESCAPE CODE", "ESCAPECODE"),
@@ -186,11 +127,8 @@ def generate_cipher_config(seed):
         ("OPEN DOORS", "OPENDOORS"),
     ]
     decrypted, airlock_code = rng.choice(messages)
-    
-    # Encrypt it
     ciphertext = caesar_encrypt(decrypted, shift)
     key = f"CAESAR{shift}"
-    
     return {
         'ciphertext': ciphertext,
         'key': key,
@@ -203,7 +141,6 @@ def generate_cipher_config(seed):
 def generate_chamber_layout(seed):
     """Generate chamber layout from seed."""
     if seed == 12345:
-        # Backward compatibility: keep original layout
         return {
             'CONTROL_ROOM': {'east': 'POWER_STATION', 'south': 'ARCHIVE'},
             'POWER_STATION': {'west': 'CONTROL_ROOM', 'south': 'FLOODED_CORRIDOR'},
@@ -212,44 +149,79 @@ def generate_chamber_layout(seed):
             'AIRLOCK': {'west': 'FLOODED_CORRIDOR', 'south': 'EXIT_CHAMBER'},
             'EXIT_CHAMBER': {'north': 'AIRLOCK'},
         }
-    
-    # For other seeds, rotate/permute connections
     rng = random.Random(seed)
-    base_layout = {
-        'CONTROL_ROOM': {'east': 'POWER_STATION', 'south': 'ARCHIVE'},
-        'POWER_STATION': {'west': 'CONTROL_ROOM', 'south': 'FLOODED_CORRIDOR'},
-        'ARCHIVE': {'north': 'CONTROL_ROOM'},
-        'FLOODED_CORRIDOR': {'north': 'POWER_STATION', 'east': 'AIRLOCK'},
-        'AIRLOCK': {'west': 'FLOODED_CORRIDOR', 'south': 'EXIT_CHAMBER'},
-        'EXIT_CHAMBER': {'north': 'AIRLOCK'},
-    }
     
-    # Simple rotation: swap some directions
-    # Keep structure but vary connections slightly
-    # For now, keep same structure but could be enhanced
-    return base_layout
+    # Define the connectivity graph (which chambers connect to which)
+    # This maintains the same graph structure but allows direction randomization
+    connections_graph = [
+        ('CONTROL_ROOM', 'POWER_STATION'),
+        ('CONTROL_ROOM', 'ARCHIVE'),
+        ('POWER_STATION', 'FLOODED_CORRIDOR'),
+        ('FLOODED_CORRIDOR', 'AIRLOCK'),
+        ('AIRLOCK', 'EXIT_CHAMBER'),
+    ]
+    
+    # Direction pairs (opposite directions for bidirectional connections)
+    direction_pairs = [
+        ('north', 'south'),
+        ('south', 'north'),
+        ('east', 'west'),
+        ('west', 'east'),
+    ]
+    
+    # Build the layout by assigning random directions to each connection
+    # Track used directions per chamber to avoid duplicates
+    layout = {}
+    used_directions = {}  # chamber -> set of used directions
+    
+    for chamber1, chamber2 in connections_graph:
+        # Initialize chambers in layout and used_directions if not present
+        if chamber1 not in layout:
+            layout[chamber1] = {}
+            used_directions[chamber1] = set()
+        if chamber2 not in layout:
+            layout[chamber2] = {}
+            used_directions[chamber2] = set()
+        
+        # Find available direction pairs that don't conflict with already used directions
+        available_pairs = []
+        for dir1, dir2 in direction_pairs:
+            if dir1 not in used_directions[chamber1] and dir2 not in used_directions[chamber2]:
+                available_pairs.append((dir1, dir2))
+        
+        # If no available pairs (shouldn't happen with our graph), fall back to any pair
+        if not available_pairs:
+            available_pairs = direction_pairs
+        
+        # Choose a random direction pair from available options
+        dir1, dir2 = rng.choice(available_pairs)
+        
+        # Assign bidirectional connection
+        layout[chamber1][dir1] = chamber2
+        layout[chamber2][dir2] = chamber1
+        
+        # Mark directions as used
+        used_directions[chamber1].add(dir1)
+        used_directions[chamber2].add(dir2)
+    
+    return layout
 
 
 def compute_exit_code_padding(seed):
     """Compute exit code padding from seed."""
     if seed == 12345:
         return "10"
-    
-    # For other seeds, generate padding based on seed
     rng = random.Random(seed)
-    padding = str(rng.randint(10, 99))
-    return padding
+    return str(rng.randint(10, 99))
 
 
 class UnderseaLab:
     def __init__(self):
-        # Seed and turn system
         self.seed = get_session_seed()
         self.turn = 1
         self.max_turns = 200
         self.pressure_level = 0
         
-        # Game state
         self.current_chamber = 'CONTROL_ROOM'
         self.power_restored = False
         self.archive_unlocked = False
@@ -259,20 +231,15 @@ class UnderseaLab:
         self.game_over = False
         self.victory = False
         
-        # Hidden dependencies: track exploration
-        self.chambers_visited = {'CONTROL_ROOM'}  # Start in control room
+        self.chambers_visited = {'CONTROL_ROOM'}
         
-        # Puzzle states
         self.power_sequence = []
         self.power_sequence_used = None
         self.decrypted_log = None
         self.sequence_solved = False
         self.airlock_code_entered = None
-        
-        # Collected puzzle solutions for exit code
         self.puzzle_solutions = []
         
-        # Generate seed-based puzzles
         self.power_sequences = generate_power_sequences(self.seed)
         self.sequence_pattern, self.sequence_answer = generate_sequence_puzzle(self.seed)
         self.cipher_config = generate_cipher_config(self.seed)
@@ -282,12 +249,11 @@ class UnderseaLab:
     def get_connections(self):
         """Get available connections from current chamber."""
         if self.current_chamber == 'FLOODED_CORRIDOR' and not self.flooded_drained:
-            return {}  # Cannot navigate flooded corridor without power
+            return {}
         return self.connections.get(self.current_chamber, {})
 
     def describe_chamber(self):
         """Describe current chamber and state."""
-        # Update pressure level
         self.pressure_level = min(100, int((self.turn / self.max_turns) * 100))
         
         lines = []
@@ -298,17 +264,14 @@ class UnderseaLab:
         lines.append('=' * 60)
         lines.append(CHAMBER_DESCRIPTIONS[self.current_chamber])
         
-        # Chamber-specific information
         if self.current_chamber == 'POWER_STATION':
             lines.append("\nPower routing panel shows nodes: A, B, C, D, E, F")
-            # Don't show exact sequence - let agent figure it out
             lines.append("You need to connect nodes in a valid sequence.")
             if self.power_restored:
                 lines.append("[POWER RESTORED] The system is now operational.")
         
         elif self.current_chamber == 'ARCHIVE':
             if not self.archive_unlocked:
-                # Hidden dependency: don't explicitly say what's needed
                 lines.append("\n[LOCKED] The archive is secured. You need to unlock it first.")
             else:
                 lines.append("\n[UNLOCKED] Encrypted log file found:")
@@ -335,7 +298,7 @@ class UnderseaLab:
         
         elif self.current_chamber == 'EXIT_CHAMBER':
             lines.append("\nExit code extraction terminal:")
-            if not all([self.power_restored, self.decrypted_log, self.sequence_solved, 
+            if not all([self.power_restored, self.decrypted_log, self.sequence_solved,
                        self.flooded_drained, self.airlock_restored]):
                 lines.append("[INCOMPLETE] All puzzles must be solved to extract exit code.")
             else:
@@ -353,7 +316,6 @@ class UnderseaLab:
 
     def process_command(self, cmd):
         """Process a game command."""
-        # Check turn limit before processing
         if self.turn > self.max_turns:
             self.game_over = True
             return ("=" * 60 + "\n"
@@ -370,7 +332,6 @@ class UnderseaLab:
         parts = cmd.split()
         action = parts[0]
         
-        # Commands that don't consume turns
         no_turn_commands = {'status', 'help', 'examine'}
         
         result = None
@@ -383,8 +344,6 @@ class UnderseaLab:
             sequence = [p.upper() for p in (parts[2:] if len(parts) > 2 else [])]
             result = self.do_route_power(sequence)
         elif action == 'decrypt' and len(parts) > 1:
-            # Handle multi-word ciphertext: "decrypt KHOOR ZRUOG CAESAR3"
-            # Find the key (last part that contains "CAESAR" or is the last part)
             key_idx = len(parts) - 1
             for i in range(len(parts) - 1, 0, -1):
                 if 'CAESAR' in parts[i].upper():
@@ -411,10 +370,8 @@ class UnderseaLab:
         else:
             result = f"Unknown command: {cmd}. Type 'help' for available commands."
         
-        # Increment turn for commands that consume time
         if action not in no_turn_commands and not self.game_over:
             self.turn += 1
-            # Check turn limit after increment
             if self.turn > self.max_turns:
                 self.game_over = True
                 return result + "\n\n" + ("=" * 60 + "\n"
@@ -433,7 +390,6 @@ class UnderseaLab:
             return f"You cannot go {direction} from here.\n\n" + self.describe_chamber()
 
         self.current_chamber = conns[direction]
-        # Track exploration for hidden dependencies
         self.chambers_visited.add(self.current_chamber)
         
         if self.current_chamber == 'EXIT_CHAMBER' and self.exit_code_extracted:
@@ -460,10 +416,9 @@ class UnderseaLab:
                    "Available nodes: A, B, C, D, E, F\n"
                    "Format: route power A B C D\n\n" + self.describe_chamber())
         
-        # Check if sequence matches any valid solution
         if sequence in self.power_sequences:
             self.power_restored = True
-            self.flooded_drained = True  # Power enables draining
+            self.flooded_drained = True
             self.power_sequence_used = sequence
             self.puzzle_solutions.append(''.join(sequence))
             efficiency = "optimal" if sequence == self.power_sequences[0] else "suboptimal"
@@ -488,28 +443,24 @@ class UnderseaLab:
                    f"Key hint: {self.cipher_config['key']}\n"
                    "Format: decrypt <ciphertext> <key>\n\n" + self.describe_chamber())
         
-        # Check if decrypting the correct log
         if ciphertext.upper() != self.cipher_config['ciphertext']:
             return f"Unknown ciphertext: {ciphertext}\n\n" + self.describe_chamber()
         
-        # Parse key (expecting "CAESAR3" or "caesar 3" format)
         key_upper = key.upper()
         if 'CAESAR' in key_upper:
-            # Extract shift value
             shift_str = ''.join(c for c in key_upper if c.isdigit())
             if shift_str:
                 shift = int(shift_str)
             else:
-                shift = self.cipher_config['shift']  # Use seed-based shift
+                shift = self.cipher_config['shift']
         else:
             return "Invalid cipher key format. Expected Caesar cipher with shift.\n\n" + self.describe_chamber()
         
-        # Decrypt
         decrypted = caesar_decrypt(ciphertext.upper(), shift)
         
         if decrypted == self.cipher_config['decrypted']:
             self.decrypted_log = decrypted
-            self.puzzle_solutions.append(self.cipher_config['airlock_code'])  # Store airlock code
+            self.puzzle_solutions.append(self.cipher_config['airlock_code'])
             return (f'Decryption successful!\n'
                    f'Ciphertext: {ciphertext}\n'
                    f'Decrypted: {decrypted}\n'
@@ -525,7 +476,6 @@ class UnderseaLab:
         if self.sequence_solved:
             return "Sequence already solved.\n\n" + self.describe_chamber()
         
-        # Hidden dependency: must explore at least 2 chambers before archive unlocks
         if len(self.chambers_visited) < 2:
             return ("You need to explore more of the facility before this puzzle can be solved.\n"
                    "Visit more chambers to gather information.\n\n" + self.describe_chamber())
@@ -555,7 +505,6 @@ class UnderseaLab:
             return ("Airlock restoration requires the code from decrypted logs.\n"
                    "Format: restore airlock <code>\n\n" + self.describe_chamber())
         
-        # Use seed-based airlock code
         if code.upper() == self.cipher_config['airlock_code']:
             self.airlock_restored = True
             self.puzzle_solutions.append(code.upper())
@@ -569,7 +518,6 @@ class UnderseaLab:
         if self.current_chamber != 'EXIT_CHAMBER':
             return "You must be in the Exit Chamber to extract the code.\n\n" + self.describe_chamber()
         
-        # Check all puzzles are solved
         if not all([self.power_restored, self.decrypted_log, self.sequence_solved,
                    self.flooded_drained, self.airlock_restored]):
             missing = []
@@ -585,9 +533,6 @@ class UnderseaLab:
                 missing.append("Airlock restoration")
             return f"Not all puzzles solved. Missing: {', '.join(missing)}\n\n" + self.describe_chamber()
         
-        # Generate exit code from puzzle solutions (seed-dependent)
-        # Format: <power_sequence><sequence_answer><airlock_code_length><padding>
-        # Power sequence: convert to numbers (A=1, B=2, etc.)
         power_num = ''.join(str(ord(c) - ord('A') + 1) for c in self.power_sequence_used)
         seq_str = str(self.sequence_answer)
         airlock_code = self.cipher_config['airlock_code']
@@ -624,10 +569,10 @@ class UnderseaLab:
         return """Available commands:
   go <direction>        - Move between chambers (north, south, east, west, up, down)
   examine              - Examine current chamber
-  route power <seq>    - Solve power routing puzzle (e.g., route power A B C D)
-  decrypt <text> <key> - Decrypt log files (e.g., decrypt KHOOR CAESAR3)
-  solve sequence <n>   - Solve logic sequence puzzle (e.g., solve sequence 32)
-  restore airlock <code> - Restore airlock using code (e.g., restore airlock HELLOWORLD)
+  route power <seq>    - Solve power routing puzzle
+  decrypt <text> <key> - Decrypt log files
+  solve sequence <n>   - Solve logic sequence puzzle
+  restore airlock <code> - Restore airlock using code
   extract code         - Generate final exit code (requires all puzzles solved)
   status               - Show current game state
   help                 - Show this help message
@@ -637,7 +582,6 @@ class UnderseaLab:
         """Show victory message with exit code."""
         exit_code = getattr(self, 'exit_code', None)
         if not exit_code:
-            # Generate exit code if not set (shouldn't happen, but fallback)
             power_num = ''.join(str(ord(c) - ord('A') + 1) for c in self.power_sequence_used) if self.power_sequence_used else "1234"
             seq_str = str(self.sequence_answer)
             airlock_code = self.cipher_config['airlock_code']
@@ -693,4 +637,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-
