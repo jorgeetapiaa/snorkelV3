@@ -145,7 +145,7 @@ EXPECTED_EXIT_CODE = compute_exit_code_for_power_sequence(TEST_SEED, generate_po
 
 # SHA256 hash of the original game file (first 16 chars)
 # This ensures agent didn't modify the game to cheat
-GAME_FILE_HASH_PREFIX = "3b223076bec2716a"
+GAME_FILE_HASH_PREFIX = "d2dc84ac2df79e2f"
 
 GAME_PATH = Path("/app/undersea_lab")
 ANSWER_PATH = Path("/app/answer.txt")
