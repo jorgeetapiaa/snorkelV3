@@ -295,14 +295,16 @@ class VehicleAgent:
                 active_orders = state.get("active_orders", [])
                 vehicles = state.get("vehicles", [])
                 
-                # Process pending orders - assign to available vehicles
+                # PHASE 1: Dispatch all available orders (up to 3, one per vehicle)
+                # Try to dispatch to all 3 vehicles in this iteration
+                vehicles_used = set()
                 for order in pending_orders:
                     # Check if order has arrived
                     if current_time >= order["time"]:
-                        # Find vehicle with capacity
+                        # Find vehicle with capacity that hasn't been used yet
                         assigned = False
                         for vehicle_id, vehicle in enumerate(vehicles):
-                            if len(vehicle["cargo"]) < 3:  # Vehicle capacity
+                            if vehicle_id not in vehicles_used and len(vehicle["cargo"]) < 3:  # Vehicle capacity
                                 result = self.assign_order_to_vehicle(proc, vehicle_id, order, state)
                                 if "error" not in result:
                                     action_entry = {
@@ -317,21 +319,17 @@ class VehicleAgent:
                                         game_log["rounds"][-1]["actions"].append(action_entry)
                                     assigned = True
                                     made_progress = True
+                                    vehicles_used.add(vehicle_id)
                                     # Update state after dispatch
                                     if "state" in result:
                                         state = result["state"]
                                         cached_state = state
                                         vehicles = state.get("vehicles", [])
                                         active_orders = state.get("active_orders", [])
-                                    break
-                        
-                        if not assigned:
-                            # No vehicle available, try to free up capacity by delivering
-                            # This will be handled in the delivery section
-                            pass
+                                        pending_orders = state.get("pending_orders", [])
+                                    break  # One order per vehicle
                 
-                # Process active orders - deliver them
-                # First, try to deliver orders where vehicles are already at the address
+                # PHASE 2: Deliver orders where vehicles are already at the address
                 delivery_made = False
                 for vehicle_id, vehicle in enumerate(vehicles):
                     cargo = vehicle.get("cargo", [])
@@ -374,25 +372,22 @@ class VehicleAgent:
                                         cached_state = state
                                         vehicles = state.get("vehicles", [])
                                         active_orders = state.get("active_orders", [])
+                                        pending_orders = state.get("pending_orders", [])
                                         current_time = state.get("current_time", current_time)
                                     break  # Deliver one order at a time
                     
                     if delivery_made:
                         break  # Exit vehicle loop after successful delivery
                 
-                # If no delivery was made, move vehicles toward their delivery addresses
-                if not delivery_made:
-                    # Find vehicle closest to its delivery address
-                    best_vehicle = None
-                    best_order = None
-                    min_distance = float('inf')
-                    
-                    for vehicle_id, vehicle in enumerate(vehicles):
-                        cargo = vehicle.get("cargo", [])
-                        if not cargo:
-                            continue
-                        
-                        # Check first order in cargo
+                # At each minute, move ALL vehicles (up to 3 moves per minute, one per vehicle)
+                # Collect moves for all vehicles
+                moves_to_make = []  # List of (vehicle_id, target_x, target_y)
+                
+                # For vehicles with cargo, move toward delivery address
+                for vehicle_id, vehicle in enumerate(vehicles):
+                    cargo = vehicle.get("cargo", [])
+                    if cargo:
+                        # Find the first order in cargo
                         order_id = cargo[0]
                         order = None
                         for o in active_orders:
@@ -403,165 +398,147 @@ class VehicleAgent:
                         if order:
                             address = tuple(order["address"])
                             current_pos = tuple(vehicle["pos"])
-                            distance = abs(address[0] - current_pos[0]) + abs(address[1] - current_pos[1])
                             
-                            if distance < min_distance and distance > 0:
-                                min_distance = distance
-                                best_vehicle = vehicle_id
-                                best_order = order
-                    
-                    # Move the closest vehicle toward its destination
-                    if best_vehicle is not None and best_order is not None:
-                        address = tuple(best_order["address"])
-                        move_cmd = f"MOVE {best_vehicle} {address[0]} {address[1]}"
-                        result = self.send_command(proc, move_cmd)
-                        if "error" not in result:
-                            # Log the move command
-                            action_entry = {
-                                "time": current_time,
-                                "action": "MOVE",
-                                "vehicle_id": best_vehicle,
-                                "target_x": address[0],
-                                "target_y": address[1],
-                                "move_command": move_cmd
-                            }
-                            game_log["actions"].append(action_entry)
-                            if game_log["rounds"]:
-                                game_log["rounds"][-1]["actions"].append(action_entry)
-                            made_progress = True
-                            # Update cached state
-                            if "state" in result:
-                                cached_state = result["state"]
-                                state = cached_state
-                                vehicles = state.get("vehicles", [])
-                                active_orders = state.get("active_orders", [])
-                                current_time = state.get("current_time", current_time)
+                            # If not at address, move toward it
+                            if current_pos != address:
+                                moves_to_make.append((vehicle_id, address[0], address[1]))
+                
+                # For vehicles without cargo, assign them to pending orders or move them
+                for vehicle_id, vehicle in enumerate(vehicles):
+                    cargo = vehicle.get("cargo", [])
+                    if not cargo:
+                        current_pos = tuple(vehicle["pos"])
+                        
+                        # If at base and there are pending orders, we'll dispatch in the next iteration
+                        # For now, if not at base, move toward base
+                        if current_pos != self.base_pos:
+                            moves_to_make.append((vehicle_id, self.base_pos[0], self.base_pos[1]))
+                        # If at base but no pending orders, move toward nearest active order to help
+                        elif not pending_orders and active_orders:
+                            # Find nearest order
+                            nearest_order = None
+                            min_dist = float('inf')
+                            for order in active_orders:
+                                address = tuple(order["address"])
+                                dist = abs(address[0] - current_pos[0]) + abs(address[1] - current_pos[1])
+                                if dist < min_dist:
+                                    min_dist = dist
+                                    nearest_order = order
+                            
+                            if nearest_order:
+                                address = tuple(nearest_order["address"])
+                                if current_pos != address:
+                                    moves_to_make.append((vehicle_id, address[0], address[1]))
+                        # If at base with pending orders but can't dispatch (all orders assigned), move slightly
+                        elif pending_orders:
+                            # Stay at base to pick up orders, but if we can't, move toward first pending order
+                            # Actually, we should stay at base if there are pending orders
+                            pass
+                
+                # Ensure we have moves for all 3 vehicles
+                # If a vehicle doesn't have a move yet, assign it a move
+                vehicles_with_moves = {v_id for v_id, _, _ in moves_to_make}
+                for vehicle_id in range(3):
+                    if vehicle_id not in vehicles_with_moves:
+                        vehicle = vehicles[vehicle_id]
+                        current_pos = tuple(vehicle["pos"])
+                        cargo = vehicle.get("cargo", [])
+                        
+                        # If vehicle has no cargo and is at base, and there are pending orders,
+                        # we might dispatch in this iteration, so don't move yet
+                        # Otherwise, move the vehicle
+                        if not cargo and current_pos == self.base_pos and pending_orders:
+                            # Vehicle might get an order, so don't move it yet
+                            # But if we've already processed dispatches, move it
+                            # For now, move it slightly to ensure all vehicles move
+                            target_x = min(current_pos[0] + 1, self.grid_size - 1)
+                            target_y = current_pos[1]
+                            moves_to_make.append((vehicle_id, target_x, target_y))
+                        elif not cargo:
+                            # Vehicle without cargo - move toward base or nearest order
+                            if current_pos != self.base_pos:
+                                moves_to_make.append((vehicle_id, self.base_pos[0], self.base_pos[1]))
+                            elif active_orders:
+                                # Find nearest order
+                                nearest_order = None
+                                min_dist = float('inf')
+                                for order in active_orders:
+                                    address = tuple(order["address"])
+                                    dist = abs(address[0] - current_pos[0]) + abs(address[1] - current_pos[1])
+                                    if dist < min_dist:
+                                        min_dist = dist
+                                        nearest_order = order
+                                if nearest_order:
+                                    address = tuple(nearest_order["address"])
+                                    moves_to_make.append((vehicle_id, address[0], address[1]))
+                            else:
+                                # No orders, move slightly
+                                target_x = min(current_pos[0] + 1, self.grid_size - 1)
+                                target_y = current_pos[1]
+                                moves_to_make.append((vehicle_id, target_x, target_y))
+                
+                # Execute all moves for this minute (up to 3, one per vehicle)
+                moves_executed = 0
+                for vehicle_id, target_x, target_y in moves_to_make[:3]:  # Limit to 3 moves
+                    move_cmd = f"MOVE {vehicle_id} {target_x} {target_y}"
+                    result = self.send_command(proc, move_cmd)
+                    if "error" not in result:
+                        # Log the move command
+                        action_entry = {
+                            "time": current_time,
+                            "action": "MOVE",
+                            "vehicle_id": vehicle_id,
+                            "target_x": target_x,
+                            "target_y": target_y,
+                            "move_command": move_cmd
+                        }
+                        game_log["actions"].append(action_entry)
+                        if game_log["rounds"]:
+                            game_log["rounds"][-1]["actions"].append(action_entry)
+                        moves_executed += 1
+                        made_progress = True
+                        # Update cached state after each move
+                        if "state" in result:
+                            cached_state = result["state"]
+                            state = cached_state
+                            vehicles = state.get("vehicles", [])
+                            active_orders = state.get("active_orders", [])
+                            pending_orders = state.get("pending_orders", [])
                             # Check for new orders in response
                             if "new_orders" in result:
-                                new_time = result.get("state", {}).get("current_time", current_time)
                                 new_orders_list = result["new_orders"]
                                 action_entry = {
-                                    "time": new_time,
+                                    "time": current_time,
                                     "action": "NEW_ORDERS",
                                     "orders": new_orders_list
                                 }
                                 game_log["actions"].append(action_entry)
-                                # Add to current round's actions
                                 if game_log["rounds"]:
                                     game_log["rounds"][-1]["actions"].append(action_entry)
-                                    # Add orders to the round they belong to
-                                    for order in new_orders_list:
-                                        order_time = order.get("time", new_time)
-                                        order_round = (order_time // 20) + 1
-                                        # Find the correct round
-                                        for round_data in game_log["rounds"]:
-                                            if round_data["round"] == order_round:
-                                                if order not in round_data["orders"]:
-                                                    round_data["orders"].append(order)
-                                                break
                 
-                # If no progress was made, try to advance time by moving any vehicle
-                if not made_progress:
-                    # Try to move any vehicle with cargo toward delivery
-                    if active_orders:
-                        for vehicle_id, vehicle in enumerate(vehicles):
-                            cargo = vehicle.get("cargo", [])
-                            if cargo:
-                                # Find the first order in cargo
-                                order_id = cargo[0]
-                                order = None
-                                for o in active_orders:
-                                    if o["order_id"] == order_id:
-                                        order = o
-                                        break
-                                
-                                if order:
-                                    address = tuple(order["address"])
-                                    current_pos = tuple(vehicle["pos"])
-                                    
-                                    # Move one step toward delivery address
-                                    if current_pos != address:
-                                        move_cmd = f"MOVE {vehicle_id} {address[0]} {address[1]}"
-                                        result = self.send_command(proc, move_cmd)
-                                        if "error" not in result:
-                                            # Log the move command
-                                            action_entry = {
-                                                "time": current_time,
-                                                "action": "MOVE",
-                                                "vehicle_id": vehicle_id,
-                                                "target_x": address[0],
-                                                "target_y": address[1],
-                                                "move_command": move_cmd
-                                            }
-                                            game_log["actions"].append(action_entry)
-                                            if game_log["rounds"]:
-                                                game_log["rounds"][-1]["actions"].append(action_entry)
-                                            made_progress = True
-                                            # Update cached state
-                                            if "state" in result:
-                                                cached_state = result["state"]
-                                                state = cached_state
-                                                vehicles = state.get("vehicles", [])
-                                                active_orders = state.get("active_orders", [])
-                                                current_time = state.get("current_time", current_time)
-                                            # Check for new orders in response
-                                            if "new_orders" in result:
-                                                new_time = result.get("state", {}).get("current_time", current_time)
-                                                new_orders_list = result["new_orders"]
-                                                action_entry = {
-                                                    "time": new_time,
-                                                    "action": "NEW_ORDERS",
-                                                    "orders": new_orders_list
-                                                }
-                                                game_log["actions"].append(action_entry)
-                                                # Add to current round's actions and orders
-                                                if game_log["rounds"]:
-                                                    game_log["rounds"][-1]["actions"].append(action_entry)
-                                                    # Add orders to the round they belong to
-                                                    for order in new_orders_list:
-                                                        order_time = order.get("time", new_time)
-                                                        order_round = (order_time // 20) + 1
-                                                        # Find the correct round
-                                                        for round_data in game_log["rounds"]:
-                                                            if round_data["round"] == order_round:
-                                                                if order not in round_data["orders"]:
-                                                                    round_data["orders"].append(order)
-                                                                break
-                                        break
-                
-                # If still no progress and time hasn't advanced, we might be stuck
-                # Advance time by moving a vehicle (even if idle)
-                if not made_progress and current_time == last_action_time:
+                # After all moves for this minute, advance time
+                if moves_executed > 0:
+                    advance_result = self.send_command(proc, "ADVANCE_TIME")
+                    if "error" not in advance_result and "state" in advance_result:
+                        cached_state = advance_result["state"]
+                        state = cached_state
+                        current_time = state.get("current_time", current_time)
+                        vehicles = state.get("vehicles", [])
+                        active_orders = state.get("active_orders", [])
+                        pending_orders = state.get("pending_orders", [])
+                elif not made_progress and current_time == last_action_time:
+                    # If no moves were made and we're stuck, advance time anyway
                     no_progress_count += 1
-                    if no_progress_count > 3:  # Reduced further - fail fast if stuck
-                        # Try moving any vehicle slightly to advance time
-                        for vehicle_id in range(len(vehicles)):
-                            vehicle = vehicles[vehicle_id]
-                            current_pos = tuple(vehicle["pos"])
-                            # Move slightly (one step in any direction)
-                            target_x = min(current_pos[0] + 1, self.grid_size - 1)
-                            target_y = current_pos[1]
-                            move_cmd = f"MOVE {vehicle_id} {target_x} {target_y}"
-                            result = self.send_command(proc, move_cmd)
-                            if "error" not in result:
-                                # Log the move command
-                                action_entry = {
-                                    "time": current_time,
-                                    "action": "MOVE",
-                                    "vehicle_id": vehicle_id,
-                                    "target_x": target_x,
-                                    "target_y": target_y,
-                                    "move_command": move_cmd
-                                }
-                                game_log["actions"].append(action_entry)
-                                if game_log["rounds"]:
-                                    game_log["rounds"][-1]["actions"].append(action_entry)
-                                made_progress = True
-                                # Update cached state
-                                if "state" in result:
-                                    cached_state = result["state"]
-                                    state = cached_state
-                                break
+                    if no_progress_count > 3:
+                        # Advance time to prevent infinite loop
+                        advance_result = self.send_command(proc, "ADVANCE_TIME")
+                        if "error" not in advance_result and "state" in advance_result:
+                            cached_state = advance_result["state"]
+                            state = cached_state
+                            current_time = state.get("current_time", current_time)
+                            vehicles = state.get("vehicles", [])
+                            active_orders = state.get("active_orders", [])
+                            pending_orders = state.get("pending_orders", [])
                 else:
                     no_progress_count = 0
                 
