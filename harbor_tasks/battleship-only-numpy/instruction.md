@@ -12,8 +12,12 @@ Your implementation must be saved at `/app/output/battleship_agent.py` and defin
 
 **Method Signatures:**
 ```python
-def place_ships(self, rows: int, cols: int) -> list[tuple]:
-    """Place ships on a rows x cols board.
+def place_ships(self) -> list[tuple]:
+    """Place ships on a 10×10 board and reset game state.
+    
+    This method initializes a new game by:
+    - Resetting all game-specific state (shot history, hit tracking, probability grids)
+    - Randomly placing the agent's ships on a 10×10 board
     
     Returns a list of tuples, where each tuple represents a ship with format:
     (length, start_row, start_col, orientation), where orientation is either
@@ -41,20 +45,22 @@ def next_shot(self, opponent_feedback: str) -> tuple[int, int]:
 
 ### Method Specifications
 
-**`place_ships(rows, cols)`:**
-- Accepts board dimensions as integers
+**`place_ships()`:**
+- Takes no arguments (board is always 10×10)
+- Resets all game-specific state (shot history, hit tracking, probability grids)
 - Returns a list of ship placement tuples: `(length, start_row, start_col, orientation)`
 - Ship lengths: 5, 4, 3, 3, 2 (standard Battleship fleet)
-- Ships must be placed fully within board boundaries
+- Ships must be placed fully within board boundaries (0-9 for both dimensions)
 - Ships cannot overlap
 - Ships cannot be adjacent to each other (including diagonal adjacency)
 - Orientation must be 'H' (horizontal) or 'V' (vertical)
+- Must be called at the start of each new game
 
 **`next_shot(opponent_feedback)`:**
 - Accepts string feedback from the previous shot (empty string on first call)
 - Must return a tuple `(row, col)` of zero-indexed coordinates
 - Coordinates must be valid integers within board boundaries (0-9 for 10x10 board)
-- Should use probability heatmap to select optimal targets
+- **Must use probability heatmap strategy** to select optimal targets (tests verify this requirement)
 - Must not repeat shots (duplicate shots will cause test failure)
 
 ## Game Configuration
@@ -73,13 +79,27 @@ def next_shot(self, opponent_feedback: str) -> tuple[int, int]:
 ### Game Flow
 
 1. The evaluation framework places ships randomly on the board
-2. Agent calls `place_ships(10, 10)` to place its own ships (placement is validated)
+2. Agent calls `place_ships()` to start a new game (resets state, places ships)
 3. Game loop begins:
    - Agent calls `next_shot("")` for the first shot (empty string)
    - Framework computes feedback and provides it to agent
    - Agent calls `next_shot(feedback)` with the feedback string
    - Process repeats until all ships are sunk or 50 turns are reached
 4. Game ends when all enemy ships are sunk or turn limit is reached
+
+### State Management and Game Lifecycle
+
+**Game Initialization**: Each game begins with a call to `place_ships()`. This method:
+- Resets all game-specific state (clears shot history, hit tracking, probability grids)
+- Randomly places the agent's ships on a 10×10 board
+- Returns the ship placements for validation
+
+**Gameplay**: After `place_ships()` is called:
+- Call `next_shot("")` for the first shot (empty string indicates no previous shot)
+- Call `next_shot(feedback)` for subsequent shots with feedback from the previous shot
+- Continue until all enemy ships are sunk or 50 turns are reached
+
+**Multiple Games**: The same agent instance will be used across multiple games. Each new game starts with a fresh call to `place_ships()`, which resets all state.
 
 ### Feedback Format
 
@@ -115,9 +135,9 @@ Your agent will be tested across **200 games** with randomly placed ship configu
 ### File Size Limit
 - Maximum solution file size: **25 KB**
 
-## Recommended Approach
+## Required Implementation Strategy
 
-To meet the performance targets, consider implementing a **probability heatmap** system using numpy that:
+**Your agent MUST implement a probability heatmap strategy.** Tests will verify that your implementation uses probabilistic targeting and constraint reasoning. To meet the performance targets and pass all tests, implement a **probability heatmap** system using numpy that:
 
 1. **Maintains internal state**: Track which cells have been shot, what feedback was received, and build a belief grid
 2. **Enumerates possible placements**: Consider all possible ship arrangements that are consistent with current knowledge

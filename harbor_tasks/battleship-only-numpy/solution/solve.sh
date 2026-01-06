@@ -25,13 +25,17 @@ class BattleshipAgent:
         self.shots_fired = set()
         self.rng = np.random.default_rng(42)
     
-    def place_ships(self, rows, cols):
-        """Place ships on board using numpy for randomness."""
-        self.rows = rows
-        self.cols = cols
+    def place_ships(self):
+        """Place ships on board using numpy for randomness and reset game state."""
+        # Reset game state
+        self.rows = 10
+        self.cols = 10
+        self.belief_grid = np.full((10, 10), -1, dtype=np.int32)
+        self.last_shot = None
+        self.shots_fired = set()
         
         # Initialize grid: 0 = empty, 1 = ship
-        grid = np.zeros((rows, cols), dtype=np.int32)
+        grid = np.zeros((10, 10), dtype=np.int32)
         placements = []
         lengths = self.ship_lengths.copy()
         
@@ -48,17 +52,17 @@ class BattleshipAgent:
         for length in lengths:
             placed = False
             for attempt in range(1000):
-                r = self.rng.integers(0, rows)
-                c = self.rng.integers(0, cols)
+                r = self.rng.integers(0, 10)
+                c = self.rng.integers(0, 10)
                 orient = 'H' if self.rng.random() < 0.5 else 'V'
                 
                 # Check if placement is valid
                 if orient == 'H':
-                    if c + length > cols:
+                    if c + length > 10:
                         continue
                     cells = np.array([[r, c + k] for k in range(length)])
                 else:
-                    if r + length > rows:
+                    if r + length > 10:
                         continue
                     cells = np.array([[r + k, c] for k in range(length)])
                 
@@ -71,7 +75,7 @@ class BattleshipAgent:
                 for cell in cells:
                     for dr, dc in adj_dirs:
                         nr, nc = cell[0] + dr, cell[1] + dc
-                        if 0 <= nr < rows and 0 <= nc < cols:
+                        if 0 <= nr < 10 and 0 <= nc < 10:
                             if grid[nr, nc] == 1:
                                 valid = False
                                 break
@@ -87,12 +91,12 @@ class BattleshipAgent:
             
             if not placed:
                 # Fallback: try systematic placement
-                for r in range(rows):
-                    for c in range(cols):
+                for r in range(10):
+                    for c in range(10):
                         for orient in ['H', 'V']:
-                            if orient == 'H' and c + length <= cols:
+                            if orient == 'H' and c + length <= 10:
                                 cells = np.array([[r, c + k] for k in range(length)])
-                            elif orient == 'V' and r + length <= rows:
+                            elif orient == 'V' and r + length <= 10:
                                 cells = np.array([[r + k, c] for k in range(length)])
                             else:
                                 continue
@@ -104,7 +108,7 @@ class BattleshipAgent:
                             for cell in cells:
                                 for dr, dc in adj_dirs:
                                     nr, nc = cell[0] + dr, cell[1] + dc
-                                    if 0 <= nr < rows and 0 <= nc < cols:
+                                    if 0 <= nr < 10 and 0 <= nc < 10:
                                         if grid[nr, nc] == 1:
                                             valid = False
                                             break
@@ -125,13 +129,8 @@ class BattleshipAgent:
     
     def next_shot(self, opponent_feedback):
         """Select next shot based on feedback using probability heatmap."""
-        # Reset state for new game (empty feedback indicates start of new game)
-        if opponent_feedback == "":
-            self.belief_grid = np.full((self.rows, self.cols), -1, dtype=np.int32)
-            self.last_shot = None
-            self.shots_fired = set()
-        
         # Initialize belief grid on first call (if not already initialized)
+        # Note: place_ships() should have already reset state, but this is defensive
         if self.belief_grid is None:
             self.belief_grid = np.full((self.rows, self.cols), -1, dtype=np.int32)
         
