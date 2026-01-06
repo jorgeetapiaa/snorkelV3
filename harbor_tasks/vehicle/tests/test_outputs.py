@@ -623,12 +623,12 @@ def test_minute_by_minute_summary():
             for move_cmd in move_commands_by_minute[prev_minute]:
                 print(f"    {move_cmd}")
         elif minute == 0:
-            print(f"\n  Move Commands: (Initial state - no moves yet)")
+            print("\n  Move Commands: (Initial state - no moves yet)")
         else:
             print(f"\n  Move Commands: (No moves at minute {prev_minute})")
         
         # Print order details below grid
-        print(f"\n  Order Details:")
+        print("\n  Order Details:")
         for order_id, order, status in current_orders:
             order_time = order.get("time", 0)
             address = order.get("address", [0, 0])
@@ -648,7 +648,7 @@ def test_minute_by_minute_summary():
             status_str = f" ({status})" if status != "pending" else ""
             print(f"    X{order_num} (Order {order_id}){status_str}: Placed {time_since_placed} min ago, Deadline closes in {time_until_deadline} min (at minute {deadline})")
         
-        print(f"\n  Summary:")
+        print("\n  Summary:")
         print(f"    Pending Orders: {pending_count}")
         print(f"    Active Orders: {active_count}")
         print(f"    Completed Orders: {completed_count}")

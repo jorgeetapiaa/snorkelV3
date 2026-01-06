@@ -8,7 +8,7 @@ Communicates with agent via stdin/stdout using JSON.
 import sys
 import json
 import random
-from typing import Dict, List, Tuple, Optional
+from typing import Dict, List, Tuple
 
 GRID_SIZE = 25
 BASE_POS = (0, 0)
