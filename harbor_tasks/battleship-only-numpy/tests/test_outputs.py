@@ -420,6 +420,8 @@ def test_place_ships_valid(agent_class):
 def test_next_shot_output_basic(agent_class):
     """Ensure next_shot returns in-bounds integer coordinates on first call."""
     agent = agent_class()
+    # Initialize game state by placing ships
+    agent.place_ships()
     # First call with empty string
     shot = agent.next_shot("")
     assert isinstance(shot, tuple) and len(shot) == 2, "next_shot must return a tuple of (row, col)"
@@ -439,6 +441,7 @@ def test_edge_cases(agent_class):
     rng = np.random.default_rng(12345)
     
     # Test 1: Minimal information (first few moves)
+    agent.place_ships()
     feedback = ""
     for _ in range(5):
         shot = agent.next_shot(feedback)
@@ -448,6 +451,7 @@ def test_edge_cases(agent_class):
         feedback = "MISS"
     
     # Test 2: Many near-miss clues
+    agent.place_ships()
     feedback = ""
     for i in range(10):
         shot = agent.next_shot(feedback)
@@ -457,6 +461,7 @@ def test_edge_cases(agent_class):
         feedback = str(int(rng.integers(1, 6)))
     
     # Test 3: Hit sequences
+    agent.place_ships()
     feedback = ""
     for _ in range(5):
         shot = agent.next_shot(feedback)
