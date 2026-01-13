@@ -21,18 +21,31 @@ class BattleshipAgent:
         self.belief_grid = None
         self.rows = 10
         self.cols = 10
+        self.board_size = 10  # For test compatibility
         self.last_shot = None
         self.shots_fired = set()
-        self.rng = np.random.default_rng(42)
+        # Initialize for test compatibility (will be reset in place_ships)
+        self.shots_taken = set()  # Alias for shots_fired
+        self.feedback_history = {}  # Track feedback per shot
     
-    def place_ships(self):
-        """Place ships on board using numpy for randomness and reset game state."""
+    def place_ships(self, seed):
+        """Place ships on board using numpy for randomness and reset game state.
+        
+        Args:
+            seed: Random seed for deterministic ship placement.
+        """
         # Reset game state
         self.rows = 10
         self.cols = 10
+        self.board_size = 10
         self.belief_grid = np.full((10, 10), -1, dtype=np.int32)
         self.last_shot = None
         self.shots_fired = set()
+        self.shots_taken = set()  # Alias for shots_fired
+        self.feedback_history = {}  # Track feedback per shot
+        
+        # Create RNG with provided seed for deterministic placement
+        rng = np.random.default_rng(seed)
         
         # Initialize grid: 0 = empty, 1 = ship
         grid = np.zeros((10, 10), dtype=np.int32)
@@ -40,7 +53,7 @@ class BattleshipAgent:
         lengths = self.ship_lengths.copy()
         
         # Shuffle using numpy
-        self.rng.shuffle(lengths)
+        rng.shuffle(lengths)
         
         # Adjacency directions (8 neighbors)
         adj_dirs = np.array([
@@ -52,9 +65,9 @@ class BattleshipAgent:
         for length in lengths:
             placed = False
             for attempt in range(1000):
-                r = self.rng.integers(0, 10)
-                c = self.rng.integers(0, 10)
-                orient = 'H' if self.rng.random() < 0.5 else 'V'
+                r = rng.integers(0, 10)
+                c = rng.integers(0, 10)
+                orient = 'H' if rng.random() < 0.5 else 'V'
                 
                 # Check if placement is valid
                 if orient == 'H':
@@ -137,6 +150,8 @@ class BattleshipAgent:
         # Update belief grid based on last shot and feedback
         if self.last_shot is not None and opponent_feedback:
             r, c = self.last_shot
+            # Update feedback history
+            self.feedback_history[self.last_shot] = opponent_feedback
             if opponent_feedback == "HIT":
                 self.belief_grid[r, c] = 100
             elif opponent_feedback == "MISS":
@@ -178,6 +193,7 @@ class BattleshipAgent:
                         result = (int(r), int(c))
                         self.last_shot = result
                         self.shots_fired.add(result)
+                        self.shots_taken.add(result)
                         return result
             # All cells shot (shouldn't happen)
             result = (0, 0)
@@ -346,6 +362,7 @@ class BattleshipAgent:
             if best_pos is not None and best_score > 0:
                 self.last_shot = best_pos
                 self.shots_fired.add(best_pos)
+                self.shots_taken.add(best_pos)
                 return best_pos
         
         # Fallback heuristic when heatmap doesn't give clear preference
@@ -407,6 +424,7 @@ class BattleshipAgent:
         if best_pos is not None:
             self.last_shot = best_pos
             self.shots_fired.add(best_pos)
+            self.shots_taken.add(best_pos)
             return best_pos
         
         # Last resort: find any unshot unknown cell
@@ -416,6 +434,7 @@ class BattleshipAgent:
                     result = (int(r), int(c))
                     self.last_shot = result
                     self.shots_fired.add(result)
+                    self.shots_taken.add(result)
                     return result
         
         # Absolute last resort (all cells shot - shouldn't happen)

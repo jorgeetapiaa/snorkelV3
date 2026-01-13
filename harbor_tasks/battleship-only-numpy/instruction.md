@@ -12,12 +12,16 @@ Your implementation must be saved at `/app/output/battleship_agent.py` and defin
 
 **Method Signatures:**
 ```python
-def place_ships(self) -> list[tuple]:
+def place_ships(self, seed: int) -> list[tuple]:
     """Place ships on a 10×10 board and reset game state.
     
     This method initializes a new game by:
     - Resetting all game-specific state (shot history, hit tracking, probability grids)
-    - Randomly placing the agent's ships on a 10×10 board
+    - Placing the agent's ships on a 10×10 board using the provided seed for deterministic placement
+    
+    Args:
+        seed: Random seed for deterministic ship placement. The agent must use this seed
+              to generate reproducible placements using numpy's random number generator.
     
     Returns a list of tuples, where each tuple represents a ship with format:
     (length, start_row, start_col, orientation), where orientation is either
@@ -45,8 +49,9 @@ def next_shot(self, opponent_feedback: str) -> tuple[int, int]:
 
 ### Method Specifications
 
-**`place_ships()`:**
-- Takes no arguments (board is always 10×10)
+**`place_ships(seed)`:**
+- Takes a required `seed` parameter (int) for deterministic ship placement
+- Agent must use this seed with numpy's random number generator (e.g., `np.random.default_rng(seed)`)
 - Resets all game-specific state (shot history, hit tracking, probability grids)
 - Returns a list of ship placement tuples: `(length, start_row, start_col, orientation)`
 - Ship lengths: 5, 4, 3, 3, 2 (standard Battleship fleet)
@@ -79,7 +84,7 @@ def next_shot(self, opponent_feedback: str) -> tuple[int, int]:
 ### Game Flow
 
 1. The evaluation framework places ships randomly on the board
-2. Agent calls `place_ships()` to start a new game (resets state, places ships)
+2. Agent calls `place_ships(seed)` to start a new game (resets state, places ships using the provided seed)
 3. Game loop begins:
    - Agent calls `next_shot("")` for the first shot (empty string)
    - Framework computes feedback and provides it to agent
@@ -89,17 +94,17 @@ def next_shot(self, opponent_feedback: str) -> tuple[int, int]:
 
 ### State Management and Game Lifecycle
 
-**Game Initialization**: Each game begins with a call to `place_ships()`. This method:
+**Game Initialization**: Each game begins with a call to `place_ships(seed)`. This method:
 - Resets all game-specific state (clears shot history, hit tracking, probability grids)
-- Randomly places the agent's ships on a 10×10 board
+- Places the agent's ships on a 10×10 board using the provided seed for deterministic placement
 - Returns the ship placements for validation
 
-**Gameplay**: After `place_ships()` is called:
+**Gameplay**: After `place_ships(seed)` is called:
 - Call `next_shot("")` for the first shot (empty string indicates no previous shot)
 - Call `next_shot(feedback)` for subsequent shots with feedback from the previous shot
 - Continue until all enemy ships are sunk or 50 turns are reached
 
-**Multiple Games**: The same agent instance will be used across multiple games. Each new game starts with a fresh call to `place_ships()`, which resets all state.
+**Multiple Games**: The same agent instance will be used across multiple games. Each new game starts with a fresh call to `place_ships(seed)`, which resets all state. The seed may vary between games.
 
 ### State Management and Internal Attributes
 
@@ -107,14 +112,17 @@ Your `BattleshipAgent` class must properly manage internal state across method c
 
 #### Required Initialization Pattern
 
-All state variables should be initialized in `__init__()` with appropriate default values. While you may choose your own attribute names, the following patterns are recommended:
+All state variables must be initialized in `__init__()` with appropriate default values. You must use one of the specified attribute name patterns for each category:
 
-**Essential State Variables:**
-- **Shot tracking**: A data structure to track which cells have been shot (e.g., `shot_grid`, `shots_taken`, `shot_history`)
-- **Feedback tracking**: Storage for feedback received from each shot (e.g., `feedback_grid`, `feedback_history`)
+**Required State Variables (MANDATORY):**
+- **Board dimensions**: You MUST have either `board_size` OR `board_rows` (and optionally `board_cols`) attribute initialized to 10
+- **Shot tracking**: You MUST have one of: `shot_grid`, `shots_taken`, or `shot_history` attribute initialized (not None)
+- **Feedback tracking**: You MUST have one of: `feedback_grid` OR `feedback_history` attribute initialized (not None)
+- **Ship tracking**: You MUST have one of: `remaining_ships`, `unsunk_ships`, or `ship_lengths` attribute initialized (not None)
+
+**Additional State Variables (Recommended):**
 - **Hit tracking**: List or set of cells that resulted in hits (e.g., `hits`, `hit_positions`)
 - **Remaining ships**: List of ship lengths that have not yet been sunk (e.g., `remaining_ships`, `unsunk_ships`)
-- **Board dimensions**: Board size constants (e.g., `board_size`, `board_rows`, `board_cols`)
 
 **Example initialization:**
 ```python
@@ -140,6 +148,17 @@ def __init__(self):
     
     # Additional state as needed for probability calculations
     self.last_shot = None
+
+def place_ships(self, seed: int):
+    # Reset game state
+    self.shot_grid = np.zeros((self.board_size, self.board_size), dtype=bool)
+    # ... other resets ...
+    
+    # Use seed for deterministic placement
+    rng = np.random.default_rng(seed)
+    
+    # Use rng for random ship placement
+    # ... placement logic using rng ...
 ```
 
 **Important**: The `place_ships()` method should reset these values for each new game, but they must be initialized in `__init__()` first to prevent `NoneType` errors.
