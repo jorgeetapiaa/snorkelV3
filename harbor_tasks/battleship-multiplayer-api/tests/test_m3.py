@@ -1,6 +1,7 @@
 """Tests for milestone 3. Run this file alone to verify only milestone 3: pytest tests/test_m3.py"""
 
 import os
+import sqlite3
 import subprocess
 import time
 
@@ -81,14 +82,82 @@ class TestMilestone3:
         )
 
     def test_api_responses_are_json(self) -> None:
-        """All API responses must be JSON (Content-Type: application/json)."""
+        """All API responses must be JSON (Content-Type: application/json) for every endpoint."""
         self._start_server()
-        r = httpx.get("http://localhost:3000/health", timeout=2.0)
+        base = "http://localhost:3000"
+
+        def assert_json_content_type(r: httpx.Response, endpoint: str) -> None:
+            ct = r.headers.get("content-type", "").lower()
+            assert "application/json" in ct, (
+                f"{endpoint} must return JSON. Content-Type: {r.headers.get('content-type')}"
+            )
+
+        # GET /health
+        r = httpx.get(f"{base}/health", timeout=2.0)
         assert r.status_code == 200
-        ct = r.headers.get("content-type", "").lower()
-        assert "application/json" in ct, (
-            f"API responses must be JSON. Content-Type: {r.headers.get('content-type')}"
+        assert_json_content_type(r, "GET /health")
+
+        # POST /register
+        r = httpx.post(f"{base}/register", json={"name": "JsonTest"}, timeout=5.0)
+        assert r.status_code in (200, 201)
+        assert_json_content_type(r, "POST /register")
+        p1 = r.json()["playerId"]
+
+        r2 = httpx.post(f"{base}/register", json={"name": "JsonTest2"}, timeout=5.0)
+        assert r2.status_code in (200, 201)
+        assert_json_content_type(r2, "POST /register")
+        p2 = r2.json()["playerId"]
+
+        # POST /games
+        r = httpx.post(f"{base}/games", json={"playerId": p1}, timeout=5.0)
+        assert r.status_code in (200, 201)
+        assert_json_content_type(r, "POST /games")
+        game_id = r.json()["gameId"]
+
+        # POST /games/:id/join
+        r = httpx.post(f"{base}/games/{game_id}/join", json={"playerId": p2}, timeout=5.0)
+        assert r.status_code == 200
+        assert_json_content_type(r, "POST /games/:id/join")
+
+        # POST /games/:id/place
+        ships = [
+            {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
+            {"row": 2, "col": 0, "length": 4, "orientation": "horizontal"},
+            {"row": 4, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 6, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 8, "col": 0, "length": 2, "orientation": "horizontal"},
+        ]
+        for pid, label in [(p1, "P1"), (p2, "P2")]:
+            r = httpx.post(f"{base}/games/{game_id}/place", json={"playerId": pid, "ships": ships}, timeout=5.0)
+            assert r.status_code == 200, f"Place {label} failed: {r.status_code}"
+            assert_json_content_type(r, f"POST /games/:id/place ({label})")
+
+        # POST /games/:id/shots
+        r = httpx.post(f"{base}/games/{game_id}/shots", json={"playerId": p1, "row": 0, "col": 0}, timeout=5.0)
+        assert r.status_code == 200
+        assert_json_content_type(r, "POST /games/:id/shots")
+
+        # GET /games/:id
+        r = httpx.get(f"{base}/games/{game_id}", timeout=5.0)
+        assert r.status_code == 200
+        assert_json_content_type(r, "GET /games/:id")
+
+        # GET /scores
+        r = httpx.get(f"{base}/scores", timeout=5.0)
+        assert r.status_code == 200
+        assert_json_content_type(r, "GET /scores")
+
+        # Error responses (4xx) must also be JSON
+        r = httpx.get(f"{base}/games/nonexistent-game-id-12345", timeout=5.0)
+        assert r.status_code == 404
+        assert_json_content_type(r, "GET /games/:id (404)")
+        r = httpx.post(
+            f"{base}/games/nonexistent-game-id-12345/join",
+            json={"playerId": p1},
+            timeout=5.0,
         )
+        assert r.status_code == 404
+        assert_json_content_type(r, "POST /games/:id/join (404)")
 
     def test_register_returns_player_id(self) -> None:
         """POST /register with name returns 201 and body contains playerId and name."""
@@ -237,13 +306,15 @@ class TestMilestone3:
         assert data.get("result") in ("hit", "miss", "sink"), f"Shot result must be hit|miss|sink: {data}"
 
     def test_scores_endpoint_returns_list(self) -> None:
-        """GET /scores returns 200 and body contains scores array."""
+        """GET /scores returns 200 with scores array; each item has playerId, name, wins, totalGames."""
         self._start_server()
         r = httpx.get("http://localhost:3000/scores", timeout=5.0)
         assert r.status_code == 200, f"GET /scores failed: {r.status_code} {r.text}"
         data = r.json()
         assert "scores" in data, f"Response must contain 'scores' key: {data}"
         assert isinstance(data["scores"], list), "scores must be an array"
+        for item in data["scores"]:
+            assert "name" in item, f"Each score item must include name (instruction: playerId, name, wins, totalGames): {item}"
 
     def test_place_rejects_overlap(self) -> None:
         """POST /games/:id/place returns 400 when ships overlap."""
@@ -565,7 +636,62 @@ class TestMilestone3:
         by_id = {s["playerId"]: s for s in scores_list if "playerId" in s}
         assert p1 in by_id, f"Winner P1 should appear in scores: {scores_list}"
         assert p2 in by_id, f"P2 should appear in scores: {scores_list}"
+        assert "name" in by_id[p1], f"Each score item must include name: {by_id[p1]}"
+        assert "name" in by_id[p2], f"Each score item must include name: {by_id[p2]}"
         assert by_id[p1].get("wins", 0) >= 1, f"Winner must have wins >= 1: {by_id[p1]}"
         assert by_id[p1].get("totalGames", 0) >= 1 and by_id[p2].get("totalGames", 0) >= 1, (
             f"Both players must have totalGames >= 1 after a finished game: {by_id}"
         )
+
+    def test_persistence_after_api_flow(self) -> None:
+        """Players, games, and shots are persisted to the database after API calls."""
+        self._start_server()
+        r1 = httpx.post("http://localhost:3000/register", json={"name": "PersistP1"}, timeout=5.0)
+        r2 = httpx.post("http://localhost:3000/register", json={"name": "PersistP2"}, timeout=5.0)
+        assert r1.status_code in (200, 201) and r2.status_code in (200, 201)
+        p1, p2 = r1.json()["playerId"], r2.json()["playerId"]
+        cr = httpx.post("http://localhost:3000/games", json={"playerId": p1}, timeout=5.0)
+        assert cr.status_code in (200, 201)
+        game_id = cr.json()["gameId"]
+        httpx.post(f"http://localhost:3000/games/{game_id}/join", json={"playerId": p2}, timeout=5.0)
+        ships1 = [
+            {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
+            {"row": 2, "col": 0, "length": 4, "orientation": "horizontal"},
+            {"row": 4, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 6, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 8, "col": 0, "length": 2, "orientation": "horizontal"},
+        ]
+        ships2 = [
+            {"row": 0, "col": 6, "length": 5, "orientation": "vertical"},
+            {"row": 6, "col": 6, "length": 4, "orientation": "vertical"},
+            {"row": 0, "col": 8, "length": 3, "orientation": "vertical"},
+            {"row": 4, "col": 8, "length": 3, "orientation": "vertical"},
+            {"row": 8, "col": 8, "length": 2, "orientation": "vertical"},
+        ]
+        httpx.post(f"http://localhost:3000/games/{game_id}/place", json={"playerId": p1, "ships": ships1}, timeout=5.0)
+        httpx.post(f"http://localhost:3000/games/{game_id}/place", json={"playerId": p2, "ships": ships2}, timeout=5.0)
+        httpx.post(
+            f"http://localhost:3000/games/{game_id}/shots",
+            json={"playerId": p1, "row": 0, "col": 0},
+            timeout=5.0,
+        )
+        conn = sqlite3.connect("/app/data/games.db")
+        try:
+            cur = conn.execute("SELECT id, name FROM players WHERE id IN (?, ?)", (p1, p2))
+            player_rows = cur.fetchall()
+            assert len(player_rows) == 2, (
+                f"Players table should persist both players; found {len(player_rows)} rows for ids {p1}, {p2}"
+            )
+            cur = conn.execute(
+                "SELECT id FROM games WHERE id = ?",
+                (game_id,),
+            )
+            game_row = cur.fetchone()
+            assert game_row is not None, f"Games table should persist game {game_id}"
+            cur = conn.execute("SELECT COUNT(*) FROM shots WHERE game_id = ?", (game_id,))
+            shot_count = cur.fetchone()[0]
+            assert shot_count >= 1, (
+                f"Shots table should persist shot history; expected >= 1 shot for game {game_id}, got {shot_count}"
+            )
+        finally:
+            conn.close()

@@ -2,9 +2,14 @@ We need a terminal-based Battleship multiplayer game server in Node.js. It shoul
 
 Requirements
 
-- Put the game engine under /app (e.g. game-engine.js or src/game-engine.js). It must export exactly createGame, placeShips, and fireShot (those names). createGame creates a game and returns an id. placeShips(gameId, playerId, placements) places ships for a player. fireShot(gameId, row, col) returns an object with result (hit|miss|sink), and when the game ends, gameOver and winner. The engine must be loadable as a Node module.
+- Put the game engine under /app (e.g. game-engine.js or src/game-engine.js). It must export exactly createGame, placeShips, and fireShot (those names). createGame creates a game and returns an id. placeShips(gameId, playerId, placements) places ships for a player—playerId can be any string (no pre-registration required). The engine stores boards internally by playerId. fireShot(gameId, row, col) returns an object with result (hit|miss|sink), and when the game ends, gameOver and winner. The engine must be loadable as a Node module.
 - Use a 10×10 board and the standard fleet (one ship each of length 5, 4, 3, 3, 2). Reject placements that overlap or touch another ship (including diagonally). Enforce turn order and return a clear outcome per shot. The game ends when one side has no ships left.
-- Persist to SQLite at /app/data/games.db with better-sqlite3 (pin the version). Store players, games, shot history, and aggregate scores so the API can serve them. Tests expect tables and columns that support those concepts. Create the data directory if it does not exist.
+- Persist to SQLite at /app/data/games.db with better-sqlite3 (pin the version). Store players, games, shot history, and aggregate scores so the API can serve them. Create the data directory if it does not exist. Use snake_case for all database column names. Required schema:
+  - players: id (TEXT PRIMARY KEY), name (TEXT)
+  - games: id (TEXT PRIMARY KEY), player1_id (TEXT), player2_id (TEXT), status/state (TEXT)
+  - shots: game_id (TEXT), row (INTEGER), col (INTEGER), plus result if desired
+  - scores: player_id (TEXT PRIMARY KEY), wins (INTEGER), total_games (INTEGER)
+  When a shot ends the game (fireShot returns gameOver: true), immediately persist the winner's win and both players' totalGames to the scores table.
 - Run the server via node server.js or npm start from /app, listening on the PORT env (default 3000). All API responses must be JSON.
 - POST /register: body: name. Return 201 with playerId and name. Persist in players table.
 - POST /games: body: playerId. Return 201 with gameId, playerId, status "waiting". Creator is player 1.
@@ -12,6 +17,6 @@ Requirements
 - POST /games/:gameId/place: body: playerId, ships (array of row, col, length, orientation horizontal|vertical). Return 200 on success, 400 for invalid placement. Both players must place before shots are allowed.
 - POST /games/:gameId/shots: body: playerId, row, col. Return 200 with result (hit|miss|sink), gameOver, winner. Return 400 for wrong turn or bad state, 404 for bad game or player.
 - GET /games/:gameId: Return 200 with gameId, status, player1Id, player2Id (and anything else needed for clients). Return 404 if not found.
-- GET /scores: Return 200 with a scores array (playerId, name, wins, totalGames). Back it with the scores table and update it when a game finishes.
+- GET /scores: Return 200 with a scores array (playerId, name, wins, totalGames). Back it with the scores table. When fireShot returns gameOver: true, immediately update the scores table: increment the winner's wins, increment both players' totalGames.
 - GET /health must return 200 with a body that indicates ok so tests can wait for server readiness.
 - Pin every npm dependency (no ^ or ~ in version ranges). 

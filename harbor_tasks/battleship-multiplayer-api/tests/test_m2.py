@@ -13,8 +13,15 @@ class TestMilestone2:
         db_path = Path("/app/data/games.db")
         assert db_path.exists(), f"Expected database at {db_path}"
 
+    def test_data_directory_exists(self) -> None:
+        """Data directory /app/data exists (create if it does not exist per instruction)."""
+        data_dir = Path("/app/data")
+        assert data_dir.exists() and data_dir.is_dir(), (
+            "Expected /app/data directory to exist (instruction: create if it does not exist)"
+        )
+
     def test_required_tables_exist(self) -> None:
-        """Database contains required tables: players, games, shots, scores with expected columns."""
+        """Database contains required tables with snake_case columns per instruction."""
         db_path = "/app/data/games.db"
         if not Path(db_path).exists():
             raise AssertionError("Database file not found at /app/data/games.db")
@@ -26,29 +33,39 @@ class TestMilestone2:
             tables = {row[0] for row in cur.fetchall()}
             for required in ("players", "games", "shots", "scores"):
                 assert required in tables, f"Required table '{required}' not found. Found: {tables}"
-            # Check players columns
+            # Check players columns (snake_case: id, name)
             cur = conn.execute("PRAGMA table_info(players)")
             cols = {row[1] for row in cur.fetchall()}
-            assert "id" in cols or "name" in cols, f"players table should have id/name columns, got {cols}"
-            # Check games columns
+            assert "id" in cols, f"players table must have id column (snake_case), got {cols}"
+            assert "name" in cols, f"players table must have name column, got {cols}"
+            assert "playerId" not in cols, f"players must use snake_case (id), not camelCase (playerId); got {cols}"
+            # Check games columns (snake_case: id, player1_id, player2_id)
             cur = conn.execute("PRAGMA table_info(games)")
             cols = {row[1] for row in cur.fetchall()}
-            assert "id" in cols, f"games table should have id column, got {cols}"
-            # Check shots columns
+            assert "id" in cols, f"games table must have id column, got {cols}"
+            assert "player1_id" in cols, f"games table must have player1_id (snake_case), got {cols}"
+            assert "player2_id" in cols, f"games table must have player2_id (snake_case), got {cols}"
+            assert "gameId" not in cols, f"games must use snake_case (id), not camelCase (gameId); got {cols}"
+            # Check shots columns (snake_case: game_id, row, col)
             cur = conn.execute("PRAGMA table_info(shots)")
             cols = {row[1] for row in cur.fetchall()}
             assert "game_id" in cols and "row" in cols and "col" in cols, (
-                f"shots table should have game_id, row, col; got {cols}"
+                f"shots table must have game_id, row, col (snake_case); got {cols}"
             )
-            # Check scores columns
+            assert "gameId" not in cols, f"shots must use snake_case (game_id), not camelCase (gameId); got {cols}"
+            # Check scores columns (snake_case: player_id, wins, total_games)
             cur = conn.execute("PRAGMA table_info(scores)")
             cols = {row[1] for row in cur.fetchall()}
-            assert "player_id" in cols, f"scores table should have player_id column, got {cols}"
+            assert "player_id" in cols, f"scores table must have player_id column, got {cols}"
+            assert "wins" in cols, f"scores table must have wins column, got {cols}"
+            assert "total_games" in cols, f"scores table must have total_games column (snake_case), got {cols}"
+            assert "playerId" not in cols, f"scores must use snake_case (player_id), not camelCase (playerId); got {cols}"
+            assert "totalGames" not in cols, f"scores must use snake_case (total_games), not camelCase (totalGames); got {cols}"
         finally:
             conn.close()
 
     def test_dependencies_pinned(self) -> None:
-        """All npm dependencies use exact versions (no ^ or ~) so builds are reproducible."""
+        """All npm dependencies and devDependencies use exact versions (no ^ or ~) so builds are reproducible."""
         pkg_path = Path("/app/package.json")
         assert pkg_path.exists(), "package.json not found at /app/package.json"
         data = json.loads(pkg_path.read_text())
@@ -58,6 +75,12 @@ class TestMilestone2:
             assert isinstance(ver, str), f"Version for {name} should be string: {ver!r}"
             assert not ver.lstrip().startswith(("^", "~")), (
                 f"Dependency {name} must be pinned (no ^ or ~): got {ver!r}"
+            )
+        dev_deps = dict(data.get("devDependencies", {}))
+        for name, ver in dev_deps.items():
+            assert isinstance(ver, str), f"devDependency {name} version should be string: {ver!r}"
+            assert not ver.lstrip().startswith(("^", "~")), (
+                f"devDependency {name} must be pinned (no ^ or ~): got {ver!r}"
             )
 
     def test_uses_better_sqlite3(self) -> None:
