@@ -305,12 +305,10 @@ def select_pit_greedy(board, player=1):
             start = move
             own_store = 6
             opp_store = 13
-            own_pits = range(0, 6)
         else:
             start = 7 + move
             own_store = 13
             opp_store = 6
-            own_pits = range(7, 13)
         
         # Simulate where last stone lands
         stones = board[start]

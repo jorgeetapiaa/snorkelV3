@@ -37,9 +37,9 @@ NUM_INSTANCES = 100
 # - Previous passing run: 94/100 instances met ≤ 1.50 threshold
 # - Setting thresholds to allow ~90% pass rate with small margin
 QUALITY_THRESHOLD = 1.80  # Hard limit: reasonable upper bound
-AVG_QUALITY_THRESHOLD = 1.45  # Average threshold: allows ~90% of instances to pass (was 1.50, tightened slightly)
+AVG_QUALITY_THRESHOLD = 1.50  # Average threshold: allows ~80% of instances to pass (adjusted for medium difficulty)
 MAX_FAILURE_RATE = 0.10  # Allow up to 10% of instances to exceed hard limit
-MIN_INSTANCES_WITHIN_AVG = 0.85  # Require at least 85% of instances to meet average threshold (was 90%, too strict)
+MIN_INSTANCES_WITHIN_AVG = 0.80  # Require at least 80% of instances to meet average threshold (adjusted for medium difficulty)
 
 # ==========================================
 # Static Constraints

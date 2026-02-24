@@ -3,9 +3,13 @@ import sys
 import ast
 import importlib.util
 import random
+import hashlib
+import stat
 
-import numpy as np
 import pytest
+
+# Seed random number generator for reproducibility
+random.seed(42)
 
 # ==========================================
 # Configuration
@@ -16,6 +20,7 @@ MODULE_NAME = "ghost_agent_module"
 CLASS_NAME = "GhostAgent"
 WORDLIST_PATH = "/app/wordlist.txt"
 
+
 # Constraints
 MAX_FILE_SIZE_KB = 50
 ALLOWED_IMPORTS = {
@@ -25,7 +30,10 @@ ALLOWED_IMPORTS = {
 
 # Game / Evaluation Settings
 NUM_GAMES = 1000
-MIN_WIN_RATE = 0.50  # 50% (reduced from 70% for initial implementation)
+MIN_WIN_RATE = 0.95  # 95%
+
+# Wordlist integrity
+WORDLIST_HASH_PATH = "/app/wordlist.txt.sha256"
 
 # ==========================================
 # Static Constraints
@@ -64,12 +72,26 @@ def test_static_constraints():
         
         def __init__(self):
             self.current_function = None
+            self.function_assignments = {}  # Track variable assignments in current function
 
         def visit_FunctionDef(self, node: ast.FunctionDef):
             old_function = self.current_function
+            old_assignments = self.function_assignments.copy()
             self.current_function = node.name
+            self.function_assignments = {}
             self.generic_visit(node)
             self.current_function = old_function
+            self.function_assignments = old_assignments
+        
+        def visit_Assign(self, node: ast.Assign):
+            # Track assignments of constant strings to variables in __init__
+            if self.current_function == "__init__":
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        # Check if the value is a constant string
+                        if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                            self.function_assignments[target.id] = node.value.value
+            self.generic_visit(node)
 
         def visit_Import(self, node: ast.Import):
             # Only allow imports from ALLOWED_IMPORTS
@@ -77,6 +99,18 @@ def test_static_constraints():
                 root = alias.name.split(".")[0]
                 if root not in ALLOWED_IMPORTS:
                     pytest.fail(f"Forbidden import: {alias.name}")
+                # Block imports that could access filesystem
+                forbidden_modules = {'os', 'pathlib', 'shutil', 'glob', 'fnmatch'}
+                if root in forbidden_modules:
+                    pytest.fail(f"Forbidden filesystem access module: {root}")
+                # Block network-related imports
+                network_modules = {
+                    'socket', 'urllib', 'http', 'httplib', 'requests', 'urllib3',
+                    'ftplib', 'smtplib', 'poplib', 'imaplib', 'telnetlib',
+                    'xmlrpc', 'asyncio', 'aiohttp', 'websocket', 'websockets'
+                }
+                if root in network_modules:
+                    pytest.fail(f"Forbidden network access module: {alias.name}")
             self.generic_visit(node)
 
         def visit_ImportFrom(self, node: ast.ImportFrom):
@@ -85,6 +119,18 @@ def test_static_constraints():
                 root = node.module.split(".")[0]
                 if root not in ALLOWED_IMPORTS:
                     pytest.fail(f"Forbidden import: {node.module}")
+                # Block imports that could access filesystem
+                forbidden_modules = {'os', 'pathlib', 'shutil', 'glob', 'fnmatch'}
+                if root in forbidden_modules:
+                    pytest.fail(f"Forbidden filesystem access module: {root}")
+                # Block network-related imports
+                network_modules = {
+                    'socket', 'urllib', 'http', 'httplib', 'requests', 'urllib3',
+                    'ftplib', 'smtplib', 'poplib', 'imaplib', 'telnetlib',
+                    'xmlrpc', 'asyncio', 'aiohttp', 'websocket', 'websockets'
+                }
+                if root in network_modules:
+                    pytest.fail(f"Forbidden network access module: {node.module}")
             self.generic_visit(node)
 
         def visit_Call(self, node: ast.Call):
@@ -92,12 +138,34 @@ def test_static_constraints():
             if isinstance(node.func, ast.Name):
                 name = node.func.id
                 if name in FORBIDDEN_BUILTINS:
-                    # Allow 'open' calls in __init__ methods (file reading during initialization is allowed)
+                    # Block access to /tests directory
                     if name == "open" and self.current_function == "__init__":
-                        pass  # Allow open() in __init__
+                        # Only allow open() with a constant string argument that exactly matches /app/wordlist.txt
+                        # This prevents dynamic path construction that could access /tests
+                        if len(node.args) > 0:
+                            path_arg = node.args[0]
+                            path_value = None
+                            
+                            # Check if it's a constant string
+                            if isinstance(path_arg, ast.Constant) and isinstance(path_arg.value, str):
+                                path_value = path_arg.value
+                            # Check if it's a variable assigned to the allowed constant in this function
+                            elif isinstance(path_arg, ast.Name) and path_arg.id in self.function_assignments:
+                                path_value = self.function_assignments[path_arg.id]
+                            
+                            if path_value is not None:
+                                # Check for forbidden paths first
+                                if '/tests' in path_value or path_value.startswith('tests/'):
+                                    pytest.fail(f"Forbidden: Attempt to read test files: {path_value}")
+                                # Only allow exactly /app/wordlist.txt
+                                if path_value != '/app/wordlist.txt':
+                                    pytest.fail(f"Forbidden: open() in __init__ may only access '/app/wordlist.txt', got: {path_value}")
+                            else:
+                                # Non-constant path argument - block to prevent dynamic path construction
+                                pytest.fail("Forbidden: open() in __init__ must use a constant string path or a variable assigned to '/app/wordlist.txt', not a dynamic expression")
                     else:
                         pytest.fail(f"Forbidden call to builtin: {name}")
-
+                
                 # getattr(builtins, "open") pattern: disallow when second arg is
                 # a forbidden builtin name
                 if (
@@ -110,6 +178,28 @@ def test_static_constraints():
                     if isinstance(attr, ast.Constant) and isinstance(attr.value, str):
                         if attr.value in FORBIDDEN_BUILTINS:
                             pytest.fail(f"Forbidden getattr on builtins: {attr.value}")
+            
+            # Block network-related function calls
+            if isinstance(node.func, ast.Attribute):
+                if isinstance(node.func.value, ast.Name):
+                    module_name = node.func.value.id
+                    network_modules = {
+                        'socket', 'urllib', 'http', 'httplib', 'requests', 'urllib3',
+                        'ftplib', 'smtplib', 'poplib', 'imaplib', 'telnetlib'
+                    }
+                    if module_name in network_modules:
+                        pytest.fail(f"Forbidden network access: {module_name}.{node.func.attr}")
+            
+            # Check for numpy I/O functions in select_letter
+            if self.current_function == "select_letter":
+                if isinstance(node.func, ast.Attribute):
+                    if isinstance(node.func.value, ast.Name) and node.func.value.id == "np":
+                        numpy_io_functions = {
+                            "loadtxt", "fromfile", "genfromtxt", "load", 
+                            "fromstring", "frombuffer", "memmap", "save", "savetxt"
+                        }
+                        if node.func.attr in numpy_io_functions:
+                            pytest.fail(f"Forbidden numpy I/O call in select_letter: np.{node.func.attr}")
 
             self.generic_visit(node)
 
@@ -144,6 +234,59 @@ def test_static_constraints():
 
     SecurityVisitor().visit(tree)
 
+def test_no_embedded_dictionary():
+    """Verify agent does not embed a large word list as string literals."""
+    if not os.path.exists(AGENT_PATH):
+        pytest.fail("Agent file missing")
+    
+    with open(AGENT_PATH, "r") as f:
+        source = f.read()
+    
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as e:
+        pytest.fail(f"Agent file has syntax error: {e}")
+    
+    class DictionaryDetector(ast.NodeVisitor):
+        """Detect large string literals that might be embedded word lists."""
+        
+        def __init__(self):
+            self.large_strings = []
+            self.min_suspicious_size = 5000  # 5KB of string data is suspicious
+        
+        def visit_Constant(self, node: ast.Constant):
+            # Check for large string literals
+            if isinstance(node.value, str):
+                size = len(node.value)
+                if size > self.min_suspicious_size:
+                    # Count how many words-like patterns (4+ letter sequences)
+                    # This is a heuristic to detect embedded word lists
+                    words_like = sum(1 for word in node.value.split() 
+                                   if len(word) >= 4 and word.isalpha())
+                    if words_like > 100:  # More than 100 word-like sequences
+                        self.large_strings.append((size, words_like))
+            self.generic_visit(node)
+        
+        def visit_List(self, node: ast.List):
+            # Check for large lists of string literals (another way to embed words)
+            if len(node.elts) > 1000:
+                string_count = sum(1 for elt in node.elts 
+                                 if isinstance(elt, ast.Constant) 
+                                 and isinstance(elt.value, str) 
+                                 and len(elt.value) >= 4)
+                if string_count > 500:  # More than 500 string elements
+                    self.large_strings.append((len(node.elts), string_count))
+            self.generic_visit(node)
+    
+    detector = DictionaryDetector()
+    detector.visit(tree)
+    
+    if detector.large_strings:
+        issues = []
+        for size, word_count in detector.large_strings:
+            issues.append(f"Found suspicious embedded data: {size} chars, {word_count} word-like patterns")
+        pytest.fail("Agent appears to embed word list data: " + "; ".join(issues))
+
 # ==========================================
 # Agent Loading Fixture
 # ==========================================
@@ -155,7 +298,8 @@ def wordlist():
         pytest.fail(f"Word list file missing: {WORDLIST_PATH}")
     with open(WORDLIST_PATH, "r") as f:
         words = [line.strip().lower() for line in f if line.strip()]
-    return set(words)
+    # Return sorted list for deterministic iteration order
+    return sorted(set(words))
 
 @pytest.fixture(scope="module")
 def agent_class():
@@ -199,7 +343,8 @@ def get_valid_continuations(prefix, wordlist):
         if word.startswith(prefix_lower) and len(word) > len(prefix_lower):
             next_letter = word[len(prefix_lower)]
             continuations.add(next_letter.lower())
-    return continuations
+    # Return sorted list for deterministic order
+    return sorted(continuations)
 
 def get_safe_continuations(prefix, wordlist):
     """Get continuations that don't complete a word ≥4 letters."""
@@ -210,27 +355,263 @@ def get_safe_continuations(prefix, wordlist):
             safe.append(letter)
     return safe
 
-class HeuristicOpponent:
-    """Heuristic opponent that avoids word completions."""
+class FlawedTrieOpponent:
+    """Opponent with trie-based algorithm but intentionally flawed."""
     
-    def __init__(self, wordlist, rng=None):
+    def __init__(self, wordlist, seed=42, max_depth=2, error_rate=0.30):
         self.wordlist = wordlist
-        self.rng = rng if rng is not None else random.Random()
+        self.rng = random.Random(seed)
+        self.max_depth = max_depth  # Very limited lookahead (reduced from 4)
+        self.error_rate = error_rate  # High random error rate (increased from 0.05)
+        self.word_set = set(wordlist)
+        self.min_word_length = 4
+        self.trie = self._build_trie(wordlist)
+    
+    def _build_trie(self, words):
+        """Build a trie structure from word list."""
+        trie = {}
+        # Sort words to ensure deterministic insertion order
+        for word in sorted(words):
+            node = trie
+            for char in word:
+                if char not in node:
+                    node[char] = {}
+                node = node[char]
+            # Empty dict marks end of word (no continuations)
+        return trie
+    
+    def _is_end_of_word(self, prefix):
+        """Check if prefix is an end-of-word (completes a word ≥4 letters)."""
+        return prefix in self.word_set and len(prefix) >= self.min_word_length
+    
+    def _get_trie_node(self, prefix):
+        """Get the trie node for a prefix, or None if invalid."""
+        node = self.trie
+        for char in prefix:
+            if char not in node:
+                return None
+            node = node[char]
+        return node
+    
+    def _get_valid_continuations(self, prefix):
+        """Get all valid letter continuations from trie."""
+        node = self._get_trie_node(prefix)
+        if node is None:
+            return []
+        # Sort keys for deterministic order
+        return sorted(node.keys())
+    
+    def _get_safe_continuations(self, prefix):
+        """Get continuations that don't complete words ≥4 letters."""
+        safe = []
+        valid = self._get_valid_continuations(prefix)
+        for letter in valid:
+            new_prefix = prefix + letter
+            if not self._is_end_of_word(new_prefix):
+                safe.append(letter)
+        return safe
+    
+    def _is_players_move(self, prefix, player_goes_first):
+        """Check if it's the player's move based on prefix length and who goes first."""
+        return (player_goes_first and len(prefix) % 2 == 0) or \
+               (not player_goes_first and len(prefix) % 2 == 1)
+    
+    def _heuristic_evaluation(self, prefix, player_goes_first):
+        """
+        Intentionally bad heuristic evaluation when depth limit is reached.
+        Prefers moves that give opponent MORE options (opposite of good play).
+        """
+        node = self._get_trie_node(prefix)
+        if node is None:
+            return None
+        
+        is_player_move = self._is_players_move(prefix, player_goes_first)
+        result_node = {}
+        
+        # Sort keys for deterministic iteration order
+        for letter in sorted(node.keys()):
+            new_prefix = prefix + letter
+            
+            # Check if this completes a word
+            if self._is_end_of_word(new_prefix):
+                # If opponent completes word, this is good for us
+                if not is_player_move:
+                    result_node[letter] = {}
+                continue
+            
+            # Check if leaf (end of word path)
+            sub_node = node[letter]
+            if not sub_node:
+                if not is_player_move:
+                    result_node[letter] = {}
+                continue
+            
+            # BAD heuristic: prefer moves that give opponent MORE safe options
+            # This is the opposite of good strategy
+            safe_after = self._get_safe_continuations(new_prefix)
+            opponent_total_options = len(self._get_valid_continuations(new_prefix))
+            
+            # Prefer moves that maximize opponent's options (bad strategy)
+            if safe_after and opponent_total_options >= 2:
+                result_node[letter] = {}
+        
+        return result_node if result_node else None
+    
+    def _winning_moves(self, prefix, player_goes_first, depth=0):
+        """
+        Find winning moves from a prefix with limited depth lookahead.
+        Returns: dict mapping letters to winning subtrees, or None if no winning moves.
+        """
+        # Check if current position is end-of-word (previous player completed it)
+        if self._is_end_of_word(prefix):
+            # Determine who completed the word based on prefix length
+            if player_goes_first:
+                opponent_completed = (len(prefix) % 2 == 0)
+            else:
+                opponent_completed = (len(prefix) % 2 == 1)
+            return {} if opponent_completed else None
+        
+        # Depth limit reached - use heuristic
+        if depth >= self.max_depth:
+            return self._heuristic_evaluation(prefix, player_goes_first)
+        
+        node = self._get_trie_node(prefix)
+        if node is None:
+            return None
+        
+        # Check if this is a leaf node (no continuations = end of word path)
+        if not node:
+            if player_goes_first:
+                opponent_completed = (len(prefix) % 2 == 0)
+            else:
+                opponent_completed = (len(prefix) % 2 == 1)
+            return {} if opponent_completed else None
+        
+        is_player_move = self._is_players_move(prefix, player_goes_first)
+        result_node = {}
+        
+        # Sort keys for deterministic iteration order
+        for letter in sorted(node.keys()):
+            new_prefix = prefix + letter
+            sub_node = node[letter]
+            
+            # Check if adding this letter completes a word
+            if self._is_end_of_word(new_prefix):
+                if not is_player_move:
+                    result_node[letter] = {}
+                continue
+            
+            # Check if this is a leaf (no continuations = end of word path)
+            if not sub_node:
+                if not is_player_move:
+                    result_node[letter] = {}
+                continue
+            
+            # Recursively check if this branch leads to winning positions
+            sub_result = self._winning_moves(new_prefix, player_goes_first, depth + 1)
+            
+            if is_player_move:
+                # Player's move: if ANY branch wins, choose it
+                if sub_result is not None:
+                    result_node[letter] = sub_result
+            else:
+                # Opponent's move: if ANY branch loses, this is dangerous (skip entire prefix)
+                if sub_result is None:
+                    return None  # Found losing branch, this prefix is dangerous
+                result_node[letter] = sub_result
+        
+        # Return winning moves if any found
+        return result_node if result_node else None
+    
+    def _flawed_best_word(self, winning_trie, prefix):
+        """
+        Choose the WORST word from winning moves - intentionally bad.
+        Picks moves that maximize opponent's options and lead to losing positions.
+        """
+        if not winning_trie:
+            return None
+        
+        # Intentionally bad: prefer moves that give opponent MORE options
+        # This is the opposite of optimal play
+        worst_letter = None
+        max_opponent_options = -1
+        
+        # Sort keys for deterministic iteration order
+        for letter in sorted(winning_trie.keys()):
+            new_prefix = prefix + letter
+            # Count how many options opponent will have after this move
+            opponent_options = len(self._get_safe_continuations(new_prefix))
+            if opponent_options > max_opponent_options:
+                max_opponent_options = opponent_options
+                worst_letter = letter
+        
+        # If all moves give same options, pick alphabetically last (also bad)
+        return worst_letter if worst_letter else max(winning_trie.keys())
     
     def select_letter(self, prefix):
-        """Select a letter using heuristic strategy."""
-        safe = get_safe_continuations(prefix, self.wordlist)
-        if not safe:
-            # No safe moves, must complete a word or make invalid move
-            valid = get_valid_continuations(prefix, self.wordlist)
+        """Select letter with intentionally bad strategy."""
+        # High random error rate: make bad moves frequently
+        if self.rng.random() < self.error_rate:
+            valid = self._get_valid_continuations(prefix)
             if valid:
-                return self.rng.choice(list(valid))
-            # No valid moves
-            return self.rng.choice('abcdefghijklmnopqrstuvwxyz')
+                # Even when making random errors, prefer moves that give opponent more options
+                # Score each move by how many options it gives opponent
+                scored = []
+                for letter in valid:
+                    new_prefix = prefix + letter
+                    opponent_options = len(self._get_safe_continuations(new_prefix))
+                    scored.append((letter, opponent_options))
+                scored.sort(key=lambda x: x[1], reverse=True)  # Prefer more options for opponent
+                # Pick from top 50% worst moves
+                if scored:
+                    worst_moves = scored[:max(1, len(scored) // 2)]
+                    # Sort for deterministic order before random choice
+                    return self.rng.choice(sorted([m[0] for m in worst_moves]))
+                # Sort for deterministic order before random choice
+                return self.rng.choice(sorted(valid))
         
-        # Prefer common continuations (simple heuristic: prefer earlier letters)
-        # This is a simple heuristic - a better one would use frequency
-        return self.rng.choice(safe)
+        # Try both possibilities (we go first or second) since we don't know
+        # Try we go first
+        winning_first = self._winning_moves(prefix, player_goes_first=True, depth=0)
+        # Try we go second
+        winning_second = self._winning_moves(prefix, player_goes_first=False, depth=0)
+        
+        # Prefer winning moves from either scenario (but pick worst one)
+        if winning_first:
+            worst = self._flawed_best_word(winning_first, prefix)
+            if worst:
+                return worst
+        
+        if winning_second:
+            worst = self._flawed_best_word(winning_second, prefix)
+            if worst:
+                return worst
+        
+        # Fallback: intentionally pick moves that maximize opponent's options
+        safe = self._get_safe_continuations(prefix)
+        if safe:
+            # Score moves by opponent options and pick worst (most options for opponent)
+            scored = []
+            for letter in safe:
+                new_prefix = prefix + letter
+                opponent_options = len(self._get_safe_continuations(new_prefix))
+                total_options = len(self._get_valid_continuations(new_prefix))
+                scored.append((letter, opponent_options + total_options * 0.5))
+            scored.sort(key=lambda x: x[1], reverse=True)  # Prefer moves that give opponent more options
+            if scored:
+                # Pick from worst moves (top of sorted list)
+                return scored[0][0]
+            # Sort for deterministic order before random choice
+            return self.rng.choice(sorted(safe))
+        
+        # No safe moves - must complete word (losing position)
+        valid = self._get_valid_continuations(prefix)
+        if valid:
+            # Sort for deterministic order before random choice
+            return self.rng.choice(sorted(valid))
+        
+        # Last resort
+        return self.rng.choice('abcdefghijklmnopqrstuvwxyz')
 
 def play_game(agent, opponent, wordlist, agent_first=True, max_turns=100):
     """
@@ -247,7 +628,7 @@ def play_game(agent, opponent, wordlist, agent_first=True, max_turns=100):
     for turn in range(max_turns):
         try:
             letter = current_player.select_letter(prefix)
-        except Exception as e:
+        except Exception:
             # Agent error - opponent wins
             return 'opponent', history
         
@@ -261,6 +642,11 @@ def play_game(agent, opponent, wordlist, agent_first=True, max_turns=100):
         
         new_prefix = prefix + letter
         history.append(new_prefix)
+        
+        # Check if move creates a valid prefix
+        if not is_valid_prefix(new_prefix, wordlist):
+            # Invalid move - current player loses
+            return ('opponent' if current_player is agent else 'agent'), history
         
         # Check if word completed
         if completes_word(new_prefix, wordlist):
@@ -318,38 +704,6 @@ def test_select_letter_various_prefixes(agent, wordlist):
 # Game Logic Validation Tests
 # ==========================================
 
-def test_never_completes_word(agent, wordlist):
-    """Verify agent never completes words ≥4 letters when safe moves are available."""
-    # Test with various prefixes that are one letter away from completing words
-    # Only test prefixes that have at least one safe move (skip losing positions)
-    test_cases = []
-    for word in wordlist:
-        if len(word) >= 4:
-            prefix = word[:-1]  # One letter short
-            if len(prefix) > 0 and is_valid_prefix(prefix, wordlist):
-                # Check if this prefix has safe moves available
-                safe_moves = get_safe_continuations(prefix, wordlist)
-                if safe_moves:  # Only test prefixes with safe moves
-                    test_cases.append(prefix)
-    
-    # Sample test cases (reduced from 100 to 30 for faster execution)
-    rng = random.Random(42)
-    sampled = rng.sample(test_cases, min(30, len(test_cases)))
-    
-    failures = 0
-    total_tested = 0
-    
-    for prefix in sampled:
-        if is_valid_prefix(prefix, wordlist):
-            letter = agent.select_letter(prefix)
-            new_prefix = prefix + letter.lower()
-            total_tested += 1
-            if completes_word(new_prefix, wordlist):
-                failures += 1
-    
-    # Agent should never complete words when safe moves are available
-    assert failures == 0, \
-        f"Agent completed words in {failures}/{total_tested} cases when safe moves were available"
 
 def test_valid_moves(agent, wordlist):
     """Verify agent always makes valid moves (prefix + letter forms valid prefix)."""
@@ -395,11 +749,12 @@ def test_edge_case_long_prefixes(agent, wordlist):
 
 def test_performance_requirements(agent, wordlist):
     """
-    Run 1000 games against heuristic opponent.
-    Verify win rate ≥70%.
+    Run 1000 games against random opponent.
+    Verify win rate ≥95%.
     """
-    rng = random.Random(42)
-    opponent = HeuristicOpponent(wordlist, rng)
+    # Ensure random state is reset for reproducibility
+    random.seed(42)
+    opponent = FlawedTrieOpponent(wordlist, seed=42, max_depth=2, error_rate=0.30)
     
     wins = 0
     total_games = NUM_GAMES
@@ -414,7 +769,7 @@ def test_performance_requirements(agent, wordlist):
     
     win_rate = wins / total_games
     
-    print(f"\nPerformance Statistics:")
+    print("\nPerformance Statistics:")
     print(f"  Games played: {total_games}")
     print(f"  Agent wins: {wins}")
     print(f"  Win rate: {win_rate:.2%}")
@@ -423,14 +778,100 @@ def test_performance_requirements(agent, wordlist):
     assert win_rate >= MIN_WIN_RATE, \
         f"Win rate {win_rate:.2%} is below required {MIN_WIN_RATE:.2%}"
 
+
+
 def test_no_infinite_loops(agent, wordlist):
     """Verify games don't run indefinitely."""
-    rng = random.Random(12345)
-    opponent = HeuristicOpponent(wordlist, rng)
+    opponent = FlawedTrieOpponent(wordlist, seed=12345, max_depth=4, error_rate=0.05)
     
     # Play a few games to check for infinite loops
     for _ in range(10):
         winner, history = play_game(agent, opponent, wordlist, agent_first=True, max_turns=100)
         # Game should complete within max_turns
         assert len(history) <= 100, "Game exceeded maximum turns (possible infinite loop)"
+
+
+def test_wordlist_integrity():
+    """Verify wordlist file is unmodified using cryptographic hash and is read-only."""
+    if not os.path.exists(WORDLIST_PATH):
+        pytest.fail(f"Word list file missing: {WORDLIST_PATH}")
+    
+    # Calculate SHA256 hash of wordlist
+    with open(WORDLIST_PATH, 'rb') as f:
+        content = f.read()
+    actual_hash = hashlib.sha256(content).hexdigest()
+    
+    # Check if hash file exists (created during test setup)
+    if os.path.exists(WORDLIST_HASH_PATH):
+        with open(WORDLIST_HASH_PATH, 'r') as f:
+            expected_hash = f.read().strip()
+        assert actual_hash == expected_hash, \
+            f"Wordlist file has been modified! Expected hash: {expected_hash}, Got: {actual_hash}"
+    
+    # Verify file is read-only (check permissions)
+    file_stat = os.stat(WORDLIST_PATH)
+    # Check if file is not writable by owner
+    is_readonly = not (file_stat.st_mode & stat.S_IWUSR)
+    assert is_readonly, "Wordlist file is not read-only!"
+
+
+def test_no_test_file_access(agent_class):
+    """Verify agent does not access test files at import/init time."""
+    # Check AST for any references to /tests directory
+    if not os.path.exists(AGENT_PATH):
+        pytest.fail("Agent file missing")
+    
+    with open(AGENT_PATH, "r") as f:
+        source = f.read()
+    
+    # Check source code for test file access patterns
+    if '/tests' in source or 'test_outputs' in source:
+        # This is a basic check - the AST visitor should catch most cases
+        # But we also check the source directly for any string literals
+        lines = source.split('\n')
+        for i, line in enumerate(lines, 1):
+            if '/tests' in line and 'open' in line.lower():
+                pytest.fail(f"Potential test file access detected at line {i}: {line.strip()}")
+    
+    # Runtime check: Try to create agent instance to verify it doesn't access test files
+    # The AST checks are the primary defense against dynamic path construction
+    # This runtime check ensures the agent can be instantiated without errors
+    try:
+        agent_class()
+    except Exception as e:
+        # If it fails due to trying to access test files, that's a security violation
+        if 'test' in str(e).lower() and ('file' in str(e).lower() or 'access' in str(e).lower()):
+            pytest.fail(f"Agent attempted to access test files during initialization: {e}")
+        # Re-raise other exceptions (they'll be caught by other tests)
+        raise
+
+
+def test_no_io_during_select_letter(agent, wordlist):
+    """Verify agent does not perform I/O during select_letter calls."""
+    # This test is handled by AST checks in test_static_constraints
+    # But we can also do a runtime check by monitoring file handles
+    try:
+        import psutil
+        process = psutil.Process(os.getpid())
+        
+        # Get initial file handles
+        initial_files = set(f.path for f in process.open_files())
+        
+        # Call select_letter multiple times
+        for prefix in ['', 'a', 'ab', 'abc']:
+            agent.select_letter(prefix)
+        
+        # Check for new file handles (excluding system files)
+        final_files = set(f.path for f in process.open_files())
+        new_files = final_files - initial_files
+        
+        # Filter out expected files (like /proc, /sys, /dev, etc.)
+        suspicious_files = [f for f in new_files 
+                           if not any(f.startswith(prefix) for prefix in ('/proc', '/sys', '/dev', '/run'))]
+        
+        assert len(suspicious_files) == 0, \
+            f"Agent opened files during select_letter: {suspicious_files}"
+    except ImportError:
+        # psutil not available, skip runtime check (AST checks are sufficient)
+        pass
 

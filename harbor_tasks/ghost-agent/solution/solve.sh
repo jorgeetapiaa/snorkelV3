@@ -2,270 +2,144 @@ set -euo pipefail
 
 cat << 'EOF' > /app/output/ghost_agent.py
 from __future__ import annotations
-
-import numpy as np
+import numpy as np  # Allowed import; not strictly required but permitted
 
 class GhostAgent:
-    """Ghost game agent using prefix tree and minimax algorithm."""
-    
     def __init__(self):
-        """Initialize agent by loading word list and building prefix tree."""
-        # Read word list
-        with open('/app/wordlist.txt', 'r') as f:
-            words = [line.strip().lower() for line in f if line.strip() and len(line.strip()) >= 4]
-        
-        self.word_set = set(words)
-        self.min_word_length = 4
-        
-        # Build prefix tree structure
-        # Use numpy arrays for efficient storage
-        self._build_trie(words)
-    
-    def _build_trie(self, words):
-        """Build a prefix tree (trie) from word list."""
-        # Simple dictionary-based trie
-        self.trie = {}
-        for word in words:
-            node = self.trie
-            for char in word:
-                if char not in node:
-                    node[char] = {}
-                node = node[char]
-            node['_end'] = True  # Mark end of word
-        
-        # Convert to numpy-friendly structure for faster lookups
-        # Store continuations as numpy array for efficient access
-        self._build_continuation_cache()
-    
-    def _build_continuation_cache(self):
-        """Build cache of continuations for common prefixes."""
-        self.continuation_cache = {}
-        # Cache continuations for prefixes up to length 3
-        self._cache_prefixes(self.trie, '', 0, max_depth=3)
-    
-    def _cache_prefixes(self, node, prefix, depth, max_depth):
-        """Recursively cache continuations for prefixes."""
-        if depth <= max_depth:
-            continuations = [char for char in node if char != '_end']
-            if continuations:
-                self.continuation_cache[prefix] = np.array([ord(c) for c in continuations])
-            for char in continuations:
-                self._cache_prefixes(node[char], prefix + char, depth + 1, max_depth)
-    
-    def _is_valid_prefix(self, prefix):
-        """Check if prefix is valid (has continuations)."""
-        node = self.trie
-        for char in prefix:
-            if char not in node:
-                return False
-            node = node[char]
-        return True
-    
-    def _completes_word(self, prefix):
-        """Check if prefix completes a word ≥4 letters."""
-        result = prefix in self.word_set and len(prefix) >= self.min_word_length
-        return result
-    
-    def _get_valid_continuations(self, prefix):
-        """Get all valid letter continuations."""
-        # Check cache first for short prefixes
-        if prefix in self.continuation_cache:
-            return [chr(c) for c in self.continuation_cache[prefix]]
-        
-        node = self.trie
-        for char in prefix:
-            if char not in node:
-                return []
-            node = node[char]
-        
-        continuations = []
-        for char in node:
-            if char != '_end':
-                continuations.append(char)
-        return continuations
-    
-    def _get_safe_continuations(self, prefix):
-        """Get continuations that don't complete words ≥4 letters."""
-        safe = []
-        valid = self._get_valid_continuations(prefix)
-        for letter in valid:
-            new_prefix = prefix + letter
-            # Double-check: ensure this doesn't complete a word
-            if not self._completes_word(new_prefix):
-                safe.append(letter)
-        return safe
-    
-    def _minimax(self, prefix, is_maximizing, depth=0, max_depth=20):
-        """
-        Minimax algorithm to evaluate game positions.
-        Returns: (score, best_move)
-        score: 1 if winning position, -1 if losing, 0 if draw/unknown
-        """
-        # Base case: check if current position completes a word
-        if self._completes_word(prefix):
-            return (-1 if is_maximizing else 1, None)
-        
-        # Get safe continuations (don't complete words)
-        safe = self._get_safe_continuations(prefix)
-        
-        if not safe:
-            # No safe moves - current player loses (must complete word or has no moves)
-            return (-1 if is_maximizing else 1, None)
-        
-        # Limit depth to avoid excessive computation
-        if depth >= max_depth:
-            # Heuristic: prefer moves that give opponent fewer safe options
-            best_letter = None
-            best_score = -1000
-            for letter in safe:
-                # Verify this letter is actually safe
-                new_prefix = prefix + letter
-                if self._completes_word(new_prefix):
-                    continue  # Skip unsafe moves
-                opponent_safe = self._get_safe_continuations(new_prefix)
-                # Lower score = better for us (fewer options for opponent)
-                score = -len(opponent_safe)
-                # Also consider total continuations
-                total_cont = len(self._get_valid_continuations(new_prefix))
-                score -= total_cont * 0.01  # Slight preference for more continuations
-                if score > best_score:
-                    best_score = score
-                    best_letter = letter
-            # Return first safe letter if no best found
-            if best_letter is None and safe:
-                for letter in safe:
-                    if not self._completes_word(prefix + letter):
-                        return (0, letter)
-            return (0, best_letter) if best_letter is not None else (0, safe[0] if safe else None)
-        
-        # Evaluate all safe moves
-        if is_maximizing:
-            best_score = -2
-            best_move = None
-            for letter in safe:
-                # Verify letter is safe before evaluating
-                new_prefix = prefix + letter
-                if self._completes_word(new_prefix):
-                    continue  # Skip unsafe moves
-                score, _ = self._minimax(new_prefix, False, depth + 1, max_depth)
-                if score > best_score:
-                    best_score = score
-                    best_move = letter
-                if best_score == 1:  # Found winning move, return immediately
-                    return (best_score, best_move)
-            # Return first safe move if no best found
-            if best_move is None and safe:
-                for letter in safe:
-                    if not self._completes_word(prefix + letter):
-                        return (-1, letter)
-            return (best_score, best_move) if best_move is not None else (-1, safe[0] if safe else None)
-        else:
-            worst_score = 2
-            best_move = None
-            for letter in safe:
-                # Verify letter is safe before evaluating
-                new_prefix = prefix + letter
-                if self._completes_word(new_prefix):
-                    continue  # Skip unsafe moves
-                score, _ = self._minimax(new_prefix, True, depth + 1, max_depth)
-                if score < worst_score:
-                    worst_score = score
-                    best_move = letter
-                if worst_score == -1:  # Opponent has winning move
-                    return (worst_score, best_move)
-            # Return first safe move if no best found
-            if best_move is None and safe:
-                for letter in safe:
-                    if not self._completes_word(prefix + letter):
-                        return (1, letter)
-            return (worst_score, best_move) if best_move is not None else (1, safe[0] if safe else None)
-    
-    def select_letter(self, prefix: str) -> str:
-        """
-        Select the best letter to play given the current prefix.
-        
-        Args:
-            prefix: Current word prefix (may be empty)
-            
-        Returns:
-            Single lowercase letter
-        """
-        prefix = prefix.lower()
-        
-        # Handle empty prefix
-        if not prefix:
-            # Start with common letters that lead to many continuations
-            common_starts = ['a', 'e', 'i', 'o', 's', 't', 'c', 'r', 'n', 'l']
-            for letter in common_starts:
-                if self._is_valid_prefix(letter):
-                    return letter
-            # Fallback to any valid letter
-            for letter in 'abcdefghijklmnopqrstuvwxyz':
-                if self._is_valid_prefix(letter):
-                    return letter
-            return 'a'  # Default fallback
-        
-        # CRITICAL: Always use safe continuations (never complete words)
-        safe = self._get_safe_continuations(prefix)
-        if not safe:
-            # No safe moves - this is a losing position, but we must return something
-            # Return any valid continuation (will complete word, but we have no choice)
-            continuations = self._get_valid_continuations(prefix)
-            if continuations:
-                return continuations[0]
-            return 'a'
-        
-        # Use minimax to find best move from safe continuations
-        score, best_move = self._minimax(prefix, True, max_depth=12)
-        
-        # Verify best_move is safe (defensive check)
-        if best_move is not None and best_move in safe:
-            # Double-check: ensure this move doesn't complete a word
-            new_prefix_check = prefix + best_move
-            if not self._completes_word(new_prefix_check):
-                return best_move
-            # If it completes a word, fall through to fallback (should never happen)
-        
-        # Fallback: use safe continuations with heuristic
-        # Prefer letters that lead to positions with more safe continuations
-        # CRITICAL: Only select from safe list, and verify each move doesn't complete a word
-        best_letter = None
-        best_score = -1000
-        
-        for letter in safe:
-            # Double-check this letter is actually safe
-            new_prefix = prefix + letter
-            if self._completes_word(new_prefix):
-                continue  # Skip this letter - it completes a word
-            
-            # Count safe continuations from new position
-            new_safe = self._get_safe_continuations(new_prefix)
-            score = len(new_safe)
-            
-            # Bonus for positions with many continuations (gives opponent more options to make mistakes)
-            total_continuations = len(self._get_valid_continuations(new_prefix))
-            score += total_continuations * 0.1
-            
-            if score > best_score:
-                best_score = score
-                best_letter = letter
-        
-        # Return best safe letter, or first safe letter if none found
-        if best_letter is not None:
-            # Final verification
-            if best_letter in safe and not self._completes_word(prefix + best_letter):
-                return best_letter
-        
-        # Return first safe letter as fallback
-        if safe:
-            for letter in safe:
-                if not self._completes_word(prefix + letter):
-                    return letter
-        
-        # Last resort - no safe moves (losing position, must complete word)
-        continuations = self._get_valid_continuations(prefix)
-        if continuations:
-            return continuations[0]
-        return 'a'
-EOF
+        # Build trie from the word list. File I/O must occur directly here.
+        path = '/app/wordlist.txt'
+        words = []
+        f = open(path, 'r', encoding='utf-8')
+        try:
+            for line in f:
+                w = line.strip().lower()
+                if not w:
+                    continue
+                # Only accept alphabetic words of length >= 4
+                # The file is guaranteed lowercase and len>=4, but we filter defensively
+                if len(w) >= 4 and w.isalpha():
+                    words.append(w)
+        finally:
+            f.close()
 
+        # Trie data structures
+        # children[node][c] = index of child node for letter c, or -1 if none
+        self.children = []  # list of lists of 26 ints
+        self.term = []      # terminal flag: a word ends at this node
+        self.depth = []     # depth from root (number of letters in prefix)
+
+        def new_node(d: int) -> int:
+            self.children.append([-1] * 26)
+            self.term.append(False)
+            self.depth.append(d)
+            return len(self.children) - 1
+
+        root = new_node(0)
+
+        # Insert words into trie
+        for w in words:
+            node = root
+            d = 0
+            for ch in w:
+                idx = ord(ch) - 97
+                if idx < 0 or idx >= 26:
+                    node = -1
+                    break
+                nxt = self.children[node][idx]
+                if nxt == -1:
+                    nxt = new_node(d + 1)
+                    self.children[node][idx] = nxt
+                node = nxt
+                d += 1
+            if node != -1:
+                self.term[node] = True
+
+        n = len(self.children)
+        self.win = [False] * n          # win[node] = can current player to move at node force a win under legal moves
+        self.best = [-1] * n            # best[node] = letter index (0-25) to play from node
+        self._computed = [False] * n    # memo for DFS
+
+        # Precompute using DFS from root, but we will handle all reachable nodes during traversal
+        self._dfs_compute(root)
+
+        # For robustness: compute for any disconnected nodes (shouldn't exist), but just in case
+        for i in range(n):
+            if not self._computed[i]:
+                self._dfs_compute(i)
+
+        self.root = root
+
+    def _dfs_compute(self, node: int):
+        if self._computed[node]:
+            return
+        # Gather children info
+        legal_children = []  # children that do not immediately complete a word (word length >= 4)
+        any_child = []       # all existing children
+        for li in range(26):
+            child = self.children[node][li]
+            if child == -1:
+                continue
+            any_child.append((li, child))
+            # A move to 'child' is illegal if it completes a word of length >= 4
+            # i.e., child is terminal and depth(child) >= 4
+            if not (self.term[child] and self.depth[child] >= 4):
+                legal_children.append((li, child))
+
+        # Post-order: ensure children computed first
+        for _, ch in legal_children:
+            if not self._computed[ch]:
+                self._dfs_compute(ch)
+
+        # Determine win/lose and best move
+        if len(legal_children) == 0:
+            # No legal moves: current player loses.
+            self.win[node] = False
+            # Choose a completing move if available (valid prefix) to stay valid; else no move
+            if any_child:
+                # pick lexicographically smallest available child
+                any_child.sort(key=lambda x: x[0])
+                self.best[node] = any_child[0][0]
+            else:
+                # No children at all: invalid prefix state (shouldn't happen in normal play).
+                self.best[node] = -1
+        else:
+            # Try to find a move that forces opponent into a losing state
+            winning_letter = -1
+            # Sort to make move selection deterministic and simple
+            legal_children.sort(key=lambda x: x[0])
+            for li, ch in legal_children:
+                if not self.win[ch]:
+                    winning_letter = li
+                    break
+            if winning_letter != -1:
+                self.win[node] = True
+                self.best[node] = winning_letter
+            else:
+                # All legal moves lead to positions that are winning for the next player -> current loses
+                self.win[node] = False
+                # Still choose a legal move deterministically (lexicographically first)
+                self.best[node] = legal_children[0][0]
+
+        self._computed[node] = True
+
+    def select_letter(self, prefix: str) -> str:
+        # Traverse to the node for the given prefix
+        node = self.root
+        for ch in prefix:
+            li = ord(ch) - 97
+            if li < 0 or li >= 26:
+                # Unexpected character; fall back to root move
+                return chr((self.best[self.root] if self.best[self.root] != -1 else 0) + 97)
+            nxt = self.children[node][li]
+            if nxt == -1:
+                # Invalid prefix provided; choose a valid move from root
+                return chr((self.best[self.root] if self.best[self.root] != -1 else 0) + 97)
+            node = nxt
+
+        # Choose the precomputed best move from this node
+        move_idx = self.best[node]
+        if move_idx == -1:
+            # No valid continuation from this prefix (shouldn't happen in regular gameplay), default from root
+            move_idx = self.best[self.root] if self.best[self.root] != -1 else 0
+        return chr(move_idx + 97)
+EOF

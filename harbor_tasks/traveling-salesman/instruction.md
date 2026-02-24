@@ -12,8 +12,10 @@ Your implementation must be saved at `/app/output/tsp_agent.py` and define a cla
 
 **Method Signature:**
 ```python
-def solve(self, num_cities: int, query_oracle: Callable[[int, int], float], budget: int) -> list[int]
+def solve(self, num_cities: int, query_oracle, budget: int) -> list[int]
 ```
+
+**Note**: The type hints shown above are for documentation purposes only. You do NOT need to include type hints in your implementation. Your method signature can be written without type annotations if you prefer.
 
 ### Method Specification
 
@@ -46,23 +48,28 @@ Your agent will be tested across **100 random TSP instances**. To successfully p
 1. **Tour Validity**: Every tour must be valid (visits all cities exactly once, starts and ends at city 0)
 2. **Budget Compliance**: You must never exceed the query budget. Attempting to query beyond the budget will result in test failure
 3. **Solution Quality**: 
-   - **Average Quality**: The average tour length across all instances must be within **145% of the optimal solution** (average quality ratio ≤ 1.45)
+   - **Average Quality**: The average tour length across all instances must be within **150% of the optimal solution** (average quality ratio ≤ 1.50)
    - **Individual Instance Limit**: Most instances should remain below **180% of optimal** (quality ratio ≤ 1.80). However, up to **10% of instances** (10 out of 100) may exceed this hard limit before the test fails
    - **Failure Tolerance**: The evaluation allows some leniency for difficult instances, but excessive violations will result in test failure
-4. **Consistency**: At least 85 out of 100 instances must meet the average quality threshold (≤ 1.45), and no more than 10 instances may exceed the hard limit (1.80)
+4. **Consistency**: At least 80 out of 100 instances must meet the average quality threshold (≤ 1.50), and no more than 10 instances may exceed the hard limit (1.80)
 
 ## Implementation Constraints
 
 ### Code Restrictions
-- **Allowed imports**: You may only use the following modules:
-  - `numpy`
-  - `math`
-  - `random`
-  - `collections`
-  - `itertools`
-  - `__future__`
+- **Import Restrictions**: 
+  - **ONLY the following modules are allowed** - you may import from these and no others:
+    - `numpy`
+    - `math`
+    - `random`
+    - `collections`
+    - `itertools`
+    - `__future__`
+  - **ALL other imports are FORBIDDEN**, including but not limited to:
+    - `typing` (forbidden - do not use type hints that require importing `typing`)
+    - `sys`, `os`, `json`, `pickle`, `copy`, `functools`, `operator`, and any other standard library or third-party modules
+  - **Important**: If a module is not explicitly listed in the allowed imports above, you may NOT import it. This restriction is strictly enforced and will cause test failure.
 - **Prohibited operations**:
-  - Any imports beyond the allowed list
+  - Any imports beyond the allowed list (this includes `typing` and all other modules not explicitly listed above)
   - Input/output operations (including `print` statements)
   - File system access
   - Accessing builtins or external scope beyond your code

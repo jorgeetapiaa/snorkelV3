@@ -25,6 +25,14 @@ uv pip install pytest==8.4.1
 uv pip install --no-cache-dir \
     numpy==2.1.1
 
+# Setup wordlist integrity: create hash and make read-only
+if [ -f /app/wordlist.txt ]; then
+    # Calculate SHA256 hash
+    sha256sum /app/wordlist.txt | cut -d' ' -f1 > /app/wordlist.txt.sha256
+    # Make wordlist read-only
+    chmod 444 /app/wordlist.txt
+fi
+
 # Run pytest using the venv's python
 python -m pytest /tests/test_outputs.py -rA
 
