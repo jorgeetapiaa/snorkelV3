@@ -1,0 +1,46 @@
+{
+    "behavior_in_task_description": {
+        "explanation": "instruction.md specifies script path (/app/export_activity_csv.py), API endpoint and env var, filtering active users, aggregation logic, exact CSV schema/order, use of requests and csv, and creating /app/output.",
+        "outcome": "pass"
+    },
+    "behavior_in_tests": {
+        "explanation": "Tests cover script existence, calling the API, filtering inactive users, correct aggregation, exact header and column order, CSV escaping, output dir creation, honoring API_BASE_URL, and presence/usage of requests and csv modules.",
+        "outcome": "pass"
+    },
+    "informative_test_structure": {
+        "explanation": "test_outputs.py uses clear fixtures, helper functions, and per-test docstrings that state the behavior under check; structure is readable and modular.",
+        "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+        "explanation": "Tests verify actual API calls via /api/__stats (including alternate port with API_BASE_URL), preventing hardcoded outputs; api_server.py resides in /tests loaded post-run, so agent cannot read it.",
+        "outcome": "pass"
+    },
+    "structured_data_schema": {
+        "explanation": "instruction.md defines the API JSON response schema and a normative CSV schema with exact columns and order.",
+        "outcome": "pass"
+    },
+    "pinned_dependencies": {
+        "explanation": "Dockerfile pins requests==2.31.0; test.sh pins pytest==8.4.1, requests==2.31.0, flask==3.0.0. Apt packages are unpinned, which is acceptable.",
+        "outcome": "pass"
+    },
+    "typos": {
+        "explanation": "No typos found; paths and filenames (/app/export_activity_csv.py, /app/output/user_activity.csv) are consistent across instruction, solution, and tests.",
+        "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; tests are only run later by the harness.",
+        "outcome": "pass"
+    },
+    "test_deps_in_image": {
+        "explanation": "Only runtime dependency (requests) is installed in the image; test-only deps (pytest, flask) are installed in test.sh.",
+        "outcome": "pass"
+    },
+    "hardcoded_solution": {
+        "explanation": "The solution script fetches from the API and computes counts before writing CSV; no hardcoded final outputs.",
+        "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+        "explanation": "instruction.md explicitly names the script path (/app/export_activity_csv.py) and output file (/app/output/user_activity.csv).",
+        "outcome": "pass"
+    }
+}

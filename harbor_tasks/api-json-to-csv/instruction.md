@@ -47,6 +47,7 @@ The output CSV must have exactly these columns in this order:
 
 - Use a header row with these exact column names.
 - Use standard CSV formatting (comma-separated, proper escaping for fields containing commas or quotes).
+- Some user names may contain commas or apostrophes; use the `csv` module's writer to escape them correctly.
 - Rows should be for active users only, one row per user.
 - Column order must be: `user_id`, `user_name`, `activity_count`.
 
