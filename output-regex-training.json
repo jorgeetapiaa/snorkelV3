@@ -1,0 +1,46 @@
+{
+    "behavior_in_task_description": {
+        "explanation": "instruction.md specifies running python3 /app/harness.py, submitting one regex per level via stdin, budgets, include/exclude semantics, and required features per level; it also forbids modifying /app/harness.py, /app/levels, and .harness_* or answers.txt. Tests check exactly these (regex count, budgets, include/exclude, required tokens, protected file hashes, stdin interactions). Harness marker internals/signature are harness-implementation details, not extra agent behavior.",
+        "outcome": "pass"
+    },
+    "behavior_in_tests": {
+        "explanation": "Tests validate all key requirements: 5 answers via stdin (.harness_interactions with 5 levels), budgets, compilation, fullmatch against include/exclude, required constructs per level, non-modification of protected files, and successful harness execution (.harness_* markers, signature).",
+        "outcome": "pass"
+    },
+    "informative_test_structure": {
+        "explanation": "test_outputs.py has clear, focused tests with descriptive docstrings naming each behavior (markers, protected files, budgets, semantics, advanced concepts, metadata/signature, interaction log).",
+        "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+        "explanation": "Strong anti-cheating: protected file hashes, cryptographic signature with SECRET_SALT, session/process consistency across markers, stdin interaction log, and prohibition on manual creation of markers/answers in instruction.md. Tests/solution not visible in image.",
+        "outcome": "pass"
+    },
+    "structured_data_schema": {
+        "explanation": "No agent-produced structured data schema is required; outputs are regex lines via stdin and harness-created files.",
+        "outcome": "not_applicable"
+    },
+    "pinned_dependencies": {
+        "explanation": "Python base image fixed; test.sh pins uv (0.7.13) and pytest==8.4.1. Apt packages need not be pinned per guidance.",
+        "outcome": "pass"
+    },
+    "typos": {
+        "explanation": "No evident typos in file names, paths, or commands; paths in tests align with instruction (e.g., /app/harness.py, /app/levels, .harness_*).",
+        "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+        "explanation": "Dockerfile copies only harness.py and levels/ into image; tests/ and solution/ are not included.",
+        "outcome": "pass"
+    },
+    "test_deps_in_image": {
+        "explanation": "Test-only deps (curl, uv, pytest) are installed in tests/test.sh, not in the Docker image.",
+        "outcome": "pass"
+    },
+    "hardcoded_solution": {
+        "explanation": "solution/solve.sh derives regexes by reading level files, validates them, and runs the harness; it does not echo precomputed final answers.",
+        "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+        "explanation": "Agent is not required to produce files; instruction mentions the relevant input files and forbids editing answers.txt and .harness_* which are harness outputs.",
+        "outcome": "not_applicable"
+    }
+}
