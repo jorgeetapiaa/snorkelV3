@@ -1,5 +1,6 @@
 """Tests for milestone 2. Run this file alone to verify only milestone 2: pytest tests/test_m2.py"""
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -45,3 +46,36 @@ class TestMilestone2:
             assert "player_id" in cols, f"scores table should have player_id column, got {cols}"
         finally:
             conn.close()
+
+    def test_dependencies_pinned(self) -> None:
+        """All npm dependencies use exact versions (no ^ or ~) so builds are reproducible."""
+        pkg_path = Path("/app/package.json")
+        assert pkg_path.exists(), "package.json not found at /app/package.json"
+        data = json.loads(pkg_path.read_text())
+        deps = dict(data.get("dependencies", {}))
+        assert deps, "No dependencies found in package.json"
+        for name, ver in deps.items():
+            assert isinstance(ver, str), f"Version for {name} should be string: {ver!r}"
+            assert not ver.lstrip().startswith(("^", "~")), (
+                f"Dependency {name} must be pinned (no ^ or ~): got {ver!r}"
+            )
+
+    def test_uses_better_sqlite3(self) -> None:
+        """Application uses better-sqlite3 for SQLite persistence (per instruction)."""
+        pkg_path = Path("/app/package.json")
+        assert pkg_path.exists(), "package.json not found at /app/package.json"
+        data = json.loads(pkg_path.read_text())
+        deps = dict(data.get("dependencies", {}))
+        assert "better-sqlite3" in deps, (
+            f"Instruction requires better-sqlite3 for SQLite. dependencies: {list(deps.keys())}"
+        )
+
+    def test_uses_express(self) -> None:
+        """Application uses Express for the REST API (per instruction)."""
+        pkg_path = Path("/app/package.json")
+        assert pkg_path.exists(), "package.json not found at /app/package.json"
+        data = json.loads(pkg_path.read_text())
+        deps = dict(data.get("dependencies", {}))
+        assert "express" in deps, (
+            f"Instruction requires Express for the API. dependencies: {list(deps.keys())}"
+        )
