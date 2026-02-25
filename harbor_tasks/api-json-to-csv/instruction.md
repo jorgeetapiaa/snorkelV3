@@ -1,13 +1,18 @@
+# API-to-CSV
+
 Develop a Python script that interacts with a provided Flask API to fetch JSON data containing user activity records. The script will transform this data into a structured CSV format, filtering out inactive users and aggregating activity counts by user. The output will be saved as a CSV file for further analysis.
 
 ## API
 
 A Flask API is available at http://127.0.0.1:5000 (or use the API_BASE_URL environment variable if set).
 
-Endpoint: GET /api/activities
+Endpoint: GET /api/activities?page=N
+
+The API returns paginated results. Use the page query parameter (1-based). Fetch all pages before processing.
 
 Response schema:
-json
+
+```json
 {
   "users": [
     {
@@ -19,19 +24,24 @@ json
         ...
       ]
     }
-  ]
+  ],
+  "page": <number>,
+  "total_pages": <number>
 }
+```
+
+Fetch all pages (page=1 through total_pages) and merge users before filtering and aggregating. If the same user appears on multiple pages, deduplicate by user id (keep one).
 
 
 ## Requirements
 
 1. Script location: Create a Python script at /app/export_activity_csv.py.
 
-2. API interaction: Fetch user activity data from GET {API_BASE_URL}/api/activities (default base URL: http://127.0.0.1:5000). Use the requests library for HTTP requests.
+2. API interaction: Fetch user activity data from GET {API_BASE_URL}/api/activities?page=N (default base URL: http://127.0.0.1:5000). The API is paginated. Fetch all pages (page=1, 2, ... up to total_pages) and merge the users. Use the requests library for HTTP requests.
 
 3. Filtering: Filter out users where active is false. Only include active users in the output.
 
-4. Aggregation: For each active user, compute the total number of activities (the length of the activities array).
+4. Aggregation: For each active user, count activities by type. The output must have one column per activity type: login_count, page_view_count, download_count, logout_count. Missing types = 0. Activity types not in this schema (e.g., upload, share) may be ignored.
 
 5. Output: Write the result to /app/output/user_activity.csv.
 
@@ -39,17 +49,23 @@ json
 
 The output CSV must have exactly these columns in this order:
 
-| Column         | Description                          |
-|----------------|--------------------------------------|
-| user_id      | The user's id from the API         |
-| user_name    | The user's name from the API       |
-| activity_count | Number of activities for that user |
+| Column           | Description                              |
+|------------------|------------------------------------------|
+| user_id          | The user's id from the API               |
+| user_name        | The user's name from the API             |
+| login_count      | Number of login activities               |
+| page_view_count  | Number of page_view activities           |
+| download_count   | Number of download activities            |
+| logout_count     | Number of logout activities              |
 
 - Use a header row with these exact column names.
 - Use standard CSV formatting (comma-separated, proper escaping for fields containing commas or quotes).
 - Some user names may contain commas or apostrophes. Use the csv module's writer to escape them correctly.
 - Rows should be for active users only, one row per user.
-- Column order must be: user_id, user_name, activity_count.
+- Column order must be: user_id, user_name, login_count, page_view_count, download_count, logout_count.
+- For each activity type not present for a user, use 0.
+
+- Rows must be sorted by total activity (login_count + page_view_count + download_count + logout_count) descending. For ties, sort by user_name ascending.
 
 ## Dependencies
 

@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "instruction.md specifies script path (/app/export_activity_csv.py), API endpoint and env var, filtering active users, aggregation logic, exact CSV schema/order, use of requests and csv, and creating /app/output.",
+        "explanation": "instruction.md specifies script path (/app/export_activity_csv.py), API base URL and API_BASE_URL env var, pagination (fetch all pages 1..total_pages) with dedup by user id, filtering inactive users, required aggregation and exact CSV schema/order, sorting rules, creating /app/output, and use of requests and csv.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover script existence, calling the API, filtering inactive users, correct aggregation, exact header and column order, CSV escaping, output dir creation, honoring API_BASE_URL, and presence/usage of requests and csv modules.",
+        "explanation": "Tests cover script path, API pagination and that API was actually called (stats, >=3 pages), honoring API_BASE_URL, filtering inactive users, correct counts, exact CSV columns and order, CSV escaping, sorting, output dir creation, and that requests and csv are used. Dedup by user id is indirectly covered by asserting exact row count; ignoring unknown activity types is optional in spec.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "test_outputs.py uses clear fixtures, helper functions, and per-test docstrings that state the behavior under check; structure is readable and modular.",
+        "explanation": "Tests are organized with clear function names/docstrings and helpful fixtures; comments at top summarize expectations and constants are well named.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Tests verify actual API calls via /api/__stats (including alternate port with API_BASE_URL), preventing hardcoded outputs; api_server.py resides in /tests loaded post-run, so agent cannot read it.",
+        "explanation": "API server code resides in tests and is started at runtime; tests verify multiple API calls via /api/__stats and alternate base URL, preventing hardcoded outputs. No ground-truth leaked in image.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "instruction.md defines the API JSON response schema and a normative CSV schema with exact columns and order.",
+        "explanation": "CSV schema is explicitly documented with exact columns and order, header requirement, escaping guidance, and sorting rules.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Dockerfile pins requests==2.31.0; test.sh pins pytest==8.4.1, requests==2.31.0, flask==3.0.0. Apt packages are unpinned, which is acceptable.",
+        "explanation": "Dockerfile pins requests==2.31.0; tests pin pytest==8.4.1, requests==2.31.0, flask==3.0.0. Apt packages are unpinned, which is acceptable.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "No typos found; paths and filenames (/app/export_activity_csv.py, /app/output/user_activity.csv) are consistent across instruction, solution, and tests.",
+        "explanation": "No typos found in filenames, paths, env var names, or instructions; paths in tests and instructions match.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; tests are only run later by the harness.",
+        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; tests are introduced only at test time by the harness.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Only runtime dependency (requests) is installed in the image; test-only deps (pytest, flask) are installed in test.sh.",
+        "explanation": "Image installs only runtime requests; test-only deps (pytest, flask, uv) are installed in test.sh.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "The solution script fetches from the API and computes counts before writing CSV; no hardcoded final outputs.",
+        "explanation": "Provided solution script fetches API pages, processes JSON, and writes CSV using csv.DictWriter; no hardcoded final output.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly names the script path (/app/export_activity_csv.py) and output file (/app/output/user_activity.csv).",
+        "explanation": "instruction.md explicitly specifies output file path /app/output/user_activity.csv and script path /app/export_activity_csv.py.",
         "outcome": "pass"
     }
 }

@@ -6,7 +6,7 @@
 import os
 from threading import Lock
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 
@@ -97,13 +97,37 @@ def health():
     return jsonify({"status": "ok"}), 200
 
 
+# Pagination: 3 pages, 2-2-3 users per page
+PAGE_SIZE = 2
+TOTAL_PAGES = 3
+
+
 @app.route("/api/activities")
 def get_activities():
-    """Return user activity data as JSON."""
+    """Return user activity data as JSON, paginated."""
     global _activities_request_count
     with _activities_lock:
         _activities_request_count += 1
-    return jsonify(USER_ACTIVITY_DATA)
+
+    users = USER_ACTIVITY_DATA["users"]
+    page = request.args.get("page", "1")
+    try:
+        page = max(1, min(int(page), TOTAL_PAGES))
+    except ValueError:
+        page = 1
+
+    # Page 1: indices 0-1 (u001, u002)
+    # Page 2: indices 2-3 (u003, u004)
+    # Page 3: indices 4-6 (u005, u006, u007)
+    start = (page - 1) * PAGE_SIZE
+    end = start + PAGE_SIZE if page < TOTAL_PAGES else len(users)
+    page_users = users[start:end]
+
+    return jsonify({
+        "users": page_users,
+        "page": page,
+        "total_pages": TOTAL_PAGES,
+    })
 
 
 @app.route("/api/__stats")

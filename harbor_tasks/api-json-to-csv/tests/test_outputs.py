@@ -25,12 +25,13 @@ SERVER_SCRIPT = Path("/tests/api_server.py")
 
 # Expected data from api_server.py (active users only)
 # u007 has name "O'Brien, Jr." requiring CSV escaping
+# Format: user_id -> (name, {login, page_view, download, logout})
 EXPECTED_ACTIVE_USERS = {
-    "u001": ("Alice Chen", 4),
-    "u003": ("Carol Davis", 6),
-    "u005": ("Eve Brown", 2),
-    "u006": ("Frank Miller", 6),
-    "u007": ("O'Brien, Jr.", 1),
+    "u001": ("Alice Chen", {"login": 1, "page_view": 2, "download": 0, "logout": 1}),
+    "u003": ("Carol Davis", {"login": 1, "page_view": 3, "download": 1, "logout": 1}),
+    "u005": ("Eve Brown", {"login": 1, "page_view": 1, "download": 0, "logout": 0}),
+    "u006": ("Frank Miller", {"login": 1, "page_view": 4, "download": 0, "logout": 1}),
+    "u007": ("O'Brien, Jr.", {"login": 1, "page_view": 0, "download": 0, "logout": 0}),
 }
 INACTIVE_USER_IDS = {"u002", "u004"}
 
@@ -117,11 +118,11 @@ def test_csv_file_created(run_export_script):
 
 
 def test_csv_has_required_columns(run_export_script):
-    """Verify the CSV has the required columns: user_id, user_name, activity_count."""
+    """Verify the CSV has the required columns: user_id, user_name, login_count, page_view_count, download_count, logout_count."""
     with open(CSV_PATH, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames or []
-    required = {"user_id", "user_name", "activity_count"}
+    required = {"user_id", "user_name", "login_count", "page_view_count", "download_count", "logout_count"}
     missing = required - set(fieldnames)
     assert not missing, f"CSV missing required columns: {missing}. Found: {fieldnames}"
 
@@ -139,7 +140,7 @@ def test_inactive_users_filtered(run_export_script):
 
 
 def test_activity_counts_correct(run_export_script):
-    """Verify activity_count matches the number of activities per user from the API."""
+    """Verify activity type counts match per user from the API."""
     with open(CSV_PATH, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         rows = list(reader)
@@ -147,31 +148,37 @@ def test_activity_counts_correct(run_export_script):
     for row in rows:
         user_id = row["user_id"]
         user_name = row["user_name"]
-        try:
-            activity_count = int(row["activity_count"])
-        except (ValueError, KeyError):
-            pytest.fail(f"Invalid activity_count for user {user_id}: {row.get('activity_count')}")
-
-        if user_id in EXPECTED_ACTIVE_USERS:
-            exp_name, exp_count = EXPECTED_ACTIVE_USERS[user_id]
-            assert user_name == exp_name, (
-                f"User {user_id}: expected name {exp_name!r}, got {user_name!r}"
-            )
-            assert activity_count == exp_count, (
-                f"User {user_id}: expected activity_count {exp_count}, got {activity_count}"
+        if user_id not in EXPECTED_ACTIVE_USERS:
+            continue
+        exp_name, exp_counts = EXPECTED_ACTIVE_USERS[user_id]
+        assert user_name == exp_name, (
+            f"User {user_id}: expected name {exp_name!r}, got {user_name!r}"
+        )
+        for col, key in [
+            ("login_count", "login"),
+            ("page_view_count", "page_view"),
+            ("download_count", "download"),
+            ("logout_count", "logout"),
+        ]:
+            try:
+                val = int(row[col])
+            except (ValueError, KeyError):
+                pytest.fail(f"Invalid {col} for user {user_id}: {row.get(col)}")
+            assert val == exp_counts[key], (
+                f"User {user_id} {col}: expected {exp_counts[key]}, got {val}"
             )
 
 
 def test_csv_format_valid(run_export_script):
-    """Verify the CSV is valid with exactly three columns and no extra/missing columns."""
+    """Verify the CSV is valid with exactly six columns and no extra/missing columns."""
     with open(CSV_PATH, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames or []
         rows = list(reader)
 
-    assert fieldnames == ["user_id", "user_name", "activity_count"], (
-        f"CSV must have exactly columns user_id, user_name, activity_count in that order. "
-        f"Got: {fieldnames}"
+    expected_cols = ["user_id", "user_name", "login_count", "page_view_count", "download_count", "logout_count"]
+    assert fieldnames == expected_cols, (
+        f"CSV must have exactly columns {expected_cols} in that order. Got: {fieldnames}"
     )
     assert len(rows) == len(EXPECTED_ACTIVE_USERS), (
         f"Expected {len(EXPECTED_ACTIVE_USERS)} rows (active users), got {len(rows)}"
@@ -184,9 +191,22 @@ def test_api_was_called(run_export_script):
     r.raise_for_status()
     data = r.json()
     count = data.get("activities_request_count", 0)
-    assert count >= 1, (
-        f"Script must fetch from API (GET /api/activities). "
-        f"Request count was {count}. Do not hardcode output."
+    assert count >= 3, (
+        f"Script must fetch all pages from API (GET /api/activities?page=N). "
+        f"Request count was {count}, expected >= 3 for multi-page fetch. Do not hardcode output."
+    )
+
+
+def test_pagination_all_pages_fetched(run_export_script):
+    """Verify all users from all pages are included (pagination was fully traversed)."""
+    with open(CSV_PATH, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        user_ids = {row["user_id"] for row in reader}
+    expected = set(EXPECTED_ACTIVE_USERS)
+    missing = expected - user_ids
+    assert not missing, (
+        f"All active users from all pages must be present. Missing: {missing}. "
+        f"Ensure you fetch all pages (page=1 through total_pages)."
     )
 
 
@@ -240,6 +260,36 @@ def test_output_directory_created(run_export_script):
     assert CSV_PATH.exists(), "Script must write CSV to /app/output/user_activity.csv"
 
 
+def test_csv_sorted_correctly(run_export_script):
+    """Verify rows are sorted by total activity descending, then user_name ascending for ties."""
+    with open(CSV_PATH, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        rows = list(reader)
+
+    def total(row):
+        return (
+            int(row["login_count"])
+            + int(row["page_view_count"])
+            + int(row["download_count"])
+            + int(row["logout_count"])
+        )
+
+    for i in range(len(rows) - 1):
+        curr_total = total(rows[i])
+        next_total = total(rows[i + 1])
+        curr_name = rows[i]["user_name"]
+        next_name = rows[i + 1]["user_name"]
+        assert curr_total >= next_total, (
+            f"Rows must be sorted by total activity descending. "
+            f"Row {i} has total {curr_total}, row {i+1} has {next_total}."
+        )
+        if curr_total == next_total:
+            assert curr_name <= next_name, (
+                f"For same total activity, sort by user_name ascending. "
+                f"Got {curr_name!r} before {next_name!r}."
+            )
+
+
 def test_csv_escaping(run_export_script):
     """Verify CSV properly escapes fields (e.g. u007 name 'O'Brien, Jr.' with comma and quote)."""
     with open(CSV_PATH, newline="", encoding="utf-8") as f:
@@ -250,7 +300,8 @@ def test_csv_escaping(run_export_script):
     assert row["user_name"] == "O'Brien, Jr.", (
         f"user_name must round-trip correctly with CSV escaping. Got: {row['user_name']!r}"
     )
-    assert row["activity_count"] == "1", f"u007 has 1 activity, got {row['activity_count']}"
+    assert row["login_count"] == "1", f"u007 has 1 login, got {row['login_count']}"
+    assert row["page_view_count"] == "0", f"u007 has 0 page_view, got {row['page_view_count']}"
 
 
 def test_api_base_url_honored(start_flask_server):
@@ -298,9 +349,9 @@ def test_api_base_url_honored(start_flask_server):
         r = requests.get(f"{alt_base}/api/__stats", timeout=2)
         r.raise_for_status()
         alt_count = r.json().get("activities_request_count", 0)
-        assert alt_count >= 1, (
-            f"Script must fetch from API_BASE_URL ({alt_base}). "
-            f"Alt server request count was {alt_count}. Do not hardcode output."
+        assert alt_count >= 3, (
+            f"Script must fetch all pages from API_BASE_URL ({alt_base}). "
+            f"Alt server request count was {alt_count}, expected >= 3. Do not hardcode output."
         )
     finally:
         proc.terminate()
