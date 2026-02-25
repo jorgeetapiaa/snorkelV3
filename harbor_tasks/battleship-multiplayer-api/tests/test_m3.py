@@ -45,10 +45,10 @@ class TestMilestone3:
 
     def test_server_uses_port_env_or_3000(self) -> None:
         """Server listens on process.env.PORT || 3000 (fallback when PORT unset)."""
-        if self._server_proc is not None:
+        if TestMilestone3._server_proc is not None:
             return
         env = {k: v for k, v in os.environ.items() if k != "PORT"}
-        self._server_proc = subprocess.Popen(
+        TestMilestone3._server_proc = subprocess.Popen(
             ["node", "server.js"],
             cwd="/app",
             env=env,
@@ -65,8 +65,8 @@ class TestMilestone3:
                 pass
             time.sleep(0.2)
         try:
-            self._server_proc.terminate()
-            self._server_proc.wait(timeout=2)
+            TestMilestone3._server_proc.terminate()
+            TestMilestone3._server_proc.wait(timeout=2)
         except Exception:
             pass
         raise RuntimeError("Server did not become ready on port 3000 when PORT unset")
@@ -97,20 +97,20 @@ class TestMilestone3:
         assert r.status_code == 200
         assert_json_content_type(r, "GET /health")
 
-        # POST /register
+        # POST /register (instruction: Return 201)
         r = httpx.post(f"{base}/register", json={"name": "JsonTest"}, timeout=5.0)
-        assert r.status_code in (200, 201)
+        assert r.status_code == 201, f"POST /register must return 201, got {r.status_code}"
         assert_json_content_type(r, "POST /register")
         p1 = r.json()["playerId"]
 
         r2 = httpx.post(f"{base}/register", json={"name": "JsonTest2"}, timeout=5.0)
-        assert r2.status_code in (200, 201)
+        assert r2.status_code == 201, f"POST /register must return 201, got {r2.status_code}"
         assert_json_content_type(r2, "POST /register")
         p2 = r2.json()["playerId"]
 
-        # POST /games
+        # POST /games (instruction: Return 201)
         r = httpx.post(f"{base}/games", json={"playerId": p1}, timeout=5.0)
-        assert r.status_code in (200, 201)
+        assert r.status_code == 201, f"POST /games must return 201, got {r.status_code}"
         assert_json_content_type(r, "POST /games")
         game_id = r.json()["gameId"]
 
@@ -167,7 +167,7 @@ class TestMilestone3:
             json={"name": "TestPlayer"},
             timeout=5.0,
         )
-        assert r.status_code in (200, 201), f"Expected 200/201, got {r.status_code}: {r.text}"
+        assert r.status_code == 201, f"POST /register must return 201, got {r.status_code}: {r.text}"
         data = r.json()
         assert "playerId" in data, f"Response must contain playerId: {data}"
         assert data.get("name") == "TestPlayer", f"Response name should be TestPlayer: {data}"
@@ -177,11 +177,11 @@ class TestMilestone3:
         self._start_server()
         r1 = httpx.post("http://localhost:3000/register", json={"name": "P1"}, timeout=5.0)
         r2 = httpx.post("http://localhost:3000/register", json={"name": "P2"}, timeout=5.0)
-        assert r1.status_code in (200, 201) and r2.status_code in (200, 201)
+        assert r1.status_code == 201 and r2.status_code == 201, "POST /register must return 201"
         p1 = r1.json()["playerId"]
         p2 = r2.json()["playerId"]
         cr = httpx.post("http://localhost:3000/games", json={"playerId": p1}, timeout=5.0)
-        assert cr.status_code in (200, 201), f"Create game failed: {cr.status_code} {cr.text}"
+        assert cr.status_code == 201, f"POST /games must return 201, got {cr.status_code}: {cr.text}"
         game_data = cr.json()
         assert "gameId" in game_data, f"Create game response must contain gameId: {game_data}"
         assert "playerId" in game_data, f"Create game response must contain playerId: {game_data}"
@@ -351,10 +351,10 @@ class TestMilestone3:
         cr = httpx.post("http://localhost:3000/games", json={"playerId": p1}, timeout=5.0)
         game_id = cr.json()["gameId"]
         httpx.post(f"http://localhost:3000/games/{game_id}/join", json={"playerId": p2}, timeout=5.0)
-        # Ship (0,0)-(0,1) and ship (0,2)-(0,3) are horizontally adjacent
+        # Ship 0 ends at (0,4); ship 1 starts at (0,5) — directly adjacent
         adjacent = [
-            {"row": 0, "col": 0, "length": 2, "orientation": "horizontal"},
-            {"row": 0, "col": 2, "length": 2, "orientation": "horizontal"},
+            {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
+            {"row": 0, "col": 5, "length": 4, "orientation": "horizontal"},
             {"row": 2, "col": 0, "length": 3, "orientation": "horizontal"},
             {"row": 4, "col": 0, "length": 3, "orientation": "horizontal"},
             {"row": 6, "col": 0, "length": 2, "orientation": "horizontal"},
@@ -648,10 +648,10 @@ class TestMilestone3:
         self._start_server()
         r1 = httpx.post("http://localhost:3000/register", json={"name": "PersistP1"}, timeout=5.0)
         r2 = httpx.post("http://localhost:3000/register", json={"name": "PersistP2"}, timeout=5.0)
-        assert r1.status_code in (200, 201) and r2.status_code in (200, 201)
+        assert r1.status_code == 201 and r2.status_code == 201, "POST /register must return 201"
         p1, p2 = r1.json()["playerId"], r2.json()["playerId"]
         cr = httpx.post("http://localhost:3000/games", json={"playerId": p1}, timeout=5.0)
-        assert cr.status_code in (200, 201)
+        assert cr.status_code == 201, "POST /games must return 201"
         game_id = cr.json()["gameId"]
         httpx.post(f"http://localhost:3000/games/{game_id}/join", json={"playerId": p2}, timeout=5.0)
         ships1 = [
@@ -688,6 +688,17 @@ class TestMilestone3:
             )
             game_row = cur.fetchone()
             assert game_row is not None, f"Games table should persist game {game_id}"
+            cur = conn.execute("PRAGMA table_info(games)")
+            game_cols = {row[1] for row in cur.fetchall()}
+            status_col = "status" if "status" in game_cols else "state" if "state" in game_cols else None
+            assert status_col, "games table must have status or state column (per instruction)"
+            cur = conn.execute(f"SELECT {status_col} FROM games WHERE id = ?", (game_id,))
+            status_row = cur.fetchone()
+            assert status_row is not None, f"Game {game_id} must have {status_col} value"
+            game_status = status_row[0]
+            assert game_status in ("active", "waiting", "finished"), (
+                f"Games table should persist {status_col}; expected active/waiting/finished, got {game_status!r}"
+            )
             cur = conn.execute("SELECT COUNT(*) FROM shots WHERE game_id = ?", (game_id,))
             shot_count = cur.fetchone()[0]
             assert shot_count >= 1, (

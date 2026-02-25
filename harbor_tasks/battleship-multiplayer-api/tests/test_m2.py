@@ -45,6 +45,9 @@ class TestMilestone2:
             assert "id" in cols, f"games table must have id column, got {cols}"
             assert "player1_id" in cols, f"games table must have player1_id (snake_case), got {cols}"
             assert "player2_id" in cols, f"games table must have player2_id (snake_case), got {cols}"
+            assert "status" in cols or "state" in cols, (
+                f"games table must have status or state column (per instruction), got {cols}"
+            )
             assert "gameId" not in cols, f"games must use snake_case (id), not camelCase (gameId); got {cols}"
             # Check shots columns (snake_case: game_id, row, col)
             cur = conn.execute("PRAGMA table_info(shots)")
