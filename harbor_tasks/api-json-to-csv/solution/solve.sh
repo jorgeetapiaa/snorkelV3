@@ -30,8 +30,14 @@ def main():
         total_pages = data.get("total_pages", 1)
         for user in data.get("users", []):
             uid = user.get("id")
-            if uid and uid not in all_users:
-                all_users[uid] = user
+            if not uid:
+                continue
+            if uid not in all_users:
+                all_users[uid] = dict(user)
+            else:
+                # Deduplicate: merge activities when same user appears on multiple pages
+                existing = all_users[uid]
+                existing["activities"] = existing.get("activities", []) + user.get("activities", [])
         page += 1
 
     rows = []

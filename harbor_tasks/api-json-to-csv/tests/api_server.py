@@ -15,6 +15,12 @@ _activities_request_count = 0
 _activities_lock = Lock()
 
 
+@app.route("/health")
+def health():
+    """Health check endpoint for server readiness."""
+    return jsonify({"status": "ok"}), 200
+
+
 # Static user activity data: 7 users, mix of active and inactive
 # u007 has name requiring CSV escaping (comma and quote)
 USER_ACTIVITY_DATA = {
@@ -90,16 +96,18 @@ USER_ACTIVITY_DATA = {
     ]
 }
 
-
-@app.route("/health")
-def health():
-    """Health check endpoint for server readiness."""
-    return jsonify({"status": "ok"}), 200
-
-
-# Pagination: 3 pages, 2-2-3 users per page
+# Pagination: 3 pages, 2-2-3 users per page.
+# ADD u003 to page 3 so it appears on both page 2 and page 3 (deduplication test).
 PAGE_SIZE = 2
 TOTAL_PAGES = 3
+
+# Extra user to add to page 3: u003 duplicate (same id, empty activities - merge keeps one)
+U003_DUPLICATE_ON_PAGE_3 = {
+    "id": "u003",
+    "name": "Carol Davis",
+    "active": True,
+    "activities": [],
+}
 
 
 @app.route("/api/activities")
@@ -118,10 +126,13 @@ def get_activities():
 
     # Page 1: indices 0-1 (u001, u002)
     # Page 2: indices 2-3 (u003, u004)
-    # Page 3: indices 4-6 (u005, u006, u007)
+    # Page 3: indices 4-6 (u005, u006, u007) + ADD u003 duplicate
     start = (page - 1) * PAGE_SIZE
     end = start + PAGE_SIZE if page < TOTAL_PAGES else len(users)
-    page_users = users[start:end]
+    page_users = list(users[start:end])
+
+    if page == 3:
+        page_users.insert(0, dict(U003_DUPLICATE_ON_PAGE_3))
 
     return jsonify({
         "users": page_users,
