@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 # Express server: uses game-engine.js and db.js
 cat > /app/server.js << 'SERVER'

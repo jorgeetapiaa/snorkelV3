@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 mkdir -p /app/data
 
 # Database layer: schema and helpers; uses game engine for state
@@ -84,4 +84,4 @@ node -e "
   db.createGameRecord(g.id, 'p1', 'p2', 'active');
   const r = engine.fireShot(g.id, 0, 0);
   db.recordShot(g.id, 0, 0, r.result);
-" 2>/dev/null || true
+"

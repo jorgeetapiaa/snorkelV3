@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 mkdir -p /app
 
 # package.json with pinned deps (used by M2 and M3)
@@ -122,4 +122,4 @@ function fireShot(gameId, row, col) {
 module.exports = { createGame, placeShips, fireShot, getGame, games };
 ENGINE
 
-cd /app && npm install --no-package-lock 2>/dev/null || true
+cd /app && npm install --no-package-lock

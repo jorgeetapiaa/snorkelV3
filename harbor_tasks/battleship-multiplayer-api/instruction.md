@@ -1,6 +1,10 @@
+# Battleship Multiplayer Server
+
+## Overview
+
 We need a terminal-based Battleship multiplayer game server in Node.js. It should manage player sessions, track scores, and expose a REST API for registration, creating/joining games, placing ships, and firing shots. Use Express for the API and SQLite (better-sqlite3) for persistence. All code and data live under /app. The server listens on process.env.PORT || 3000. Tests will start it and call the API at http://localhost:PORT. Implement in order: (1) in-memory game engine, (2) SQLite persistence, (3) Express REST API.
 
-Requirements
+## Requirements
 
 - Put the game engine under /app (e.g. game-engine.js or src/game-engine.js). It must export exactly createGame, placeShips, and fireShot (those names). createGame creates a game and returns an id. placeShips(gameId, playerId, placements) places ships for a player—playerId can be any string (no pre-registration required). The engine stores boards internally by playerId. fireShot(gameId, row, col) returns an object with result (hit|miss|sink), and when the game ends, gameOver and winner. The engine must be loadable as a Node module.
 - Use a 10×10 board and the standard fleet (one ship each of length 5, 4, 3, 3, 2). Reject placements that overlap or touch another ship (including diagonally). Enforce turn order and return a clear outcome per shot. The game ends when one side has no ships left.

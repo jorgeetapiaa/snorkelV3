@@ -180,3 +180,143 @@ class TestMilestone1:
             f"Engine must reject adjacent placements: stdout={proc.stdout!r} stderr={proc.stderr!r}"
         )
         assert "OK" in proc.stdout
+
+    def test_game_engine_fire_shot_returns_game_over_and_winner(self) -> None:
+        """Engine fireShot returns gameOver and winner when the game ends (per instruction)."""
+        engine_path = Path("/app/game-engine.js")
+        if not engine_path.exists():
+            engine_path = Path("/app/src/game-engine.js")
+        assert engine_path.exists(), "Game engine file not found"
+
+        script = r"""
+        let engine;
+        try { engine = require('/app/game-engine.js'); } catch (e) { engine = require('/app/src/game-engine.js'); }
+        const createGame = engine.createGame || (engine.default && engine.default.createGame);
+        const placeShips = engine.placeShips || (engine.default && engine.default.placeShips);
+        const fireShot = engine.fireShot || (engine.default && engine.default.fireShot);
+        const game = createGame.call(engine.default || engine);
+        const gameId = game && (game.id || game.gameId) || game;
+        const placements1 = [
+            { row: 0, col: 0, length: 5, orientation: 'horizontal' },
+            { row: 2, col: 0, length: 4, orientation: 'horizontal' },
+            { row: 4, col: 0, length: 3, orientation: 'horizontal' },
+            { row: 6, col: 0, length: 3, orientation: 'horizontal' },
+            { row: 8, col: 0, length: 2, orientation: 'horizontal' }
+        ];
+        const placements2 = [
+            { row: 0, col: 6, length: 5, orientation: 'vertical' },
+            { row: 6, col: 6, length: 4, orientation: 'vertical' },
+            { row: 0, col: 8, length: 3, orientation: 'vertical' },
+            { row: 4, col: 8, length: 3, orientation: 'vertical' },
+            { row: 8, col: 8, length: 2, orientation: 'vertical' }
+        ];
+        placeShips.call(engine.default || engine, gameId, 'p1', placements1);
+        placeShips.call(engine.default || engine, gameId, 'p2', placements2);
+        const p2Cells = [
+            [0,6],[1,6],[2,6],[3,6],[4,6],[6,6],[7,6],[8,6],[9,6],
+            [0,8],[1,8],[2,8],[4,8],[5,8],[6,8],[8,8],[9,8]
+        ];
+        let lastResult = null;
+        for (let i = 0; i < p2Cells.length; i++) {
+            const [r, c] = p2Cells[i];
+            lastResult = fireShot.call(engine.default || engine, gameId, r, c);
+            if (lastResult.gameOver) break;
+            fireShot.call(engine.default || engine, gameId, 0, 5);
+        }
+        if (!lastResult || !lastResult.gameOver) throw new Error('Expected gameOver on final sink');
+        if (lastResult.winner !== 'p1') throw new Error('Expected winner p1, got ' + lastResult.winner);
+        console.log('OK');
+        """
+        proc = subprocess.run(
+            ["node", "-e", script],
+            cwd="/app",
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        assert proc.returncode == 0, (
+            f"Engine fireShot must return gameOver and winner: stdout={proc.stdout!r} stderr={proc.stderr!r}"
+        )
+        assert "OK" in proc.stdout
+
+    def test_game_engine_rejects_wrong_ship_length(self) -> None:
+        """Engine rejects placements with wrong ship length (standard fleet: 5,4,3,3,2)."""
+        engine_path = Path("/app/game-engine.js")
+        if not engine_path.exists():
+            engine_path = Path("/app/src/game-engine.js")
+        assert engine_path.exists(), "Game engine file not found"
+
+        script = r"""
+        let engine;
+        try { engine = require('/app/game-engine.js'); } catch (e) { engine = require('/app/src/game-engine.js'); }
+        const createGame = engine.createGame || (engine.default && engine.default.createGame);
+        const placeShips = engine.placeShips || (engine.default && engine.default.placeShips);
+        const game = createGame.call(engine.default || engine);
+        const gameId = game && (game.id || game.gameId) || game;
+        const wrongLength = [
+            { row: 0, col: 0, length: 5, orientation: 'horizontal' },
+            { row: 2, col: 0, length: 4, orientation: 'horizontal' },
+            { row: 4, col: 0, length: 4, orientation: 'horizontal' },
+            { row: 6, col: 0, length: 3, orientation: 'horizontal' },
+            { row: 8, col: 0, length: 2, orientation: 'horizontal' }
+        ];
+        try {
+            placeShips.call(engine.default || engine, gameId, 'p1', wrongLength);
+            throw new Error('Engine must reject wrong ship length');
+        } catch (e) {
+            if (e.message === 'Engine must reject wrong ship length') throw e;
+            console.log('OK');
+        }
+        """
+        proc = subprocess.run(
+            ["node", "-e", script],
+            cwd="/app",
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        assert proc.returncode == 0, (
+            f"Engine must reject wrong ship length: stdout={proc.stdout!r} stderr={proc.stderr!r}"
+        )
+        assert "OK" in proc.stdout
+
+    def test_game_engine_rejects_duplicate_or_wrong_order_lengths(self) -> None:
+        """Engine rejects placements with duplicate or wrong-order fleet (must be 5,4,3,3,2)."""
+        engine_path = Path("/app/game-engine.js")
+        if not engine_path.exists():
+            engine_path = Path("/app/src/game-engine.js")
+        assert engine_path.exists(), "Game engine file not found"
+
+        script = r"""
+        let engine;
+        try { engine = require('/app/game-engine.js'); } catch (e) { engine = require('/app/src/game-engine.js'); }
+        const createGame = engine.createGame || (engine.default && engine.default.createGame);
+        const placeShips = engine.placeShips || (engine.default && engine.default.placeShips);
+        const game = createGame.call(engine.default || engine);
+        const gameId = game && (game.id || game.gameId) || game;
+        const duplicateLengths = [
+            { row: 0, col: 0, length: 5, orientation: 'horizontal' },
+            { row: 2, col: 0, length: 5, orientation: 'horizontal' },
+            { row: 4, col: 0, length: 3, orientation: 'horizontal' },
+            { row: 6, col: 0, length: 3, orientation: 'horizontal' },
+            { row: 8, col: 0, length: 2, orientation: 'horizontal' }
+        ];
+        try {
+            placeShips.call(engine.default || engine, gameId, 'p1', duplicateLengths);
+            throw new Error('Engine must reject duplicate/wrong fleet lengths');
+        } catch (e) {
+            if (e.message === 'Engine must reject duplicate/wrong fleet lengths') throw e;
+            console.log('OK');
+        }
+        """
+        proc = subprocess.run(
+            ["node", "-e", script],
+            cwd="/app",
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        assert proc.returncode == 0, (
+            f"Engine must reject duplicate/wrong fleet lengths: stdout={proc.stdout!r} stderr={proc.stderr!r}"
+        )
+        assert "OK" in proc.stdout
