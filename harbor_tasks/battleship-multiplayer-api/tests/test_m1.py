@@ -216,12 +216,17 @@ class TestMilestone1:
             [0,6],[1,6],[2,6],[3,6],[4,6],[6,6],[7,6],[8,6],[9,6],
             [0,8],[1,8],[2,8],[4,8],[5,8],[6,8],[8,8],[9,8]
         ];
+        const p1CellsForP2 = [
+            [0,5],[0,7],[0,9],[1,0],[1,1],[1,2],[1,3],[1,4],[1,5],[1,6],[1,7],[1,8],[1,9],
+            [2,4],[2,5],[2,6],[2,7]
+        ];
         let lastResult = null;
         for (let i = 0; i < p2Cells.length; i++) {
             const [r, c] = p2Cells[i];
             lastResult = fireShot.call(engine.default || engine, gameId, r, c);
             if (lastResult.gameOver) break;
-            fireShot.call(engine.default || engine, gameId, 0, 5);
+            const [r2, c2] = p1CellsForP2[i];
+            fireShot.call(engine.default || engine, gameId, r2, c2);
         }
         if (!lastResult || !lastResult.gameOver) throw new Error('Expected gameOver on final sink');
         if (lastResult.winner !== 'p1') throw new Error('Expected winner p1, got ' + lastResult.winner);

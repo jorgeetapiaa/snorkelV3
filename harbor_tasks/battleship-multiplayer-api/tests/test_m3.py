@@ -613,7 +613,11 @@ class TestMilestone3:
             (0, 6), (1, 6), (2, 6), (3, 6), (4, 6), (6, 6), (7, 6), (8, 6), (9, 6),
             (0, 8), (1, 8), (2, 8), (4, 8), (5, 8), (6, 8), (8, 8), (9, 8),
         ]
-        for row, col in p2_cells:
+        p1_cells_for_p2 = [
+            (0, 5), (0, 7), (0, 9), (1, 0), (1, 1), (1, 2), (1, 3), (1, 4),
+            (1, 5), (1, 6), (1, 7), (1, 8), (1, 9), (2, 4), (2, 5), (2, 6), (2, 7),
+        ]
+        for i, (row, col) in enumerate(p2_cells):
             shot = httpx.post(
                 f"http://localhost:3000/games/{game_id}/shots",
                 json={"playerId": p1, "row": row, "col": col},
@@ -622,9 +626,10 @@ class TestMilestone3:
             assert shot.status_code == 200, f"Shot ({row},{col}) failed: {shot.status_code} {shot.text}"
             if shot.json().get("gameOver"):
                 break
+            p2_row, p2_col = p1_cells_for_p2[i]
             shot = httpx.post(
                 f"http://localhost:3000/games/{game_id}/shots",
-                json={"playerId": p2, "row": 0, "col": 0},
+                json={"playerId": p2, "row": p2_row, "col": p2_col},
                 timeout=5.0,
             )
             if shot.status_code != 200:

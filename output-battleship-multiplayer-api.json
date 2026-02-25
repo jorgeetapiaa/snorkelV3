@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instruction explicitly defines engine module location and exports, 10×10 board and fleet, overlap/adjacency rules, turn order, gameOver/winner, SQLite path and schema (snake_case), scores update, Express REST endpoints with required status codes and JSON, health endpoint, PORT usage, and pinned npm deps.",
+        "explanation": "instruction.md specifies engine file/location and exact exports, 10x10 board and fleet, overlap/adjacency rules, turn order, fireShot outputs, DB path and exact snake_case schema, scores update on game end, Express REST endpoints with statuses/JSON, health, and port behavior, and pinned npm deps. All behaviors checked by tests are explicitly described.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover engine API and rules (create/place/fire, overlap/adjacency, fleet lengths, gameOver/winner), DB path/dir and tables with snake_case, pinned deps and presence of express/better-sqlite3, server PORT/health, all endpoints’ JSON behavior, errors, placing/turn checks, persistence, and scores updates. Minor gaps: do not assert actual use of Express/better-sqlite3 (only presence), and do not verify DB constraints like PRIMARY KEY.",
+        "explanation": "Tests cover engine presence/exports and rules (overlap/adjacent/diagonal, fleet validation, gameOver+winner), DB dir/file/tables with snake_case, package.json pinned deps including better-sqlite3 and express, server port/health, JSON content-type, full API flow (register/create/join/place/shoot), error cases (404/400, wrong turn, shots before placement), /scores content and updates, and persistence.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Well-organized by milestones (test_m1, m2, m3) with clear docstrings and comments naming what each test checks.",
+        "explanation": "Tests are organized by milestones (test_m1.py, test_m2.py, test_m3.py) with clear docstrings and comments; test.sh allows selecting milestones and produces CTRF output; assertions include descriptive messages.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "No tests or solutions are in the image; the agent can’t see tests. Tests require functional engine logic and end-to-end API behavior with persistence, making trivial cheating difficult.",
+        "explanation": "No tests or solution are baked into the image; tests interact with a live server and DB, requiring real implementation. No external datasets/answers to scrape and no trivial string-matching shortcuts.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "instruction.md specifies exact DB schema (tables/columns, snake_case), JSON API fields, and required response bodies; tests validate presence and naming.",
+        "explanation": "instruction.md defines the exact SQLite schema (tables/columns) and the API endpoints with required JSON fields and statuses; tests verify those fields and schema precisely.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Instruction requires exact npm versions and tests enforce no ^/~. Apt packages are acceptable unpinned per guidance.",
+        "explanation": "Tests enforce exact npm versions (no ^/~) via test_m2.test_dependencies_pinned. Test harness pins Python deps via uvx (-w pytest==8.4.1, httpx==0.27.2). Apt pinning is not required.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "No evident typos; paths and names (/app, game-engine.js or /app/src/game-engine.js, /app/data/games.db) match tests.",
+        "explanation": "No typos found in filenames/paths (e.g., /app/game-engine.js, /app/data/games.db) or column names; instruction and tests consistently allow games.status or games.state.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile does not copy tests/ or solution/; only installs Node and sets WORKDIR.",
+        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; only sets WORKDIR /app and installs Node.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only deps (pytest, httpx via uv) are installed in test.sh, not baked into the image.",
+        "explanation": "Test-only deps (pytest, httpx, uv) are installed in tests/test.sh; the image installs only runtime tools (Node.js, curl/gnupg) needed by the app.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "This is an implementation task with no single final answer; provided solve.sh does not output an answer.",
+        "explanation": "This is a server-implementation task without a single final answer to hardcode; provided solution stub does not output a final answer.",
         "outcome": "not_applicable"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md calls out required file locations and names: engine under /app (game-engine.js or /app/src/game-engine.js), DB at /app/data/games.db, server.js entry.",
+        "explanation": "instruction.md explicitly references required files/paths: game engine at /app or /app/src, DB at /app/data/games.db, and server entry via node server.js.",
         "outcome": "pass"
     }
 }
