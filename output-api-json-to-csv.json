@@ -1,0 +1,46 @@
+{
+    "behavior_in_task_description": {
+        "explanation": "instruction.md clearly specifies: script path (/app/export_activity_csv.py), API base URL/env var, pagination (page=1..total_pages), dedup by user id, filter inactive, aggregate four activity types with missing=0, ignore others, exact CSV columns and order with header, sorting rule, output path (/app/output/user_activity.csv), and creating /app/output; requires using requests and csv.",
+        "outcome": "pass"
+    },
+    "behavior_in_tests": {
+        "explanation": "tests cover all key requirements: script existence/path, CSV creation and exact column order, filtering inactive, correct counts, deduplication across pages, full pagination and API calls (incl API_BASE_URL), use of requests and csv modules, output dir creation, sorting order, and CSV escaping. Optional ignore of extra activity types is not required to test.",
+        "outcome": "pass"
+    },
+    "informative_test_structure": {
+        "explanation": "test_outputs.py uses clear fixtures (server, run script), descriptive test names/docstrings, and comments documenting expectations; checks are separated by concern.",
+        "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+        "explanation": "API server and data live in tests (copied after agent runs). Tests verify actual API calls via /api/__stats (>=3 requests) and respect API_BASE_URL by using an alt server. No ground truth in image; avoids trivial hardcoding.",
+        "outcome": "pass"
+    },
+    "structured_data_schema": {
+        "explanation": "instruction.md defines the CSV schema explicitly with exact columns and order, header requirement, and sorting; response schema is also documented.",
+        "outcome": "pass"
+    },
+    "pinned_dependencies": {
+        "explanation": "Dockerfile pins requests==2.31.0. test.sh pins pytest==8.4.1, requests==2.31.0, flask==3.0.0. Apt packages are unpinned as acceptable.",
+        "outcome": "pass"
+    },
+    "typos": {
+        "explanation": "No typos found in paths, filenames, env vars, or commands. Paths (/app/export_activity_csv.py, /app/output/user_activity.csv) are consistent across files.",
+        "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; it only installs requests.",
+        "outcome": "pass"
+    },
+    "test_deps_in_image": {
+        "explanation": "Test-only deps (pytest, flask) are installed in tests/test.sh, not in the image. Image only includes requests for the agent.",
+        "outcome": "pass"
+    },
+    "hardcoded_solution": {
+        "explanation": "solution script fetches API pages via requests, merges/dedupes, aggregates, sorts, and writes CSV using csv module; no hardcoded output.",
+        "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+        "explanation": "instruction.md explicitly requires creating /app/export_activity_csv.py and writing output to /app/output/user_activity.csv.",
+        "outcome": "pass"
+    }
+}
