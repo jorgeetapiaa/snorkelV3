@@ -1,0 +1,46 @@
+{
+    "behavior_in_task_description": {
+        "explanation": "instruction.md specifies script path (/app/export_activity_csv.php), API base/endpoint and pagination, dedup+merge by id, filter active=true, exact CSV columns/order, header, use fputcsv, escaping, output path (/app/output/user_activity.csv), sorting rules, and honoring API_BASE_URL—matching all tested behaviors.",
+        "outcome": "pass"
+    },
+    "behavior_in_tests": {
+        "explanation": "Tests check script path, CSV creation and columns, filtering inactive, correct counts, exact row count, fetching all pages via server stats, deduplication, sorting (total desc, name asc ties), CSV escaping, output dir recreation, honoring API_BASE_URL, and presence of fputcsv—covering all key requirements.",
+        "outcome": "pass"
+    },
+    "informative_test_structure": {
+        "explanation": "Tests are organized with clear fixtures (start_flask_server, run_export_script) and descriptive test names/docstrings explaining each behavior checked.",
+        "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+        "explanation": "Data is served by a runtime Flask API; tests verify multiple page requests and exact computed outputs, making hardcoding unlikely. No answers embedded in the image.",
+        "outcome": "pass"
+    },
+    "structured_data_schema": {
+        "explanation": "instruction.md defines an exact CSV schema (column names and order), header requirement, and sorting; these are normative, not just examples.",
+        "outcome": "pass"
+    },
+    "pinned_dependencies": {
+        "explanation": "Test-only Python deps are pinned (pytest==8.4.1, requests==2.31.0, flask==3.0.0). Apt packages (php-cli, curl) are unpinned as allowed.",
+        "outcome": "pass"
+    },
+    "typos": {
+        "explanation": "No typos found in filenames/paths or instructions (e.g., /app/export_activity_csv.php, /app/output/user_activity.csv).",
+        "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; tests are run separately by the harness.",
+        "outcome": "pass"
+    },
+    "test_deps_in_image": {
+        "explanation": "Test dependencies (curl, uv, pytest, requests, flask) are installed in test.sh, not during image build.",
+        "outcome": "pass"
+    },
+    "hardcoded_solution": {
+        "explanation": "Provided solution fetches API pages, merges/deduplicates, computes counts, and writes CSV with fputcsv—no hardcoded final output.",
+        "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+        "explanation": "instruction.md explicitly names both the script path (/app/export_activity_csv.php) and output file (/app/output/user_activity.csv).",
+        "outcome": "pass"
+    }
+}
