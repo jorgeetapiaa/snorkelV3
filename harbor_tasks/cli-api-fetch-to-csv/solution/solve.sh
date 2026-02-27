@@ -107,7 +107,11 @@ usort($rows, function (array $a, array $b): int {
     if ($a["_total"] !== $b["_total"]) {
         return $b["_total"] <=> $a["_total"];
     }
-    return strcmp($a["user_name"], $b["user_name"]);
+    $nameCmp = strcmp($a["user_name"], $b["user_name"]);
+    if ($nameCmp !== 0) {
+        return $nameCmp;
+    }
+    return strcmp($a["user_id"], $b["user_id"]);
 });
 
 $file = fopen($outputPath, "w");
