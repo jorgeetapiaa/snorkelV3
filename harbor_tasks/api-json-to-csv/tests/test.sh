@@ -20,6 +20,9 @@ uv venv .tbench-testing
 source .tbench-testing/bin/activate
 uv pip install pytest==8.4.1 requests==2.31.0 flask==3.0.0
 
+# Shared API auth key for verifier server and script execution
+export API_KEY="tb-secret-key"
+
 # Ensure the task API port is free before pytest starts its Flask fixture.
 # Some agent solutions may leave a process bound to 5000.
 PIDS_ON_5000="$(lsof -ti tcp:5000 || true)"

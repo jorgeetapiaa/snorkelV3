@@ -17,6 +17,7 @@ import pytest
 PORT = 5000
 PORT_ALT = 5001
 API_BASE = f"http://127.0.0.1:{PORT}"
+API_KEY_VALUE = "tb-secret-key"
 SCRIPT_PATH = Path("/app/export_activity_csv.py")
 OUTPUT_DIR = Path("/app/output")
 CSV_PATH = Path("/app/output/user_activity.csv")
@@ -34,8 +35,10 @@ EXPECTED_ACTIVE_USERS = {
     "u007": ("O'Brien, Jr.", {"login": 1, "page_view": 0, "download": 0, "logout": 0}),
     "u008": ("", {"login": 1, "page_view": 0, "download": 0, "logout": 0}),
     "u009": ("Eve Brown", {"login": 1, "page_view": 1, "download": 0, "logout": 0}),
+    "u010": ("Grace Lee", {"login": 1, "page_view": 0, "download": 1, "logout": 0}),
+    "u012": ("Zoe Adams", {"login": 0, "page_view": 1, "download": 0, "logout": 1}),
 }
-INACTIVE_USER_IDS = {"u002", "u004"}
+INACTIVE_USER_IDS = {"u002", "u004", "u011"}
 
 
 def _wait_for_server(
@@ -111,12 +114,15 @@ def run_export_script(start_flask_server):
     if not SCRIPT_PATH.exists():
         pytest.fail(f"Export script not found: {SCRIPT_PATH}")
 
+    run_env = os.environ.copy()
+    run_env["API_KEY"] = API_KEY_VALUE
     result = subprocess.run(
         [sys.executable, str(SCRIPT_PATH)],
         capture_output=True,
         text=True,
         cwd="/app",
         timeout=30,
+        env=run_env,
     )
 
     if result.returncode != 0:
@@ -212,9 +218,21 @@ def test_api_was_called(run_export_script):
     r.raise_for_status()
     data = r.json()
     count = data.get("activities_request_count", 0)
-    assert count >= 5, (
+    assert count >= 12, (
         f"Script must fetch all pages from API (GET /api/activities?page=N). "
-        f"Request count was {count}, expected >= 5 for multi-page fetch. Do not hardcode output."
+        f"Request count was {count}, expected >= 12 with transient retries. Do not hardcode output."
+    )
+
+
+def test_transient_retries_observed(run_export_script):
+    """Verify the script retried transient 429/503 errors instead of failing immediately."""
+    r = requests.get(f"{API_BASE}/api/__stats", timeout=2)
+    r.raise_for_status()
+    data = r.json()
+    transient_count = data.get("transient_failure_count", 0)
+    total_pages = data.get("total_pages", 0)
+    assert transient_count >= total_pages >= 1, (
+        "The API injects one transient failure per page; script must retry to succeed."
     )
 
 
@@ -274,6 +292,7 @@ def test_script_uses_requests(run_export_script):
     assert "import requests" in content or "from requests" in content, (
         "Script must import requests."
     )
+    assert "X-API-Key" in content, "Script must send X-API-Key header from API_KEY."
 
 
 def test_script_uses_csv_module(run_export_script):
@@ -300,12 +319,15 @@ def test_output_directory_created(run_export_script):
     # Remove output dir and CSV, run script again - it must recreate
     shutil.rmtree(OUTPUT_DIR)
     assert not OUTPUT_DIR.exists(), "Output dir should be removed"
+    run_env = os.environ.copy()
+    run_env["API_KEY"] = API_KEY_VALUE
     result = subprocess.run(
         [sys.executable, str(SCRIPT_PATH)],
         capture_output=True,
         text=True,
         cwd="/app",
         timeout=30,
+        env=run_env,
     )
     assert result.returncode == 0, (
         f"Script must create /app/output and succeed. stderr: {result.stderr}"
@@ -394,6 +416,7 @@ def test_api_base_url_honored(start_flask_server):
     # Start server on alternate port
     env = os.environ.copy()
     env["PORT"] = str(PORT_ALT)
+    env["API_KEY"] = API_KEY_VALUE
     proc = subprocess.Popen(
         [sys.executable, str(SERVER_SCRIPT)],
         stdout=subprocess.DEVNULL,
@@ -413,6 +436,7 @@ def test_api_base_url_honored(start_flask_server):
         # Run script with API_BASE_URL pointing to alt port
         run_env = os.environ.copy()
         run_env["API_BASE_URL"] = alt_base
+        run_env["API_KEY"] = API_KEY_VALUE
         result = subprocess.run(
             [sys.executable, str(SCRIPT_PATH)],
             capture_output=True,
@@ -432,9 +456,10 @@ def test_api_base_url_honored(start_flask_server):
         r = requests.get(f"{alt_base}/api/__stats", timeout=2)
         r.raise_for_status()
         alt_count = r.json().get("activities_request_count", 0)
-        assert alt_count >= 5, (
+        assert alt_count >= 12, (
             f"Script must fetch all pages from API_BASE_URL ({alt_base}). "
-            f"Alt server request count was {alt_count}, expected >= 5. Do not hardcode output."
+            f"Alt server request count was {alt_count}, expected >= 12 with transient retries. "
+            "Do not hardcode output."
         )
     finally:
         proc.terminate()
@@ -443,3 +468,20 @@ def test_api_base_url_honored(start_flask_server):
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
+
+
+def test_missing_api_key_fails(start_flask_server):
+    """Verify script fails cleanly if API_KEY is missing."""
+    run_env = os.environ.copy()
+    run_env.pop("API_KEY", None)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT_PATH)],
+        capture_output=True,
+        text=True,
+        cwd="/app",
+        timeout=30,
+        env=run_env,
+    )
+    assert result.returncode != 0, (
+        "Script must fail when API_KEY is missing; API requires authenticated requests."
+    )

@@ -6,6 +6,8 @@ Develop a Python script that interacts with a provided Flask API to fetch JSON d
 
 A Flask API will be available when the tests are run, but it is not accessible while you are writing your solution code. During test execution it will be reachable at http://127.0.0.1:5000 (or use the API_BASE_URL environment variable if set).
 
+Authentication: the API requires an `X-API-Key` header on each request. The key value must come from the `API_KEY` environment variable.
+
 Endpoint: GET /api/activities?page=N
 
 The API returns paginated results. Use the page query parameter (1-based). Fetch all pages before processing.
@@ -39,11 +41,15 @@ Fetch all pages (page=1 through total_pages) and merge users before filtering an
 
 2. API interaction: Fetch user activity data from GET {API_BASE_URL}/api/activities?page=N (default base URL: http://127.0.0.1:5000). The API is paginated. Fetch all pages (page=1, 2, ... up to total_pages) and merge the users. Use the requests library for HTTP requests. Do not implement or run your own local API server on port 5000. Tests provide the API service.
 
-3. Filtering: Filter out users where active is false. Only include active users in the output.
+3. Authentication: Read API_KEY from the environment and send it in the `X-API-Key` header for every API request. Missing or invalid auth returns HTTP 401.
 
-4. Aggregation: For each active user, count activities by type. The output must have one column per activity type: login_count, page_view_count, download_count, logout_count. Missing types = 0. Activity types not in this schema (e.g., upload, share) may be ignored.
+4. Resilience: The API may return transient HTTP 429/503 errors. Retry transient failures with short backoff and a bounded number of attempts.
 
-5. Output: Write the result to /app/output/user_activity.csv.
+5. Filtering: Filter out users where active is false. Only include active users in the output.
+
+6. Aggregation: For each active user, count activities by type. The output must have one column per activity type: login_count, page_view_count, download_count, logout_count. Missing types = 0. Activity types not in this schema (e.g., upload, share, comment) may be ignored.
+
+7. Output: Write the result to /app/output/user_activity.csv.
 
 ## CSV Schema
 
