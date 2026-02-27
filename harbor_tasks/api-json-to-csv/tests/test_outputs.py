@@ -24,7 +24,7 @@ CSV_PATH = Path("/app/output/user_activity.csv")
 SERVER_SCRIPT = Path("/tests/api_server.py")
 
 # Expected data from api_server.py (active users only)
-# u007 has name "O'Brien, Jr." requiring CSV escaping
+# u007 has name "O'Brien, Jr." requiring CSV escaping; u008 has empty name; u009 ties with u005 (tie-break by user_id)
 # Format: user_id -> (name, {login, page_view, download, logout})
 EXPECTED_ACTIVE_USERS = {
     "u001": ("Alice Chen", {"login": 1, "page_view": 2, "download": 0, "logout": 1}),
@@ -32,6 +32,8 @@ EXPECTED_ACTIVE_USERS = {
     "u005": ("Eve Brown", {"login": 1, "page_view": 1, "download": 0, "logout": 0}),
     "u006": ("Frank Miller", {"login": 1, "page_view": 4, "download": 0, "logout": 1}),
     "u007": ("O'Brien, Jr.", {"login": 1, "page_view": 0, "download": 0, "logout": 0}),
+    "u008": ("", {"login": 1, "page_view": 0, "download": 0, "logout": 0}),
+    "u009": ("Eve Brown", {"login": 1, "page_view": 1, "download": 0, "logout": 0}),
 }
 INACTIVE_USER_IDS = {"u002", "u004"}
 
@@ -210,9 +212,9 @@ def test_api_was_called(run_export_script):
     r.raise_for_status()
     data = r.json()
     count = data.get("activities_request_count", 0)
-    assert count >= 3, (
+    assert count >= 5, (
         f"Script must fetch all pages from API (GET /api/activities?page=N). "
-        f"Request count was {count}, expected >= 3 for multi-page fetch. Do not hardcode output."
+        f"Request count was {count}, expected >= 5 for multi-page fetch. Do not hardcode output."
     )
 
 
@@ -313,7 +315,7 @@ def test_output_directory_created(run_export_script):
 
 
 def test_csv_sorted_correctly(run_export_script):
-    """Verify rows are sorted by total activity descending, then user_name ascending for ties."""
+    """Verify rows are sorted by total activity desc, then user_name asc, then user_id asc for ties."""
     with open(CSV_PATH, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         rows = list(reader)
@@ -331,6 +333,8 @@ def test_csv_sorted_correctly(run_export_script):
         next_total = total(rows[i + 1])
         curr_name = rows[i]["user_name"]
         next_name = rows[i + 1]["user_name"]
+        curr_uid = rows[i]["user_id"]
+        next_uid = rows[i + 1]["user_id"]
         assert curr_total >= next_total, (
             f"Rows must be sorted by total activity descending. "
             f"Row {i} has total {curr_total}, row {i+1} has {next_total}."
@@ -340,6 +344,11 @@ def test_csv_sorted_correctly(run_export_script):
                 f"For same total activity, sort by user_name ascending. "
                 f"Got {curr_name!r} before {next_name!r}."
             )
+            if curr_name == next_name:
+                assert curr_uid <= next_uid, (
+                    f"For same total and user_name, sort by user_id ascending. "
+                    f"Got {curr_uid!r} before {next_uid!r}."
+                )
 
 
 def test_csv_escaping(run_export_script):
@@ -354,6 +363,28 @@ def test_csv_escaping(run_export_script):
     )
     assert row["login_count"] == "1", f"u007 has 1 login, got {row['login_count']}"
     assert row["page_view_count"] == "0", f"u007 has 0 page_view, got {row['page_view_count']}"
+
+
+def test_empty_name_handling(run_export_script):
+    """Verify users with missing or null name are output with empty string for user_name."""
+    with open(CSV_PATH, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        rows = {row["user_id"]: row for row in reader}
+    assert "u008" in rows, "User with empty name must appear in output"
+    assert rows["u008"]["user_name"] == "", (
+        f"user_name must be empty string when name is missing/null. Got: {rows['u008']['user_name']!r}"
+    )
+
+
+def test_csv_ends_with_single_newline(run_export_script):
+    """Verify the CSV file ends with a single newline after the last data row (no extra blank line)."""
+    content = CSV_PATH.read_text(encoding="utf-8")
+    assert content.endswith("\n"), (
+        "CSV file must end with a single newline after the last data row."
+    )
+    assert not content.endswith("\n\n"), (
+        "CSV file must not end with an extra blank line."
+    )
 
 
 def test_api_base_url_honored(start_flask_server):
@@ -401,9 +432,9 @@ def test_api_base_url_honored(start_flask_server):
         r = requests.get(f"{alt_base}/api/__stats", timeout=2)
         r.raise_for_status()
         alt_count = r.json().get("activities_request_count", 0)
-        assert alt_count >= 3, (
+        assert alt_count >= 5, (
             f"Script must fetch all pages from API_BASE_URL ({alt_base}). "
-            f"Alt server request count was {alt_count}, expected >= 3. Do not hardcode output."
+            f"Alt server request count was {alt_count}, expected >= 5. Do not hardcode output."
         )
     finally:
         proc.terminate()

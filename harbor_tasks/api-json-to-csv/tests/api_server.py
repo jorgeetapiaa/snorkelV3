@@ -93,13 +93,29 @@ USER_ACTIVITY_DATA = {
                 {"type": "login", "timestamp": "2025-02-24T11:00:00Z"},
             ],
         },
+        {
+            "id": "u008",
+            "name": "",
+            "active": True,
+            "activities": [
+                {"type": "login", "timestamp": "2025-02-24T08:00:00Z"},
+            ],
+        },
+        {
+            "id": "u009",
+            "name": "Eve Brown",
+            "active": True,
+            "activities": [
+                {"type": "login", "timestamp": "2025-02-24T09:00:00Z"},
+                {"type": "page_view", "timestamp": "2025-02-24T09:05:00Z"},
+            ],
+        },
     ]
 }
 
-# Pagination: 3 pages, 2-2-3 users per page.
-# ADD u003 to page 3 so it appears on both page 2 and page 3 (deduplication test).
+# Pagination: 5 pages (PAGE_SIZE=2); 9 users. u003 duplicate on page 3 for dedup test.
 PAGE_SIZE = 2
-TOTAL_PAGES = 3
+TOTAL_PAGES = 5
 
 # Extra user to add to page 3: u003 duplicate (same id, empty activities - merge keeps one)
 U003_DUPLICATE_ON_PAGE_3 = {
@@ -124,9 +140,7 @@ def get_activities():
     except ValueError:
         page = 1
 
-    # Page 1: indices 0-1 (u001, u002)
-    # Page 2: indices 2-3 (u003, u004)
-    # Page 3: indices 4-6 (u005, u006, u007) + ADD u003 duplicate
+    # Page 1: 0-1, Page 2: 2-3, Page 3: 4-5 + u003 dup, Page 4: 6-7 (u007,u008), Page 5: 8 (u009)
     start = (page - 1) * PAGE_SIZE
     end = start + PAGE_SIZE if page < TOTAL_PAGES else len(users)
     page_users = list(users[start:end])

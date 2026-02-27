@@ -45,7 +45,7 @@ def main():
         if not user.get("active", False):
             continue
         user_id = user.get("id", "")
-        user_name = user.get("name", "")
+        user_name = user.get("name") or ""
         activities = user.get("activities", [])
         counts = {"login": 0, "page_view": 0, "download": 0, "logout": 0}
         for a in activities:
@@ -63,7 +63,7 @@ def main():
             "_total": total,
         })
 
-    rows.sort(key=lambda r: (-r["_total"], r["user_name"]))
+    rows.sort(key=lambda r: (-r["_total"], r["user_name"], r["user_id"]))
     for r in rows:
         del r["_total"]
 

@@ -52,7 +52,7 @@ The output CSV must have exactly these columns in this order:
 | Column           | Description                              |
 |------------------|------------------------------------------|
 | user_id          | The user's id from the API               |
-| user_name        | The user's name from the API             |
+| user_name        | The user's name from the API (empty string if missing or null) |
 | login_count      | Number of login activities               |
 | page_view_count  | Number of page_view activities           |
 | download_count   | Number of download activities            |
@@ -64,8 +64,9 @@ The output CSV must have exactly these columns in this order:
 - Rows should be for active users only, one row per user.
 - Column order must be: user_id, user_name, login_count, page_view_count, download_count, logout_count.
 - For each activity type not present for a user, use 0.
+- If a user's name is missing or null, output an empty string for user_name.
 
-- Rows must be sorted by total activity (login_count + page_view_count + download_count + logout_count) descending. For ties, sort by user_name ascending.
+- Rows must be sorted by total activity (login_count + page_view_count + download_count + logout_count) descending. For ties, sort by user_name ascending. For ties on both total activity and user_name, sort by user_id ascending.
 
 ## Dependencies
 
@@ -74,4 +75,8 @@ The output CSV must have exactly these columns in this order:
 
 ## Output Directory
 
-Ensure /app/output exists before writing. Create it if necessary (e.g., with os.makedirs("/app/output", exist_ok=True)).
+Ensure /app/output exists before writing. Create it if necessary.
+
+## File Format
+
+The CSV file must end with a single newline after the last data row (no extra blank line).
