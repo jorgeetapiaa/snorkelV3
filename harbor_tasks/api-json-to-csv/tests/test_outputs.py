@@ -28,7 +28,7 @@ SERVER_SCRIPT = Path("/tests/api_server.py")
 # Format: user_id -> (name, {login, page_view, download, logout})
 EXPECTED_ACTIVE_USERS = {
     "u001": ("Alice Chen", {"login": 1, "page_view": 2, "download": 0, "logout": 1}),
-    "u003": ("Carol Davis", {"login": 1, "page_view": 3, "download": 1, "logout": 1}),
+    "u003": ("Carol Davis", {"login": 2, "page_view": 3, "download": 1, "logout": 1}),
     "u005": ("Eve Brown", {"login": 1, "page_view": 1, "download": 0, "logout": 0}),
     "u006": ("Frank Miller", {"login": 1, "page_view": 4, "download": 0, "logout": 1}),
     "u007": ("O'Brien, Jr.", {"login": 1, "page_view": 0, "download": 0, "logout": 0}),

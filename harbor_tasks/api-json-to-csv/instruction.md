@@ -30,7 +30,7 @@ Response schema:
 }
 ```
 
-Fetch all pages (page=1 through total_pages) and merge users before filtering and aggregating. If the same user appears on multiple pages, deduplicate by user id (keep one).
+Fetch all pages (page=1 through total_pages) and merge users before filtering and aggregating. If the same user appears on multiple pages, deduplicate by user id and merge activities from all occurrences (keep one output row per user).
 
 
 ## Requirements

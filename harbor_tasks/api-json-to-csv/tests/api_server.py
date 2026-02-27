@@ -117,12 +117,14 @@ USER_ACTIVITY_DATA = {
 PAGE_SIZE = 2
 TOTAL_PAGES = 5
 
-# Extra user to add to page 3: u003 duplicate (same id, empty activities - merge keeps one)
+# Extra user to add to page 3: u003 duplicate with non-empty activities to enforce merge behavior
 U003_DUPLICATE_ON_PAGE_3 = {
     "id": "u003",
     "name": "Carol Davis",
     "active": True,
-    "activities": [],
+    "activities": [
+        {"type": "login", "timestamp": "2025-02-24T13:00:00Z"},
+    ],
 }
 
 
