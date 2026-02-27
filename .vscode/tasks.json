@@ -1,0 +1,59 @@
+{
+  "version": "2.0.0",
+  "inputs": [
+    {
+      "id": "taskName",
+      "type": "promptString",
+      "description": "Task folder name (e.g. api-json-to-csv)",
+      "default": "api-json-to-csv"
+    }
+  ],
+  "tasks": [
+    {
+      "label": "Open 4 terminals",
+      "dependsOrder": "parallel",
+      "dependsOn": ["Oracle", "LLMaJ", "ruff", "zip"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Oracle",
+      "type": "shell",
+      "command": "./scripts_bash/harbor-run-auto-increment.sh --agent oracle --path harbor_tasks/${input:taskName} --job-name oracle",
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "LLMaJ",
+      "type": "shell",
+      "command": "harbor tasks check -m openai/gpt-5 --output-path output-${input:taskName}.json harbor_tasks/${input:taskName}",
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "ruff",
+      "type": "shell",
+      "command": "uvx ruff check .",
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "zip",
+      "type": "shell",
+      "command": "cd ${workspaceFolder}/harbor_tasks/${input:taskName} && zip -r ${input:taskName}.zip instruction.md milestones.md task.toml environment/ app/ solution/ tests/",
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

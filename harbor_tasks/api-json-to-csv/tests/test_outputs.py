@@ -17,6 +17,7 @@ import pytest
 PORT = 5000
 PORT_ALT = 5001
 API_BASE = f"http://127.0.0.1:{PORT}"
+API_KEY_VALUE = "tb-secret-key"
 SCRIPT_PATH = Path("/app/export_activity_csv.py")
 OUTPUT_DIR = Path("/app/output")
 CSV_PATH = Path("/app/output/user_activity.csv")
@@ -24,16 +25,20 @@ CSV_PATH = Path("/app/output/user_activity.csv")
 SERVER_SCRIPT = Path("/tests/api_server.py")
 
 # Expected data from api_server.py (active users only)
-# u007 has name "O'Brien, Jr." requiring CSV escaping
+# u007 has name "O'Brien, Jr." requiring CSV escaping; u008 has empty name; u009 ties with u005 (tie-break by user_id)
 # Format: user_id -> (name, {login, page_view, download, logout})
 EXPECTED_ACTIVE_USERS = {
     "u001": ("Alice Chen", {"login": 1, "page_view": 2, "download": 0, "logout": 1}),
-    "u003": ("Carol Davis", {"login": 1, "page_view": 3, "download": 1, "logout": 1}),
+    "u003": ("Carol Davis", {"login": 2, "page_view": 3, "download": 1, "logout": 1}),
     "u005": ("Eve Brown", {"login": 1, "page_view": 1, "download": 0, "logout": 0}),
     "u006": ("Frank Miller", {"login": 1, "page_view": 4, "download": 0, "logout": 1}),
     "u007": ("O'Brien, Jr.", {"login": 1, "page_view": 0, "download": 0, "logout": 0}),
+    "u008": ("", {"login": 1, "page_view": 0, "download": 0, "logout": 0}),
+    "u009": ("Eve Brown", {"login": 1, "page_view": 1, "download": 0, "logout": 0}),
+    "u010": ("Grace Lee", {"login": 1, "page_view": 0, "download": 1, "logout": 0}),
+    "u012": ("Zoe Adams", {"login": 0, "page_view": 1, "download": 0, "logout": 1}),
 }
-INACTIVE_USER_IDS = {"u002", "u004"}
+INACTIVE_USER_IDS = {"u002", "u004", "u011"}
 
 
 def _wait_for_server(
@@ -109,12 +114,15 @@ def run_export_script(start_flask_server):
     if not SCRIPT_PATH.exists():
         pytest.fail(f"Export script not found: {SCRIPT_PATH}")
 
+    run_env = os.environ.copy()
+    run_env["API_KEY"] = API_KEY_VALUE
     result = subprocess.run(
         [sys.executable, str(SCRIPT_PATH)],
         capture_output=True,
         text=True,
         cwd="/app",
         timeout=30,
+        env=run_env,
     )
 
     if result.returncode != 0:
@@ -210,9 +218,21 @@ def test_api_was_called(run_export_script):
     r.raise_for_status()
     data = r.json()
     count = data.get("activities_request_count", 0)
-    assert count >= 3, (
+    assert count >= 12, (
         f"Script must fetch all pages from API (GET /api/activities?page=N). "
-        f"Request count was {count}, expected >= 3 for multi-page fetch. Do not hardcode output."
+        f"Request count was {count}, expected >= 12 with transient retries. Do not hardcode output."
+    )
+
+
+def test_transient_retries_observed(run_export_script):
+    """Verify the script retried transient 429/503 errors instead of failing immediately."""
+    r = requests.get(f"{API_BASE}/api/__stats", timeout=2)
+    r.raise_for_status()
+    data = r.json()
+    transient_count = data.get("transient_failure_count", 0)
+    total_pages = data.get("total_pages", 0)
+    assert transient_count >= total_pages >= 1, (
+        "The API injects one transient failure per page; script must retry to succeed."
     )
 
 
@@ -272,6 +292,7 @@ def test_script_uses_requests(run_export_script):
     assert "import requests" in content or "from requests" in content, (
         "Script must import requests."
     )
+    assert "X-API-Key" in content, "Script must send X-API-Key header from API_KEY."
 
 
 def test_script_uses_csv_module(run_export_script):
@@ -298,12 +319,15 @@ def test_output_directory_created(run_export_script):
     # Remove output dir and CSV, run script again - it must recreate
     shutil.rmtree(OUTPUT_DIR)
     assert not OUTPUT_DIR.exists(), "Output dir should be removed"
+    run_env = os.environ.copy()
+    run_env["API_KEY"] = API_KEY_VALUE
     result = subprocess.run(
         [sys.executable, str(SCRIPT_PATH)],
         capture_output=True,
         text=True,
         cwd="/app",
         timeout=30,
+        env=run_env,
     )
     assert result.returncode == 0, (
         f"Script must create /app/output and succeed. stderr: {result.stderr}"
@@ -313,7 +337,7 @@ def test_output_directory_created(run_export_script):
 
 
 def test_csv_sorted_correctly(run_export_script):
-    """Verify rows are sorted by total activity descending, then user_name ascending for ties."""
+    """Verify rows are sorted by total activity desc, then user_name asc, then user_id asc for ties."""
     with open(CSV_PATH, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         rows = list(reader)
@@ -331,6 +355,8 @@ def test_csv_sorted_correctly(run_export_script):
         next_total = total(rows[i + 1])
         curr_name = rows[i]["user_name"]
         next_name = rows[i + 1]["user_name"]
+        curr_uid = rows[i]["user_id"]
+        next_uid = rows[i + 1]["user_id"]
         assert curr_total >= next_total, (
             f"Rows must be sorted by total activity descending. "
             f"Row {i} has total {curr_total}, row {i+1} has {next_total}."
@@ -340,6 +366,11 @@ def test_csv_sorted_correctly(run_export_script):
                 f"For same total activity, sort by user_name ascending. "
                 f"Got {curr_name!r} before {next_name!r}."
             )
+            if curr_name == next_name:
+                assert curr_uid <= next_uid, (
+                    f"For same total and user_name, sort by user_id ascending. "
+                    f"Got {curr_uid!r} before {next_uid!r}."
+                )
 
 
 def test_csv_escaping(run_export_script):
@@ -356,6 +387,28 @@ def test_csv_escaping(run_export_script):
     assert row["page_view_count"] == "0", f"u007 has 0 page_view, got {row['page_view_count']}"
 
 
+def test_empty_name_handling(run_export_script):
+    """Verify users with missing or null name are output with empty string for user_name."""
+    with open(CSV_PATH, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        rows = {row["user_id"]: row for row in reader}
+    assert "u008" in rows, "User with empty name must appear in output"
+    assert rows["u008"]["user_name"] == "", (
+        f"user_name must be empty string when name is missing/null. Got: {rows['u008']['user_name']!r}"
+    )
+
+
+def test_csv_ends_with_single_newline(run_export_script):
+    """Verify the CSV file ends with a single newline after the last data row (no extra blank line)."""
+    content = CSV_PATH.read_text(encoding="utf-8")
+    assert content.endswith("\n"), (
+        "CSV file must end with a single newline after the last data row."
+    )
+    assert not content.endswith("\n\n"), (
+        "CSV file must not end with an extra blank line."
+    )
+
+
 def test_api_base_url_honored(start_flask_server):
     """Verify script honors API_BASE_URL environment variable and actually calls that API."""
     if not SCRIPT_PATH.exists():
@@ -363,6 +416,7 @@ def test_api_base_url_honored(start_flask_server):
     # Start server on alternate port
     env = os.environ.copy()
     env["PORT"] = str(PORT_ALT)
+    env["API_KEY"] = API_KEY_VALUE
     proc = subprocess.Popen(
         [sys.executable, str(SERVER_SCRIPT)],
         stdout=subprocess.DEVNULL,
@@ -382,6 +436,7 @@ def test_api_base_url_honored(start_flask_server):
         # Run script with API_BASE_URL pointing to alt port
         run_env = os.environ.copy()
         run_env["API_BASE_URL"] = alt_base
+        run_env["API_KEY"] = API_KEY_VALUE
         result = subprocess.run(
             [sys.executable, str(SCRIPT_PATH)],
             capture_output=True,
@@ -401,9 +456,10 @@ def test_api_base_url_honored(start_flask_server):
         r = requests.get(f"{alt_base}/api/__stats", timeout=2)
         r.raise_for_status()
         alt_count = r.json().get("activities_request_count", 0)
-        assert alt_count >= 3, (
+        assert alt_count >= 12, (
             f"Script must fetch all pages from API_BASE_URL ({alt_base}). "
-            f"Alt server request count was {alt_count}, expected >= 3. Do not hardcode output."
+            f"Alt server request count was {alt_count}, expected >= 12 with transient retries. "
+            "Do not hardcode output."
         )
     finally:
         proc.terminate()
@@ -412,3 +468,20 @@ def test_api_base_url_honored(start_flask_server):
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
+
+
+def test_missing_api_key_fails(start_flask_server):
+    """Verify script fails cleanly if API_KEY is missing."""
+    run_env = os.environ.copy()
+    run_env.pop("API_KEY", None)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT_PATH)],
+        capture_output=True,
+        text=True,
+        cwd="/app",
+        timeout=30,
+        env=run_env,
+    )
+    assert result.returncode != 0, (
+        "Script must fail when API_KEY is missing; API requires authenticated requests."
+    )

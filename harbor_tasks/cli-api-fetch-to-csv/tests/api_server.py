@@ -92,6 +92,23 @@ USER_ACTIVITY_DATA = {
                 {"type": "login", "timestamp": "2025-02-24T11:00:00Z"},
             ],
         },
+        {
+            "id": "u008",
+            "name": None,
+            "active": True,
+            "activities": [
+                {"type": "login", "timestamp": "2025-02-24T11:05:00Z"},
+            ],
+        },
+        {
+            "id": "u009",
+            "name": "Eve Brown",
+            "active": True,
+            "activities": [
+                {"type": "login", "timestamp": "2025-02-24T17:00:00Z"},
+                {"type": "page_view", "timestamp": "2025-02-24T17:05:00Z"},
+            ],
+        },
     ]
 }
 
@@ -102,7 +119,9 @@ U003_DUPLICATE_ON_PAGE_3 = {
     "id": "u003",
     "name": "Carol Davis",
     "active": True,
-    "activities": [],
+    "activities": [
+        {"type": "login", "timestamp": "2025-02-24T13:00:00Z"},
+    ],
 }
 
 

@@ -1,34 +1,34 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instructions specify all tested behaviors: script path (/app/export_activity_csv.py), API usage with pagination and API_BASE_URL, deduplication by user id, filtering inactive users, aggregation into exact columns and order, CSV escaping via csv module, output path (/app/output/user_activity.csv), directory creation, and sorting rules.",
+        "explanation": "Instruction.md specifies all tested behaviors: script path (/app/export_activity_csv.py), API base and API_BASE_URL override, X-API-Key from API_KEY, pagination and deduplication, retry on 429/503 with backoff, filtering inactive users, aggregation into exact CSV schema and order, sorting rules, directory creation for /app/output, use of requests and csv modules, and final newline requirement.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover all key requirements: file path, API calls and pagination (including request count and env var override), deduplication, filtering, counts and zero defaults, exact CSV schema and order, csv module usage and escaping, output dir creation, and sorting. No significant instruction item is untested.",
+        "explanation": "Tests cover all key requirements: script existence, API calls and honoring API_BASE_URL, auth handling (including missing API_KEY fails), pagination and deduplication, retries (checked via server stats), filtering inactive, correct aggregation and zeros, exact CSV schema and order, proper escaping, empty names, sorting tie-breakers, directory creation, final newline, and usage of requests and csv modules.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are organized with clear fixtures, helper functions, and descriptive docstrings per test (e.g., test_csv_sorted_correctly, test_api_was_called).",
+        "explanation": "Tests are organized with clear fixtures (start_flask_server, run_export_script) and descriptive test names/docstrings explaining each behavior checked.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "API server and dataset live in tests and are started during tests; tests verify API was actually called via /api/__stats request counts and with API_BASE_URL on alt port. No ground truth is embedded in the image.",
+        "explanation": "API server is only available during tests; tests verify real API calls via /api/__stats counts and also on an alternate port, making hardcoding infeasible. Tests/solution not in image, and port 5000 is cleared before starting the server.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "instruction.md defines the CSV schema explicitly with exact column names, order, header requirement, escaping guidance, and sorting criteria.",
+        "explanation": "CSV schema is explicitly detailed (exact columns, order, header, formatting, sorting, newline) in instruction.md.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Dockerfile pins requests==2.31.0; test.sh pins pytest, requests, flask; apt packages need not be pinned per guidance.",
+        "explanation": "Dockerfile pins requests==2.31.0; test.sh pins pytest==8.4.1, requests==2.31.0, flask==3.0.0. Apt packages are not pinned, which is acceptable.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "No typos found in paths, filenames, or variable names; paths match between instructions and tests.",
+        "explanation": "No typos observed. Filenames, env vars (API_KEY, API_BASE_URL), paths (/app/export_activity_csv.py, /app/output/user_activity.csv), and column names match across instructions and tests.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile only installs requests and does not copy tests/ or solution/ into the image.",
+        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; only installs requests. Tests are provided by the harness at runtime.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
@@ -36,11 +36,11 @@
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "Provided solution script performs HTTP requests, pagination, processing, and CSV writing; it does not echo a precomputed answer.",
+        "explanation": "Provided solution script fetches from the API, handles retries, processes JSON, and writes CSV using csv module—no hardcoded final output.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly requires creating /app/export_activity_csv.py and writing to /app/output/user_activity.csv.",
+        "explanation": "instruction.md explicitly specifies the script location (/app/export_activity_csv.py) and output file path (/app/output/user_activity.csv).",
         "outcome": "pass"
     }
 }
