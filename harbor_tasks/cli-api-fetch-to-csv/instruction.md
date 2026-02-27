@@ -24,8 +24,8 @@ The API returns paginated results. page is 1-based. You must fetch all pages bef
 
 Response schema:
 
-json
-```
+
+```json
 {
   "users": [
     {

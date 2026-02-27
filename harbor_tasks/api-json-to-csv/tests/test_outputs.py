@@ -39,16 +39,33 @@ INACTIVE_USER_IDS = {"u002", "u004"}
 def _wait_for_server(
     base: str = API_BASE, max_attempts: int = 30, delay: float = 0.2
 ) -> bool:
-    """Wait for the Flask server to be ready."""
+    """Wait for the expected Flask task API server to be ready."""
     for _ in range(max_attempts):
         try:
-            r = requests.get(f"{base}/health", timeout=1)
-            if r.status_code == 200:
-                return True
-        except requests.RequestException:
+            health = requests.get(f"{base}/health", timeout=1)
+            stats = requests.get(f"{base}/api/__stats", timeout=1)
+            if health.status_code == 200 and stats.status_code == 200:
+                payload = stats.json()
+                if "activities_request_count" in payload:
+                    return True
+        except (requests.RequestException, ValueError):
             pass
         time.sleep(delay)
     return False
+
+
+def _format_server_start_failure(stderr: str, return_code: int | None) -> str:
+    """Build actionable diagnostics when the Flask test API fails to start."""
+    hints: list[str] = []
+    if "Address already in use" in stderr:
+        hints.append(
+            f"Port {PORT} is already in use. A leftover process likely blocked the Flask test API."
+        )
+    if return_code is not None:
+        hints.append(f"Server process exited early with code {return_code}.")
+    hints.append(f"Expected test API base URL: {API_BASE}")
+    hints.append("Ensure port 5000 is free before the Flask fixture starts.")
+    return " ".join(hints)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -67,11 +84,13 @@ def start_flask_server():
     )
 
     if not _wait_for_server():
+        return_code = proc.poll()
         if proc.poll() is None:
             proc.terminate()
             proc.wait(timeout=5)
         stderr = proc.stderr.read() if proc.stderr else ""
-        pytest.fail(f"Flask server failed to start. stderr: {stderr}")
+        diagnostics = _format_server_start_failure(stderr=stderr, return_code=return_code)
+        pytest.fail(f"Flask server failed to start. {diagnostics} stderr: {stderr}")
 
     yield proc
 

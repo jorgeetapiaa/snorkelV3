@@ -4,7 +4,7 @@ Develop a Python script that interacts with a provided Flask API to fetch JSON d
 
 ## API
 
-A Flask API is available at http://127.0.0.1:5000 (or use the API_BASE_URL environment variable if set).
+A Flask API will be available when the tests are run, but it is not accessible while you are writing your solution code. During test execution it will be reachable at http://127.0.0.1:5000 (or use the API_BASE_URL environment variable if set).
 
 Endpoint: GET /api/activities?page=N
 
@@ -37,7 +37,7 @@ Fetch all pages (page=1 through total_pages) and merge users before filtering an
 
 1. Script location: Create a Python script at /app/export_activity_csv.py.
 
-2. API interaction: Fetch user activity data from GET {API_BASE_URL}/api/activities?page=N (default base URL: http://127.0.0.1:5000). The API is paginated. Fetch all pages (page=1, 2, ... up to total_pages) and merge the users. Use the requests library for HTTP requests.
+2. API interaction: Fetch user activity data from GET {API_BASE_URL}/api/activities?page=N (default base URL: http://127.0.0.1:5000). The API is paginated. Fetch all pages (page=1, 2, ... up to total_pages) and merge the users. Use the requests library for HTTP requests. Do not implement or run your own local API server on port 5000. Tests provide the API service.
 
 3. Filtering: Filter out users where active is false. Only include active users in the output.
 
