@@ -56,8 +56,13 @@ If the same user appears on multiple pages, deduplicate by id and merge activiti
    - logout_count
 5. Missing activity types must be 0.
 6. Activity types outside this schema (for example upload or share) must be ignored.
-7. Ensure /app/output exists.
-8. Write output CSV to /app/output/user_activity.csv.
+7. If the API returns transient errors (HTTP 429, 500, 502, 503, 504), retry that page request with a short backoff and continue processing when it succeeds.
+8. If a page request times out, treat it as transient and retry with backoff.
+9. If the API returns malformed JSON for a page, exit with a non-zero code and print a clear error message to stderr.
+10. If a user record is malformed (for example missing id, wrong type for activities, or wrong object shape), skip that record instead of crashing.
+11. If a page request keeps failing with non-transient errors or repeated transient failures, exit with a non-zero code and print a clear error message to stderr.
+12. Ensure /app/output exists.
+13. Write output CSV to /app/output/user_activity.csv.
 
 ## CSV schema
 
@@ -74,11 +79,15 @@ Additional CSV requirements:
 
 - Include a header row with these exact names.
 - Use proper CSV escaping for fields containing commas or quotes.
+- Write CSV as UTF-8 encoded text.
 - Output one row per active user.
+- Numeric count columns must be plain base-10 integers (digits only, no spaces, no signs, no decimals).
 - Sort rows by total activity (login_count + page_view_count + download_count + logout_count) descending.
 - For ties on total activity, sort by user_name ascending.
 - For ties on both total activity and user_name, sort by user_id ascending.
 - If a user's name is missing or null, output an empty string in user_name.
+- Do not add leading/trailing whitespace around header names, user_id, user_name, or numeric values.
+- Use LF (`\n`) line endings in the CSV (do not use CRLF `\r\n`).
 - The CSV must end with a single trailing newline after the last row (no extra blank line).
 
 ## Environment behavior

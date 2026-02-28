@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "instruction.md specifies source path (/app/ExportActivityCsv.java), compile/run commands, API endpoint and pagination (1-based), dedup/merge by id, active filter, counting rules incl. ignoring extra types and zeros, output dir and CSV path, exact CSV columns/order/header, escaping, sorting rules, newline requirement, and honoring API_BASE_URL.",
+        "explanation": "instruction.md clearly specifies program path (/app/ExportActivityCsv.java), compile/run commands, API endpoint and pagination, deduplication rule, retries for transient errors and timeouts, malformed JSON and malformed user handling, environment variable (API_BASE_URL), output dir (/app/output) and CSV path (/app/output/user_activity.csv), exact CSV columns/order, UTF-8, escaping, sorting and newline requirements.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests compile/run Java, verify CSV path and header order, filter inactive, correct counts, total rows, dedup and merged activities across pages, pagination (>=3 calls), sorting, CSV escaping, empty name handling, trailing newline, output dir recreation, and honoring API_BASE_URL. They cover all stated requirements.",
+        "explanation": "Tests compile and run the specified Java file; verify pagination and dedup, active-user filtering, activity counts, exact CSV schema and header order, UTF-8 and escaping, numeric-only counts, LF-only and trailing newline with no extra blanks, whitespace stability, sorting (with tie rules), API_BASE_URL support, that API pages were actually called with retries for transient errors and timeouts, failures on persistent transient errors and malformed JSON, creation of /app/output, and skipping malformed users. Minor edge (ignoring unknown activity types) is not explicitly singled out but counts/fixtures likely cover it.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are organized with clear fixtures (server, run program), helper functions, and descriptive test names/docstrings explaining each behavior checked.",
+        "explanation": "Tests are modular with clear helper functions and fixtures, and each test has a descriptive docstring explaining the checked behavior.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "API usage is enforced by checking /api/__stats request counts and an alternate server via API_BASE_URL; outputs depend on runtime Flask data; no ground-truth embedded in image.",
+        "explanation": "Agent can’t see tests at build; tests verify API calls via /api/__stats and dynamic servers/ports, preventing hardcoded outputs. No ground-truth embedded in the image.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "CSV schema is explicitly defined with exact column names/order, header requirement, escaping, sorting, and newline rule in instruction.md.",
+        "explanation": "CSV schema is fully and explicitly defined in instruction.md (exact columns, order, encoding, escaping, line endings, sorting, and final newline).",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Test-only Python deps are pinned (pytest==8.4.1, requests==2.31.0, flask==3.0.0) and uv installer version is pinned (0.9.5). Apt packages in Dockerfile are acceptable unpinned.",
+        "explanation": "Python test deps are pinned in test.sh (pytest==8.4.1, requests==2.31.0, flask==3.0.0). Apt packages need not be pinned. Base image is fixed (python:3.13-slim-bookworm).",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "No typos found; file paths and commands match between instruction.md and tests (e.g., /app/ExportActivityCsv.java, /app/output/user_activity.csv).",
+        "explanation": "No typos found; filenames, paths, and commands are consistent between instruction.md and tests (e.g., /app/ExportActivityCsv.java, /app/output/user_activity.csv, gson.jar path).",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; tests are provided only at runtime by the harness.",
+        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; tests are run later by the harness.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test dependencies (curl, uv, pytest, requests, flask) are installed in test.sh, not baked into the image; image includes only JDK and gson for runtime.",
+        "explanation": "Test-only dependencies (pytest/requests/flask, uv) are installed in test.sh, not in the Docker image.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "Provided solution compiles a Java program that fetches paginated API data, merges/transforms it, and writes CSV; no hardcoded final outputs.",
+        "explanation": "Provided solution compiles a Java program that fetches the API, handles retries/pagination, processes data, and writes CSV rather than echoing a final answer.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly specifies both the source file (/app/ExportActivityCsv.java) and output CSV path (/app/output/user_activity.csv) and directory.",
+        "explanation": "instruction.md explicitly states the Java source path (/app/ExportActivityCsv.java) and the output CSV path (/app/output/user_activity.csv).",
         "outcome": "pass"
     }
 }
