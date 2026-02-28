@@ -146,9 +146,9 @@ Implement the following commands:
 
 Usage:
 
-bash
+```bash
 node /app/game-cli.js init --name "Ranger"
-
+```
 
 Behavior:
 
@@ -163,10 +163,10 @@ Behavior:
 
 Usage examples:
 
-bash
+```bash
 node /app/game-cli.js action --session "<id>" --type move --direction east
 node /app/game-cli.js action --session "<id>" --type attack
-
+```
 
 Behavior:
 
@@ -178,9 +178,9 @@ Behavior:
 
 Usage:
 
-bash
+```bash
 node /app/game-cli.js state --session "<id>"
-
+```
 
 Behavior:
 
@@ -191,9 +191,9 @@ Behavior:
 
 Usage:
 
-bash
+```bash
 node /app/game-cli.js run-demo --name "Ranger"
-
+```
 
 Behavior:
 
