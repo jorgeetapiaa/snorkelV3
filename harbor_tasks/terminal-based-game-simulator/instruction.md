@@ -32,6 +32,13 @@ Use an in-memory game state. Persistence to disk is not required.
 Game world:
 
 - Grid size: 3x3 with coordinates from (0,0) to (2,2)
+- Coordinate system and movement axes are fixed:
+  - x increases to the east, decreases to the west
+  - y increases to the south, decreases to the north
+  - moving north from y=0 is out of bounds
+  - moving west from x=0 is out of bounds
+  - moving south from y=2 is out of bounds
+  - moving east from x=2 is out of bounds
 - Player starts at (0,0) with:
   - hp = 10
   - empty inventory
@@ -114,6 +121,8 @@ Action behavior:
 - move: move one tile in the given direction; reject moves outside grid with 400.
 - gather: if player is at herb tile (2,0), add "herb" once to inventory.
 - attack: only works when player is at monster tile (1,1) and monster hp > 0; each attack reduces monster hp by 2, min 0.
+  - if player is not on monster tile, return 400 JSON
+  - if monster hp is already 0, return 400 JSON (not a no-op 200)
 - complete-quest: evaluate quest completion rules and set status to "completed" only when satisfied; otherwise return 400.
 
 Response on success:
