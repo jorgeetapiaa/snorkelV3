@@ -1,4 +1,8 @@
 #!/bin/bash
+set -euo pipefail
+
+REWARD=0
+trap 'echo "$REWARD" > /logs/verifier/reward.txt' EXIT
 
 # Install curl
 apt-get update
@@ -20,12 +24,5 @@ uv venv .tbench-testing
 source .tbench-testing/bin/activate
 uv pip install pytest==8.4.1 requests==2.31.0 flask==3.0.0
 
-# Run tests
-uv run pytest /tests/test_outputs.py -rA
-
-# Produce reward file (REQUIRED)
-if [ $? -eq 0 ]; then
-  echo 1 > /logs/verifier/reward.txt
-else
-  echo 0 > /logs/verifier/reward.txt
-fi
+# Run tests in the activated virtual environment.
+pytest /tests/test_outputs.py -rA && REWARD=1
