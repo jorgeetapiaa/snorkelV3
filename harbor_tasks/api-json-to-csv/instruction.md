@@ -22,7 +22,7 @@ Response schema:
       "name": "<string>",
       "active": <boolean>,
       "activities": [
-        { "type": "<string>", "timestamp": "<string>" },
+        { "type": "<string>", "timestamp": "<string>", "event_id": "<string>" },
         ...
       ]
     }
@@ -33,6 +33,8 @@ Response schema:
 ```
 
 Fetch all pages (page=1 through total_pages) and merge users before filtering and aggregating. If the same user appears on multiple pages, deduplicate by user id and merge activities from all occurrences (keep one output row per user).
+
+Deduplicate activities by event_id before counting. If the same event_id appears multiple times for a user (e.g., after merging across pages or due to replicated data), count it only once per type.
 
 
 ## Requirements
@@ -49,7 +51,9 @@ Fetch all pages (page=1 through total_pages) and merge users before filtering an
 
 6. Aggregation: For each active user, count activities by type. The output must have one column per activity type: login_count, page_view_count, download_count, logout_count. Missing types = 0. Activity types not in this schema (e.g., upload, share, comment) may be ignored.
 
-7. Output: Write the result to /app/output/user_activity.csv.
+7. Temporal filtering (optional): If FROM_TS and TO_TS environment variables are set (ISO 8601 format, e.g. 2025-02-24T08:00:00Z), only count activities whose timestamp falls within [FROM_TS, TO_TS] inclusive. If either is unset, count all activities. If the format is invalid, exit with non-zero and a clear stderr message.
+
+8. Output: Write the result to /app/output/user_activity.csv.
 
 ## CSV Schema
 
