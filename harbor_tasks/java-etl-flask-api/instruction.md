@@ -57,12 +57,11 @@ If the same user appears on multiple pages, deduplicate by id and merge activiti
 5. Missing activity types must be 0.
 6. Activity types outside this schema (for example upload or share) must be ignored.
 7. If the API returns transient errors (HTTP 429, 500, 502, 503, 504), retry that page request with a short backoff and continue processing when it succeeds.
-8. If a page request times out, treat it as transient and retry with backoff.
-9. If the API returns malformed JSON for a page, exit with a non-zero code and print a clear error message to stderr.
-10. If a user record is malformed (for example missing id, wrong type for activities, or wrong object shape), skip that record instead of crashing.
-11. If a page request keeps failing with non-transient errors or repeated transient failures, exit with a non-zero code and print a clear error message to stderr.
-12. Ensure /app/output exists.
-13. Write output CSV to /app/output/user_activity.csv.
+8. If the API returns malformed JSON for a page, exit with a non-zero code and print an error message to stderr that explicitly includes either "malformed JSON" or "invalid JSON".
+9. If a user record is malformed (for example missing id, wrong type for activities, or wrong object shape), skip that record instead of crashing.
+10. If a page request keeps failing with non-transient errors or repeated transient failures, exit with a non-zero code and print an error message to stderr that includes both an error word (for example "error", "failed", "failure", or "fail") and HTTP/transient context (for example "503", "http", "status", or "transient").
+11. Ensure /app/output exists.
+12. Write output CSV to /app/output/user_activity.csv.
 
 ## CSV schema
 

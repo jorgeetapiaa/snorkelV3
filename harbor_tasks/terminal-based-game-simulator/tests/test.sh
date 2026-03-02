@@ -15,15 +15,15 @@ if [ "$PWD" = "/" ]; then
     exit 1
 fi
 
-# Install test-only dependencies
-uv venv .tbench-testing
-source .tbench-testing/bin/activate
-uv pip install pytest==8.4.1 requests==2.31.0 flask==3.0.0
+# Don't change anything below this line
+uvx \
+  -p 3.13 \
+  -w pytest==8.4.1 \
+  -w pytest-json-ctrf==0.3.5 \
+  -w requests==2.31.0 \
+  -w flask==3.0.0 \
+  pytest --ctrf /logs/verifier/ctrf.json /tests/test_outputs.py -rA
 
-# Run tests
-uv run pytest /tests/test_outputs.py -rA
-
-# Produce reward file (REQUIRED)
 if [ $? -eq 0 ]; then
   echo 1 > /logs/verifier/reward.txt
 else

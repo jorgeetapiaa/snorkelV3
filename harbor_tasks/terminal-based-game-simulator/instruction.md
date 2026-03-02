@@ -1,215 +1,127 @@
 # Terminal-Based Game Simulator (Python + JavaScript)
 
-Build a small terminal game simulator made of:
+Build a terminal game simulator with:
 
-- a Flask API backend in Python
-- a JavaScript CLI client that calls that API
+- a Python Flask API (`/app/server.py`)
+- a JavaScript CLI client (`/app/game-cli.js`)
 
-## Required files
+## General requirements
 
-Create these files:
+- API runs on `0.0.0.0` and uses `PORT` (default `5000`).
+- CLI uses `API_BASE_URL` (default `http://127.0.0.1:5000`).
+- All API responses, including errors, must be JSON.
+- Create `/app/output` when writing task outputs.
 
-- /app/server.py
-- /app/game-cli.js
+## Game and quest requirements
 
-The verifier will execute your CLI with Node and your API with Python.
+Implement a small deterministic grid-world quest.
 
-## Runtime behavior
+- Grid coordinates range from `(0,0)` to `(2,2)`.
+- Player starts at `(0,0)` with `hp = 10` and empty inventory.
+- There is one monster at `(1,1)` with `hp = 4`.
+- There is one herb at `(2,0)`.
+- Quest id is `forest_trial`.
+- Quest is complete only when:
+  1. monster hp is `0`
+  2. inventory contains `"herb"`
+  3. player position is `(2,2)`
 
-- The API server must listen on 0.0.0.0 and use:
-  - PORT environment variable when set
-  - otherwise default to 5000
-- The CLI must use:
-  - API_BASE_URL environment variable when set
-  - otherwise default to http://127.0.0.1:5000
-- All API responses (success and error) must be JSON.
-- Ensure /app/output exists when writing output files.
+Movement uses `north|south|east|west` and must reject out-of-bounds moves.
+Coordinate system: (0,0) is the top-left corner. East increases x by 1, west decreases x by 1. North decreases y by 1, south increases y by 1.
 
-## Game model
+## API contract
 
-Use an in-memory game state. Persistence to disk is not required.
+Implement these endpoints:
 
-Game world:
+- `GET /health`
+- `POST /players`
+- `POST /sessions`
+- `GET /sessions/<sessionId>/state`
+- `POST /sessions/<sessionId>/actions`
+- `GET /debug/stats`
 
-- Grid size: 3x3 with coordinates from (0,0) to (2,2)
-- Coordinate system and movement axes are fixed:
-  - x increases to the east, decreases to the west
-  - y increases to the south, decreases to the north
-  - moving north from y=0 is out of bounds
-  - moving west from x=0 is out of bounds
-  - moving south from y=2 is out of bounds
-  - moving east from x=2 is out of bounds
-- Player starts at (0,0) with:
-  - hp = 10
-  - empty inventory
-- One monster starts at (1,1) with hp = 4
-- One herb item exists at (2,0)
-- Quest objective: complete "forest_trial"
+Expected behavior:
 
-Quest completion rules:
+- `GET /health` returns `200` JSON indicating healthy status (must include `"ok"` in the response, e.g. `{ "status": "ok" }`).
+- `POST /players` creates player and returns `201` with `playerId` and `name`.
+- `POST /sessions` creates session from `playerId` and returns `201` with `sessionId` and `playerId`.
+- `GET /sessions/<sessionId>/state` returns current session state and quest status; unknown session returns `404`.
+- `POST /sessions/<sessionId>/actions` supports:
+  - `move` (with `direction`)
+  - `gather`
+  - `attack`
+  - `complete-quest`
+- Each attack deals 2 damage to the monster when the player is on the monster's tile.
+- Attack when the monster is already defeated (hp = 0) must return 400 with a JSON error.
+- `gather` is idempotent for herb collection (collecting twice must not duplicate `"herb"` in inventory).
+- Invalid payloads/state transitions return `400`; unknown session returns `404`.
 
-- Quest is completed only when all are true:
-  1. monster hp is 0
-  2. player inventory contains "herb"
-  3. player position is (2,2)
+### Required API response schemas
 
-## Required API endpoints
+`GET /sessions/<sessionId>/state` (`200`) must include at least:
 
-### GET /health
+- `sessionId`
+- `player` object:
+  - `id`
+  - `position` object with `x` and `y`
+  - `hp`
+  - `inventory` (array of strings)
+- `world` object:
+  - `monster` object with `x`, `y`, `hp`
+- `quest` object:
+  - `id` (must be `forest_trial`)
+  - `status` (`active` or `completed`)
 
-- Return 200 with a JSON body indicating API is healthy (for example { "status": "ok" }).
+`POST /sessions/<sessionId>/actions` success (`200`) must include at least:
 
-### POST /players
+- `ok` (boolean)
+- `questStatus`
+- `player` (current snapshot object)
+- `monsterHp`
 
-Request JSON:
+Error responses (`400` and `404`) must be JSON and include an `error` field.
 
-```json
-{ "name": "Ranger" }
-```
+`GET /debug/stats` (`200`) must return JSON containing at least:
 
-Response:
+- `playerCount` (integer)
 
-- 201 with JSON containing at least:
-  - playerId
-  - name
+## CLI contract
 
-### POST /sessions
+Implement commands:
 
-Request JSON:
+- `init --name <name>`
+- `action --session <id> --type <action> [--direction <dir>]`
+- `state --session <id>`
+- `run-demo --name <name>`
 
-```json
-{ "playerId": "<playerId>" }
-```
+Expected behavior:
 
-Response:
+- `init` creates player + session through API, writes `/app/output/session.json`, and prints JSON containing ids.
+- `action` calls action endpoint, prints JSON response, and exits non-zero on HTTP error.
+- `state` fetches and prints current state JSON.
+- `run-demo` executes a valid end-to-end quest run through API calls and writes `/app/output/run_summary.json`.
 
-- 201 with JSON containing at least:
-  - sessionId
-  - playerId
+## Output files and success criteria
 
-### GET /sessions/<sessionId>/state
+Required output artifacts:
 
-Response 200 JSON must include at least:
+- `/app/output/session.json` with `playerId` and `sessionId`
+- `/app/output/run_summary.json` with:
+  - `sessionId`
+  - `questStatus` (must be `"completed"`)
+  - `steps` (integer > 0)
 
-- sessionId
-- player object with:
-  - id
-  - position as { "x": <int>, "y": <int> }
-  - hp
-  - inventory (array of strings)
-- world object with:
-  - monster object containing x, y, hp
-- quest object with:
-  - id (must be "forest_trial")
-  - status ("active" or "completed")
+Your implementation is successful when:
 
-Return 404 JSON if session does not exist.
+- API + CLI contracts are satisfied
+- quest flow works end-to-end
+- outputs are generated with the required schema
 
-### POST /sessions/<sessionId>/actions
-
-Request JSON:
-
-```json
-{
-  "action": "move|gather|attack|complete-quest",
-  "direction": "north|south|east|west" // only required for move
-}
-```
-
-Action behavior:
-
-- move: move one tile in the given direction; reject moves outside grid with 400.
-- gather: if player is at herb tile (2,0), add "herb" once to inventory.
-- attack: only works when player is at monster tile (1,1) and monster hp > 0; each attack reduces monster hp by 2, min 0.
-  - if player is not on monster tile, return 400 JSON
-  - if monster hp is already 0, return 400 JSON (not a no-op 200)
-- complete-quest: evaluate quest completion rules and set status to "completed" only when satisfied; otherwise return 400.
-
-Response on success:
-
-- 200 JSON including at least:
-  - ok (boolean)
-  - questStatus
-  - player (current snapshot)
-  - monsterHp
-
-Error handling:
-
-- 400 JSON for invalid action payload or invalid transitions
-- 404 JSON for unknown session
-
-### GET /debug/stats
-
-Return 200 JSON with request counters so verifier can validate real API usage.
-Include at least:
-
-- totalRequests (integer)
-- actionRequests (integer)
-- playerCount (integer)
-
-## Required CLI behavior (/app/game-cli.js)
-
-Implement the following commands:
-
-### init
-
-Usage:
+## Example CLI usage (illustrative only)
 
 ```bash
-node /app/game-cli.js init --name "Ranger"
+node /app/game-cli.js init --name "ExamplePlayer"
+node /app/game-cli.js action --session "<sessionId>" --type move --direction east
+node /app/game-cli.js state --session "<sessionId>"
+node /app/game-cli.js run-demo --name "ExamplePlayer"
 ```
-
-Behavior:
-
-1. Calls POST /players
-2. Calls POST /sessions
-3. Writes /app/output/session.json with:
-   - playerId
-   - sessionId
-4. Prints a JSON object to stdout that includes those ids.
-
-### action
-
-Usage examples:
-
-```bash
-node /app/game-cli.js action --session "<id>" --type move --direction east
-node /app/game-cli.js action --session "<id>" --type attack
-```
-
-Behavior:
-
-- Calls POST /sessions/<sessionId>/actions
-- Prints the JSON response from the API
-- Exits non-zero on HTTP error
-
-### state
-
-Usage:
-
-```bash
-node /app/game-cli.js state --session "<id>"
-```
-
-Behavior:
-
-- Calls GET /sessions/<sessionId>/state
-- Prints the JSON response from the API
-
-### run-demo
-
-Usage:
-
-```bash
-node /app/game-cli.js run-demo --name "Ranger"
-```
-
-Behavior:
-
-1. Performs an end-to-end successful quest run by calling API actions.
-2. Writes /app/output/run_summary.json containing:
-   - sessionId
-   - questStatus (must be "completed")
-   - steps (integer > 0)
-
-The demo must complete the quest by actually using API calls (not hardcoding output).

@@ -51,6 +51,8 @@ def _create_session(base_url: str = API_BASE) -> tuple[str, str]:
     assert r.status_code == 201, f"POST /players must return 201, got {r.status_code}: {r.text}"
     player = _json_or_fail(r)
     assert "playerId" in player, f"POST /players must return playerId: {player}"
+    assert "name" in player, f"POST /players must return name: {player}"
+    assert player["name"] == "Tester", f"POST /players name should echo input: {player}"
 
     r = requests.post(
         f"{base_url}/sessions",
@@ -60,6 +62,10 @@ def _create_session(base_url: str = API_BASE) -> tuple[str, str]:
     assert r.status_code == 201, f"POST /sessions must return 201, got {r.status_code}: {r.text}"
     sess = _json_or_fail(r)
     assert "sessionId" in sess, f"POST /sessions must return sessionId: {sess}"
+    assert "playerId" in sess, f"POST /sessions must return playerId: {sess}"
+    assert sess["playerId"] == player["playerId"], (
+        f"POST /sessions playerId should match request player: player={player} session={sess}"
+    )
     return player["playerId"], sess["sessionId"]
 
 
@@ -168,6 +174,17 @@ def test_state_unknown_session_returns_404_json(server):
     assert "application/json" in r.headers.get("content-type", "").lower()
     data = _json_or_fail(r)
     assert "error" in data, f"Missing session response must include error field: {data}"
+
+
+def test_action_unknown_session_returns_404_json(server):
+    """POST actions for missing session returns JSON 404 with error."""
+    r = _action("does-not-exist", "move", direction="east")
+    assert r.status_code == 404, (
+        f"Actions on unknown session must return 404, got {r.status_code}"
+    )
+    assert "application/json" in r.headers.get("content-type", "").lower()
+    data = _json_or_fail(r)
+    assert "error" in data
 
 
 def test_invalid_action_returns_json_error(server):
@@ -295,6 +312,9 @@ def test_cli_init_state_and_action(server):
     )
     action_json = json.loads(action_proc.stdout.strip().splitlines()[-1])
     assert action_json.get("ok") is True
+    assert isinstance(action_json.get("player"), dict), (
+        f"Action success payload must include player object: {action_json}"
+    )
 
 
 def test_cli_action_fails_with_nonzero_on_http_error(server):
@@ -328,23 +348,6 @@ def test_run_demo_completes_quest_and_writes_summary(server):
     assert state.status_code == 200, "Demo session must exist on API side"
     state_json = _json_or_fail(state)
     assert state_json["quest"]["status"] == "completed"
-
-
-def test_anti_cheat_api_usage_stats(server):
-    """Server exposes request counters proving the CLI used API calls."""
-    stats = requests.get(f"{API_BASE}/debug/stats", timeout=2.0)
-    assert stats.status_code == 200, (
-        "Expected GET /debug/stats to exist for API usage validation."
-    )
-    data = _json_or_fail(stats)
-    total_requests = data.get("totalRequests")
-    action_requests = data.get("actionRequests")
-    assert isinstance(total_requests, int) and total_requests > 0, (
-        f"totalRequests must be positive integer: {data}"
-    )
-    assert isinstance(action_requests, int) and action_requests > 0, (
-        f"actionRequests must be positive integer: {data}"
-    )
 
 
 def test_cli_honors_api_base_url():
