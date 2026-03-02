@@ -14,7 +14,7 @@ The verifier will run it with:
 
 ## API
 
-A Flask API is available at http://127.0.0.1:5000 (or use the API_BASE_URL environment variable if set).
+A Flask API will be available at http://127.0.0.1:5000 when the verifier runs your script (or use the API_BASE_URL environment variable if set). The API is not accessible during your development session.
 
 Endpoint:
 
@@ -43,7 +43,7 @@ Response schema:
 ```
 
 
-If the same user appears on multiple pages, deduplicate by id and merge activities.
+If the same user appears on multiple pages, deduplicate by id and merge activities from all occurrences.
 
 ## Requirements
 
@@ -80,6 +80,9 @@ Additional CSV requirements:
 - Output one row per active user.
 - Sort rows by total activity (login_count + page_view_count + download_count + logout_count) descending.
 - For ties on total activity, sort by user_name ascending.
+- For ties on both total activity and user_name, sort by user_id ascending.
+- If a user's name is missing or null, output an empty string in user_name.
+- The CSV must end with a single trailing newline after the last row (no extra blank line).
 
 ## Environment behavior
 

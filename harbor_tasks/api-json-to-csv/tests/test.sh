@@ -15,10 +15,8 @@ if [ "$PWD" = "/" ]; then
     exit 1
 fi
 
-# Install pytest (test-only dependency)
-uv venv .tbench-testing
-source .tbench-testing/bin/activate
-uv pip install pytest==8.4.1 requests==2.31.0 flask==3.0.0
+# Shared API auth key for verifier server and script execution
+export API_KEY="tb-secret-key"
 
 # Ensure the task API port is free before pytest starts its Flask fixture.
 # Some agent solutions may leave a process bound to 5000.
@@ -28,8 +26,14 @@ if [ -n "$PIDS_ON_5000" ]; then
   kill -9 $PIDS_ON_5000 || true
 fi
 
-# Run tests (Flask server is started by pytest fixture)
-uv run pytest /tests/test_outputs.py -rA
+# Don't change anything below this line
+uvx \
+  -p 3.13 \
+  -w pytest==8.4.1 \
+  -w pytest-json-ctrf==0.3.5 \
+  -w requests==2.31.0 \
+  -w flask==3.0.0 \
+  pytest --ctrf /logs/verifier/ctrf.json /tests/test_outputs.py -rA
 
 if [ $? -eq 0 ]; then
   echo 1 > /logs/verifier/reward.txt
