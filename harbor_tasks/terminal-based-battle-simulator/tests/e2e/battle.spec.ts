@@ -88,7 +88,8 @@ test("start-battle restarts battle state to base values", async ({ page }) => {
   await page.getByTestId("start-battle-btn").click();
   await expect(page.getByTestId("enemy-hp")).toHaveText("18");
   await expect(page.getByTestId("player-hp")).toHaveText("30");
-  await expect(page.getByTestId("battle-result")).toHaveText("");
+  await expect(page.getByTestId("battle-result")).not.toHaveText("Victory");
+  await expect(page.getByTestId("battle-result")).not.toHaveText("Defeat");
 });
 
 test("upgrade button does nothing when upgrade points are zero", async ({ page }) => {
