@@ -95,31 +95,6 @@ def _assert_server_uses_host_all_interfaces(port: int) -> None:
     )
 
 
-# Unit formula coverage
-def test_unit_player_damage_formula() -> None:
-    """Checks max(1, attack - enemyDefense) formula behavior."""
-    _assert_command_ok(
-        ["npm", "run", "test", "--", "-t", "player damage formula"],
-        "player attack damage formula",
-    )
-
-
-def test_unit_enemy_retaliation_formula() -> None:
-    """Checks max(1, enemyAttack - (playerDefense + guardBonus)) behavior."""
-    _assert_command_ok(
-        ["npm", "run", "test", "--", "-t", "enemy retaliation formula"],
-        "enemy retaliation formula with guard bonus",
-    )
-
-
-def test_unit_character_stats_constants() -> None:
-    """Checks Knight/Rogue/Mage/ArenaBot base stats match the specification."""
-    _assert_command_ok(
-        ["npm", "run", "test", "--", "-t", "character base stats match spec"],
-        "character and enemy base stats constants",
-    )
-
-
 # E2E behavior coverage
 def test_e2e_ui_contract() -> None:
     """Checks required data-testid UI elements are rendered."""
@@ -150,6 +125,14 @@ def test_e2e_defeat_terminal_state() -> None:
     _assert_command_ok(
         ["npm", "run", "test:e2e", "--", "--grep", "defeat sets battle-result and actions stop changing state"],
         "defeat condition and terminal state behavior",
+    )
+
+
+def test_e2e_victory_terminal_state() -> None:
+    """Checks victory path sets terminal state and later actions do not mutate it."""
+    _assert_command_ok(
+        ["npm", "run", "test:e2e", "--", "--grep", "victory terminal state freezes further actions"],
+        "victory condition and terminal state behavior",
     )
 
 

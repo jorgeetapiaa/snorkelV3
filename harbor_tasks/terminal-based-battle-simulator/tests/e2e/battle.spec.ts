@@ -77,6 +77,23 @@ test("defeat sets battle-result and actions stop changing state", async ({ page 
   await expect(page.getByTestId("battle-result")).toHaveText("Defeat");
 });
 
+test("victory terminal state freezes further actions", async ({ page }) => {
+  await page.goto("/");
+  await selectKnightAndStart(page);
+
+  for (let i = 0; i < 5; i += 1) {
+    await page.getByTestId("action-attack").click();
+  }
+
+  await expect(page.getByTestId("enemy-hp")).toHaveText("0");
+  await expect(page.getByTestId("battle-result")).toHaveText("Victory");
+
+  await page.getByTestId("action-attack").click();
+  await page.getByTestId("action-defend").click();
+  await expect(page.getByTestId("enemy-hp")).toHaveText("0");
+  await expect(page.getByTestId("battle-result")).toHaveText("Victory");
+});
+
 test("start-battle restarts battle state to base values", async ({ page }) => {
   await page.goto("/");
   await selectKnightAndStart(page);

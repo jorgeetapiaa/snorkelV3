@@ -30,7 +30,7 @@ Optional:
 
 Your HTML must include these data-testid elements:
 
-- app-title (page heading)
+- app-title (page heading, exact text: `Terminal Battle Simulator`)
 - character-select (a <select> with options Knight, Rogue, Mage)
 - start-battle-btn
 - player-hp
@@ -68,6 +68,7 @@ Rules:
    - player damage = max(1, playerAttack - enemyDefense)
    - subtract from enemy hp
    - if enemy survives, enemy retaliates
+   - append a battle-log entry with exact format: `Player attack dealt <damage>`
 4. Action action-defend:
    - sets temporary guard value +2 for the next enemy retaliation only
    - enemy still retaliates this turn if alive
