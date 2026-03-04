@@ -1,4 +1,4 @@
-"""Tests for milestone 1. Run alone with: pytest tests/test_m1.py"""
+"""Tests for milestone 1. Run alone with: pytest tests/test_milestone_1.py"""
 
 import os
 import subprocess
@@ -66,15 +66,17 @@ class TestMilestone1:
         )
 
     def test_game_engine_exports_and_smoke_flow(self) -> None:
-        """Engine exports createGame/placeShips/fireShot and can run a basic create->place->shot flow."""
+        """Engine exports direct createGame/placeShips/fireShot and runs a basic flow."""
         assert self._engine_path().exists(), "Game engine file not found"
         script = r"""
         let engine;
         try { engine = require('/app/game-engine.js'); } catch { engine = require('/app/src/game-engine.js'); }
-        const createGame = engine.createGame || (engine.default && engine.default.createGame);
-        const placeShips = engine.placeShips || (engine.default && engine.default.placeShips);
-        const fireShot = engine.fireShot || (engine.default && engine.default.fireShot);
-        if (!createGame || !placeShips || !fireShot) throw new Error('Required exports missing');
+        if (typeof engine.createGame !== 'function') throw new Error('Missing direct export createGame');
+        if (typeof engine.placeShips !== 'function') throw new Error('Missing direct export placeShips');
+        if (typeof engine.fireShot !== 'function') throw new Error('Missing direct export fireShot');
+        const createGame = engine.createGame;
+        const placeShips = engine.placeShips;
+        const fireShot = engine.fireShot;
         const g = createGame();
         const gameId = (typeof g === 'string') ? g : (g.id || g.gameId);
         if (!gameId) throw new Error('createGame returned no game id');
@@ -129,18 +131,28 @@ class TestMilestone1:
             f"POST /register must return 201, got {r1.status_code}"
         )
         assert "application/json" in r1.headers.get("content-type", "").lower()
-        p1 = r1.json().get("playerId")
+        r1_payload = r1.json()
+        p1 = r1_payload.get("playerId")
         assert p1, f"register response missing playerId: {r1.text}"
+        assert r1_payload.get("name") == "M1-Alice", (
+            f"register response must include name: {r1_payload}"
+        )
 
         r2 = httpx.post(f"{base}/register", json={"name": "M1-Bob"}, timeout=3.0)
         assert r2.status_code == 201, (
             f"POST /register must return 201, got {r2.status_code}"
         )
-        p2 = r2.json().get("playerId")
+        assert "application/json" in r2.headers.get("content-type", "").lower()
+        r2_payload = r2.json()
+        p2 = r2_payload.get("playerId")
         assert p2
+        assert r2_payload.get("name") == "M1-Bob", (
+            f"register response must include name: {r2_payload}"
+        )
 
         game = httpx.post(f"{base}/games", json={"playerId": p1}, timeout=3.0)
         assert game.status_code == 201, f"POST /games must return 201, got {game.status_code}"
+        assert "application/json" in game.headers.get("content-type", "").lower()
         game_payload = game.json()
         game_id = game_payload.get("gameId")
         assert game_id
@@ -153,6 +165,7 @@ class TestMilestone1:
 
         join = httpx.post(f"{base}/games/{game_id}/join", json={"playerId": p2}, timeout=3.0)
         assert join.status_code == 200, f"POST /join must return 200, got {join.status_code}"
+        assert "application/json" in join.headers.get("content-type", "").lower()
         join_payload = join.json()
         assert join_payload.get("gameId") == game_id, (
             f"POST /join must return same gameId: {join_payload}"
@@ -163,6 +176,7 @@ class TestMilestone1:
 
         state = httpx.get(f"{base}/games/{game_id}", timeout=3.0)
         assert state.status_code == 200
+        assert "application/json" in state.headers.get("content-type", "").lower()
         payload = state.json()
         for key in ("gameId", "status", "player1Id", "player2Id"):
             assert key in payload, f"GET /games/:id missing {key}: {payload}"

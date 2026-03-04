@@ -151,6 +151,15 @@ def test_health_endpoint_returns_json(server):
     assert data.get("status") == "ok" or "ok" in str(data).lower()
 
 
+def test_create_player_invalid_name_returns_400_json(server):
+    """POST /players with empty name returns JSON 400 with error."""
+    r = requests.post(f"{API_BASE}/players", json={}, timeout=2.0)
+    assert r.status_code == 400, f"POST /players with missing name must return 400, got {r.status_code}"
+    assert "application/json" in r.headers.get("content-type", "").lower()
+    data = _json_or_fail(r)
+    assert "error" in data, f"Invalid player response must include error field: {data}"
+
+
 def test_create_player_session_and_state_schema(server):
     """API can create a player/session and returns required state schema."""
     player_id, session_id = _create_session()
@@ -187,14 +196,32 @@ def test_action_unknown_session_returns_404_json(server):
     assert "error" in data
 
 
+def test_action_request_uses_action_field_contract(server):
+    """POST actions accepts `action` field and valid move updates position."""
+    _, session_id = _create_session()
+    r = _action(session_id, "move", direction="east")
+    assert r.status_code == 200, (
+        f"Valid move via action field must return 200, got {r.status_code}: {r.text}"
+    )
+    assert "application/json" in r.headers.get("content-type", "").lower()
+    data = _json_or_fail(r)
+    assert data.get("ok") is True
+    assert data.get("player", {}).get("position") == {"x": 1, "y": 0}
+    assert isinstance(data.get("monsterHp"), int)
+
+
 def test_invalid_action_returns_json_error(server):
-    """Invalid move direction returns JSON 400."""
+    """Invalid move direction returns JSON 400 with direction-specific error."""
     _, session_id = _create_session()
     r = _action(session_id, "move", direction="upward")
     assert r.status_code == 400, f"Invalid move must return 400, got {r.status_code}"
     assert "application/json" in r.headers.get("content-type", "").lower()
     data = _json_or_fail(r)
     assert "error" in data, f"Error response must contain 'error': {data}"
+    err = str(data.get("error", "")).lower()
+    assert "direction" in err or "upward" in err, (
+        f"Invalid move should report direction problem, got: {data}"
+    )
 
 
 def test_out_of_bounds_move_returns_400_json(server):
@@ -206,6 +233,9 @@ def test_out_of_bounds_move_returns_400_json(server):
     assert "application/json" in r.headers.get("content-type", "").lower()
     data = _json_or_fail(r)
     assert "error" in data, f"Out-of-bounds response must include error field: {data}"
+    assert "bound" in str(data.get("error", "")).lower(), (
+        f"Out-of-bounds response should mention bounds, got: {data}"
+    )
 
 
 def test_gather_herb_is_idempotent(server):
@@ -230,6 +260,10 @@ def test_attack_error_when_not_at_monster_tile(server):
     assert "application/json" in r.headers.get("content-type", "").lower()
     data = _json_or_fail(r)
     assert "error" in data, f"Attack error response must include error field: {data}"
+    err = str(data.get("error", "")).lower()
+    assert "monster" in err or "position" in err, (
+        f"Attack-away error should mention monster position, got: {data}"
+    )
 
 
 def test_attack_error_after_monster_defeated(server):

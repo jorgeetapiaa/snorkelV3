@@ -1,4 +1,4 @@
-"""Tests for milestone 3. Run alone with: pytest tests/test_m3.py"""
+"""Tests for milestone 3. Run alone with: pytest tests/test_milestone_3.py"""
 
 import os
 import sqlite3
@@ -83,6 +83,7 @@ class TestMilestone3:
         )
         payload = response.json()
         assert "playerId" in payload, f"register response missing playerId: {payload}"
+        assert payload.get("name") == name, f"register response missing name echo: {payload}"
         return payload["playerId"]
 
     def test_full_api_flow_with_scores_and_history(self) -> None:
@@ -95,6 +96,7 @@ class TestMilestone3:
 
         game = httpx.post(f"{base}/games", json={"playerId": p1_id}, timeout=4.0)
         assert game.status_code == 201
+        assert "application/json" in game.headers.get("content-type", "").lower()
         game_payload = game.json()
         game_id = game_payload["gameId"]
         assert game_payload.get("playerId") == p1_id
@@ -102,6 +104,7 @@ class TestMilestone3:
 
         join = httpx.post(f"{base}/games/{game_id}/join", json={"playerId": p2_id}, timeout=4.0)
         assert join.status_code == 200
+        assert "application/json" in join.headers.get("content-type", "").lower()
         join_payload = join.json()
         assert join_payload.get("gameId") == game_id
         assert join_payload.get("status") == "active"
@@ -127,6 +130,8 @@ class TestMilestone3:
         )
         assert pl1.status_code == 200
         assert pl2.status_code == 200
+        assert "application/json" in pl1.headers.get("content-type", "").lower()
+        assert "application/json" in pl2.headers.get("content-type", "").lower()
 
         # Alternate turns and finish game quickly by hitting p2 ships on known cells.
         p2_cells = [
@@ -144,6 +149,7 @@ class TestMilestone3:
                 timeout=4.0,
             )
             assert shot.status_code == 200, f"p1 shot failed: {shot.text}"
+            assert "application/json" in shot.headers.get("content-type", "").lower()
             data = shot.json()
             assert data["result"] in ("hit", "miss", "sink")
             if data.get("gameOver"):
@@ -157,16 +163,19 @@ class TestMilestone3:
                 timeout=4.0,
             )
             assert p2_turn.status_code == 200, f"p2 response: {p2_turn.text}"
+            assert "application/json" in p2_turn.headers.get("content-type", "").lower()
 
         assert p1_won, "expected p1 to win by sinking all p2 ships"
 
         game_state = httpx.get(f"{base}/games/{game_id}", timeout=4.0)
         assert game_state.status_code == 200
+        assert "application/json" in game_state.headers.get("content-type", "").lower()
         for key in ("gameId", "status", "player1Id", "player2Id"):
             assert key in game_state.json()
 
         history = httpx.get(f"{base}/games/{game_id}/history", timeout=4.0)
         assert history.status_code == 200
+        assert "application/json" in history.headers.get("content-type", "").lower()
         history_payload = history.json()
         assert "history" in history_payload and isinstance(history_payload["history"], list)
         assert len(history_payload["history"]) >= 1
@@ -176,6 +185,7 @@ class TestMilestone3:
 
         scores = httpx.get(f"{base}/scores", timeout=4.0)
         assert scores.status_code == 200
+        assert "application/json" in scores.headers.get("content-type", "").lower()
         score_rows = scores.json().get("scores", [])
         by_id = {row["playerId"]: row for row in score_rows if "playerId" in row}
         assert p1_id in by_id and p2_id in by_id
@@ -221,10 +231,12 @@ class TestMilestone3:
         game_id = httpx.post(f"{base}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
         ok = httpx.post(f"{base}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
         assert ok.status_code == 200
+        assert "application/json" in ok.headers.get("content-type", "").lower()
         full = httpx.post(f"{base}/games/{game_id}/join", json={"playerId": p3}, timeout=4.0)
         assert full.status_code in (400, 404), (
             f"Expected 400/404 when joining full game, got {full.status_code}"
         )
+        assert "application/json" in full.headers.get("content-type", "").lower()
 
     def test_shots_player_not_in_game_returns_404(self) -> None:
         """Shooting with a player not participating in the game returns 404."""
@@ -253,6 +265,23 @@ class TestMilestone3:
         assert response.status_code == 404, (
             f"Expected 404 for player not in game, got {response.status_code}"
         )
+        assert "application/json" in response.headers.get("content-type", "").lower()
+
+    def test_shots_missing_game_returns_404(self) -> None:
+        """POST /shots to a non-existent game ID returns 404."""
+        self._start_server()
+        base = "http://localhost:3000"
+        p1 = self._register_player(base, "Shot-Ghost")
+        response = httpx.post(
+            f"{base}/games/does-not-exist/shots",
+            json={"playerId": p1, "row": 0, "col": 0},
+            timeout=4.0,
+        )
+        assert response.status_code == 404, (
+            f"Expected 404 for shots to missing game, got "
+            f"{response.status_code}"
+        )
+        assert "application/json" in response.headers.get("content-type", "").lower()
 
     def test_api_rejects_invalid_placement_with_400(self) -> None:
         """API returns 400 for invalid placement payloads (overlap/touching/out-of-bounds)."""
@@ -277,6 +306,7 @@ class TestMilestone3:
         assert response.status_code == 400, (
             f"Expected 400 for invalid placement, got {response.status_code}"
         )
+        assert "application/json" in response.headers.get("content-type", "").lower()
 
     def test_api_rejects_invalid_orientation_diag(self) -> None:
         """API returns 400 when a ship orientation is invalid (e.g., orientation='diag')."""
@@ -301,6 +331,42 @@ class TestMilestone3:
         assert response.status_code == 400, (
             f"Expected 400 for invalid orientation 'diag', got {response.status_code}"
         )
+        assert "application/json" in response.headers.get("content-type", "").lower()
+
+    def test_turn_order_violation_after_placements_returns_400(self) -> None:
+        """After both placements, shooting twice in a row by same player returns 400."""
+        self._start_server()
+        base = "http://localhost:3000"
+        p1 = self._register_player(base, "Turn-A")
+        p2 = self._register_player(base, "Turn-B")
+        game_id = httpx.post(f"{base}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+        httpx.post(f"{base}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
+        httpx.post(
+            f"{base}/games/{game_id}/place",
+            json={"playerId": p1, "ships": self._fleet_p1()},
+            timeout=4.0,
+        )
+        httpx.post(
+            f"{base}/games/{game_id}/place",
+            json={"playerId": p2, "ships": self._fleet_p2()},
+            timeout=4.0,
+        )
+        first = httpx.post(
+            f"{base}/games/{game_id}/shots",
+            json={"playerId": p1, "row": 0, "col": 6},
+            timeout=4.0,
+        )
+        assert first.status_code == 200
+        assert "application/json" in first.headers.get("content-type", "").lower()
+        second = httpx.post(
+            f"{base}/games/{game_id}/shots",
+            json={"playerId": p1, "row": 1, "col": 6},
+            timeout=4.0,
+        )
+        assert second.status_code == 400, (
+            f"Expected 400 for turn-order violation, got {second.status_code}"
+        )
+        assert "application/json" in second.headers.get("content-type", "").lower()
 
     def test_server_respects_port_override(self) -> None:
         """Server starts on overridden PORT environment variable, not only default 3000."""

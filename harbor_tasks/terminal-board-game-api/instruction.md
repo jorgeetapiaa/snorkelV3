@@ -1,3 +1,5 @@
+# Battleship REST API Service
+
 We need a terminal-first Battleship-style game service in Node.js under /app. The goal is to expose a clean REST API for player registration, game lifecycle (create/join/place/shoot), and interactive state retrieval (game state, history, scores), with persistence in SQLite.
 
 Build it in milestone order: (1) board + API skeleton, (2) rules + persistence, (3) interactive features and full behavior. Keep the implementation practical and production-like: clear contracts, JSON-only API, and pinned dependencies.

@@ -1,4 +1,4 @@
-"""Tests for milestone 2. Run alone with: pytest tests/test_m2.py"""
+"""Tests for milestone 2. Run alone with: pytest tests/test_milestone_2.py"""
 
 import json
 import sqlite3
@@ -206,7 +206,7 @@ class TestMilestone2:
           {row:1,col:7,length:4,orientation:'vertical'},
           {row:6,col:5,length:3,orientation:'vertical'},
           {row:6,col:7,length:3,orientation:'vertical'},
-          {row:9,col:8,length:2,orientation:'horizontal'}
+          {row:9,col:0,length:2,orientation:'horizontal'}
         ];
         engine.placeShips(gameId, 'p1', p1);
         engine.placeShips(gameId, 'p2', p2);
