@@ -46,6 +46,62 @@ test("battle actions are deterministic and victory grants points", async ({ page
   await expect(page.getByTestId("battle-log")).toContainText("Player attack dealt 4");
 });
 
+test("defend reduces one retaliation and guard is consumed after use", async ({ page }) => {
+  await page.goto("/");
+  await selectKnightAndStart(page);
+
+  await page.getByTestId("action-defend").click();
+  await expect(page.getByTestId("player-hp")).toHaveText("29");
+
+  await page.getByTestId("action-attack").click();
+  await expect(page.getByTestId("enemy-hp")).toHaveText("14");
+  await expect(page.getByTestId("player-hp")).toHaveText("27");
+});
+
+test("defeat sets battle-result and actions stop changing state", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("character-select").selectOption("Mage");
+  await page.getByTestId("start-battle-btn").click();
+
+  for (let i = 0; i < 10; i += 1) {
+    await page.getByTestId("action-defend").click();
+  }
+
+  await expect(page.getByTestId("player-hp")).toHaveText("0");
+  await expect(page.getByTestId("enemy-hp")).toHaveText("18");
+  await expect(page.getByTestId("battle-result")).toHaveText("Defeat");
+
+  await page.getByTestId("action-attack").click();
+  await expect(page.getByTestId("player-hp")).toHaveText("0");
+  await expect(page.getByTestId("enemy-hp")).toHaveText("18");
+  await expect(page.getByTestId("battle-result")).toHaveText("Defeat");
+});
+
+test("start-battle restarts battle state to base values", async ({ page }) => {
+  await page.goto("/");
+  await selectKnightAndStart(page);
+
+  await page.getByTestId("action-attack").click();
+  await expect(page.getByTestId("enemy-hp")).toHaveText("14");
+  await expect(page.getByTestId("player-hp")).toHaveText("28");
+
+  await page.getByTestId("start-battle-btn").click();
+  await expect(page.getByTestId("enemy-hp")).toHaveText("18");
+  await expect(page.getByTestId("player-hp")).toHaveText("30");
+  await expect(page.getByTestId("battle-result")).toHaveText("");
+});
+
+test("upgrade button does nothing when upgrade points are zero", async ({ page }) => {
+  await page.goto("/");
+  await selectKnightAndStart(page);
+
+  await expect(page.getByTestId("upgrade-points")).toHaveText("0");
+  await expect(page.getByTestId("player-attack")).toHaveText("6");
+  await page.getByTestId("upgrade-attack-btn").click();
+  await expect(page.getByTestId("upgrade-points")).toHaveText("0");
+  await expect(page.getByTestId("player-attack")).toHaveText("6");
+});
+
 test("attack upgrade applies and summary file is persisted", async ({ page }) => {
   await page.goto("/");
   await selectKnightAndStart(page);
@@ -87,4 +143,23 @@ test("attack upgrade applies and summary file is persisted", async ({ page }) =>
   expect(summary.finalStats.attack).toBe(7);
   expect(summary.finalStats.defense).toBe(3);
   expect(summary.battleLogLength).toBeGreaterThan(0);
+});
+
+test("save summary response includes ok true", async ({ page }) => {
+  await page.goto("/");
+  await selectKnightAndStart(page);
+
+  const response = await page.request.post("/api/summary", {
+    data: {
+      selectedCharacter: "Knight",
+      wins: 0,
+      upgradesApplied: { attack: 0 },
+      finalStats: { hp: 30, attack: 6, defense: 3 },
+      battleLogLength: 0,
+    },
+  });
+
+  expect(response.status()).toBe(200);
+  const body = (await response.json()) as { ok?: boolean };
+  expect(body.ok).toBe(true);
 });
