@@ -16,7 +16,7 @@ npx playwright install chromium
 python3 -m pip install --quiet --break-system-packages pytest==8.3.4
 
 PYTEST_EXIT=0
-python3 -m pytest -q || PYTEST_EXIT=$?
+python3 -m pytest -q -rA || PYTEST_EXIT=$?
 
 # Produce reward file (REQUIRED): pass only if pytest succeeds
 # Checker requires exact "if [ $? -eq 0 ]" pattern
