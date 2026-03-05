@@ -20,6 +20,11 @@ test("renders terminal battle simulator UI contract", async ({ page }) => {
   await expect(page.getByTestId("player-defense")).toBeVisible();
   await expect(page.getByTestId("upgrade-points")).toHaveText("0");
   await expect(page.getByTestId("battle-log")).toBeVisible();
+  await expect(page.getByTestId("action-attack")).toBeVisible();
+  await expect(page.getByTestId("action-defend")).toBeVisible();
+  await expect(page.getByTestId("upgrade-attack-btn")).toBeVisible();
+  await expect(page.getByTestId("save-summary-btn")).toBeVisible();
+  await expect(page.getByTestId("battle-result")).toBeVisible();
 });
 
 test("ui logic is loaded from /battle-ui.js", async ({ page }) => {
