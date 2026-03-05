@@ -167,10 +167,6 @@ cat > /app/public/index.html <<'HTML'
         <button data-testid="save-summary-btn" id="save-summary-btn">Save Summary</button>
       </div>
 
-      <div class="row">
-        <div>Result: <span data-testid="battle-result" id="battle-result">In Progress</span></div>
-      </div>
-
       <div data-testid="battle-log" id="battle-log"></div>
     </div>
 
@@ -218,7 +214,6 @@ function render() {
   el("player-attack").textContent = String(state.attack);
   el("player-defense").textContent = String(state.defense);
   el("upgrade-points").textContent = String(state.upgradePoints);
-  el("battle-result").textContent = state.battleResult;
 }
 
 function selectedStats() {

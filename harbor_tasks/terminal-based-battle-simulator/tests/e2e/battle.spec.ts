@@ -24,7 +24,6 @@ test("renders terminal battle simulator UI contract", async ({ page }) => {
   await expect(page.getByTestId("action-defend")).toBeVisible();
   await expect(page.getByTestId("upgrade-attack-btn")).toBeVisible();
   await expect(page.getByTestId("save-summary-btn")).toBeVisible();
-  await expect(page.getByTestId("battle-result")).toBeVisible();
 });
 
 test("ui logic is loaded from /battle-ui.js", async ({ page }) => {
@@ -76,7 +75,6 @@ test("battle actions are deterministic and victory grants points", async ({ page
   await page.getByTestId("action-attack").click();
 
   await expect(page.getByTestId("enemy-hp")).toHaveText("0");
-  await expect(page.getByTestId("battle-result")).toHaveText("Victory");
   await expect(page.getByTestId("upgrade-points")).toHaveText("2");
   const battleLogLines = (await page.getByTestId("battle-log").innerText()).split("\n");
   expect(battleLogLines).toContain("Player attack dealt 4");
@@ -94,7 +92,7 @@ test("defend reduces one retaliation and guard is consumed after use", async ({ 
   await expect(page.getByTestId("player-hp")).toHaveText("27");
 });
 
-test("defeat sets battle-result and actions stop changing state", async ({ page }) => {
+test("defeat sets terminal state and actions stop changing state", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("character-select").selectOption("Mage");
   await page.getByTestId("start-battle-btn").click();
@@ -105,12 +103,10 @@ test("defeat sets battle-result and actions stop changing state", async ({ page 
 
   await expect(page.getByTestId("player-hp")).toHaveText("0");
   await expect(page.getByTestId("enemy-hp")).toHaveText("18");
-  await expect(page.getByTestId("battle-result")).toHaveText("Defeat");
 
   await page.getByTestId("action-attack").click();
   await expect(page.getByTestId("player-hp")).toHaveText("0");
   await expect(page.getByTestId("enemy-hp")).toHaveText("18");
-  await expect(page.getByTestId("battle-result")).toHaveText("Defeat");
 });
 
 test("victory terminal state freezes further actions", async ({ page }) => {
@@ -122,12 +118,10 @@ test("victory terminal state freezes further actions", async ({ page }) => {
   }
 
   await expect(page.getByTestId("enemy-hp")).toHaveText("0");
-  await expect(page.getByTestId("battle-result")).toHaveText("Victory");
 
   await page.getByTestId("action-attack").click();
   await page.getByTestId("action-defend").click();
   await expect(page.getByTestId("enemy-hp")).toHaveText("0");
-  await expect(page.getByTestId("battle-result")).toHaveText("Victory");
 });
 
 test("start-battle restarts battle state to base values", async ({ page }) => {
@@ -141,8 +135,6 @@ test("start-battle restarts battle state to base values", async ({ page }) => {
   await page.getByTestId("start-battle-btn").click();
   await expect(page.getByTestId("enemy-hp")).toHaveText("18");
   await expect(page.getByTestId("player-hp")).toHaveText("30");
-  await expect(page.getByTestId("battle-result")).not.toHaveText("Victory");
-  await expect(page.getByTestId("battle-result")).not.toHaveText("Defeat");
 });
 
 test("upgrade button does nothing when upgrade points are zero", async ({ page }) => {
@@ -163,7 +155,6 @@ test("attack upgrade applies and summary file is persisted", async ({ page }) =>
   for (let i = 0; i < 5; i += 1) {
     await page.getByTestId("action-attack").click();
   }
-  await expect(page.getByTestId("battle-result")).toHaveText("Victory");
   await expect(page.getByTestId("upgrade-points")).toHaveText("2");
 
   await page.getByTestId("upgrade-attack-btn").click();

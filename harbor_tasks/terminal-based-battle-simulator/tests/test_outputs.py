@@ -137,9 +137,9 @@ def test_e2e_defend_guard_consumption() -> None:
 
 
 def test_e2e_defeat_terminal_state() -> None:
-    """Checks defeat path sets battle-result and actions stop changing state."""
+    """Checks defeat path sets terminal state and actions stop changing state."""
     _assert_command_ok(
-        ["npm", "run", "test:e2e", "--", "--grep", "defeat sets battle-result and actions stop changing state"],
+        ["npm", "run", "test:e2e", "--", "--grep", "defeat sets terminal state and actions stop changing state"],
         "defeat condition and terminal state behavior",
     )
 

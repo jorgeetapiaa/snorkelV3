@@ -128,6 +128,8 @@ function fireShot(gameId, row, col) {
       game.gameOver = true;
       game.winner = shooter;
     }
+  } else {
+    targetBoard[row][col] = -999;
   }
 
   game.shots.push({ shooter, row, col, result });
