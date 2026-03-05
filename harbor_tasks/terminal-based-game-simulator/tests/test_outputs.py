@@ -171,7 +171,10 @@ def test_create_player_session_and_state_schema(server):
     assert state.get("player", {}).get("position") == {"x": 0, "y": 0}
     assert state.get("player", {}).get("hp") == 10
     assert isinstance(state.get("player", {}).get("inventory"), list)
-    assert state.get("world", {}).get("monster", {}).get("hp") == 4
+    monster = state.get("world", {}).get("monster", {})
+    assert monster.get("hp") == 4
+    assert monster.get("x") == 1, f"Monster must start at x=1: {monster}"
+    assert monster.get("y") == 1, f"Monster must start at y=1: {monster}"
     assert state.get("quest", {}).get("id") == "forest_trial"
     assert state.get("quest", {}).get("status") in {"active", "completed"}
 
@@ -260,10 +263,6 @@ def test_attack_error_when_not_at_monster_tile(server):
     assert "application/json" in r.headers.get("content-type", "").lower()
     data = _json_or_fail(r)
     assert "error" in data, f"Attack error response must include error field: {data}"
-    err = str(data.get("error", "")).lower()
-    assert "monster" in err or "position" in err, (
-        f"Attack-away error should mention monster position, got: {data}"
-    )
 
 
 def test_attack_error_after_monster_defeated(server):

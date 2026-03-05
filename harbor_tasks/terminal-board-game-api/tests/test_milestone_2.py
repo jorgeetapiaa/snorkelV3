@@ -66,7 +66,7 @@ class TestMilestone2:
             )
 
     def test_engine_rejects_invalid_placements_and_bad_state(self) -> None:
-        """Engine rejects overlap/adjacent/out-of-bounds and shot-before-ready state."""
+        """Engine rejects invalid placements, pre-ready shots, and duplicate shots."""
         script = r"""
         let engine;
         try { engine = require('/app/game-engine.js'); } catch { engine = require('/app/src/game-engine.js'); }
@@ -137,6 +137,11 @@ class TestMilestone2:
         const result = engine.fireShot(gameId3, 0, 0);
         if (!result || typeof result !== 'object') throw new Error('fireShot must return an object');
         if (!['hit','miss','sink'].includes(result.result)) throw new Error('shot result invalid');
+        // Rotate turn, then ensure duplicate on same target cell is rejected.
+        engine.fireShot(gameId3, 9, 9);
+        let duplicateCaught = false;
+        try { engine.fireShot(gameId3, 0, 0); } catch { duplicateCaught = true; }
+        if (!duplicateCaught) throw new Error('Expected duplicate-shot rejection in engine');
         if (!Object.prototype.hasOwnProperty.call(result, 'gameOver')) throw new Error('Missing gameOver in fireShot response');
         if (!Object.prototype.hasOwnProperty.call(result, 'winner')) throw new Error('Missing winner in fireShot response');
         if (typeof result.gameOver !== 'boolean') throw new Error('gameOver must be boolean');

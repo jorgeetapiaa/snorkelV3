@@ -63,6 +63,9 @@ Enemy:
 Rules:
 
 1. Character can be selected before starting battle.
+   - Selecting a character must immediately update the displayed pre-battle
+     values in `player-hp`, `player-attack`, and `player-defense` to match
+     that character's base stats, even before `start-battle-btn` is clicked.
 2. start-battle-btn starts (or restarts) a battle against ArenaBot.
 3. Action action-attack:
    - player damage = max(1, playerAttack - enemyDefense)

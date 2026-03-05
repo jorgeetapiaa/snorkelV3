@@ -22,6 +22,36 @@ test("renders terminal battle simulator UI contract", async ({ page }) => {
   await expect(page.getByTestId("battle-log")).toBeVisible();
 });
 
+test("ui logic is loaded from /battle-ui.js", async ({ page }) => {
+  let battleUiRequested = false;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/battle-ui.js") {
+      battleUiRequested = true;
+    }
+  });
+
+  await page.goto("/");
+  await expect.poll(() => battleUiRequested).toBe(true);
+});
+
+test("character selection updates pre-battle stats", async ({ page }) => {
+  await page.goto("/");
+
+  await expect(page.getByTestId("player-hp")).toHaveText("30");
+  await expect(page.getByTestId("player-attack")).toHaveText("6");
+  await expect(page.getByTestId("player-defense")).toHaveText("3");
+
+  await page.getByTestId("character-select").selectOption("Rogue");
+  await expect(page.getByTestId("player-hp")).toHaveText("24");
+  await expect(page.getByTestId("player-attack")).toHaveText("7");
+  await expect(page.getByTestId("player-defense")).toHaveText("2");
+
+  await page.getByTestId("character-select").selectOption("Mage");
+  await expect(page.getByTestId("player-hp")).toHaveText("20");
+  await expect(page.getByTestId("player-attack")).toHaveText("9");
+  await expect(page.getByTestId("player-defense")).toHaveText("1");
+});
+
 test("battle actions are deterministic and victory grants points", async ({ page }) => {
   await page.goto("/");
   await selectKnightAndStart(page);
@@ -43,7 +73,8 @@ test("battle actions are deterministic and victory grants points", async ({ page
   await expect(page.getByTestId("enemy-hp")).toHaveText("0");
   await expect(page.getByTestId("battle-result")).toHaveText("Victory");
   await expect(page.getByTestId("upgrade-points")).toHaveText("2");
-  await expect(page.getByTestId("battle-log")).toContainText("Player attack dealt 4");
+  const battleLogLines = (await page.getByTestId("battle-log").innerText()).split("\n");
+  expect(battleLogLines).toContain("Player attack dealt 4");
 });
 
 test("defend reduces one retaliation and guard is consumed after use", async ({ page }) => {

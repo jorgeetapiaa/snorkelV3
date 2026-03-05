@@ -141,8 +141,12 @@ class TestMilestone3:
             (6, 8), (7, 8), (8, 8),
             (8, 1), (8, 2),
         ]
+        p2_miss_cells = [
+            (9, 9), (9, 8), (9, 7), (9, 6), (9, 5), (9, 4), (9, 3), (9, 2), (9, 1),
+            (7, 9), (6, 9), (5, 9), (4, 9), (3, 9), (2, 9), (1, 9), (0, 9),
+        ]
         p1_won = False
-        for row, col in p2_cells:
+        for idx, (row, col) in enumerate(p2_cells):
             shot = httpx.post(
                 f"{base}/games/{game_id}/shots",
                 json={"playerId": p1_id, "row": row, "col": col},
@@ -156,10 +160,11 @@ class TestMilestone3:
                 p1_won = data.get("winner") == p1_id
                 break
 
-            # Give p2 a deterministic miss to keep turn progression legal.
+            # Give p2 deterministic unique misses to keep turn progression legal.
+            miss_row, miss_col = p2_miss_cells[idx]
             p2_turn = httpx.post(
                 f"{base}/games/{game_id}/shots",
-                json={"playerId": p2_id, "row": 9, "col": 9},
+                json={"playerId": p2_id, "row": miss_row, "col": miss_col},
                 timeout=4.0,
             )
             assert p2_turn.status_code == 200, f"p2 response: {p2_turn.text}"
@@ -170,8 +175,11 @@ class TestMilestone3:
         game_state = httpx.get(f"{base}/games/{game_id}", timeout=4.0)
         assert game_state.status_code == 200
         assert "application/json" in game_state.headers.get("content-type", "").lower()
+        game_state_payload = game_state.json()
         for key in ("gameId", "status", "player1Id", "player2Id"):
-            assert key in game_state.json()
+            assert key in game_state_payload
+        assert game_state_payload.get("player1Id") == p1_id
+        assert game_state_payload.get("player2Id") == p2_id
 
         history = httpx.get(f"{base}/games/{game_id}/history", timeout=4.0)
         assert history.status_code == 200
@@ -189,6 +197,8 @@ class TestMilestone3:
         score_rows = scores.json().get("scores", [])
         by_id = {row["playerId"]: row for row in score_rows if "playerId" in row}
         assert p1_id in by_id and p2_id in by_id
+        assert by_id[p1_id]["name"] == "Player-A"
+        assert by_id[p2_id]["name"] == "Player-B"
         assert by_id[p1_id]["wins"] >= 1
         assert by_id[p1_id]["totalGames"] >= 1
         assert by_id[p2_id]["totalGames"] >= 1
@@ -202,6 +212,21 @@ class TestMilestone3:
                 (game_id,),
             ).fetchone()[0]
             assert shots_count >= 1
+            winner_score = conn.execute(
+                "SELECT wins, total_games FROM scores WHERE player_id = ?",
+                (p1_id,),
+            ).fetchone()
+            loser_score = conn.execute(
+                "SELECT wins, total_games FROM scores WHERE player_id = ?",
+                (p2_id,),
+            ).fetchone()
+            assert winner_score is not None, "Winner score row missing in scores table"
+            assert loser_score is not None, "Loser score row missing in scores table"
+            assert winner_score[0] >= 1, f"Expected winner wins>=1, got {winner_score[0]}"
+            assert winner_score[1] >= 1, (
+                f"Expected winner total_games>=1, got {winner_score[1]}"
+            )
+            assert loser_score[1] >= 1, f"Expected loser total_games>=1, got {loser_score[1]}"
         finally:
             conn.close()
 
@@ -367,6 +392,49 @@ class TestMilestone3:
             f"Expected 400 for turn-order violation, got {second.status_code}"
         )
         assert "application/json" in second.headers.get("content-type", "").lower()
+
+    def test_duplicate_shot_after_turn_rotation_returns_400(self) -> None:
+        """Shooting the same cell again on a valid turn returns 400."""
+        self._start_server()
+        base = "http://localhost:3000"
+        p1 = self._register_player(base, "Dup-A")
+        p2 = self._register_player(base, "Dup-B")
+        game_id = httpx.post(f"{base}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+        httpx.post(f"{base}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
+        httpx.post(
+            f"{base}/games/{game_id}/place",
+            json={"playerId": p1, "ships": self._fleet_p1()},
+            timeout=4.0,
+        )
+        httpx.post(
+            f"{base}/games/{game_id}/place",
+            json={"playerId": p2, "ships": self._fleet_p2()},
+            timeout=4.0,
+        )
+
+        first = httpx.post(
+            f"{base}/games/{game_id}/shots",
+            json={"playerId": p1, "row": 0, "col": 6},
+            timeout=4.0,
+        )
+        assert first.status_code == 200
+
+        rotate = httpx.post(
+            f"{base}/games/{game_id}/shots",
+            json={"playerId": p2, "row": 9, "col": 9},
+            timeout=4.0,
+        )
+        assert rotate.status_code == 200
+
+        duplicate = httpx.post(
+            f"{base}/games/{game_id}/shots",
+            json={"playerId": p1, "row": 0, "col": 6},
+            timeout=4.0,
+        )
+        assert duplicate.status_code == 400, (
+            f"Expected 400 for duplicate shot, got {duplicate.status_code}"
+        )
+        assert "application/json" in duplicate.headers.get("content-type", "").lower()
 
     def test_server_respects_port_override(self) -> None:
         """Server starts on overridden PORT environment variable, not only default 3000."""

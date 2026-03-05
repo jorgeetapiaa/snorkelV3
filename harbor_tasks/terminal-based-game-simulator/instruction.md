@@ -44,6 +44,8 @@ Expected behavior:
 
 - GET /health returns 200 JSON indicating healthy status (must include "ok" in the response, e.g. { "status": "ok" }).
 - POST /players creates player and returns 201 with playerId and name.
+  - Request body must include non-empty string field name.
+  - Missing/empty name must return 400 with a JSON error body.
 - POST /sessions creates session from playerId and returns 201 with sessionId and playerId.
 - GET /sessions/<sessionId>/state returns current session state and quest status; unknown session returns 404.
 - POST /sessions/<sessionId>/actions supports:
@@ -58,6 +60,7 @@ Expected behavior:
 - Each attack deals 2 damage to the monster when the player is on the monster's tile.
 - Attack when the monster is already defeated (hp = 0) must return 400 with a JSON error.
 - gather is idempotent for herb collection (collecting twice must not duplicate "herb" in inventory).
+- Calling complete-quest before all quest completion conditions are met must return 400 with a JSON error.
 - Invalid payloads/state transitions return 400; unknown session returns 404.
 
 ### Required API response schemas

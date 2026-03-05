@@ -1,6 +1,7 @@
 #!/bin/bash
 set -e
 
+# Milestone tests start the server process themselves; this script only rewrites /app/server.js.
 cat > /app/server.js << 'SERVER'
 const express = require('express');
 const engine = require('./game-engine');

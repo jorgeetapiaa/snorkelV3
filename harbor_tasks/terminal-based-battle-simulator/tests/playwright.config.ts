@@ -15,7 +15,7 @@ export default defineConfig({
   webServer: {
     command: "node /app/server.js",
     url: "http://127.0.0.1:3000",
-    reuseExistingServer: false,
+    reuseExistingServer: true,
     timeout: 15000,
   },
 });

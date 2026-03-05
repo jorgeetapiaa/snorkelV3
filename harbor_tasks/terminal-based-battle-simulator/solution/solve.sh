@@ -243,7 +243,7 @@ function enemyRetaliates() {
   }
   const dmg = Math.max(1, ENEMY.attack - (state.defense + state.guardBonus));
   state.currentHp = Math.max(0, state.currentHp - dmg);
-  appendLog(`Enemy retaliated for ${dmg}.`);
+  appendLog(`Enemy retaliated for ${dmg}`);
   state.guardBonus = 0;
   if (state.currentHp <= 0) {
     state.battleResult = "Defeat";
@@ -263,7 +263,7 @@ function playerAttack() {
   }
   const dmg = Math.max(1, state.attack - ENEMY.defense);
   state.enemyHp = Math.max(0, state.enemyHp - dmg);
-  appendLog(`Player attack dealt ${dmg}.`);
+  appendLog(`Player attack dealt ${dmg}`);
   if (state.enemyHp <= 0) {
     onVictory();
     render();

@@ -104,6 +104,22 @@ def test_e2e_ui_contract() -> None:
     )
 
 
+def test_e2e_ui_logic_loaded_from_battle_ui_js() -> None:
+    """Checks that the browser loads UI logic from /battle-ui.js."""
+    _assert_command_ok(
+        ["npm", "run", "test:e2e", "--", "--grep", "ui logic is loaded from /battle-ui.js"],
+        "ui logic script loading contract",
+    )
+
+
+def test_e2e_character_selection_updates_pre_battle_stats() -> None:
+    """Checks selecting character updates HP/attack/defense before battle starts."""
+    _assert_command_ok(
+        ["npm", "run", "test:e2e", "--", "--grep", "character selection updates pre-battle stats"],
+        "pre-battle character selection stat updates",
+    )
+
+
 def test_e2e_deterministic_battle_and_victory_points() -> None:
     """Checks deterministic battle progression and victory reward points."""
     _assert_command_ok(

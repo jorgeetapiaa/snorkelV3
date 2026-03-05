@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "instruction.md explicitly defines server host/port and routing (listen 0.0.0.0, PORT or 3000, serve /app/public/index.html), required files, UI data-testids, deterministic battle rules (formulas, guard, victory/defeat, terminal state), upgrade behavior, and the /api/summary schema and file path. The tests target these behaviors (e.g., grep names in test_outputs.py) and do not rely on unspecified details.",
-        "outcome": "pass"
+        "explanation": "One tested behavior is not explicitly stated: tests require that character selection updates displayed stats before starting a battle (see test 'character selection updates pre-battle stats'), but instruction.md only says the character can be selected before starting without stating that the visible stats must update immediately. Most other tested behaviors are explicitly specified.",
+        "outcome": "fail"
     },
     "behavior_in_tests": {
-        "explanation": "pytest orchestrates unit and E2E checks covering: damage/retaliation formulas and base stats (unit tests); UI contract elements; deterministic battle and victory points; defend guard consumption; defeat terminal state; start-battle restart; upgrade no-op and upgrade effect; summary persistence and ok:true response; and server host/port behavior (see test_* functions in test_outputs.py). Core requirements from instruction.md are exercised.",
+        "explanation": "Tests cover server host/port behavior, serving root, UI contract elements, loading /battle-ui.js, deterministic battle rules (attack/defend, retaliation, guard consumption), terminal states (victory/defeat), restart on start-battle, upgrade behavior (no-op at 0, affects later battles), and summary persistence (POST /api/summary with ok=true and file write).",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "test_outputs.py is clearly organized with helper functions, section comments (“Unit formula coverage”, “E2E behavior coverage”), and per-test docstrings mapping each test to a requirement. This makes intent and coverage easy to follow.",
+        "explanation": "test_outputs.py is organized with helper functions and one pytest per requirement, each having descriptive docstrings and grep strings mapping to specific Playwright specs.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Tests are not in the image and are executed later via test.sh. They drive real UI interactions with Playwright and verify state changes, which is hard to fake. No answers or fixtures are baked into the environment, and no external network or data leaks are used.",
+        "explanation": "No ground-truth embedded; tests are not in the image; behavior is verified via UI interactions and server responses; no reliance on mutable external data or network.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "instruction.md specifies the POST /api/summary contract, required keys, and exact output file path (/app/output/battle_summary.json). Tests check persistence and ok:true response, aligning to an explicit schema.",
+        "explanation": "instruction.md specifies the summary API schema including required keys (selectedCharacter, wins, upgradesApplied.attack, finalStats hp/attack/defense, battleLogLength) and response containing ok=true.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Python deps are pinned (pytest==8.3.4 in test.sh). Node runtime is pinned via ARG NODE_VERSION=20.19.5 in Dockerfile. Tests install browsers with npx at runtime; npm ci implies lockfile usage in /tests.",
+        "explanation": "Node is pinned via ARG NODE_VERSION=20.19.5 and python base image is pinned. Tests install pytest==8.3.4 and npm ci implies pinned JS deps via lockfile. Apt packages need not be pinned.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "No typos found in filenames, paths, or identifiers. Paths like /app/public/battle-ui.js and /app/output/battle_summary.json are consistent across instruction and solution.",
+        "explanation": "No typos found; filenames, data-testids, and paths are consistent (e.g., /app/public/battle-ui.js, /api/summary, /app/output/battle_summary.json).",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile does not copy tests/ or solution/ into the image. Tests are run later by the harness; solution/ exists only in provided artifacts for Oracle use.",
+        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; tests are run only at verification time.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only dependencies (pytest, Playwright browsers and system deps) are installed in test.sh at runtime, not baked into the image.",
+        "explanation": "Playwright, browsers, npm test deps, and pytest are installed in test.sh at runtime, not baked into the image.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "solution/solve.sh builds a working server and UI implementing battle logic, upgrades, and persistence; it does not echo a final answer but derives behavior via code and interactions.",
+        "explanation": "The provided solution implements a functioning server and deterministic UI logic; it does not echo fixed answers and performs the required computations and interactions.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md clearly lists required files (/app/server.js, /app/public/index.html, /app/public/battle-ui.js) and names the output file path (/app/output/battle_summary.json).",
+        "explanation": "instruction.md explicitly lists required files to create and the output file path /app/output/battle_summary.json.",
         "outcome": "pass"
     }
 }

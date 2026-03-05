@@ -6,8 +6,13 @@ apt-get install -y curl
 curl -LsSf https://astral.sh/uv/0.9.5/install.sh | sh
 source "$HOME/.local/bin/env"
 
+write_reward() {
+  echo "$1" > /logs/verifier/reward.txt
+}
+
 if [ "$PWD" = "/" ]; then
     echo "Error: No working directory set. Please set a WORKDIR in your Dockerfile before running this script."
+    write_reward 0
     exit 1
 fi
 
@@ -20,6 +25,7 @@ while [[ $# -gt 0 ]]; do
         shift 2
       else
         echo "Error: --milestone requires a value."
+        write_reward 0
         exit 1
       fi
       ;;
@@ -29,24 +35,32 @@ while [[ $# -gt 0 ]]; do
       ;;
     *)
       echo "Error: Unknown argument '$1'."
+      write_reward 0
       exit 1
       ;;
   esac
 done
 
-TEST_FILES=()
-if [[ "$MILESTONE" == "all" ]]; then
-  TEST_FILES=(/tests/test_milestone_*.py)
-else
-  TEST_FILES=(/tests/test_milestone_${MILESTONE}.py)
-fi
+run_milestone_test() {
+  local milestone="$1"
+  uvx \
+    -p 3.13 \
+    -w pytest==8.4.1 \
+    -w pytest-json-ctrf==0.3.5 \
+    -w httpx==0.27.2 \
+    pytest --ctrf /logs/verifier/ctrf.json "/tests/test_milestone_${milestone}.py" -rA
+}
 
-uvx \
-  -p 3.13 \
-  -w pytest==8.4.1 \
-  -w pytest-json-ctrf==0.3.5 \
-  -w httpx==0.27.2 \
-  pytest --ctrf /logs/verifier/ctrf.json "${TEST_FILES[@]}" -rA
+if [[ "$MILESTONE" == "all" ]]; then
+  uvx \
+    -p 3.13 \
+    -w pytest==8.4.1 \
+    -w pytest-json-ctrf==0.3.5 \
+    -w httpx==0.27.2 \
+    pytest --ctrf /logs/verifier/ctrf.json /tests/test_milestone_*.py -rA
+else
+  run_milestone_test "$MILESTONE"
+fi
 
 if [ $? -eq 0 ]; then
   echo 1 > /logs/verifier/reward.txt

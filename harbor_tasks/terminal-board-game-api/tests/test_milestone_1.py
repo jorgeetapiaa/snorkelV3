@@ -180,3 +180,9 @@ class TestMilestone1:
         payload = state.json()
         for key in ("gameId", "status", "player1Id", "player2Id"):
             assert key in payload, f"GET /games/:id missing {key}: {payload}"
+        assert payload.get("player1Id") == p1, (
+            f"Creator must be player 1 in game state: {payload}"
+        )
+        assert payload.get("player2Id") == p2, (
+            f"Joined player must be player 2 in game state: {payload}"
+        )
