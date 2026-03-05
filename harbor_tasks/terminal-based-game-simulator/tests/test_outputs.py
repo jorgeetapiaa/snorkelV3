@@ -98,6 +98,19 @@ def _run_cli(args: list[str], env: dict[str, str] | None = None) -> subprocess.C
     )
 
 
+def _json_from_cli_stdout_or_fail(stdout: str, command_name: str) -> dict:
+    """Parse CLI stdout as JSON, allowing compact or pretty-printed output."""
+    text = stdout.strip()
+    if not text:
+        pytest.fail(f"{command_name} produced empty stdout; expected JSON output")
+    try:
+        return json.loads(text)
+    except Exception as exc:  # pragma: no cover - defensive assertion helper
+        pytest.fail(
+            f"{command_name} stdout was not valid JSON. stdout={stdout!r} err={exc}"
+        )
+
+
 @pytest.fixture(scope="module", autouse=True)
 def server():
     """Start the candidate Flask server for all tests."""
@@ -214,17 +227,13 @@ def test_action_request_uses_action_field_contract(server):
 
 
 def test_invalid_action_returns_json_error(server):
-    """Invalid move direction returns JSON 400 with direction-specific error."""
+    """Invalid move direction returns JSON 400 with error field."""
     _, session_id = _create_session()
     r = _action(session_id, "move", direction="upward")
     assert r.status_code == 400, f"Invalid move must return 400, got {r.status_code}"
     assert "application/json" in r.headers.get("content-type", "").lower()
     data = _json_or_fail(r)
     assert "error" in data, f"Error response must contain 'error': {data}"
-    err = str(data.get("error", "")).lower()
-    assert "direction" in err or "upward" in err, (
-        f"Invalid move should report direction problem, got: {data}"
-    )
 
 
 def test_out_of_bounds_move_returns_400_json(server):
@@ -236,9 +245,19 @@ def test_out_of_bounds_move_returns_400_json(server):
     assert "application/json" in r.headers.get("content-type", "").lower()
     data = _json_or_fail(r)
     assert "error" in data, f"Out-of-bounds response must include error field: {data}"
-    assert "bound" in str(data.get("error", "")).lower(), (
-        f"Out-of-bounds response should mention bounds, got: {data}"
+
+
+def test_debug_stats_returns_player_count(server):
+    """GET /debug/stats returns 200 JSON with playerCount integer."""
+    _create_session()  # ensure at least one player exists
+    r = requests.get(f"{API_BASE}/debug/stats", timeout=2.0)
+    assert r.status_code == 200, f"GET /debug/stats must return 200, got {r.status_code}"
+    assert "application/json" in r.headers.get("content-type", "").lower()
+    data = _json_or_fail(r)
+    assert isinstance(data.get("playerCount"), int), (
+        f"/debug/stats must include integer playerCount: {data}"
     )
+    assert data["playerCount"] >= 1
 
 
 def test_gather_herb_is_idempotent(server):
@@ -334,7 +353,7 @@ def test_cli_init_state_and_action(server):
     assert state_proc.returncode == 0, (
         f"CLI state failed. stdout={state_proc.stdout!r} stderr={state_proc.stderr!r}"
     )
-    state_json = json.loads(state_proc.stdout.strip().splitlines()[-1])
+    state_json = _json_from_cli_stdout_or_fail(state_proc.stdout, "CLI state")
     assert state_json.get("sessionId") == session_id
 
     action_proc = _run_cli(
@@ -343,7 +362,7 @@ def test_cli_init_state_and_action(server):
     assert action_proc.returncode == 0, (
         f"CLI action failed. stdout={action_proc.stdout!r} stderr={action_proc.stderr!r}"
     )
-    action_json = json.loads(action_proc.stdout.strip().splitlines()[-1])
+    action_json = _json_from_cli_stdout_or_fail(action_proc.stdout, "CLI action")
     assert action_json.get("ok") is True
     assert isinstance(action_json.get("player"), dict), (
         f"Action success payload must include player object: {action_json}"

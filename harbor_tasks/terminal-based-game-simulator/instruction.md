@@ -58,6 +58,7 @@ Expected behavior:
   - direction (string): required only when action is move
 - Note: the CLI flag --type is only for CLI UX; the CLI must map --type to API field action.
 - Each attack deals 2 damage to the monster when the player is on the monster's tile.
+- Attack when the player is not on the monster's tile must return 400 with a JSON error.
 - Attack when the monster is already defeated (hp = 0) must return 400 with a JSON error.
 - gather is idempotent for herb collection (collecting twice must not duplicate "herb" in inventory).
 - Calling complete-quest before all quest completion conditions are met must return 400 with a JSON error.
@@ -106,6 +107,7 @@ Expected behavior:
 - init creates player + session through API, writes /app/output/session.json, and prints JSON containing ids.
 - action calls action endpoint, prints JSON response, and exits non-zero on HTTP error.
 - state fetches and prints current state JSON.
+- CLI JSON printed to stdout may be compact or pretty-printed, but it must be valid JSON.
 - run-demo executes a valid end-to-end quest run through API calls and writes /app/output/run_summary.json.
 
 ## Output files and success criteria
