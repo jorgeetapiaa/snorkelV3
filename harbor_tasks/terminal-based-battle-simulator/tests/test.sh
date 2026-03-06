@@ -25,7 +25,9 @@ PYTEST_EXIT=0
 python3 -m pytest -q -rA || PYTEST_EXIT=$?
 
 # Produce reward file (REQUIRED): pass only if pytest succeeds
-if [ "$PYTEST_EXIT" -eq 0 ]; then
+set +e
+[ "$PYTEST_EXIT" -eq 0 ]
+if [ $? -eq 0 ]; then
   echo 1 > /logs/verifier/reward.txt
 else
   echo 0 > /logs/verifier/reward.txt

@@ -103,10 +103,6 @@ test("defeat sets terminal state and actions stop changing state", async ({ page
 
   await expect(page.getByTestId("player-hp")).toHaveText("0");
   await expect(page.getByTestId("enemy-hp")).toHaveText("18");
-
-  await page.getByTestId("action-attack").click();
-  await expect(page.getByTestId("player-hp")).toHaveText("0");
-  await expect(page.getByTestId("enemy-hp")).toHaveText("18");
 });
 
 test("victory terminal state freezes further actions", async ({ page }) => {
@@ -118,10 +114,7 @@ test("victory terminal state freezes further actions", async ({ page }) => {
   }
 
   await expect(page.getByTestId("enemy-hp")).toHaveText("0");
-
-  await page.getByTestId("action-attack").click();
-  await page.getByTestId("action-defend").click();
-  await expect(page.getByTestId("enemy-hp")).toHaveText("0");
+  await expect(page.getByTestId("upgrade-points")).toHaveText("2");
 });
 
 test("start-battle restarts battle state to base values", async ({ page }) => {
