@@ -26,10 +26,11 @@ function createGame() {
   const id = `g_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
   games.set(id, {
     id,
-    boards: { p1: null, p2: null },
-    ships: { p1: [], p2: [] },
+    boards: {},
+    ships: {},
+    sides: [],
+    currentTurn: null,
     shots: [],
-    currentTurn: 'p1',
     gameOver: false,
     winner: null,
   });
@@ -98,6 +99,11 @@ function placeShips(gameId, playerId, placements) {
     }
   }
 
+  if (!game.sides.includes(playerId)) {
+    if (game.sides.length >= 2) throw new Error('Game full');
+    game.sides.push(playerId);
+    if (game.sides.length === 2) game.currentTurn = game.sides[0];
+  }
   game.boards[playerId] = board;
   game.ships[playerId] = ships;
 }
@@ -107,9 +113,12 @@ function fireShot(gameId, row, col) {
   if (game.gameOver) throw new Error('Game already finished');
   if (!_inBounds(row, col)) throw new Error('Out of bounds');
   const shooter = game.currentTurn;
-  const target = shooter === 'p1' ? 'p2' : 'p1';
+  if (!shooter || game.sides.length !== 2) {
+    throw new Error('Both players must place ships before shooting');
+  }
+  const target = game.sides[0] === shooter ? game.sides[1] : game.sides[0];
   const targetBoard = game.boards[target];
-  if (!game.boards.p1 || !game.boards.p2 || !targetBoard) {
+  if (!targetBoard) {
     throw new Error('Both players must place ships before shooting');
   }
   if (targetBoard[row][col] < 0) throw new Error('Cell already shot');

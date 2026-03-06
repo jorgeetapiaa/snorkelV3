@@ -1,5 +1,5 @@
 # Use Terminal-Bench Ubuntu base; do not copy tests/ or solution/ into the image.
-FROM ghcr.io/laude-institute/t-bench/ubuntu-24-04:20250624
+FROM python:3.11-slim
 
 # Install Node.js 20 LTS (pinned major; task solver installs project dependencies).
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates gnupg && \

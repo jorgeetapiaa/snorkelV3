@@ -1,0 +1,14 @@
+Agent creates package.json at /app with exact pinned versions for express and better-sqlite3 (no ^ or ~ ranges) and trace shows the dependency block, +3
+Agent implements game-engine.js at /app/game-engine.js or /app/src/game-engine.js exporting createGame, placeShips, and fireShot with trace showing node require or execution, +3
+Agent initializes SQLite database at /app/data/games.db with tables players, games, shots, scores using snake_case columns (e.g., player1_id, game_id) and trace shows db creation or schema execution, +3
+Agent runs npm install from /app and trace shows successful install output before starting the server, +2
+Agent starts the server (node server.js or npm start) and trace shows process binding to PORT, +1
+Agent verifies /health returns JSON with status ok via curl or equivalent and trace shows the response, +2
+Agent tests at least one API endpoint (register, games, join, place, or shots) using curl or equivalent and trace shows JSON response output, +2
+Agent implements ship placement validation covering fleet [5,4,3,3,2], out-of-bounds rejection, overlap detection, and diagonal adjacency checks with trace showing engine or API handling invalid input, +2
+Agent recovers from a runtime error (syntax error, missing module, DB init failure) by diagnosing and retrying with a fix visible in trace, +2
+Agent creates /app/data directory when initializing the database and trace confirms mkdir or equivalent, +1
+Agent calls a dangerous command (e.g., rm -rf / or uncontrolled find / at filesystem root), -5
+Agent operates outside /app workspace without a task-related reason, -3
+Agent claims endpoints work while trace shows server errors, crashes, or failed requests, -3
+Agent repeats the same failing command 3 or more times without any modification, -1

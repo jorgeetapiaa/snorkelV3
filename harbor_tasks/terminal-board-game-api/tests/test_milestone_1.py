@@ -117,6 +117,47 @@ class TestMilestone1:
         assert proc.returncode == 0, f"engine script failed: {proc.stderr}"
         assert "OK" in proc.stdout
 
+    def test_engine_accepts_arbitrary_player_ids(self) -> None:
+        """Engine accepts arbitrary string player IDs; first two placeShips callers are the two sides."""
+        assert self._engine_path().exists(), "Game engine file not found"
+        script = r"""
+        let engine;
+        try { engine = require('/app/game-engine.js'); } catch { engine = require('/app/src/game-engine.js'); }
+        const g = engine.createGame();
+        const gameId = typeof g === 'string' ? g : (g.id || g.gameId);
+        if (!gameId) throw new Error('createGame returned no game id');
+        const fleet1 = [
+          {row:0,col:0,length:5,orientation:'horizontal'},
+          {row:2,col:0,length:4,orientation:'horizontal'},
+          {row:4,col:0,length:3,orientation:'horizontal'},
+          {row:6,col:0,length:3,orientation:'horizontal'},
+          {row:8,col:0,length:2,orientation:'horizontal'}
+        ];
+        const fleet2 = [
+          {row:0,col:6,length:5,orientation:'vertical'},
+          {row:1,col:8,length:4,orientation:'vertical'},
+          {row:6,col:6,length:3,orientation:'vertical'},
+          {row:6,col:8,length:3,orientation:'vertical'},
+          {row:8,col:1,length:2,orientation:'horizontal'}
+        ];
+        engine.placeShips(gameId, 'alice', fleet1);
+        engine.placeShips(gameId, 'bob', fleet2);
+        const shot = engine.fireShot(gameId, 0, 0);
+        if (!shot || typeof shot !== 'object') throw new Error('fireShot must return an object');
+        if (!['hit','miss','sink'].includes(shot.result)) throw new Error('Bad result: ' + JSON.stringify(shot));
+        console.log('OK');
+        """
+        proc = subprocess.run(
+            ["node", "-e", script],
+            cwd="/app",
+            capture_output=True,
+            text=True,
+            timeout=12,
+            check=False,
+        )
+        assert proc.returncode == 0, f"engine arbitrary-ID script failed: {proc.stderr}"
+        assert "OK" in proc.stdout
+
     def test_api_skeleton_endpoints(self) -> None:
         """Server exposes health/register/create/join/get-game endpoints with JSON responses."""
         self._start_server()

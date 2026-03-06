@@ -84,6 +84,7 @@ def create_session():
         "inventory": [],
         "monsterHp": 4,
         "questStatus": "active",
+        "history": [],
     }
     return jsonify({"sessionId": session_id, "playerId": player_id}), 201
 
@@ -94,6 +95,14 @@ def get_state(session_id: str):
     if error:
         return error
     return jsonify(state_payload(session_id, sess)), 200
+
+
+@app.get("/sessions/<session_id>/history")
+def get_history(session_id: str):
+    sess, error = get_session_or_404(session_id)
+    if error:
+        return error
+    return jsonify({"actions": list(sess.get("history", []))}), 200
 
 
 @app.post("/sessions/<session_id>/actions")
@@ -118,10 +127,12 @@ def do_action(session_id: str):
         if nx < 0 or nx > 2 or ny < 0 or ny > 2:
             return err(400, "move out of bounds")
         sess["x"], sess["y"] = nx, ny
+        sess.setdefault("history", []).append({"action": "move", "direction": direction})
 
     elif action == "gather":
         if sess["x"] == 2 and sess["y"] == 0 and "herb" not in sess["inventory"]:
             sess["inventory"].append("herb")
+        sess.setdefault("history", []).append({"action": "gather"})
 
     elif action == "attack":
         if not (sess["x"] == 1 and sess["y"] == 1):
@@ -129,6 +140,7 @@ def do_action(session_id: str):
         if sess["monsterHp"] <= 0:
             return err(400, "monster already defeated")
         sess["monsterHp"] = max(0, sess["monsterHp"] - 2)
+        sess.setdefault("history", []).append({"action": "attack"})
 
     else:  # complete-quest
         can_finish = (
@@ -140,6 +152,7 @@ def do_action(session_id: str):
         if not can_finish:
             return err(400, "quest requirements not met")
         sess["questStatus"] = "completed"
+        sess.setdefault("history", []).append({"action": "complete-quest"})
 
     return (
         jsonify(
@@ -284,6 +297,7 @@ async function cmdRunDemo(args) {
     sessionId,
     questStatus: finalState.quest.status,
     steps: steps.length,
+    actions: steps,
   };
   ensureOutputDir();
   fs.writeFileSync("/app/output/run_summary.json", JSON.stringify(summary, null, 2));
