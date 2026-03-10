@@ -84,13 +84,44 @@ class TestMilestone2:
             )
 
     def test_uses_better_sqlite3(self) -> None:
-        """Application uses better-sqlite3 for SQLite persistence (per instruction)."""
+        """Application uses better-sqlite3 dependency and references it in implementation code."""
         pkg_path = Path("/app/package.json")
         assert pkg_path.exists(), "package.json not found at /app/package.json"
         data = json.loads(pkg_path.read_text())
         deps = dict(data.get("dependencies", {}))
         assert "better-sqlite3" in deps, (
             f"Instruction requires better-sqlite3 for SQLite. dependencies: {list(deps.keys())}"
+        )
+
+        # Enforce actual usage in source (not package.json-only declaration).
+        js_files = []
+        for pattern in ("*.js", "*.cjs", "*.mjs"):
+            js_files.extend(Path("/app").rglob(pattern))
+        code_files = [p for p in js_files if "node_modules" not in p.parts]
+        assert code_files, "No JavaScript source files found under /app"
+        usage_found = False
+        usage_hints = []
+        for path in code_files:
+            try:
+                text = path.read_text(encoding="utf-8", errors="ignore")
+            except Exception:
+                continue
+            if "better-sqlite3" in text:
+                usage_found = True
+                usage_hints.append(str(path))
+                # Stronger signal: import/require + DB open call pattern.
+                has_import = "require('better-sqlite3')" in text or "require(\"better-sqlite3\")" in text
+                has_esm_import = "from 'better-sqlite3'" in text or 'from "better-sqlite3"' in text
+                has_db_open = "new Database(" in text or "betterSqlite3(" in text or "sqlite(" in text
+                if has_import or has_esm_import:
+                    if has_db_open:
+                        return
+        assert usage_found, (
+            "better-sqlite3 must be referenced in implementation code, not only in package.json"
+        )
+        raise AssertionError(
+            "Found better-sqlite3 mention but no clear DB initialization usage pattern. "
+            f"Files with mention: {usage_hints}"
         )
 
     def test_uses_express(self) -> None:

@@ -81,6 +81,35 @@ class TestMilestone3:
         except Exception:
             pass
 
+    @staticmethod
+    def _wait_for_db_initialized_without_http(timeout_sec: float = 6.0) -> None:
+        """
+        Verify DB file + required tables appear after startup without making HTTP calls.
+        This guards against lazy DB creation on first API request.
+        """
+        deadline = time.time() + timeout_sec
+        db_path = "/app/data/games.db"
+        required = {"players", "games", "shots", "scores"}
+        while time.time() < deadline:
+            if os.path.exists(db_path):
+                try:
+                    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+                    try:
+                        cur = conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+                        tables = {row[0] for row in cur.fetchall()}
+                    finally:
+                        conn.close()
+                    if required.issubset(tables):
+                        return
+                except sqlite3.Error:
+                    # DB may still be initializing; keep polling.
+                    pass
+            time.sleep(0.2)
+        raise AssertionError(
+            "DB must be initialized on server startup before any API request "
+            "(expected /app/data/games.db with players/games/shots/scores tables)"
+        )
+
     def test_server_uses_port_env_or_3000(self) -> None:
         """Server listens on process.env.PORT || 3000 (fallback when PORT unset)."""
         if self._server_proc is not None:
@@ -234,9 +263,26 @@ class TestMilestone3:
         )
         assert jr.status_code == 200, f"Join game failed: {jr.status_code} {jr.text}"
         join_data = jr.json()
-        assert join_data.get("status") == "active" or "Joined" in str(join_data), (
-            f"Join response should indicate active: {join_data}"
+        assert join_data.get("status") == "active", (
+            f"Join response must set status 'active': {join_data}"
         )
+
+    def test_db_initialized_before_any_api_request(self) -> None:
+        """DB file and required tables exist on startup, before the first HTTP API call."""
+        port = 3102
+        proc = None
+        try:
+            env = {"PORT": str(port), **os.environ}
+            proc = subprocess.Popen(
+                ["node", "server.js"],
+                cwd="/app",
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+            self._wait_for_db_initialized_without_http(timeout_sec=6.0)
+        finally:
+            self._stop_server_proc(proc)
 
     def test_creator_is_player1(self) -> None:
         """Game creator is player 1; GET /games/:id returns player1Id equal to creator."""

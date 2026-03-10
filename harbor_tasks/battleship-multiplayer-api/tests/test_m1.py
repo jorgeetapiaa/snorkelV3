@@ -22,15 +22,26 @@ class TestMilestone1:
             engine_path = Path("/app/src/game-engine.js")
         assert engine_path.exists(), "Game engine file not found"
 
-        # Run a small Node script that requires the engine and calls createGame, placeShips, fireShot
+        # Run a small Node script that requires the engine and enforces the exact export contract.
         script = r"""
         let engine;
         try { engine = require('/app/game-engine.js'); } catch (e) { engine = require('/app/src/game-engine.js'); }
-        const createGame = engine.createGame || (engine.default && engine.default.createGame);
-        if (!createGame) throw new Error('createGame not found');
-        const game = createGame.call(engine.default || engine);
-        const gameId = game && (game.id || game.gameId) || game;
-        const placeShips = engine.placeShips || (engine.default && engine.default.placeShips);
+        const api = (engine && typeof engine.default === 'object') ? engine.default : engine;
+        const keys = Object.keys(api).sort();
+        const expected = ['createGame', 'fireShot', 'placeShips'];
+        if (JSON.stringify(keys) !== JSON.stringify(expected)) {
+            throw new Error('Engine must export exactly createGame/placeShips/fireShot. Got keys: ' + JSON.stringify(keys));
+        }
+        for (const fnName of expected) {
+            if (typeof api[fnName] !== 'function') {
+                throw new Error(fnName + ' must be a function export');
+            }
+        }
+        const gameId = api.createGame.call(api);
+        if (typeof gameId !== 'string' && typeof gameId !== 'number') {
+            throw new Error('createGame must return a game id (string/number), got: ' + JSON.stringify(gameId));
+        }
+        const placeShips = api.placeShips;
         const placements1 = [
             { row: 0, col: 0, length: 5, orientation: 'horizontal' },
             { row: 2, col: 0, length: 4, orientation: 'horizontal' },
@@ -45,13 +56,9 @@ class TestMilestone1:
             { row: 4, col: 8, length: 3, orientation: 'vertical' },
             { row: 8, col: 8, length: 2, orientation: 'vertical' }
         ];
-        if (placeShips) {
-            placeShips.call(engine.default || engine, gameId, 'p1', placements1);
-            placeShips.call(engine.default || engine, gameId, 'p2', placements2);
-        }
-        const fireShot = engine.fireShot || (engine.default && engine.default.fireShot);
-        if (!fireShot) throw new Error('fireShot not found');
-        const result = fireShot.call(engine.default || engine, gameId, 0, 0);
+        placeShips.call(api, gameId, 'p1', placements1);
+        placeShips.call(api, gameId, 'p2', placements2);
+        const result = api.fireShot.call(api, gameId, 0, 0);
         const res = (result && (result.result || result.result === 'miss')) ? result.result : result;
         if (res !== 'hit' && res !== 'miss' && res !== 'sink') throw new Error('Expected hit|miss|sink, got ' + JSON.stringify(result));
         console.log('OK');

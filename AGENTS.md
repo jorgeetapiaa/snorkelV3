@@ -36,10 +36,10 @@ Finally, a Terminal-Bench task should be realistic, interesting, and non-adversa
 ### Running Tasks
 ```bash
 # Run the oracle agent
-uv run tb run --task-id "task-name" --agent oracle
+./scripts_bash/harbor-run-auto-increment.sh --agent oracle --path harbor_tasks/"task-name" --job-name oracle-"task-name"
 
-# Run specific tasks
-uv run tb run --task-id "task-name" --agent terminus --model model-name
+# Run LLMaj (Quality check)
+harbor tasks check -m openai/gpt-5 --output-path output-"task-name".json harbor_tasks/"task-name"
 ```
 
 ### Linting and Code Quality
