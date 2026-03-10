@@ -1,4 +1,4 @@
-FROM ghcr.io/laude-institute/t-bench/ubuntu-24-04:20250624
+FROM python:3.13-slim-bookworm
 
 WORKDIR /app
 

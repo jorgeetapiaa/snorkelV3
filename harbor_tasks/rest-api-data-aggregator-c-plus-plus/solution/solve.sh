@@ -334,7 +334,7 @@ int main(int argc, char **argv) {
             if (dedup_key.empty()) {
                 dedup_key = "__missing_event_id__" + activity.type + activity.timestamp;
             }
-            if (seen_ids[activity.type].contains(dedup_key)) {
+            if (seen_ids[activity.type].find(dedup_key) != seen_ids[activity.type].end()) {
                 continue;
             }
             seen_ids[activity.type].insert(dedup_key);

@@ -1,0 +1,46 @@
+{
+    "behavior_in_task_description": {
+        "explanation": "Instruction.md explicitly specifies paths (/app/aggregate_users.cpp, /app/aggregate_users, /app/output/user_activity.csv), API endpoint and headers, env vars (API_BASE_URL, API_KEY), pagination logic, retry on 429/503, error handling, CLI args and validation, merge/dedup/filter rules, CSV header/escaping/line-endings/sorting. These match what tests verify.",
+        "outcome": "pass"
+    },
+    "behavior_in_tests": {
+        "explanation": "Tests cover most requirements (artifacts, CSV schema/content/order, filters, dedup, retries, API_BASE_URL override, stderr on failures, LF/trailing newline). Gaps: default base URL fallback (when API_BASE_URL is unset) is not exercised, 429 handling is not tested, and non-2xx cases other than 503 (e.g., 500/404) are not covered.",
+        "outcome": "fail"
+    },
+    "informative_test_structure": {
+        "explanation": "Tests are organized with helper functions, clear fixture for server, and descriptive docstrings (e.g., test_baseline_csv_output_and_schema, test_pagination_and_retry_observed) making intent clear.",
+        "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+        "explanation": "The mock API runs locally and tests assert request/retry counts via /api/__stats, preventing pre-baked outputs. No tests or solutions are exposed at build time, and expected rows depend on API calls.",
+        "outcome": "pass"
+    },
+    "structured_data_schema": {
+        "explanation": "Instruction.md defines the exact CSV header and formatting requirements, and tests assert the exact columns and parsing/escaping behavior.",
+        "outcome": "pass"
+    },
+    "pinned_dependencies": {
+        "explanation": "Test-time Python packages are pinned via uv (pytest==8.4.1, flask==3.0.0, etc.). Apt packages in Dockerfile are acceptable to be unpinned per guidance.",
+        "outcome": "pass"
+    },
+    "typos": {
+        "explanation": "File paths, env var names, endpoints, and arguments are consistent across instruction and tests; no typos observed.",
+        "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+        "explanation": "Dockerfile does not include tests/ or solution/. Tests are invoked later by the harness.",
+        "outcome": "pass"
+    },
+    "test_deps_in_image": {
+        "explanation": "Test-only dependencies (pytest, flask, requests) are installed in test.sh via uv, not baked into the image.",
+        "outcome": "pass"
+    },
+    "hardcoded_solution": {
+        "explanation": "The solution compiles a C++ program that performs HTTP requests, parses JSON, aggregates/deduplicates, and writes CSV; it does not hardcode final answers.",
+        "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+        "explanation": "Instruction.md explicitly names the required source file, binary path, and output file (/app/output/user_activity.csv).",
+        "outcome": "pass"
+    }
+}
