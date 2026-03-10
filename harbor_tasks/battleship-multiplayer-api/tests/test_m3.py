@@ -43,6 +43,44 @@ class TestMilestone3:
             pass
         raise RuntimeError("Server did not become ready within timeout")
 
+    @staticmethod
+    def _start_server_on_port(port: int) -> subprocess.Popen:
+        """Start server on a specific port and wait for /health readiness."""
+        env = {"PORT": str(port), **os.environ}
+        proc = subprocess.Popen(
+            ["node", "server.js"],
+            cwd="/app",
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        base = f"http://localhost:{port}"
+        for _ in range(30):
+            try:
+                r = httpx.get(f"{base}/health", timeout=1.0)
+                if r.status_code == 200:
+                    return proc
+            except Exception:
+                pass
+            time.sleep(0.2)
+        try:
+            proc.terminate()
+            proc.wait(timeout=2)
+        except Exception:
+            pass
+        raise RuntimeError(f"Server did not become ready on port {port}")
+
+    @staticmethod
+    def _stop_server_proc(proc: subprocess.Popen | None) -> None:
+        """Terminate a server process safely."""
+        if proc is None:
+            return
+        try:
+            proc.terminate()
+            proc.wait(timeout=2)
+        except Exception:
+            pass
+
     def test_server_uses_port_env_or_3000(self) -> None:
         """Server listens on process.env.PORT || 3000 (fallback when PORT unset)."""
         if self._server_proc is not None:
@@ -567,6 +605,103 @@ class TestMilestone3:
         data = shot.json()
         assert "gameOver" in data, f"Shot response must include gameOver: {data}"
         assert "winner" in data, f"Shot response must include winner: {data}"
+        assert data.get("gameOver") is False, (
+            f"First successful shot in a fresh game should not end game: {data}"
+        )
+        assert data.get("winner") is None, (
+            f"winner must be null when gameOver is false: {data}"
+        )
+
+    def test_db_initialization_is_idempotent_on_startup(self) -> None:
+        """Restarting the server preserves existing DB data and still becomes healthy."""
+        port = 3101
+        base = f"http://localhost:{port}"
+        proc1 = None
+        proc2 = None
+        try:
+            proc1 = self._start_server_on_port(port)
+            reg = httpx.post(f"{base}/register", json={"name": "IdemInitPlayer"}, timeout=5.0)
+            assert reg.status_code in (200, 201), (
+                f"Initial register on first startup failed: {reg.status_code} {reg.text}"
+            )
+            player_id = reg.json().get("playerId")
+            assert player_id, f"Register response must include playerId: {reg.text}"
+
+            self._stop_server_proc(proc1)
+            proc1 = None
+
+            # Starting again should not fail and must not wipe existing DB data.
+            proc2 = self._start_server_on_port(port)
+            conn = sqlite3.connect("/app/data/games.db")
+            try:
+                cur = conn.execute("SELECT COUNT(*) FROM players WHERE id = ?", (player_id,))
+                count = cur.fetchone()[0]
+                assert count == 1, (
+                    "DB initialization should be idempotent on startup and preserve existing rows"
+                )
+            finally:
+                conn.close()
+        finally:
+            self._stop_server_proc(proc1)
+            self._stop_server_proc(proc2)
+
+    def test_game_status_finished_after_game_over(self) -> None:
+        """After gameOver true, GET /games/:id status is exactly 'finished'."""
+        self._start_server()
+        r1 = httpx.post("http://localhost:3000/register", json={"name": "FStatus1"}, timeout=5.0)
+        r2 = httpx.post("http://localhost:3000/register", json={"name": "FStatus2"}, timeout=5.0)
+        p1, p2 = r1.json()["playerId"], r2.json()["playerId"]
+        cr = httpx.post("http://localhost:3000/games", json={"playerId": p1}, timeout=5.0)
+        game_id = cr.json()["gameId"]
+        httpx.post(f"http://localhost:3000/games/{game_id}/join", json={"playerId": p2}, timeout=5.0)
+        ships1 = [
+            {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
+            {"row": 2, "col": 0, "length": 4, "orientation": "horizontal"},
+            {"row": 4, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 6, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 8, "col": 0, "length": 2, "orientation": "horizontal"},
+        ]
+        ships2 = [
+            {"row": 0, "col": 6, "length": 5, "orientation": "vertical"},
+            {"row": 6, "col": 6, "length": 4, "orientation": "vertical"},
+            {"row": 0, "col": 8, "length": 3, "orientation": "vertical"},
+            {"row": 4, "col": 8, "length": 3, "orientation": "vertical"},
+            {"row": 8, "col": 8, "length": 2, "orientation": "vertical"},
+        ]
+        httpx.post(f"http://localhost:3000/games/{game_id}/place", json={"playerId": p1, "ships": ships1}, timeout=5.0)
+        httpx.post(f"http://localhost:3000/games/{game_id}/place", json={"playerId": p2, "ships": ships2}, timeout=5.0)
+
+        p2_cells = [
+            (0, 6), (1, 6), (2, 6), (3, 6), (4, 6), (6, 6), (7, 6), (8, 6), (9, 6),
+            (0, 8), (1, 8), (2, 8), (4, 8), (5, 8), (6, 8), (8, 8), (9, 8),
+        ]
+        saw_game_over = False
+        for row, col in p2_cells:
+            shot = httpx.post(
+                f"http://localhost:3000/games/{game_id}/shots",
+                json={"playerId": p1, "row": row, "col": col},
+                timeout=5.0,
+            )
+            assert shot.status_code == 200, f"Shot ({row},{col}) failed: {shot.status_code} {shot.text}"
+            if shot.json().get("gameOver") is True:
+                saw_game_over = True
+                break
+            # Let P2 take a legal turn between P1 shots.
+            reply = httpx.post(
+                f"http://localhost:3000/games/{game_id}/shots",
+                json={"playerId": p2, "row": 0, "col": 0},
+                timeout=5.0,
+            )
+            assert reply.status_code == 200, (
+                f"Expected legal alternating shot for P2, got {reply.status_code}: {reply.text}"
+            )
+
+        assert saw_game_over, "Expected to reach gameOver true after sinking all P2 ship cells"
+        game_r = httpx.get(f"http://localhost:3000/games/{game_id}", timeout=5.0)
+        assert game_r.status_code == 200, f"GET /games/:id failed: {game_r.status_code} {game_r.text}"
+        assert game_r.json().get("status") == "finished", (
+            f"Finished game must report status 'finished': {game_r.json()}"
+        )
 
     def test_get_game_has_required_fields(self) -> None:
         """GET /games/:id returns 200 with gameId, status, player1Id, player2Id."""
