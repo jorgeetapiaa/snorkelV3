@@ -110,6 +110,11 @@ class TestMilestone3:
             "(expected /app/data/games.db with players/games/shots/scores tables)"
         )
 
+    @staticmethod
+    def _p2_filler_shots() -> list[tuple[int, int]]:
+        """Deterministic unique miss cells for alternating turns in endgame loops."""
+        return [(row, col) for row in range(9, -1, -1) for col in range(9, 4, -1)]
+
     def test_server_uses_port_env_or_3000(self) -> None:
         """Server listens on process.env.PORT || 3000 (fallback when PORT unset)."""
         if self._server_proc is not None:
@@ -435,13 +440,14 @@ class TestMilestone3:
         cr = httpx.post("http://localhost:3000/games", json={"playerId": p1}, timeout=5.0)
         game_id = cr.json()["gameId"]
         httpx.post(f"http://localhost:3000/games/{game_id}/join", json={"playerId": p2}, timeout=5.0)
-        # Ship (0,0)-(0,1) and ship (0,2)-(0,3) are horizontally adjacent
+        # Correct fleet [5,4,3,3,2]. Ship (0,0)-(0,4) and (1,0)-(4,0) touch vertically.
+        # Ship (0,6)-(0,8) and (1,6)-(3,6) touch vertically. 400 must be for adjacency.
         adjacent = [
-            {"row": 0, "col": 0, "length": 2, "orientation": "horizontal"},
-            {"row": 0, "col": 2, "length": 2, "orientation": "horizontal"},
-            {"row": 2, "col": 0, "length": 3, "orientation": "horizontal"},
-            {"row": 4, "col": 0, "length": 3, "orientation": "horizontal"},
-            {"row": 6, "col": 0, "length": 2, "orientation": "horizontal"},
+            {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
+            {"row": 1, "col": 0, "length": 4, "orientation": "vertical"},
+            {"row": 0, "col": 6, "length": 3, "orientation": "horizontal"},
+            {"row": 1, "col": 6, "length": 3, "orientation": "vertical"},
+            {"row": 6, "col": 6, "length": 2, "orientation": "horizontal"},
         ]
         pl = httpx.post(
             f"http://localhost:3000/games/{game_id}/place",
@@ -552,6 +558,72 @@ class TestMilestone3:
         )
         assert shot.status_code == 400, (
             f"Shot out of turn must return 400, got {shot.status_code}: {shot.text}"
+        )
+
+    def test_duplicate_shot_returns_400_and_turn_does_not_advance(self) -> None:
+        """Duplicate shots are rejected with 400 and do not advance turn."""
+        self._start_server()
+        r1 = httpx.post("http://localhost:3000/register", json={"name": "Dup1"}, timeout=5.0)
+        r2 = httpx.post("http://localhost:3000/register", json={"name": "Dup2"}, timeout=5.0)
+        p1, p2 = r1.json()["playerId"], r2.json()["playerId"]
+        cr = httpx.post("http://localhost:3000/games", json={"playerId": p1}, timeout=5.0)
+        game_id = cr.json()["gameId"]
+        httpx.post(f"http://localhost:3000/games/{game_id}/join", json={"playerId": p2}, timeout=5.0)
+        ships1 = [
+            {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
+            {"row": 2, "col": 0, "length": 4, "orientation": "horizontal"},
+            {"row": 4, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 6, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 8, "col": 0, "length": 2, "orientation": "horizontal"},
+        ]
+        ships2 = [
+            {"row": 0, "col": 6, "length": 5, "orientation": "vertical"},
+            {"row": 6, "col": 6, "length": 4, "orientation": "vertical"},
+            {"row": 0, "col": 8, "length": 3, "orientation": "vertical"},
+            {"row": 4, "col": 8, "length": 3, "orientation": "vertical"},
+            {"row": 8, "col": 8, "length": 2, "orientation": "vertical"},
+        ]
+        httpx.post(f"http://localhost:3000/games/{game_id}/place", json={"playerId": p1, "ships": ships1}, timeout=5.0)
+        httpx.post(f"http://localhost:3000/games/{game_id}/place", json={"playerId": p2, "ships": ships2}, timeout=5.0)
+
+        p1_shot = httpx.post(
+            f"http://localhost:3000/games/{game_id}/shots",
+            json={"playerId": p1, "row": 0, "col": 6},
+            timeout=5.0,
+        )
+        assert p1_shot.status_code == 200, f"Initial P1 shot failed: {p1_shot.status_code} {p1_shot.text}"
+
+        p2_first = httpx.post(
+            f"http://localhost:3000/games/{game_id}/shots",
+            json={"playerId": p2, "row": 9, "col": 9},
+            timeout=5.0,
+        )
+        assert p2_first.status_code == 200, f"Initial P2 shot failed: {p2_first.status_code} {p2_first.text}"
+
+        p1_second = httpx.post(
+            f"http://localhost:3000/games/{game_id}/shots",
+            json={"playerId": p1, "row": 1, "col": 6},
+            timeout=5.0,
+        )
+        assert p1_second.status_code == 200, f"Second P1 shot failed: {p1_second.status_code} {p1_second.text}"
+
+        duplicate = httpx.post(
+            f"http://localhost:3000/games/{game_id}/shots",
+            json={"playerId": p2, "row": 9, "col": 9},
+            timeout=5.0,
+        )
+        assert duplicate.status_code == 400, (
+            f"Duplicate shot must return 400, got {duplicate.status_code}: {duplicate.text}"
+        )
+
+        still_p2_turn = httpx.post(
+            f"http://localhost:3000/games/{game_id}/shots",
+            json={"playerId": p2, "row": 9, "col": 8},
+            timeout=5.0,
+        )
+        assert still_p2_turn.status_code == 200, (
+            "Turn should not advance on duplicate-shot rejection; "
+            f"P2 retry should succeed, got {still_p2_turn.status_code}: {still_p2_turn.text}"
         )
 
     def test_404_shot_invalid_player(self) -> None:
@@ -721,6 +793,8 @@ class TestMilestone3:
             (0, 6), (1, 6), (2, 6), (3, 6), (4, 6), (6, 6), (7, 6), (8, 6), (9, 6),
             (0, 8), (1, 8), (2, 8), (4, 8), (5, 8), (6, 8), (8, 8), (9, 8),
         ]
+        filler_shots = self._p2_filler_shots()
+        filler_index = 0
         saw_game_over = False
         for row, col in p2_cells:
             shot = httpx.post(
@@ -735,12 +809,17 @@ class TestMilestone3:
             # Let P2 take a legal turn between P1 shots.
             reply = httpx.post(
                 f"http://localhost:3000/games/{game_id}/shots",
-                json={"playerId": p2, "row": 0, "col": 0},
+                json={
+                    "playerId": p2,
+                    "row": filler_shots[filler_index][0],
+                    "col": filler_shots[filler_index][1],
+                },
                 timeout=5.0,
             )
             assert reply.status_code == 200, (
                 f"Expected legal alternating shot for P2, got {reply.status_code}: {reply.text}"
             )
+            filler_index += 1
 
         assert saw_game_over, "Expected to reach gameOver true after sinking all P2 ship cells"
         game_r = httpx.get(f"http://localhost:3000/games/{game_id}", timeout=5.0)
@@ -794,6 +873,8 @@ class TestMilestone3:
             (0, 6), (1, 6), (2, 6), (3, 6), (4, 6), (6, 6), (7, 6), (8, 6), (9, 6),
             (0, 8), (1, 8), (2, 8), (4, 8), (5, 8), (6, 8), (8, 8), (9, 8),
         ]
+        filler_shots = self._p2_filler_shots()
+        filler_index = 0
         for row, col in p2_cells:
             shot = httpx.post(
                 f"http://localhost:3000/games/{game_id}/shots",
@@ -805,11 +886,17 @@ class TestMilestone3:
                 break
             shot = httpx.post(
                 f"http://localhost:3000/games/{game_id}/shots",
-                json={"playerId": p2, "row": 0, "col": 0},
+                json={
+                    "playerId": p2,
+                    "row": filler_shots[filler_index][0],
+                    "col": filler_shots[filler_index][1],
+                },
                 timeout=5.0,
             )
-            if shot.status_code != 200:
-                break
+            assert shot.status_code == 200, (
+                f"Expected legal alternating shot for P2, got {shot.status_code}: {shot.text}"
+            )
+            filler_index += 1
         scores_r = httpx.get("http://localhost:3000/scores", timeout=5.0)
         assert scores_r.status_code == 200, f"GET /scores failed: {scores_r.status_code}"
         scores_data = scores_r.json()

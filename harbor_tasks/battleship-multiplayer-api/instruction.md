@@ -1,6 +1,8 @@
+# Battleship Multiplayer API
+
 We need a terminal-based Battleship multiplayer game server in Node.js. It should manage player sessions, track scores, and expose a REST API for registration, creating/joining games, placing ships, and firing shots. Use Express for the API and SQLite (better-sqlite3) for persistence. All code and data live under /app. The server listens on process.env.PORT || 3000. Tests will start it and call the API at http://localhost:PORT. Implement in order: (1) in-memory game engine, (2) SQLite persistence, (3) Express REST API.
 
-Requirements
+## Requirements
 
 - Put the game engine under /app (e.g. game-engine.js or src/game-engine.js). It must export exactly createGame, placeShips, and fireShot (those names). createGame creates a game and returns an id. placeShips(gameId, playerId, placements) places ships for a player—playerId can be any string (no pre-registration required). The engine stores boards internally by playerId. fireShot(gameId, row, col) returns an object with result (hit|miss|sink), gameOver (boolean), and winner (string|null) on every successful shot; when gameOver is false, winner must be null. The engine must be loadable as a Node module.
 - Use a 10×10 board and the standard fleet (one ship each of length 5, 4, 3, 3, 2). Reject placements that overlap or touch another ship (including diagonally). Enforce turn order and return a clear outcome per shot. The game ends when one side has no ships left.
@@ -16,7 +18,7 @@ Requirements
 - POST /games/:gameId/join: body: playerId. Return 200 with gameId, status "active" when joined. Return 404 if game missing, 404 or 400 if game full.
 - Allowed game status values are exactly: "waiting" (created, waiting for player 2), "active" (both players joined and game in progress), "finished" (game over). Use these exact strings in persistence and API responses.
 - POST /games/:gameId/place: body: playerId, ships (array of row, col, length, orientation horizontal|vertical). Return 200 on success, 400 for invalid placement. Both players must place before shots are allowed.
-- POST /games/:gameId/shots: body: playerId, row, col. Return 200 with result (hit|miss|sink), gameOver (boolean), and winner (string|null) on every successful shot response. Always include gameOver and winner keys; when gameOver is false, winner must be null. Return 400 for wrong turn or bad state, 404 for bad game or player.
+- POST /games/:gameId/shots: body: playerId, row, col. Return 200 with result (hit|miss|sink), gameOver (boolean), and winner (string|null) on every successful shot response. Always include gameOver and winner keys; when gameOver is false, winner must be null. Duplicate shots at a previously targeted cell are invalid: return 400 and do not advance the turn. Return 400 for wrong turn or bad state, 404 for bad game or player.
 - GET /games/:gameId: Return 200 with gameId, status, player1Id, player2Id (and anything else needed for clients). Return 404 if not found.
 - GET /scores: Return 200 with a scores array (playerId, name, wins, totalGames). Back it with the scores table. When fireShot returns gameOver: true, immediately update the scores table: increment the winner's wins, increment both players' totalGames.
 - GET /health must return 200 with a body that indicates ok so tests can wait for server readiness.

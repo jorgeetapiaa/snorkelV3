@@ -13,7 +13,8 @@ from pathlib import Path
 
 LEVEL_ROOT = Path("/app/levels")
 SESSION_ID = str(uuid.uuid4())
-SECRET_SALT = "regex-training-base-v1"
+# Allows stronger verifier-side secret injection when available.
+SECRET_SALT = os.environ.get("HARNESS_SECRET_SALT", "regex-training-base-v1")
 
 
 def _read_lines(path: Path) -> list[str]:

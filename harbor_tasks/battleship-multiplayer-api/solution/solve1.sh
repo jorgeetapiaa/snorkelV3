@@ -32,7 +32,7 @@ function createGame() {
     winner: null,
   };
   games.set(gameId, state);
-  return state;
+  return gameId;
 }
 
 const games = new Map();
@@ -101,6 +101,9 @@ function fireShot(gameId, row, col) {
   const board = g.boards[defender];
   if (!board) throw new Error('Ships not placed');
   if (row < 0 || row >= SIZE || col < 0 || col >= SIZE) throw new Error('Out of bounds');
+  if (g.shots[attacker].some((s) => s.row === row && s.col === col)) {
+    throw new Error('Already shot here');
+  }
   const cell = board[row][col];
   let result = 'miss';
   if (cell > 0) {

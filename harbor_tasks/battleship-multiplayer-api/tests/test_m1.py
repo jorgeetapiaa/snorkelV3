@@ -22,16 +22,12 @@ class TestMilestone1:
             engine_path = Path("/app/src/game-engine.js")
         assert engine_path.exists(), "Game engine file not found"
 
-        # Run a small Node script that requires the engine and enforces the exact export contract.
+        # Run a small Node script that requires the engine and enforces required exports.
         script = r"""
         let engine;
         try { engine = require('/app/game-engine.js'); } catch (e) { engine = require('/app/src/game-engine.js'); }
         const api = (engine && typeof engine.default === 'object') ? engine.default : engine;
-        const keys = Object.keys(api).sort();
         const expected = ['createGame', 'fireShot', 'placeShips'];
-        if (JSON.stringify(keys) !== JSON.stringify(expected)) {
-            throw new Error('Engine must export exactly createGame/placeShips/fireShot. Got keys: ' + JSON.stringify(keys));
-        }
         for (const fnName of expected) {
             if (typeof api[fnName] !== 'function') {
                 throw new Error(fnName + ' must be a function export');

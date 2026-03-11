@@ -31,10 +31,10 @@ app.post('/register', (req, res) => {
 app.post('/games', (req, res) => {
   const playerId = req.body && req.body.playerId;
   if (!playerId) return res.status(400).json({ error: 'playerId required' });
-  const g = engine.createGame();
+  const gameId = engine.createGame();
   db.ensurePlayer(playerId, playerId);
-  db.createGameRecord(g.id, playerId, null, 'waiting');
-  res.status(201).json({ gameId: g.id, playerId, status: 'waiting' });
+  db.createGameRecord(gameId, playerId, null, 'waiting');
+  res.status(201).json({ gameId, playerId, status: 'waiting' });
 });
 
 app.post('/games/:gameId/join', (req, res) => {

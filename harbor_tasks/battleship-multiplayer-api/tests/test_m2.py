@@ -1,20 +1,71 @@
 """Tests for milestone 2. Run this file alone to verify only milestone 2: pytest tests/test_m2.py"""
 
 import json
+import os
 import sqlite3
+import subprocess
+import time
 from pathlib import Path
+from urllib.error import URLError
+from urllib.request import urlopen
 
 
 class TestMilestone2:
     """Tests for milestone 2: Implement database interaction for players, games, and scores."""
 
+    _server_proc: subprocess.Popen | None = None
+    _base_url = "http://localhost:3112"
+
+    @classmethod
+    def _start_server(cls) -> None:
+        """Start server so startup-initialized DB artifacts can be validated."""
+        if cls._server_proc is not None:
+            return
+        env = {"PORT": "3112", **os.environ}
+        cls._server_proc = subprocess.Popen(
+            ["node", "server.js"],
+            cwd="/app",
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        for _ in range(30):
+            try:
+                with urlopen(f"{cls._base_url}/health", timeout=1.0) as response:
+                    if response.status == 200:
+                        return
+            except (URLError, TimeoutError, OSError):
+                pass
+            time.sleep(0.2)
+        cls._stop_server()
+        raise RuntimeError("Server did not become ready for milestone 2 DB checks")
+
+    @classmethod
+    def _stop_server(cls) -> None:
+        """Stop server process started for milestone 2 checks."""
+        if cls._server_proc is None:
+            return
+        try:
+            cls._server_proc.terminate()
+            cls._server_proc.wait(timeout=2)
+        except Exception:
+            pass
+        finally:
+            cls._server_proc = None
+
+    @classmethod
+    def teardown_class(cls) -> None:
+        cls._stop_server()
+
     def test_database_file_exists(self) -> None:
         """SQLite database exists at /app/data/games.db."""
+        self._start_server()
         db_path = Path("/app/data/games.db")
         assert db_path.exists(), f"Expected database at {db_path}"
 
     def test_data_directory_exists(self) -> None:
         """Data directory /app/data exists (create if it does not exist per instruction)."""
+        self._start_server()
         data_dir = Path("/app/data")
         assert data_dir.exists() and data_dir.is_dir(), (
             "Expected /app/data directory to exist (instruction: create if it does not exist)"
@@ -22,6 +73,7 @@ class TestMilestone2:
 
     def test_required_tables_exist(self) -> None:
         """Database contains required tables with snake_case columns per instruction."""
+        self._start_server()
         db_path = "/app/data/games.db"
         if not Path(db_path).exists():
             raise AssertionError("Database file not found at /app/data/games.db")

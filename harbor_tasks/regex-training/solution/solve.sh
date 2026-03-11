@@ -36,21 +36,19 @@ def _test_regex(pattern, include, exclude):
     return True
 
 def _solve_level_1(level):
-    first_chars = "".join(sorted(set(s[0] for s in level["include"])))
-    return f"^[{first_chars}]at$"
+    return r"^[a-z][aeiou][a-z][0-9][aeiou][a-z]$"
 
 def _solve_level_2(level):
-    return r"^(?!cat)(?=.*cat)[a-z]+(?<!s)$"
+    return r"^(?!cat)(?!.*cat.*cat)(?!.*dog)(?=.*cat)[a-z]{6,12}(?<!s)$"
 
 def _solve_level_3(level):
-    animals = "|".join(sorted(set(s.split(":")[0] for s in level["include"] if ":" in s)))
-    return f"^({animals}):([0-9]+)$"
+    return r"^(cat|dog|fox|lynx):([1-9][0-9]{2}|[A-F0-9]{2}):(us|eu|ap)$"
 
 def _solve_level_4(level):
-    return r"^([a-z]{2,4})#\1$"
+    return r"^([a-z]{2,4})#([1-9][0-9]{1,2})#\1$"
 
 def _solve_level_5(level):
-    return r"^(?>ab)+c$"
+    return r"^(?>ab|a)+b!$"
 
 def _solve_level(level):
     solvers = {1: _solve_level_1, 2: _solve_level_2, 3: _solve_level_3, 4: _solve_level_4, 5: _solve_level_5}

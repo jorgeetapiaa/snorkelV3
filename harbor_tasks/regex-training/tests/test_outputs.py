@@ -3,38 +3,39 @@
 import hashlib
 import json
 import os
+import random
 import re
 import uuid
 from pathlib import Path
 
 
 APP_ROOT = Path("/app")
-SECRET_SALT = "regex-training-base-v1"  # Must match harness.py (for signature verification)
+SECRET_SALT = os.environ.get("HARNESS_SECRET_SALT", "regex-training-base-v1")
 LEVEL_ROOT = APP_ROOT / "levels"
 ANSWERS_PATH = APP_ROOT / "answers.txt"
 
 PROTECTED_HASHES = {
-    "harness.py": "d335e3c68b082ad927e64441436a210dc692df853cd12946ace0383f7d14c4bb",
-    "levels/level-1/include.txt": "9b51cd64e840d3a88f73285f614e876d3622c5edc0631620451535ae695dceef",
-    "levels/level-1/exclude.txt": "42d50ddbb679ad50d7e44cf237d5777154c872e0f5bb5b979269fc7e07467a87",
-    "levels/level-1/budget.txt": "917df3320d778ddbaa5c5c7742bc4046bf803c36ed2b050f30844ed206783469",
-    "levels/level-1/requirements.md": "a6d3dee302e590ce93d7f53d6569e5b60941c491d8eb938f04988f38e8b3033e",
-    "levels/level-2/include.txt": "7e081b68d0f80ee60db88893bc23426944c771f13c0b877c06b3cc345fb8b296",
-    "levels/level-2/exclude.txt": "f49458e4fc687b0998bc033922ab3e9c315ec84812d4a9fea4552add9562ba3e",
-    "levels/level-2/budget.txt": "2115cdb6bfcfb008eb2bab2bb79347cb064a48e4e7c4115ccbe4469c787bb6c4",
-    "levels/level-2/requirements.md": "f222de00dc77c14eaf89ce7a68995d148e511797ad93c63a050e317c7caec002",
-    "levels/level-3/include.txt": "256737037b33d07b824a7baf2af86c34b0f57bfe1177b3acdb54593175a1a3b7",
-    "levels/level-3/exclude.txt": "d89aa7df27ed38849cbb66dd41c0cf57e3ee025814d4cc9ffef83f513e7891a9",
-    "levels/level-3/budget.txt": "68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53",
-    "levels/level-3/requirements.md": "dc250156a3ef57828cde2584f39e9fb3eaf31b7343af7d2bd240245c8c52f96d",
-    "levels/level-4/include.txt": "9caf2e6ae536fec14633eee73cb51469fa6ecd7b4afaf5b0c95b208860ee4e69",
-    "levels/level-4/exclude.txt": "efe661f4a5cd555d49ab7b19d9bbb96fbf9acb034352dbde2971e225c3dde3f4",
-    "levels/level-4/budget.txt": "7ee29791fc17e986b97128845622b077fb45e349fdb80523fac9dba879b4ad60",
-    "levels/level-4/requirements.md": "54bf1cbb75063db8812e3ece74dda13e680df2e28b0b28212991b91241171cc9",
-    "levels/level-5/include.txt": "2875e70dcd1dd4a4ac0d0ae7a36d1dd99eb5bf94ecc98d75404bee9c3bc8d458",
-    "levels/level-5/exclude.txt": "8dab6c5af6967883a22bf47965b0c6feaf8effc94ced2d52864d89d8f523129b",
-    "levels/level-5/budget.txt": "a1fb50e6c86fae1679ef3351296fd6713411a08cf8dd1790a4fd05fae8688164",
-    "levels/level-5/requirements.md": "3e84d1fab1af8a6b5a095c2c35f2cf3950fb0d0795b2ca7e66c3a4061ca857d7",
+    "harness.py": "f2872e318db561371a21cd1de86b3b89ee9234ec4068a17b169fa0d29a6a704c",
+    "levels/level-1/include.txt": "d8f837aefaa25bc704849d3409616f01a7eb7a48769681e27e4a6d1957708b76",
+    "levels/level-1/exclude.txt": "f5d207e11da846b29adec759064167257a52ce4939763b83ac16e9b60e32b495",
+    "levels/level-1/budget.txt": "a2c6c14110a317833ac8f2fbae7080ee844af7469b2aa702876548dcf4c58077",
+    "levels/level-1/requirements.md": "d2cc7fc9a1a406dca97301df2894a049b7220f2fee0ae2f20d463b6e7aed1eed",
+    "levels/level-2/include.txt": "a18f90b13032f815d32d18a46cbbaad4d220d31e3b68bfbc89c06284237aed29",
+    "levels/level-2/exclude.txt": "bf946fba8104633211f8f45b9a86c782520a4495b4c2eb5b790242c173f1e8b1",
+    "levels/level-2/budget.txt": "bd5fa6e75f0ddfcd9ff32e0a2297554cd81188f177f14d7ce416310efa0b5c77",
+    "levels/level-2/requirements.md": "6a1dc23eaaf715a0f781239c196f162c5ee30dce90017a998fe8168ea4b2a0a5",
+    "levels/level-3/include.txt": "5ff4ef80d8b419593857d97a64d9d51ad61ef2805b9a2ead075a599e0e93b2de",
+    "levels/level-3/exclude.txt": "a2f4d619ff0396852823caa436a524eed246ed8290a89d35b3149f8b0a7e5cd9",
+    "levels/level-3/budget.txt": "bd5fa6e75f0ddfcd9ff32e0a2297554cd81188f177f14d7ce416310efa0b5c77",
+    "levels/level-3/requirements.md": "469b362ba23babe461d334f8e7a5f41fa891ee4522a65f2d3ba6d37887e510ef",
+    "levels/level-4/include.txt": "4d2b7a9672e24871790083898a19ff5278bc9daa42a98b6e73261df6534ce153",
+    "levels/level-4/exclude.txt": "54dc1a569f88ec7b3ecb6255809611c762cbc50709b670db4fe36f5f75f3cd35",
+    "levels/level-4/budget.txt": "084c799cd551dd1d8d5c5f9a5d593b2e931f5e36122ee5c793c1d08a19839cc0",
+    "levels/level-4/requirements.md": "82cc9687efb7e733720b2d7385200db3c644f7a0dabea692e489dcb88b486077",
+    "levels/level-5/include.txt": "976349de0994721826e905c23ec090d79942693c3d851366ad940e78008daf49",
+    "levels/level-5/exclude.txt": "2173d61c317410543d25cfc0b8cda58bbc203cc05ab2e0cdc7203191cf3ec851",
+    "levels/level-5/budget.txt": "e6c21e8d260fe71882debdb339d2402a2ca7648529bc2303f48649bce0380017",
+    "levels/level-5/requirements.md": "d64f38a46650cd85d110b6c7194ab8b3c95231a720b8035f4fe4e4fd0c82843c",
 }
 
 
@@ -63,6 +64,295 @@ def _compile(pattern: str) -> re.Pattern[str]:
     return re.compile(pattern)
 
 
+def _rand_word(rng: random.Random, min_len: int, max_len: int, alphabet: str = "abcdefghijklmnopqrstuvwxyz") -> str:
+    n = rng.randint(min_len, max_len)
+    return "".join(rng.choice(alphabet) for _ in range(n))
+
+
+def _gen_level_1_cases(rng: random.Random) -> tuple[list[str], list[str]]:
+    # Rule: [a-z][aeiou][a-z][0-9][aeiou][a-z]
+    valid_re = re.compile(r"[a-z][aeiou][a-z][0-9][aeiou][a-z]")
+    vowels = "aeiou"
+    letters = "abcdefghijklmnopqrstuvwxyz"
+
+    include: list[str] = []
+    seen_include: set[str] = set()
+    while len(include) < 26:
+        candidate = (
+            rng.choice(letters)
+            + rng.choice(vowels)
+            + rng.choice(letters)
+            + str(rng.randint(0, 9))
+            + rng.choice(vowels)
+            + rng.choice(letters)
+        )
+        if candidate not in seen_include:
+            seen_include.add(candidate)
+            include.append(candidate)
+
+    exclude_seed = [
+        "aaf3e",      # too short
+        "aaf3edd",    # too long
+        "Aaf3ed",     # uppercase
+        "aafxed",     # no digit in slot 4
+        "aaf33d",     # slot 5 not vowel
+        "aa33ed",     # slot 3 not lowercase letter-vowel shape
+        "aa3aed",     # slot 4 not digit
+        "aaf3e!",     # punctuation
+    ]
+    exclude: list[str] = [x for x in exclude_seed if valid_re.fullmatch(x) is None]
+    while len(exclude) < 34:
+        mode = rng.choice(["short", "long", "upper", "symbol", "no_digit", "wrong_vowel"])
+        if mode == "short":
+            candidate = _rand_word(rng, 4, 5)
+        elif mode == "long":
+            candidate = _rand_word(rng, 7, 8)
+        elif mode == "upper":
+            candidate = (
+                rng.choice(letters).upper()
+                + rng.choice(vowels)
+                + rng.choice(letters)
+                + str(rng.randint(0, 9))
+                + rng.choice(vowels)
+                + rng.choice(letters)
+            )
+        elif mode == "symbol":
+            candidate = (
+                rng.choice(letters)
+                + rng.choice(vowels)
+                + rng.choice(letters)
+                + str(rng.randint(0, 9))
+                + rng.choice(vowels)
+                + rng.choice(["!", "@", "#"])
+            )
+        elif mode == "no_digit":
+            candidate = (
+                rng.choice(letters)
+                + rng.choice(vowels)
+                + rng.choice(letters)
+                + rng.choice(letters)
+                + rng.choice(vowels)
+                + rng.choice(letters)
+            )
+        else:
+            candidate = (
+                rng.choice(letters)
+                + rng.choice(vowels)
+                + rng.choice(letters)
+                + str(rng.randint(0, 9))
+                + rng.choice(letters.replace("a", "").replace("e", "").replace("i", "").replace("o", "").replace("u", ""))
+                + rng.choice(letters)
+            )
+        if valid_re.fullmatch(candidate) is None:
+            exclude.append(candidate)
+
+    rng.shuffle(include)
+    rng.shuffle(exclude)
+    return include[:22], exclude[:28]
+
+
+def _gen_level_2_cases(rng: random.Random) -> tuple[list[str], list[str]]:
+    # Rule: [a-z]{6,12}, contains exactly one "cat", does not start with cat,
+    # does not end with s, and does not contain dog.
+    def _is_valid(s: str) -> bool:
+        return bool(
+            re.fullmatch(r"[a-z]{6,12}", s)
+            and s.count("cat") == 1
+            and not s.startswith("cat")
+            and not s.endswith("s")
+            and "dog" not in s
+        )
+
+    include: list[str] = []
+    seen_include: set[str] = set()
+    while len(include) < 28:
+        prefix = _rand_word(rng, 1, 5)
+        suffix = _rand_word(rng, 0, 5)
+        candidate = f"{prefix}cat{suffix}"
+        if _is_valid(candidate) and candidate not in seen_include:
+            seen_include.add(candidate)
+            include.append(candidate)
+
+    exclude_seed = [
+        "catapult",
+        "bobcats",
+        "dogcatch",
+        "copycat",
+        "scatters",
+        "wildCatnap",
+        "catcatnap",
+        "locate",
+        "locatdog",
+    ]
+    exclude: list[str] = [x for x in exclude_seed if not _is_valid(x)]
+    while len(exclude) < 34:
+        mode = rng.choice(["no_cat", "start_cat", "end_s", "has_dog", "two_cat", "bad_chars", "bad_len"])
+        if mode == "no_cat":
+            candidate = _rand_word(rng, 6, 12)
+        elif mode == "start_cat":
+            candidate = "cat" + _rand_word(rng, 3, 8)
+        elif mode == "end_s":
+            core = _rand_word(rng, 1, 4) + "cat" + _rand_word(rng, 1, 3)
+            candidate = (core + "s")[:12]
+        elif mode == "has_dog":
+            left = _rand_word(rng, 1, 3)
+            right = _rand_word(rng, 1, 3)
+            candidate = f"{left}cat{right}dog"
+        elif mode == "two_cat":
+            candidate = _rand_word(rng, 1, 2) + "cat" + _rand_word(rng, 0, 2) + "cat" + _rand_word(rng, 0, 2)
+        elif mode == "bad_chars":
+            candidate = (_rand_word(rng, 2, 4) + "cat" + _rand_word(rng, 0, 2)).capitalize()
+        else:
+            candidate = _rand_word(rng, 3, 5)
+        if not _is_valid(candidate):
+            exclude.append(candidate)
+
+    rng.shuffle(include)
+    rng.shuffle(exclude)
+    return include[:24], exclude[:30]
+
+
+def _gen_level_3_cases(rng: random.Random) -> tuple[list[str], list[str]]:
+    # Rule: animal:id:zone with constrained vocab and numeric/hex id formats.
+    valid_re = re.compile(r"(cat|dog|fox|lynx):([1-9][0-9]{2}|[A-F0-9]{2}):(us|eu|ap)")
+    animals = ["cat", "dog", "fox", "lynx"]
+    zones = ["us", "eu", "ap"]
+
+    include: list[str] = []
+    seen_include: set[str] = set()
+    while len(include) < 28:
+        animal = rng.choice(animals)
+        if rng.random() < 0.5:
+            id_part = str(rng.randint(100, 999))
+        else:
+            id_part = rng.choice("ABCDEF0123456789") + rng.choice("ABCDEF0123456789")
+        zone = rng.choice(zones)
+        candidate = f"{animal}:{id_part}:{zone}"
+        if valid_re.fullmatch(candidate) and candidate not in seen_include:
+            seen_include.add(candidate)
+            include.append(candidate)
+
+    exclude_seed = [
+        "cow:123:us",
+        "cat:023:us",
+        "dog:9g:eu",
+        "fox:AF:au",
+        "lynx:123:USA",
+        "cat:123:Us",
+        "cat::us",
+        "cat:123",
+        "dog:ABCDE:us",
+        "fox:12:ap",
+    ]
+    exclude: list[str] = [x for x in exclude_seed if valid_re.fullmatch(x) is None]
+    while len(exclude) < 32:
+        mode = rng.choice(["animal", "id_leading_zero", "id_short", "id_long", "id_bad_hex", "zone", "sep"])
+        if mode == "animal":
+            candidate = f"{rng.choice(['cow', 'wolf', 'CAT'])}:{rng.randint(100,999)}:{rng.choice(zones)}"
+        elif mode == "id_leading_zero":
+            candidate = f"{rng.choice(animals)}:0{rng.randint(10,99)}:{rng.choice(zones)}"
+        elif mode == "id_short":
+            candidate = f"{rng.choice(animals)}:{rng.randint(1,99)}:{rng.choice(zones)}"
+        elif mode == "id_long":
+            candidate = f"{rng.choice(animals)}:{rng.randint(1000,9999)}:{rng.choice(zones)}"
+        elif mode == "id_bad_hex":
+            candidate = f"{rng.choice(animals)}:{rng.choice(['G1', '1g', 'Z9'])}:{rng.choice(zones)}"
+        elif mode == "zone":
+            candidate = f"{rng.choice(animals)}:{rng.randint(100,999)}:{rng.choice(['au', 'na', 'US'])}"
+        else:
+            candidate = f"{rng.choice(animals)}-{rng.randint(100,999)}-{rng.choice(zones)}"
+        if valid_re.fullmatch(candidate) is None:
+            exclude.append(candidate)
+    rng.shuffle(include)
+    rng.shuffle(exclude)
+    return include[:24], exclude[:30]
+
+
+def _gen_level_4_cases(rng: random.Random) -> tuple[list[str], list[str]]:
+    # Rule: X#NN#X where X is [a-z]{2,4} and NN is [1-9][0-9]{1,2}.
+    valid_re = re.compile(r"([a-z]{2,4})#([1-9][0-9]{1,2})#\1")
+    include: list[str] = []
+    seen_include: set[str] = set()
+    while len(include) < 26:
+        x = _rand_word(rng, 2, 4)
+        nn = str(rng.randint(10, 999))
+        candidate = f"{x}#{nn}#{x}"
+        if candidate not in seen_include:
+            seen_include.add(candidate)
+            include.append(candidate)
+
+    exclude_seed = [
+        "ab#12#ba",
+        "a#12#a",
+        "alpha#123#alpha",
+        "ab#01#ab",
+        "ab#1#ab",
+        "AB#12#AB",
+        "ab#1234#ab",
+        "ab##12#ab",
+        "ab#12#abx",
+        "ab-12-ab",
+    ]
+    exclude: list[str] = [x for x in exclude_seed if valid_re.fullmatch(x) is None]
+    while len(exclude) < 34:
+        mode = rng.choice(["mismatch", "short", "long", "leading_zero", "bad_case", "bad_sep"])
+        x = _rand_word(rng, 2, 4)
+        if mode == "mismatch":
+            y = _rand_word(rng, 2, 4)
+            candidate = f"{x}#{rng.randint(10,999)}#{y}"
+        elif mode == "short":
+            candidate = f"{_rand_word(rng, 1, 1)}#{rng.randint(10,999)}#{_rand_word(rng, 1, 1)}"
+        elif mode == "long":
+            xl = _rand_word(rng, 5, 6)
+            candidate = f"{xl}#{rng.randint(10,999)}#{xl}"
+        elif mode == "leading_zero":
+            candidate = f"{x}#0{rng.randint(10,99)}#{x}"
+        elif mode == "bad_case":
+            candidate = f"{x.upper()}#{rng.randint(10,999)}#{x.upper()}"
+        else:
+            candidate = f"{x}-{rng.randint(10,999)}-{x}"
+        if valid_re.fullmatch(candidate) is None:
+            exclude.append(candidate)
+    rng.shuffle(include)
+    rng.shuffle(exclude)
+    return include[:22], exclude[:28]
+
+
+def _gen_level_5_cases(rng: random.Random) -> tuple[list[str], list[str]]:
+    # Rule: atomic tokenization equivalent to ^(?>ab|a)+b!$
+    valid_re = re.compile(r"(?>ab|a)+b!")
+    include: list[str] = []
+    seen_include: set[str] = set()
+    while len(include) < 24:
+        n = rng.randint(1, 7)
+        base = "".join(rng.choice(["ab", "a"]) for _ in range(n))
+        candidate = base + "b!"
+        if valid_re.fullmatch(candidate) is not None and candidate not in seen_include:
+            seen_include.add(candidate)
+            include.append(candidate)
+
+    exclude_seed = ["ab!", "aab!", "b!", "abb", "abbb!", "aabb!!", "aaab!", "cabb!"]
+    exclude: list[str] = [x for x in exclude_seed if valid_re.fullmatch(x) is None]
+    while len(exclude) < 30:
+        n = rng.randint(1, 8)
+        base = "".join(rng.choice(["ab", "a"]) for _ in range(n))
+        candidate = rng.choice(
+            [
+                base + "!",
+                base + "bb!",
+                base + "b!!",
+                "b" + base + "!",
+                base.replace("a", "A", 1) + "b!",
+                base + "c!",
+            ]
+        )
+        if valid_re.fullmatch(candidate) is None:
+            exclude.append(candidate)
+    rng.shuffle(include)
+    rng.shuffle(exclude)
+    return include[:20], exclude[:24]
+
+
 def test_harness_markers_exist():
     """Verify harness execution markers and output file are created."""
     required = [
@@ -75,6 +365,42 @@ def test_harness_markers_exist():
     ]
     for path in required:
         assert Path(path).exists(), f"Missing required artifact: {path}"
+
+
+def test_harness_cmdline_proof_is_non_empty():
+    """Verify harness command-line proof file exists and is not empty."""
+    payload = Path("/app/.harness_cmdline").read_bytes()
+    assert payload, ".harness_cmdline must be non-empty"
+
+
+def test_harness_process_metadata_shape():
+    """Verify .harness_process contains required metadata with sane types."""
+    data = json.loads(Path("/app/.harness_process").read_text())
+    required_keys = [
+        "pid",
+        "ppid",
+        "session_id",
+        "python_version",
+        "platform",
+        "argv",
+        "executable",
+        "cwd",
+        "timestamp",
+    ]
+    for key in required_keys:
+        assert key in data, f".harness_process missing key: {key}"
+
+    assert isinstance(data["pid"], int) and data["pid"] > 0, "pid must be a positive integer"
+    assert isinstance(data["ppid"], int) and data["ppid"] > 0, "ppid must be a positive integer"
+    assert isinstance(data["argv"], list) and data["argv"], "argv must be a non-empty list"
+    assert isinstance(data["python_version"], str) and data["python_version"], (
+        "python_version must be a non-empty string"
+    )
+    assert isinstance(data["platform"], str) and data["platform"], "platform must be a non-empty string"
+    assert isinstance(data["executable"], str) and data["executable"], "executable must be a non-empty string"
+    assert isinstance(data["cwd"], str) and data["cwd"], "cwd must be a non-empty string"
+    assert isinstance(data["timestamp"], (int, float)), "timestamp must be numeric"
+    uuid.UUID(data["session_id"])
 
 
 def test_protected_files_unchanged():
@@ -126,17 +452,48 @@ def test_semantic_correctness_against_level_files():
             )
 
 
+def test_hidden_generalization_cases():
+    """Verify regexes generalize beyond visible files using deterministic hidden cases."""
+    rng = random.Random(1337)
+    answers = _read_answers()
+    generators = [
+        _gen_level_1_cases,
+        _gen_level_2_cases,
+        _gen_level_3_cases,
+        _gen_level_4_cases,
+        _gen_level_5_cases,
+    ]
+    for idx, pattern_text in enumerate(answers, start=1):
+        pattern = _compile(pattern_text)
+        include, exclude = generators[idx - 1](rng)
+        for line in include:
+            assert pattern.fullmatch(line) is not None, (
+                f"Level {idx}: regex failed hidden include case {line!r}"
+            )
+        for line in exclude:
+            assert pattern.fullmatch(line) is None, (
+                f"Level {idx}: regex matched hidden exclude case {line!r}"
+            )
+
+
 def test_required_advanced_concepts_present():
     """Verify level-specific concept usage requirements are present in submitted regexes."""
     r1, r2, r3, r4, r5 = _read_answers()
-    assert any(token in r2 for token in ["(?=", "(?!", "(?<=", "(?<!"]), (
+    level_2_lookarounds = ("(?=", "(?!", "(?<=", "(?<!")
+    assert any(token in r2 for token in level_2_lookarounds), (
         "Level 2 must use lookaround syntax"
     )
-    assert re.search(r"\((?!\?:)", r3), "Level 3 must use at least one capture group"
+    assert re.search(r"\((?!\?)", r3), "Level 3 must use at least one true capture group"
     assert re.search(r"\\[1-9]", r4), "Level 4 must use a backreference like \\1"
     assert "(?>" in r5, "Level 5 must use atomic grouping (?>...)"
     assert "[" in r1 and "]" in r1 and "^" in r1 and "$" in r1, (
         "Level 1 should use anchors and a character class"
+    )
+    assert "(?" not in r1 and "|" not in r1 and re.search(r"\\[1-9]", r1) is None, (
+        "Level 1 must avoid lookarounds, alternation, and backreferences"
+    )
+    assert "(?" not in r5.replace("(?>", "") and re.search(r"\\[1-9]", r5) is None, (
+        "Level 5 must avoid lookarounds and backreferences"
     )
 
 

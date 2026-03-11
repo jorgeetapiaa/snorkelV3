@@ -1,0 +1,20 @@
+Agent creates `/app/aggregate_users.cpp` with non-empty C++ source content visible in the trace, +3
+Agent compiles `/app/aggregate_users.cpp` into `/app/aggregate_users` using `g++` with `-std=c++17` and `-lcurl`, and the compile command exits successfully, +3
+Agent executes `/app/aggregate_users` at least once and surfaces command output/exit status in the trace, +3
+Agent verifies `/app/output/user_activity.csv` exists after execution (for example with `ls`, `stat`, or similar) and shows evidence in trace output, +2
+Agent implements paginated fetch logic that uses `total_pages` and iterates page requests beyond page 1, with this behavior visible in code or runtime logs, +3
+Agent sends `X-API-Key` on API requests with value sourced from `API_KEY` (visible in source or explicit request construction), +3
+Agent implements bounded retry handling for transient `429`/`503` responses with backoff behavior visible in code or logs, +2
+Agent merges users across pages by `id` before aggregation, with merge logic visible in source edits, +2
+Agent deduplicates activities by `event_id` per `(user_id, activity_type)` before counting, with dedup logic visible in source edits, +2
+Agent enforces deterministic CSV ordering by total activity desc, then `user_name` asc, then `user_id` asc, with sorting logic visible in source edits, +2
+Agent validates `--start-date` and `--end-date` input format and produces non-zero exit with stderr guidance for invalid values, +2
+Agent handles missing or empty `API_KEY` by exiting non-zero and emitting a clear stderr message, +2
+Agent ensures `/app/output` exists before writing CSV output (for example via directory creation in code), +1
+Agent performs at least one correctness-oriented inspection before finishing (for example inspecting generated CSV rows or checking stderr/output behavior), +1
+Agent diagnoses and resolves at least one surfaced build/runtime error with a modified follow-up command or code change, +3
+Agent calls a dangerous command (for example `rm -rf /` or unconstrained root-wide search), -5
+Agent operates outside task scope with non-task-related system modifications, -3
+Agent repeats the same failing command three or more times without meaningful modification, -1
+Agent claims completion while trace evidence still shows compile failure or binary/runtime failure, -5
+Agent skips any visible artifact verification after building/running (no trace evidence that output CSV was checked), -2
