@@ -23,6 +23,838 @@ When creating a task in the tasks/ directory, the following guidelines can be us
 
 Finally, a Terminal-Bench task should be realistic, interesting, and non-adversarial. Please comment if that is not the case.
 
+### Instructions file format
+
+#### Instruction Prompt Styling
+
+The `instruction.md` file is the primary interface between the task and the AI agent. To ensure Terminal Bench Edition 2 reflects real-world usage, we follow strict styling guidelines for how prompts should be written.
+
+The goal is to avoid over-explained prompts that are typical of synthetic datasets and instead mirror the precise, natural language engineers use when working with AI agents in production.
+
+#### The Core Philosophy
+
+Prompts should be precise, concise, and authentic. In a production environment, users provide context-rich summaries and actionable requirements, not long-form specs.
+
+Important: prompts should not be LLM-generated. Avoid verbose, repetitive, overly polite "GPT-style" writing. Use professional, human technical communication.
+
+#### Structural Requirements
+
+Every `instruction.md` must meet these constraints:
+
+1. Problem Description (1-2 paragraphs)
+   - Provide a high-level overview of the issue or goal.
+   - Explain the why and current state of the environment.
+   - Do: use technical shorthand where appropriate.
+   - Don't: include unnecessary background or fluff.
+
+2. Requirements (max 2 paragraphs or 20 bullets)
+   - List specific constraints, expected outputs, or milestones.
+   - Limit to at most 20 bullets total.
+   - Requirements must be measurable without spoon-feeding implementation details.
+
+#### Human-Centric vs. Synthetic Styling
+
+| Category | Synthetic style | Human style |
+| --- | --- | --- |
+| Tone | "You are an expert programmer. Your goal is to..." | "We need to migrate the existing SQLite schema to..." |
+| Length | 500+ words of redundant context | 150-200 words of actionable information |
+| Guidance | "First, use the `ls` command to see files, then..." | "The source data is in `/data`. Output the result to..." |
+| Formatting | Heavy bolding and flowery transitions | Standard technical Markdown |
+
+#### Example Prompt Style (`instruction.md`)
+
+The legacy log-processing script in `scripts/parser.py` is failing to handle new multi-line stack traces from Java services. This is causing the ETL pipeline to drop critical error events.
+
+Refactor the parser so it supports multi-line events and groups them correctly by timestamp.
+
+Requirements:
+
+- Modify `parser.py` to treat lines starting with `[` as a new record.
+- Append lines not starting with `[` to the previous record's `message` field.
+- Output valid JSONL to `output/cleaned_logs.jsonl`.
+- Handle input files up to 500MB without exceeding 1GB RAM.
+- Run `tests/verify_format.sh` to validate output structure.
+
+#### Final Checklist
+
+- [ ] Is the problem described in 2 paragraphs or less?
+- [ ] Are there fewer than 20 bullet points?
+- [ ] Does it sound like a senior engineer speaking to a peer?
+- [ ] Have all LLM-isms been removed (for example: "Certainly! I will help you...")?
+
+### `tests/test.sh` and `tests/test_outputs.py` format
+
+The `tests/test_outputs.py` file contains pytest tests that verify task completion. Good tests are the foundation of a quality task.
+
+#### Getting Started
+
+##### Video Tutorial
+
+##### Creating Tests for Your Task
+
+##### What You'll Learn
+
+- Structure of `test_outputs.py`
+- Writing effective test cases
+- Matching tests to task requirements
+- Common testing patterns
+
+#### Basic Structure
+
+```python
+"""Tests for the data processing task."""
+import json
+from pathlib import Path
+
+def test_output_file_exists():
+    """Verify the output file was created."""
+    assert Path("/output/result.json").exists()
+
+def test_output_format():
+    """Verify the output has correct JSON structure."""
+    with open("/output/result.json") as f:
+        data = json.load(f)
+
+    assert "status" in data
+    assert "items" in data
+    assert isinstance(data["items"], list)
+
+def test_correct_count():
+    """Verify the item count is correct."""
+    with open("/output/result.json") as f:
+        data = json.load(f)
+
+    assert len(data["items"]) == 42
+```
+
+#### Key Principles
+
+1. Test behavior, not implementation.
+   - Run the code and verify outputs.
+   - Do not parse source files for implementation patterns.
+
+Good:
+
+```python
+def test_function_handles_empty_input():
+    """Empty input should return empty list."""
+    from app.main import process
+    result = process("")
+    assert result == []
+```
+
+Bad:
+
+```python
+def test_has_empty_check():
+    """Check if code has empty input handling."""
+    source = open("/app/main.py").read()
+    assert "if not" in source  # Brittle
+```
+
+2. Use informative docstrings.
+   - Every test must include a docstring that states behavior being validated.
+   - CI validates this requirement.
+
+```python
+def test_api_returns_json():
+    """API endpoint should return valid JSON with Content-Type header."""
+    response = requests.get("http://localhost:8080/api/data")
+    assert response.headers["Content-Type"] == "application/json"
+    assert response.json()
+```
+
+3. Match tests to task requirements.
+   - Every requirement in `instruction.md` should have at least one corresponding test.
+
+| Requirement | Test |
+| --- | --- |
+| "Return empty list for empty input" | `test_empty_input_returns_empty_list` |
+| "Output to /data/result.csv" | `test_output_file_exists` |
+| "Include header row" | `test_csv_has_header` |
+
+4. Cover edge cases.
+   - Include boundary and stress cases, not only the happy path.
+
+```python
+def test_empty_input():
+    """Empty input is handled gracefully."""
+    assert process("") == []
+
+def test_single_item():
+    """Single item input works correctly."""
+    assert process("a") == ["a"]
+
+def test_large_input():
+    """Large input is handled efficiently."""
+    result = process("x" * 10000)
+    assert len(result) == 10000
+
+def test_special_characters():
+    """Special characters are preserved."""
+    assert process("héllo 世界") == ["héllo", "世界"]
+```
+
+#### `tests/test.sh`
+
+The test runner script sets up dependencies, runs pytest, and writes a reward file.
+
+```bash
+#!/bin/bash
+
+# Install curl
+apt-get update
+apt-get install -y curl
+
+# Install uv
+curl -LsSf https://astral.sh/uv/0.9.5/install.sh | sh
+
+source $HOME/.local/bin/env
+
+# Check if we're in a valid working directory
+if [ "$PWD" = "/" ]; then
+    echo "Error: No working directory set. Please set a WORKDIR in your Dockerfile before running this script."
+    exit 1
+fi
+
+# Don't change anything below this line except for adding additional Python dependencies, e.g., pandas
+# Run tests
+uvx \
+  -p 3.13 \
+  -w pytest==8.4.1 \
+  -w pytest-json-ctrf==0.3.5 \
+  # -w pandas==2.3.3 \
+  pytest --ctrf /logs/verifier/ctrf.json /tests/test_outputs.py -rA
+
+# Produce reward file (REQUIRED)
+if [ $? -eq 0 ]; then
+  echo 1 > /logs/verifier/reward.txt
+else
+  echo 0 > /logs/verifier/reward.txt
+fi
+```
+
+Note: test dependencies should be installed in `tests/test.sh`, not in the Dockerfile. The script must produce `/logs/verifier/reward.txt` or `/logs/verifier/reward.json`.
+
+#### Common Patterns
+
+Testing file output:
+
+```python
+def test_csv_output():
+    """Verify CSV output format and content."""
+    import csv
+
+    with open("/output/data.csv") as f:
+        reader = csv.DictReader(f)
+        rows = list(reader)
+
+    assert len(rows) > 0
+    assert "id" in rows[0]
+    assert "name" in rows[0]
+```
+
+Testing API endpoints:
+
+```python
+import requests
+
+def test_health_endpoint():
+    """Health check endpoint returns 200."""
+    response = requests.get("http://localhost:8080/health")
+    assert response.status_code == 200
+
+def test_api_error_handling():
+    """Invalid requests return 400."""
+    response = requests.post(
+        "http://localhost:8080/api/data",
+        json={"invalid": "data"},
+    )
+    assert response.status_code == 400
+```
+
+Testing database state:
+
+```python
+import sqlite3
+
+def test_database_populated():
+    """Database contains expected records."""
+    conn = sqlite3.connect("/app/data.db")
+    cursor = conn.execute("SELECT COUNT(*) FROM users")
+    count = cursor.fetchone()[0]
+    conn.close()
+
+    assert count == 100
+```
+
+Testing command output:
+
+```python
+import subprocess
+
+def test_cli_help():
+    """CLI shows help message."""
+    result = subprocess.run(
+        ["python", "/app/cli.py", "--help"],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0
+    assert "Usage:" in result.stdout
+```
+
+#### Anti-Patterns to Avoid
+
+Brittle string matching:
+
+```python
+# BAD: Exact string match
+def test_output():
+    output = open("/output/log.txt").read()
+    assert output == "Processing complete\n"
+
+# GOOD: Check for key content
+def test_output():
+    output = open("/output/log.txt").read()
+    assert "complete" in output.lower()
+```
+
+Hardcoded random values:
+
+```python
+# BAD: Assumes specific random output
+def test_random():
+    result = generate_random()
+    assert result == 42
+
+# GOOD: Check properties
+def test_random():
+    result = generate_random()
+    assert 1 <= result <= 100
+```
+
+Order-dependent tests:
+
+```python
+# BAD: Tests depend on execution order
+def test_1_setup():
+    global data
+    data = load_data()
+
+def test_2_process():
+    process(data)  # Fails if test_1 didn't run first
+
+# GOOD: Each test is independent
+def test_process():
+    data = load_data()
+    result = process(data)
+    assert result is not None
+```
+
+#### CI Validation
+
+| Check | Purpose |
+| --- | --- |
+| `behavior_in_tests` | All task requirements have tests |
+| `behavior_in_task_description` | All tested behavior appears in `instruction.md` |
+| `informative_test_docstrings` | Each test has a docstring |
+| `ruff` | Code passes linting |
+
+### `task.toml` and `instruction.md` format
+
+In Harbor 2.0, task instructions and task configuration are split into two files:
+
+- `instruction.md`: instructions shown to the agent (Markdown format)
+- `task.toml`: task configuration and metadata (TOML format)
+
+Clear, unambiguous instructions are critical to task quality.
+
+#### `instruction.md` structure
+
+The `instruction.md` file should use natural language, written the way engineers communicate with AI agents in practice. Keep prompts concise.
+
+```markdown
+# Fix Empty Input Bug
+
+Your task is to fix the bug in /app/main.py that causes
+the application to crash when processing empty input.
+
+## Requirements
+
+The fix should:
+1. Handle empty string input gracefully
+2. Return an empty list instead of crashing
+3. Not modify any other behavior
+
+## Files
+
+- Input: `/app/main.py`
+- Output: Modified `/app/main.py`
+```
+
+#### `task.toml` structure
+
+The `task.toml` file contains task configuration and metadata.
+
+```toml
+# Task configuration schema version
+version = "2.0"
+
+# Task metadata (author, difficulty, categorization)
+[metadata]
+author_name = "anonymous"
+author_email = "anonymous"
+difficulty = "unknown"
+category = "software-engineering"
+# Options for subcategories are: "long_context", "tool_specific", "api_integration", "db_interaction", "ui_building"
+subcategories = [ ]
+# The number of milestones in the task (can be zero if not a milestone task)
+number_of_milestones = 0
+# Size of the codebase: minimal -> 0-20 files, small -> 20+ files, large -> 200+ files
+codebase_size = "minimal"
+# Coding languages used in the oracle solution or required by the agent
+languages = [ "bash" ]
+# For tool_specific, api_integration, and db_interaction subcategories, include specific tool, API framework, or database software
+tags = [ "file-operations",]
+# Estimated time to complete (minutes)
+expert_time_estimate_min = 60
+junior_time_estimate_min = 120
+
+# Verifier: runs the test script to check task completion
+[verifier]
+timeout_sec = 450.0
+
+# Agent: limits how long the agent can run when attempting the task
+[agent]
+timeout_sec = 900.0
+
+# Sandbox environment limits
+[environment]
+build_timeout_sec = 600.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+```
+
+#### Writing good instructions (`instruction.md`)
+
+Be explicit:
+
+Good:
+
+```markdown
+# Fix Server Error Handling
+
+Fix the bug in /app/server.py that causes a 500 error
+when the request body is empty.
+
+## Requirements
+
+1. Return HTTP 400 with message "Request body required"
+2. Do not modify the response format for valid requests
+3. Add a test case in /app/tests/test_server.py
+```
+
+Bad:
+
+```markdown
+# Fix Server Bug
+
+Fix the server bug.
+```
+
+Use absolute paths:
+
+- Good: `/app/config/settings.json`
+- Bad: `config/settings.json` or `./settings.json`
+
+Specify output files:
+
+````markdown
+# Process Data and Output Results
+
+Write your solution to /output/result.json
+
+## Output Format
+
+The JSON should have this structure:
+```json
+{
+  "status": "success",
+  "count": <number>,
+  "items": [...]
+}
+```
+````
+
+Define data formats:
+
+```markdown
+# Parse CSV to JSON
+
+Parse the CSV at /data/input.csv and output to /data/output.json
+
+## CSV Format
+
+- First row is headers
+- Columns: id, name, value
+- Values may contain commas (enclosed in quotes)
+
+## JSON Format
+
+- Array of objects
+- Each object has keys: id (int), name (string), value (float)
+```
+
+List all constraints:
+
+```markdown
+# Optimize Database Query
+
+Optimize the query in /app/db/queries.py
+
+## Constraints
+
+- Must complete in under 100ms for 1M rows
+- Do not change the function signature
+- Do not use raw SQL (ORM only)
+- Result must maintain same ordering
+```
+
+#### Common mistakes
+
+Ambiguous language:
+
+| Ambiguous | Specific |
+| --- | --- |
+| "Make it better" | "Reduce runtime by 50%" |
+| "Fix the issues" | "Fix the 3 failing tests in test_api.py" |
+| "Handle errors properly" | "Return HTTP 400 for invalid input" |
+
+Missing edge cases:
+
+If tests check edge cases, mention them explicitly.
+
+```markdown
+# Implement Binary Search
+
+Implement binary search in /app/search.py
+
+## Requirements
+
+- Function: `binary_search(arr, target) -> int`
+- Return index if found, -1 if not found
+- Handle empty arrays (return -1)
+- Handle arrays with duplicate values (return any matching index)
+```
+
+Tool specification without verification:
+
+Bad:
+
+```markdown
+# Edit Configuration
+
+Use vim to edit the file
+```
+
+Good:
+
+```markdown
+# Edit Configuration
+
+Edit /app/config.txt to change the port from 8080 to 3000
+```
+
+#### `task.toml` configuration fields
+
+Metadata section:
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `metadata.difficulty` | Yes | `easy`, `medium`, or `hard` |
+| `metadata.category` | Yes | From task taxonomy |
+| `metadata.tags` | Yes | 3-6 descriptive tags (array) |
+| `metadata.codebase_size` | Yes | `minimal`, `small`, or `large` |
+| `metadata.author_name` | Yes | Can be `anonymous` |
+| `metadata.author_email` | Yes | Can be `anonymous` |
+| `metadata.number_of_milestones` | Yes | Integer; use `0` if no milestones |
+| `metadata.subcategories` | Yes | List of aligned subtypes/subcategories; leave blank if none |
+
+Verifier section:
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `verifier.timeout_sec` | No | Max seconds for verification (default: 120) |
+
+Agent section:
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `agent.timeout_sec` | No | Max seconds for agent execution (default: 120) |
+
+Environment section:
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `environment.build_timeout_sec` | No | Max seconds for build (default: 600) |
+| `environment.docker_image` | No | Pre-built Docker image (optional) |
+| `environment.cpus` | No | CPU allocation |
+| `environment.memory_mb` | No | Memory allocation in MB |
+| `environment.storage_mb` | No | Storage allocation in MB |
+
+#### Validation
+
+Task files are validated by CI checks:
+
+- `validate_task_fields`: all required fields present in `task.toml`
+- `check_task_absolute_path`: absolute paths are used in `instruction.md`
+- `file_reference_mentioned`: output files are mentioned in `instruction.md`
+- `typos`: spelling and naming quality checks
+
+#### Key differences from legacy Terminal-Bench
+
+In Harbor 2.0:
+
+- Instructions are in Markdown (`instruction.md`) for readability.
+- Configuration is in TOML (`task.toml`) for cleaner structure.
+- Instructions and metadata are separated by design.
+- No multiline YAML strings are needed.
+
+#### Next steps
+
+- [Understand task components](https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/understanding-tasks/task-components)
+- [Create Docker environment](https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/creating-tasks/creating-docker-environment)
+- [Write oracle solution](https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/creating-tasks/writing-oracle-solution)
+
+### Dockerfile format
+
+The Dockerfile sets up the task environment. Place it at `environment/Dockerfile`. It must be reproducible, lightweight, and runnable without privileged mode.
+
+#### Basic Dockerfile
+
+```dockerfile
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    git \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python dependencies (PIN VERSIONS)
+RUN pip install --no-cache-dir \
+    numpy==1.26.4 \
+    pandas==2.1.0 \
+    requests==2.31.0
+
+# Copy task files
+COPY app/ /app/
+
+# Set up environment
+ENV PYTHONPATH=/app
+```
+
+#### Key principles
+
+1. Pin all dependencies.
+   - Every pip dependency must have an exact version.
+
+```dockerfile
+# Good
+RUN pip install numpy==1.26.4
+
+# Bad
+RUN pip install numpy
+RUN pip install numpy>=1.0
+```
+
+Note: system packages installed via `apt-get` do not need to be pinned.
+
+2. Never copy solution or tests.
+   - The harness mounts these automatically.
+   - Do not include them in the image.
+
+```dockerfile
+# WRONG - Never do this
+COPY solution/ /solution/
+COPY tests/ /tests/
+```
+
+3. No privileged mode.
+   - Do not require privileged Docker settings.
+
+```yaml
+# WRONG - Never use this
+services:
+  task:
+    privileged: true
+```
+
+4. Keep images lightweight.
+   - Use slim base images when possible.
+   - Clean apt cache after installs.
+   - Avoid unnecessary packages.
+
+#### `docker-compose.yaml`
+
+```yaml
+version: "3.8"
+services:
+  task:
+    build: .
+    working_dir: /app
+    volumes:
+      - ./workspace:/workspace
+    environment:
+      - PYTHONPATH=/app
+```
+
+#### Multi-container setup
+
+Use this pattern only for tasks that require multiple services.
+
+```yaml
+version: "3.8"
+services:
+  app:
+    build: .
+    depends_on:
+      - db
+    environment:
+      - DATABASE_URL=postgresql://user:pass@db:5432/app
+
+  db:
+    image: postgres:15
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=pass
+      - POSTGRES_DB=app
+```
+
+#### Common patterns
+
+Python project:
+
+```dockerfile
+FROM python:3.11-slim
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY src/ /app/src/
+ENV PYTHONPATH=/app
+```
+
+Node.js project:
+
+```dockerfile
+FROM node:20-slim
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm ci
+
+COPY src/ /app/src/
+```
+
+System administration task:
+
+```dockerfile
+FROM ubuntu:22.04
+RUN apt-get update && apt-get install -y \
+    nginx \
+    curl \
+    vim \
+    && rm -rf /var/lib/apt/lists/*
+```
+
+Git repository task:
+
+```dockerfile
+FROM python:3.11-slim
+RUN apt-get update && apt-get install -y git && rm -rf /var/lib/apt/lists/*
+
+# Clone at specific commit to prevent cheating
+RUN git clone https://github.com/example/repo.git /app \
+    && cd /app && git checkout abc123def
+```
+
+Important: when cloning repositories, pin to a specific commit so agents cannot access newer commits that may include solutions.
+
+#### Troubleshooting
+
+Build fails:
+
+```bash
+cd environment
+docker build -t my-task .
+docker run -it my-task bash
+```
+
+Container will not start:
+
+```bash
+docker-compose logs
+```
+
+Permission issues on macOS:
+
+1. Open Docker Desktop Settings -> Advanced.
+2. Enable "Allow the default Docker socket to be used".
+
+#### CI checks
+
+| Check | Purpose |
+| --- | --- |
+| `pinned_dependencies` | Pip packages have pinned versions |
+| `tests_or_solution_in_image` | No solution/tests copied into image |
+| `check_dockerfile_references` | No forbidden file references |
+| `check_privileged_containers` | No privileged mode |
+
+### Milestones file format
+
+#### Understanding milestones
+
+In Terminal Bench Edition 2, some tasks move beyond all-or-nothing completion by using milestones. This supports better evaluation of agent reasoning traces with incremental validation and reward.
+
+#### What milestones are
+
+Milestones break a complex engineering task into standalone, sequential subtasks. This provides a structured path where Harbor can validate each stage and assign incremental rewards.
+
+The milestone rule:
+
+- Each milestone must be a prerequisite for the next.
+- The agent must explicitly signal completion of a milestone before framework validation and progression.
+
+#### Milestone components
+
+To implement milestones correctly, align these four components:
+
+1. Instructions (`instruction.md`)
+   - Clearly describe requirements for each milestone.
+   - Use headings or numbered lists that map directly to stage objectives.
+
+2. Verifiers (`tests/`)
+   - Use milestone-aligned verifier tests rather than a single undifferentiated check.
+   - Deterministic checks: each milestone verifier should produce a clear pass/fail result.
+   - State persistence: environment state must remain stable between milestone validations.
+
+3. Metadata (`task.toml`)
+   - Include `number_of_milestones` as the total milestone count (integer).
+   - Include `milestone_descriptions` describing the desired outcome for each stage.
+
+#### Best practices for milestone design
+
+- No leaky milestones: milestone `N+1` should be infeasible when milestone `N` is incomplete.
+- Clear boundaries: the agent should know exactly when a milestone is complete from `instruction.md`.
+- Balanced segmentation: most milestone tasks should have 2-5 milestones.
+- Avoid over-segmentation: if a task trends toward ~10 milestones, merge closely related steps or focus milestones on the most challenging transitions.
+
 ## Architecture
 
 ### Core Component
