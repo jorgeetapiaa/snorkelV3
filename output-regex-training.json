@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instructions clearly define how to run (python3 /app/harness.py), provide exactly 5 regexes via stdin, budgets and fullmatch semantics, hidden generalization per requirements.md, and mandatory syntax per level. They also list harness-created artifacts (answers.txt and .harness_* files) and prohibit manual creation/modification. Tests verify these behaviors; deeper metadata/signature/order details are harness-internal, not agent actions.",
+        "explanation": "Instructions clearly specify how to run the harness (stdin, 5 regexes), level rules and syntax constraints, budgets, fullmatch/case-sensitivity, hidden generalization, and list all harness artifacts with filenames and purposes, plus prohibition on manual creation/edits. Tests verify exactly these (regex validity, budgets, include/exclude, hidden cases, artifact presence, integrity, stdin logging). Minor extras like exact timestamp ordering are harness-internal and do not require agent action.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover all stated requirements: 5 non-empty regexes, budget limits, valid compilation, fullmatch against include/exclude, hidden-case generalization, mandatory syntax per level, and that solutions come via stdin (.harness_interactions). They verify harness artifacts existence, content/signature, session consistency, and protect inputs via file hashes, aligning with prohibitions in instructions.",
+        "explanation": "Tests cover all required behaviors: 5 non-empty regexes; per-level budgets; fullmatch semantics; hidden generalization; required/forbidden syntax per level; protected files unchanged; harness markers created with proper structure, signature, and stdin interaction proof. They also validate the described process metadata keys and interaction timing/length entries.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are organized into clear functions with descriptive names/docstrings and deterministic generators for hidden cases. Checks are grouped logically (artifacts, correctness, budgets, metadata, anti-cheating).",
+        "explanation": "Tests are well-organized with descriptive function names and docstrings per check; helper generators per level include comments about rules; clear separation of integrity, semantics, and metadata checks.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Strong measures: protected file hashes to prevent tampering, cryptographic signature with SECRET_SALT, session/process consistency across markers, stdin interaction logs, and hidden generalization cases. Tests/solution are not in the image, and the agent cannot trivially forge outputs.",
+        "explanation": "Robust measures: protected file hashes prevent tampering; hidden deterministic cases prevent overfitting; interaction logs require stdin per level; cryptographic signature over payload+session_id+salt validates harness creation; session/process consistency checks; prohibits manual artifact creation in instructions. Tests and harness are not visible at runtime.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "The agent submits regexes via stdin; structured files are produced by the harness, not by the agent. No agent-authored structured data schema is required.",
+        "explanation": "Agent only supplies stdin regex lines; harness produces files. Instructions list artifact filenames and purposes; no agent-authored structured schema is required.",
         "outcome": "not_applicable"
     },
     "pinned_dependencies": {
-        "explanation": "Pytest is pinned (pytest==8.4.1) and uv install script targets v0.7.13. Apt installs curl (apt pinning not required). Base image is pinned (python:3.13-slim-bookworm).",
+        "explanation": "Test deps pinned via uvx (pytest==8.4.1, pytest-json-ctrf==0.3.5); uv installer version pinned (0.9.5). Apt packages (curl) need not be pinned. No Python deps installed in image.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "No typos found; file paths and names in instructions match those used in tests (e.g., /app/answers.txt, .harness_*).",
+        "explanation": "No typos found in filenames, paths, or commands. Filenames in instructions match those used in tests (.harness_* files, answers.txt).",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile only copies harness.py and levels/. It does not copy tests/ or solution/ into the image.",
+        "explanation": "Dockerfile copies only harness.py and levels/. It does not include tests/ or solution/ into the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only dependencies are installed in test.sh (uv, pytest). None are baked into the Docker image.",
+        "explanation": "Test-only dependencies (curl, uv, pytest) are installed in test.sh, not in the Docker image.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "Solution script computes/validates regexes and pipes them to the harness via stdin; it does not merely echo prewritten final outputs or directly write answers.txt.",
+        "explanation": "Solution computes and validates regexes, then runs harness via stdin. It does not simply echo final outputs or write answers.txt directly; it demonstrates the intended steps.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "The agent is not asked to create files; harness generates answers.txt and marker files, which are documented in the instructions.",
-        "outcome": "not_applicable"
+        "explanation": "instruction.md explicitly names required files (answers.txt and all .harness_* artifacts) and states they are created by the harness and must not be manually edited.",
+        "outcome": "pass"
     }
 }
