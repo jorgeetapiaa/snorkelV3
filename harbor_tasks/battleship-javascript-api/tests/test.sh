@@ -21,7 +21,7 @@ uvx \
   -p 3.13 \
   -w pytest==8.4.1 \
   -w pytest-json-ctrf==0.3.5 \
-  -w requests==2.32.3 \
+  # -w pandas==2.3.3 \
   pytest --ctrf /logs/verifier/ctrf.json /tests/test_outputs.py -rA
 
 # Produce reward file (REQUIRED)

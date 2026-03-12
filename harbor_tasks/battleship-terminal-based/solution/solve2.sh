@@ -114,3 +114,7 @@ module.exports = {
   getScores,
 };
 EOF
+
+# Force DB/module initialization during solve stage so milestone 2 artifacts
+# (data directory + games.db schema) exist even before server startup.
+node -e "require('/app/db.js')"

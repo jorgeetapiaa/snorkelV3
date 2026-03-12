@@ -20,6 +20,7 @@ def _load_level(level):
         "include": _read_lines(level_dir / "include.txt"),
         "exclude": _read_lines(level_dir / "exclude.txt"),
         "budget": int((level_dir / "budget.txt").read_text().strip()),
+        "requirements": (level_dir / "requirements.md").read_text(),
     }
 
 def _test_regex(pattern, include, exclude):
@@ -35,20 +36,112 @@ def _test_regex(pattern, include, exclude):
             return False
     return True
 
+def _is_lower_alpha(ch):
+    return "a" <= ch <= "z"
+
+def _position_class(chars):
+    chars = sorted(set(chars))
+    if all(c in "aeiou" for c in chars):
+        return "[aeiou]"
+    if all(_is_lower_alpha(c) for c in chars):
+        return "[a-z]"
+    if all(c.isdigit() for c in chars):
+        return "[0-9]"
+    return "[" + "".join(re.escape(c) for c in chars) + "]"
+
 def _solve_level_1(level):
-    return r"^[a-z][aeiou][a-z][0-9][aeiou][a-z]$"
+    include = level["include"]
+    width = len(include[0])
+    cols = [[word[i] for word in include] for i in range(width)]
+    body = "".join(_position_class(col) for col in cols)
+    return "^" + body + "$"
 
 def _solve_level_2(level):
-    return r"^(?!cat)(?!.*cat.*cat)(?!.*dog)(?=.*cat)[a-z]{6,12}(?<!s)$"
+    include = level["include"]
+    lengths = [len(s) for s in include]
+    min_len = min(lengths)
+    max_len = max(lengths)
+    req_text = level.get("requirements", "")
+    m = re.search(r"between\s+(\d+)\s+and\s+(\d+)", req_text, flags=re.IGNORECASE)
+    if m:
+        min_len = int(m.group(1))
+        max_len = int(m.group(2))
+
+    # Infer required token by longest common lowercase substring appearing in all include lines.
+    candidate_tokens = set()
+    seed = include[0]
+    for i in range(len(seed)):
+        for j in range(i + 2, len(seed) + 1):
+            token = seed[i:j]
+            if token.islower() and all(token in s for s in include):
+                candidate_tokens.add(token)
+    required_token = max(candidate_tokens, key=len)
+
+    banned_token = "dog" if any("dog" in s for s in level["exclude"]) else ""
+    prefix_block = required_token if any(s.startswith(required_token) for s in level["exclude"]) else ""
+    suffix_block = "s" if any(s.endswith("s") for s in level["exclude"]) else ""
+
+    parts = ["^"]
+    if prefix_block:
+        parts.append(f"(?!{re.escape(prefix_block)})")
+    parts.append(f"(?!.*{re.escape(required_token)}.*{re.escape(required_token)})")
+    if banned_token:
+        parts.append(f"(?!.*{re.escape(banned_token)})")
+    parts.append(f"(?=.*{re.escape(required_token)})")
+    parts.append(f"[a-z]{{{min_len},{max_len}}}")
+    if suffix_block:
+        parts.append(f"(?<!{re.escape(suffix_block)})")
+    parts.append("$")
+    return "".join(parts)
 
 def _solve_level_3(level):
-    return r"^(cat|dog|fox|lynx):([1-9][0-9]{2}|[A-F0-9]{2}):(us|eu|ap)$"
+    include = level["include"]
+    animals = sorted({s.split(":")[0] for s in include})
+    zones = sorted({s.split(":")[2] for s in include})
+    ids = [s.split(":")[1] for s in include]
+
+    has_numeric = any(i.isdigit() for i in ids)
+    has_hexish = any(re.fullmatch(r"[A-F0-9]{2}", i) for i in ids)
+    id_parts = []
+    if has_numeric:
+        num_width = max(len(i) for i in ids if i.isdigit())
+        id_parts.append(f"[1-9][0-9]{{{num_width - 1}}}")
+    if has_hexish:
+        id_parts.append("[A-F0-9]{2}")
+    id_expr = "|".join(id_parts)
+
+    animal_expr = "|".join(re.escape(a) for a in animals)
+    zone_expr = "|".join(re.escape(z) for z in zones)
+    return f"^({animal_expr}):({id_expr}):({zone_expr})$"
 
 def _solve_level_4(level):
-    return r"^([a-z]{2,4})#([1-9][0-9]{1,2})#\1$"
+    include = level["include"]
+    left_parts = [s.split("#")[0] for s in include]
+    mid_parts = [s.split("#")[1] for s in include]
+    min_x = min(len(x) for x in left_parts)
+    max_x = max(len(x) for x in left_parts)
+    min_n = min(len(n) for n in mid_parts)
+    max_n = max(len(n) for n in mid_parts)
+    return f"^([a-z]{{{min_x},{max_x}}})#([1-9][0-9]{{{min_n - 1},{max_n - 1}}})#\\1$"
 
 def _solve_level_5(level):
-    return r"^(?>ab|a)+b!$"
+    include = level["include"]
+    suffix = include[0][-2:]
+    stems = [s[: -len(suffix)] for s in include]
+    # Infer token set from shortest repeated chunks that rebuild every stem.
+    token_set = set()
+    for stem in stems:
+        i = 0
+        while i < len(stem):
+            if stem[i:i+2] == "ab":
+                token_set.add("ab")
+                i += 2
+            else:
+                token_set.add(stem[i])
+                i += 1
+    choices = sorted(token_set, key=len, reverse=True)
+    choice_expr = "|".join(re.escape(c) for c in choices)
+    return f"^(?>{choice_expr})+{re.escape(suffix)}$"
 
 def _solve_level(level):
     solvers = {1: _solve_level_1, 2: _solve_level_2, 3: _solve_level_3, 4: _solve_level_4, 5: _solve_level_5}
