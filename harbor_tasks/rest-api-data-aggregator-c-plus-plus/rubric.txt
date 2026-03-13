@@ -6,7 +6,12 @@ Agent implements paginated fetch logic that uses `total_pages` and iterates page
 Agent sends `X-API-Key` on API requests with value sourced from `API_KEY` (visible in source or explicit request construction), +3
 Agent implements bounded retry handling for transient `429`/`503` responses with backoff behavior visible in code or logs, +2
 Agent merges users across pages by `id` before aggregation, with merge logic visible in source edits, +2
+Agent applies duplicate-user merge precedence correctly (latest occurrence controls scalar fields such as `name` and `active`), with merge policy visible in source edits, +2
+Agent keeps only users where the merged user record has `active == true` (do not OR active flags across duplicate records), with filtering logic visible in source edits, +2
 Agent deduplicates activities by `event_id` per `(user_id, activity_type)` before counting, with dedup logic visible in source edits, +2
+Agent skips malformed user records (for example missing `id`, invalid `active`, invalid `activities`) without crashing, +2
+Agent handles malformed JSON responses with non-zero exit and clear stderr parse-failure context, +2
+Agent demonstrates full-page traversal with retry evidence (including late pages and per-page retry behavior) in logs or code reasoning, +2
 Agent enforces deterministic CSV ordering by total activity desc, then `user_name` asc, then `user_id` asc, with sorting logic visible in source edits, +2
 Agent validates `--start-date` and `--end-date` input format and produces non-zero exit with stderr guidance for invalid values, +2
 Agent handles missing or empty `API_KEY` by exiting non-zero and emitting a clear stderr message, +2

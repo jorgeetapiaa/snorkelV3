@@ -1,32 +1,26 @@
 # Battleship REST API Service
 
-We need a terminal-first Battleship-style game service in Node.js under /app. The goal is to expose a clean REST API for player registration, game lifecycle (create/join/place/shoot), and interactive state retrieval (game state, history, scores), with persistence in SQLite.
+We need a terminal-first Battleship-style game service in Node.js under /app. It should manage player sessions, track scores, and expose a REST API for registration, creating/joining games, placing ships, and firing shots. Use Express for the API and SQLite (better-sqlite3) for persistence. All code and data live under /app. The server listens on process.env.PORT || 3000. Implement in order: (1) in-memory game engine, (2) SQLite persistence, (3) Express REST API.
 
-Build it in milestone order: (1) board + API skeleton, (2) rules + persistence, (3) interactive features and full behavior. Keep the implementation practical and production-like: clear contracts, JSON-only API, and pinned dependencies.
+## Requirements
 
-Requirements:
-
-- Create /app/package.json with pinned npm dependencies (no ^ or ~), including express and better-sqlite3.
-- Run from /app with node server.js (or npm start) and bind to process.env.PORT || 3000.
-- Implement engine at /app/game-engine.js or /app/src/game-engine.js, exporting exactly createGame, placeShips, fireShot.
-- Engine function contracts must be: createGame() with no arguments, placeShips(gameId, playerId, ships), and fireShot(gameId, row, col).
-- createGame() must return a game identifier (string id or object containing id/gameId), and placeShips must accept string player IDs (including values like "p1" and "p2").
-- The engine module must work standalone in-memory: it must not require prior API /register or /join calls, DB rows, or pre-registration checks before placeShips/fireShot.
-- For standalone engine usage, the first two distinct player IDs that place ships in a game should be treated as the two sides for turn/order logic.
-- Enforce a 10x10 board and exact fleet lengths 5,4,3,3,2.
-- In placement validation, reject overlap, edge overflow, and touching ships (including diagonals).
-- fireShot(gameId, row, col) must return { result, gameOver, winner } where result is one of hit|miss|sink.
-- Enforce turn order and reject shots before both players have placed ships.
-- Repeated shots at the same cell must be rejected (invalid game state): engine should throw and API should return 400.
-- Persist to SQLite at /app/data/games.db; create /app/data if needed.
-- Use snake_case columns and create tables: players(id,name), games(id,player1_id,player2_id,state), shots(game_id,row,col,result), scores(player_id,wins,total_games).
-- On game end, update scores immediately: winner wins += 1, both players total_games += 1.
-- GET /health returns 200 with JSON indicating ok.
-- POST /register accepts {name} and returns 201 with {playerId,name}.
-- POST /games accepts {playerId} and returns 201 with {gameId,playerId,status:"waiting"}; creator is player 1.
-- POST /games/:gameId/join accepts {playerId} and returns 200 with {gameId,status:"active"}; return 404 for missing game and 400 or 404 if full.
-- POST /games/:gameId/place accepts {playerId,ships}; each ship orientation must be horizontal or vertical (reject values like "diag" with 400), and return 400 for any invalid placement.
-- POST /games/:gameId/shots accepts {playerId,row,col}; return 200 with {result,gameOver,winner}, 400 for wrong turn/bad state, 404 for missing game or player not in game.
-- GET /games/:gameId returns 200 with at least {gameId,status,player1Id,player2Id}; return 404 if not found.
-- GET /scores returns 200 with {scores:[{playerId,name,wins,totalGames},...]}.
-- GET /games/:gameId/history returns 200 with shot history entries containing at least shooterId,row,col,result; return 404 if game not found.
+- Put the game engine under /app (e.g. game-engine.js or src/game-engine.js). It must export exactly createGame, placeShips, and fireShot (those names). createGame creates a game and returns an id. placeShips(gameId, playerId, placements) places ships for a player—playerId can be any string (no pre-registration required). The engine stores boards internally by playerId. fireShot(gameId, row, col) returns an object with result (hit|miss|sink), gameOver (boolean), and winner (string|null) on every successful shot; when gameOver is false, winner must be null. The engine must be loadable as a Node module.
+- Use a 10×10 board and the standard fleet (one ship each of length 5, 4, 3, 3, 2). Placements array must match fleet order: index 0 = length 5, index 1 = length 4, index 2 = length 3, index 3 = length 3, index 4 = length 2. Reject placements that overlap or touch another ship (including diagonally). Enforce turn order and return a clear outcome per shot. The game ends when one side has no ships left.
+- Persist to SQLite at /app/data/games.db with better-sqlite3 (pin the version). Store players, games, shot history, and aggregate scores so the API can serve them. Create the data directory if it does not exist. Initialize /app/data/games.db and all required tables during server startup before handling any API request; initialization must be idempotent (safe on every start). Use snake_case for all database column names. Required schema:
+  - players: id (TEXT PRIMARY KEY), name (TEXT)
+  - games: id (TEXT PRIMARY KEY), player1_id (TEXT), player2_id (TEXT), state (TEXT: waiting|active|finished)
+  - shots: game_id (TEXT), shooter_id (TEXT), row (INTEGER), col (INTEGER), result (TEXT)
+  - scores: player_id (TEXT PRIMARY KEY), wins (INTEGER), total_games (INTEGER)
+  When a shot ends the game (fireShot returns gameOver: true), immediately persist the winner's win and both players' totalGames to the scores table.
+- Run the server via node server.js or npm start from /app, listening on the PORT env (default 3000). All API responses must be JSON.
+- POST /register: body: name. Return 201 with playerId and name. Persist in players table.
+- POST /games: body: playerId. Return 201 with gameId, playerId, status "waiting". Creator is player 1.
+- POST /games/:gameId/join: body: playerId. Return 200 with gameId, status "active" when joined. Return 404 if game missing, 404 or 400 if game full.
+- Allowed game state values are exactly: "waiting" (created, waiting for player 2), "active" (both players joined and game in progress), "finished" (game over). Use these exact strings in persistence and API responses.
+- POST /games/:gameId/place: body: playerId, ships (array of row, col, length, orientation horizontal|vertical). Return 200 on success, 400 for invalid placement. Both players must place before shots are allowed.
+- POST /games/:gameId/shots: body: playerId, row, col. Return 200 with result (hit|miss|sink), gameOver (boolean), and winner (string|null) on every successful shot response. Always include gameOver and winner keys; when gameOver is false, winner must be null. Duplicate shots at a previously targeted cell are invalid: return 400 and do not advance the turn. Return 400 for wrong turn or bad state, 404 for bad game or player.
+- GET /games/:gameId: Return 200 with gameId, status, player1Id, player2Id (and anything else needed for clients). Return 404 if not found.
+- GET /scores: Return 200 with a scores array (playerId, name, wins, totalGames). Back it with the scores table. When fireShot returns gameOver: true, immediately update the scores table: increment the winner's wins, increment both players' totalGames.
+- GET /games/:gameId/history: Return 200 with shot history entries containing at least shooterId, row, col, result. Return 404 if game not found.
+- GET /health must return 200 with a body that indicates ok so tests can wait for server readiness.
+- Pin every npm dependency (no ^ or ~ in version ranges).

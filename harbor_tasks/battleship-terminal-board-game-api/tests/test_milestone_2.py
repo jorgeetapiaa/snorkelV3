@@ -1,16 +1,66 @@
 """Tests for milestone 2. Run alone with: pytest tests/test_milestone_2.py"""
 
 import json
+import os
 import sqlite3
 import subprocess
+import time
 from pathlib import Path
+
+import httpx
 
 
 class TestMilestone2:
-    """Milestone 2: enforce rules, add SQLite persistence, pin dependencies."""
+    """Milestone 2: Implement database interaction for players, games, and scores."""
+
+    _server_proc: subprocess.Popen | None = None
+    _base_url = "http://localhost:3112"
+
+    @classmethod
+    def _start_server(cls) -> None:
+        """Start server so startup-initialized DB artifacts can be validated."""
+        if cls._server_proc is not None:
+            return
+        env = {"PORT": "3112", **os.environ}
+        cls._server_proc = subprocess.Popen(
+            ["node", "server.js"],
+            cwd="/app",
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for _ in range(30):
+            try:
+                r = httpx.get(f"{cls._base_url}/health", timeout=1.0)
+                if r.status_code == 200:
+                    return
+            except Exception:
+                pass
+            time.sleep(0.2)
+        cls._stop_server()
+        raise RuntimeError("Server did not become ready for milestone 2 DB checks")
+
+    @classmethod
+    def _stop_server(cls) -> None:
+        """Stop server process started for milestone 2 checks."""
+        if cls._server_proc is None:
+            return
+        try:
+            cls._server_proc.terminate()
+            cls._server_proc.wait(timeout=2)
+        except Exception:
+            pass
+        finally:
+            cls._server_proc = None
+
+    @classmethod
+    def teardown_class(cls) -> None:
+        cls._stop_server()
 
     def test_data_directory_and_db_exist(self) -> None:
         """Database is persisted at /app/data/games.db and data directory exists."""
+        self._start_server()
         data_dir = Path("/app/data")
         db_path = Path("/app/data/games.db")
         assert data_dir.exists() and data_dir.is_dir(), "Expected /app/data directory"
@@ -18,6 +68,7 @@ class TestMilestone2:
 
     def test_required_tables_and_snake_case_columns(self) -> None:
         """Required tables exist and use snake_case column names."""
+        self._start_server()
         conn = sqlite3.connect("/app/data/games.db")
         try:
             tables = {
@@ -44,12 +95,59 @@ class TestMilestone2:
 
             assert {"id", "name"}.issubset(players_cols)
             assert {"id", "player1_id", "player2_id", "state"}.issubset(games_cols)
-            assert {"game_id", "row", "col", "result"}.issubset(shots_cols)
+            assert {"game_id", "shooter_id", "row", "col", "result"}.issubset(shots_cols)
             assert {"player_id", "wins", "total_games"}.issubset(scores_cols)
             assert "playerId" not in players_cols | games_cols | shots_cols | scores_cols
             assert "totalGames" not in scores_cols
         finally:
             conn.close()
+
+    def test_uses_better_sqlite3(self) -> None:
+        """Application uses better-sqlite3 dependency and references it in implementation code."""
+        pkg = Path("/app/package.json")
+        assert pkg.exists(), "package.json not found at /app/package.json"
+        data = json.loads(pkg.read_text())
+        deps = dict(data.get("dependencies", {}))
+        assert "better-sqlite3" in deps, (
+            f"Instruction requires better-sqlite3 for SQLite. dependencies: {list(deps.keys())}"
+        )
+        js_files = []
+        for pattern in ("*.js", "*.cjs", "*.mjs"):
+            js_files.extend(Path("/app").rglob(pattern))
+        code_files = [p for p in js_files if "node_modules" not in p.parts]
+        assert code_files, "No JavaScript source files found under /app"
+        usage_found = False
+        usage_hints = []
+        for path in code_files:
+            try:
+                text = path.read_text(encoding="utf-8", errors="ignore")
+            except Exception:
+                continue
+            if "better-sqlite3" in text:
+                usage_found = True
+                usage_hints.append(str(path))
+                has_import = (
+                    "require('better-sqlite3')" in text
+                    or 'require("better-sqlite3")' in text
+                )
+                has_esm_import = (
+                    "from 'better-sqlite3'" in text or 'from "better-sqlite3"' in text
+                )
+                has_db_open = (
+                    "new Database(" in text
+                    or "betterSqlite3(" in text
+                    or "sqlite(" in text
+                )
+                if has_import or has_esm_import:
+                    if has_db_open:
+                        return
+        assert usage_found, (
+            "better-sqlite3 must be referenced in implementation code, not only in package.json"
+        )
+        raise AssertionError(
+            "Found better-sqlite3 mention but no clear DB initialization usage pattern. "
+            f"Files with mention: {usage_hints}"
+        )
 
     def test_dependencies_are_pinned_and_required(self) -> None:
         """package.json pins dependency versions and includes express + better-sqlite3."""

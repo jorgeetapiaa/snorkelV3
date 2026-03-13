@@ -60,10 +60,10 @@ function placeShips(gameId, playerId, placements) {
   if (!Array.isArray(placements) || placements.length !== FLEET.length) {
     throw new Error('Invalid fleet');
   }
-  const sortedLengths = placements.map((p) => p.length).sort((a, b) => a - b);
-  const targetLengths = [...FLEET].sort((a, b) => a - b);
-  if (JSON.stringify(sortedLengths) !== JSON.stringify(targetLengths)) {
-    throw new Error('Invalid fleet lengths');
+  for (let i = 0; i < FLEET.length; i += 1) {
+    if (placements[i].length !== FLEET[i]) {
+      throw new Error('Invalid fleet lengths');
+    }
   }
   const board = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
   const ships = [];
@@ -82,7 +82,6 @@ function placeShips(gameId, playerId, placements) {
     ships.push(cells);
   }
 
-  // Reject touching ships (orthogonal + diagonal).
   for (const shipCells of ships) {
     for (const [r, c] of shipCells) {
       for (let dr = -1; dr <= 1; dr += 1) {
@@ -148,63 +147,6 @@ function fireShot(gameId, row, col) {
 
 module.exports = { createGame, placeShips, fireShot, getGame, games };
 ENGINE
-
-cat > /app/server.js << 'SERVER'
-const express = require('express');
-const { createGame } = require('./game-engine');
-
-const app = express();
-app.use(express.json());
-
-const PORT = process.env.PORT || 3000;
-const players = new Map();
-const games = new Map();
-
-app.get('/health', (_req, res) => {
-  res.status(200).json({ status: 'ok' });
-});
-
-app.post('/register', (req, res) => {
-  const name = (req.body && req.body.name) || 'Player';
-  const playerId = `pl_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-  players.set(playerId, { id: playerId, name });
-  res.status(201).json({ playerId, name });
-});
-
-app.post('/games', (req, res) => {
-  const playerId = req.body && req.body.playerId;
-  if (!playerId) return res.status(400).json({ error: 'playerId required' });
-  const game = createGame();
-  games.set(game.id, { player1Id: playerId, player2Id: null, status: 'waiting' });
-  return res.status(201).json({ gameId: game.id, playerId, status: 'waiting' });
-});
-
-app.post('/games/:gameId/join', (req, res) => {
-  const { gameId } = req.params;
-  const playerId = req.body && req.body.playerId;
-  if (!playerId) return res.status(400).json({ error: 'playerId required' });
-  const game = games.get(gameId);
-  if (!game) return res.status(404).json({ error: 'Game not found' });
-  if (game.player2Id) return res.status(400).json({ error: 'Game full' });
-  game.player2Id = playerId;
-  game.status = 'active';
-  return res.status(200).json({ gameId, status: 'active' });
-});
-
-app.get('/games/:gameId', (req, res) => {
-  const { gameId } = req.params;
-  const game = games.get(gameId);
-  if (!game) return res.status(404).json({ error: 'Game not found' });
-  return res.status(200).json({
-    gameId,
-    status: game.status,
-    player1Id: game.player1Id,
-    player2Id: game.player2Id,
-  });
-});
-
-app.listen(PORT, () => {});
-SERVER
 
 cd /app
 npm install --no-package-lock

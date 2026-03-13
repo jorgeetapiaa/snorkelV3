@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "instruction.md explicitly specifies engine exports/paths, function contracts, 10x10 board, fleet lengths, overlap/touching/overflow rejections, duplicate-shot and pre-placement errors, JSON-only API, PORT binding, endpoints with payloads/status codes, and exact SQLite schema/paths. All behaviors checked by tests are described.",
+        "explanation": "Instructions specify engine location and exports, 10x10 board, fleet lengths and adjacency rules, turn enforcement, fireShot return schema, SQLite persistence at /app/data/games.db with better-sqlite3, exact snake_case schema, startup idempotent init, immediate scores update, Express REST API endpoints with statuses/JSON, health check, PORT override, and pinned npm deps. Tests target these behaviors.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover engine existence/exports, arbitrary player IDs, rules (bounds, fleet lengths, overlap/touching, pre-ready/turn/duplicate-shot errors), DB dir/file and schema, pinned npm deps, all listed endpoints including join/full/404, invalid placement/orientation 400, scores/history persistence, and PORT override. Matches instruction coverage.",
+        "explanation": "Tests cover engine exports/flow, invalid placements (overlap/touch/diagonal/out-of-bounds), 10x10 bounds, duplicate shots/turn order, API endpoints and JSON content types, 404s, scores update, history, DB file/tables and snake_case, better-sqlite3 usage, pinned deps, startup DB init and idempotency, and PORT override. Minor gaps: not explicitly verifying placements array order requirement or health body content, and not proving Express is actually used (only dependency present).",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are split by milestones with clear docstrings, helper methods (_start_server, fleets), and targeted assertions/comments describing what is being verified.",
+        "explanation": "Tests are split into milestone_1/2/3 with clear docstrings and per-test method names describing checks (engine, DB, API, errors, port). Readable and maintainable.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "No tests or solution are copied into the image; behavior must be implemented to satisfy HTTP/API and DB checks. No embedded answers or shortcuts; external network use is only for test tooling.",
+        "explanation": "No solutions/tests baked into image. Tests run black-box HTTP and engine calls, verify DB artifacts, and scan code for better-sqlite3 usage. Hard to fake without implementing logic; no external mutable resources.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "instruction.md defines exact DB tables/columns (snake_case) and API response fields (e.g., {playerId,name,wins,totalGames}, history items). Tests enforce this schema.",
+        "explanation": "instruction.md defines exact DB schema (table and column names in snake_case) and API response fields (e.g., scores with playerId,name,wins,totalGames; games with gameId,status,player1Id,player2Id).",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "instruction.md requires pinned npm deps (no ^/~) incl express and better-sqlite3; tests verify exact versions. Python test deps are pinned via uv in test.sh; apt packages need not be pinned.",
+        "explanation": "instruction.md requires pinning npm dependencies; tests enforce exact versions (no ^/~) for package.json. Test-time Python deps are also pinned via uv. Apt packages need not be pinned.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "Paths and names (server.js, /app/game-engine.js or /app/src/game-engine.js, /app/data/games.db) are consistent; endpoints and schema names match tests; no evident typos.",
+        "explanation": "No apparent typos in paths, endpoints, or schema names. File paths referenced in tests match instruction (game-engine.js or src/game-engine.js; /app/data/games.db).",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; only installs Node.js and sets WORKDIR.",
+        "explanation": "Dockerfile does not COPY tests/ or solution/ into the image; only sets up Node.js and WORKDIR.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only dependencies (pytest, httpx) are installed in tests/test.sh via uv, not baked into the image.",
+        "explanation": "Test-only dependencies (uv, pytest, httpx) are installed in tests/test.sh, not in the Docker image. The image installs Node tooling only.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "This is a build-a-service task with no single final answer to hardcode; provided solution scripts are not used by the agent and no outputs are pre-hardcoded.",
+        "explanation": "No final-answer style solution present; this is an implementation task. Provided solution scripts are placeholders without revealing any hardcoded outputs.",
         "outcome": "not_applicable"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly mentions required files/paths checked by tests: /app/package.json, server.js, /app/(src/)game-engine.js, and /app/data/games.db.",
+        "explanation": "instruction.md names required files/paths explicitly: engine under /app (game-engine.js or src/game-engine.js), server entry server.js in /app, and DB at /app/data/games.db.",
         "outcome": "pass"
     }
 }

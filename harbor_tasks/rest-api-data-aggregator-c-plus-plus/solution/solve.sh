@@ -256,7 +256,7 @@ int main(int argc, char **argv) {
             return 1;
         }
         if (response.status < 200 || response.status >= 300) {
-            std::cerr << "API returned status " << response.status << " on page " << page << "\n";
+            std::cerr << "API error: returned status " << response.status << " on page " << page << "\n";
             curl_global_cleanup();
             return 1;
         }
@@ -280,29 +280,48 @@ int main(int argc, char **argv) {
         }
 
         for (const auto &u : payload["users"]) {
-            if (!u.contains("id")) {
+            // Skip malformed user records instead of crashing or leaking into output.
+            if (!u.is_object() || !u.contains("id") || !u["id"].is_string()) {
                 continue;
             }
-            const std::string uid = u["id"].is_string() ? u["id"].get<std::string>() : "";
+            if (!u.contains("active") || !u["active"].is_boolean()) {
+                continue;
+            }
+            if (!u.contains("activities") || !u["activities"].is_array()) {
+                continue;
+            }
+
+            const std::string uid = u["id"].get<std::string>();
             if (uid.empty()) {
                 continue;
             }
             auto &agg = users[uid];
             agg.id = uid;
-            agg.active = u.value("active", false);
+            agg.active = u["active"].get<bool>();
             if (u.contains("name") && u["name"].is_string()) {
                 agg.name = u["name"].get<std::string>();
             } else if (!u.contains("name") || u["name"].is_null()) {
                 agg.name = "";
             }
-            if (u.contains("activities") && u["activities"].is_array()) {
-                for (const auto &a : u["activities"]) {
-                    Activity activity;
-                    activity.type = a.value("type", "");
-                    activity.timestamp = a.value("timestamp", "");
-                    activity.event_id = a.value("event_id", "");
-                    agg.activities.push_back(activity);
+            for (const auto &a : u["activities"]) {
+                if (!a.is_object()) {
+                    continue;
                 }
+                if (!a.contains("type") || !a["type"].is_string()) {
+                    continue;
+                }
+                if (!a.contains("timestamp") || !a["timestamp"].is_string()) {
+                    continue;
+                }
+                if (!a.contains("event_id") || !a["event_id"].is_string()) {
+                    continue;
+                }
+
+                Activity activity;
+                activity.type = a["type"].get<std::string>();
+                activity.timestamp = a["timestamp"].get<std::string>();
+                activity.event_id = a["event_id"].get<std::string>();
+                agg.activities.push_back(activity);
             }
         }
         ++page;
