@@ -86,8 +86,8 @@ Additional JSON requirements:
 - Output one object per active user in the users array.
 - Numeric count fields must be integers.
 - Sort users by total activity (login_count + page_view_count + download_count + logout_count) descending.
-- For ties on total activity, sort by user_name ascending.
-- For ties on both total activity and user_name, sort by user_id ascending.
+- For ties on total activity, sort by user_name ascending (lexicographic/code-point order).
+- For ties on both total activity and user_name, sort by user_id ascending (lexicographic order).
 - If a user's name is missing or null, use an empty string for user_name.
 - Write JSON as UTF-8 encoded text.
 

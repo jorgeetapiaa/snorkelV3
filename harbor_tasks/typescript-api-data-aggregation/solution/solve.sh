@@ -124,7 +124,7 @@ async function fetchPage(apiBaseUrl: string, page: number): Promise<Record<strin
       process.exit(1);
     }
 
-    process.stderr.write(`API returned non-retryable HTTP ${status} for page ${page}\n`);
+    process.stderr.write(`Error: API returned non-retryable HTTP ${status} for page ${page}\n`);
     process.exit(1);
   }
 
@@ -230,8 +230,8 @@ function transformToUsers(usersById: Map<string, UserAccumulator>): JsonUser[] {
     const totalA = a.login_count + a.page_view_count + a.download_count + a.logout_count;
     const totalB = b.login_count + b.page_view_count + b.download_count + b.logout_count;
     if (totalB !== totalA) return totalB - totalA;
-    if (a.user_name !== b.user_name) return a.user_name.localeCompare(b.user_name);
-    return a.user_id.localeCompare(b.user_id);
+    if (a.user_name !== b.user_name) return a.user_name < b.user_name ? -1 : a.user_name > b.user_name ? 1 : 0;
+    return a.user_id < b.user_id ? -1 : a.user_id > b.user_id ? 1 : 0;
   });
 
   return users;

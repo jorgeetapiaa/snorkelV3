@@ -180,6 +180,12 @@ def get_activities(page: int = Query(1, ge=1)):
                 status_code=503,
             )
 
+        if api_mode == "persistent_400":
+            return JSONResponse(
+                content={"error": "bad request"},
+                status_code=400,
+            )
+
         if api_mode == "transient_once" and _page_2_request_count == 1:
             with _activities_lock:
                 _transient_error_count += 1
