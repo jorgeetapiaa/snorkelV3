@@ -14,6 +14,27 @@ class TestMilestone3:
     _server_proc: subprocess.Popen[str] | None = None
 
     @staticmethod
+    def _assert_shot_payload_has_required_keys(payload: dict) -> None:
+        """Validate required shot response keys/types for successful API shots."""
+        assert "result" in payload, f"shot response missing result: {payload}"
+        assert payload["result"] in ("hit", "miss", "sink"), (
+            f"shot result must be hit|miss|sink, got: {payload}"
+        )
+        assert "gameOver" in payload, f"shot response missing gameOver: {payload}"
+        assert "winner" in payload, f"shot response missing winner: {payload}"
+        assert isinstance(payload["gameOver"], bool), (
+            f"gameOver must be boolean, got: {payload}"
+        )
+        assert payload["winner"] is None or isinstance(payload["winner"], str), (
+            f"winner must be null or string, got: {payload}"
+        )
+        if payload["gameOver"] is False:
+            assert payload["winner"] is None, (
+                "winner must be null when gameOver is false; "
+                f"got payload: {payload}"
+            )
+
+    @staticmethod
     def _stop_server_proc(proc: subprocess.Popen | None) -> None:
         """Terminate a server process safely."""
         if proc is None:
@@ -194,7 +215,7 @@ class TestMilestone3:
             assert shot.status_code == 200, f"p1 shot failed: {shot.text}"
             assert "application/json" in shot.headers.get("content-type", "").lower()
             data = shot.json()
-            assert data["result"] in ("hit", "miss", "sink")
+            self._assert_shot_payload_has_required_keys(data)
             if data.get("gameOver"):
                 p1_won = data.get("winner") == p1_id
                 break
@@ -208,6 +229,7 @@ class TestMilestone3:
             )
             assert p2_turn.status_code == 200, f"p2 response: {p2_turn.text}"
             assert "application/json" in p2_turn.headers.get("content-type", "").lower()
+            self._assert_shot_payload_has_required_keys(p2_turn.json())
 
         assert p1_won, "expected p1 to win by sinking all p2 ships"
 
@@ -457,6 +479,7 @@ class TestMilestone3:
             timeout=4.0,
         )
         assert first.status_code == 200
+        self._assert_shot_payload_has_required_keys(first.json())
 
         p2_first = httpx.post(
             f"{base}/games/{game_id}/shots",
@@ -464,6 +487,7 @@ class TestMilestone3:
             timeout=4.0,
         )
         assert p2_first.status_code == 200
+        self._assert_shot_payload_has_required_keys(p2_first.json())
 
         p1_second = httpx.post(
             f"{base}/games/{game_id}/shots",
@@ -471,6 +495,7 @@ class TestMilestone3:
             timeout=4.0,
         )
         assert p1_second.status_code == 200
+        self._assert_shot_payload_has_required_keys(p1_second.json())
 
         # P2 tries to shoot (9,9) again - duplicate; turn should not advance.
         duplicate = httpx.post(
@@ -493,6 +518,42 @@ class TestMilestone3:
             "Turn should not advance on duplicate-shot rejection; "
             f"P2 retry should succeed, got {still_p2_turn.status_code}: {still_p2_turn.text}"
         )
+        self._assert_shot_payload_has_required_keys(still_p2_turn.json())
+
+    def test_successful_shot_always_includes_gameover_and_winner(self) -> None:
+        """Every successful shot response includes gameOver and winner keys with valid semantics."""
+        self._start_server()
+        base = "http://localhost:3000"
+        p1 = self._register_player(base, "Keys-A")
+        p2 = self._register_player(base, "Keys-B")
+        game_id = httpx.post(f"{base}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+        httpx.post(f"{base}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
+        httpx.post(
+            f"{base}/games/{game_id}/place",
+            json={"playerId": p1, "ships": self._fleet_p1()},
+            timeout=4.0,
+        )
+        httpx.post(
+            f"{base}/games/{game_id}/place",
+            json={"playerId": p2, "ships": self._fleet_p2()},
+            timeout=4.0,
+        )
+
+        first = httpx.post(
+            f"{base}/games/{game_id}/shots",
+            json={"playerId": p1, "row": 0, "col": 6},
+            timeout=4.0,
+        )
+        assert first.status_code == 200
+        self._assert_shot_payload_has_required_keys(first.json())
+
+        second = httpx.post(
+            f"{base}/games/{game_id}/shots",
+            json={"playerId": p2, "row": 9, "col": 9},
+            timeout=4.0,
+        )
+        assert second.status_code == 200
+        self._assert_shot_payload_has_required_keys(second.json())
 
     def test_db_initialized_before_any_api_request(self) -> None:
         """DB file and required tables exist on startup, before the first HTTP API call."""

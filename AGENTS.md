@@ -27,60 +27,62 @@ Finally, a Terminal-Bench task should be realistic, interesting, and non-adversa
 
 #### Instruction Prompt Styling
 
-The `instruction.md` file is the primary interface between the task and the AI agent. To ensure Terminal Bench Edition 2 reflects real-world usage, we follow strict styling guidelines for how prompts should be written.
+The `instruction.md` file is the primary interface between the task and the AI agent. To ensure Terminus Edition 2 reflects real-world usage, we want instructions to be realistic to how users type into a terminal agent, and how everyday people communicate with Claude Code and/or Cursor.
 
-The goal is to avoid over-explained prompts that are typical of synthetic datasets and instead mirror the precise, natural language engineers use when working with AI agents in production.
+*NOTE: The guidelines below are purposely vague to prevent the dataset we are building from becoming repetitive in how prompts are written. Lean on your own voice and vary your style from one task to another.*
 
 #### The Core Philosophy
 
-Prompts should be precise, concise, and authentic. In a production environment, users provide context-rich summaries and actionable requirements, not long-form specs.
+Some engineers are structured and formatted in how they prompt models, while others are more casual and provide a couple of vague sentences. The goal is to capture that broad range of real prompting styles across tasks.
 
-Important: prompts should not be LLM-generated. Avoid verbose, repetitive, overly polite "GPT-style" writing. Use professional, human technical communication.
+The primary challenge in crafting instructions is achieving realistic variance in style while maintaining adherence to the six core principles below.
 
-#### Structural Requirements
+> Important: Prompts should **not** be LLM-generated. Avoid "GPT-style" writing (verbose, repetitive, and overly polite).
 
-Every `instruction.md` must meet these constraints:
+#### Requirements
 
-1. Problem Description (1-2 paragraphs)
-   - Provide a high-level overview of the issue or goal.
-   - Explain the why and current state of the environment.
-   - Do: use technical shorthand where appropriate.
-   - Don't: include unnecessary background or fluff.
+Every `instruction.md` should adhere to these six general principles:
 
-2. Requirements (max 2 paragraphs or 20 bullets)
-   - List specific constraints, expected outputs, or milestones.
-   - Limit to at most 20 bullets total.
-   - Requirements must be measurable without spoon-feeding implementation details.
+##### 1. Task Instructions Must Be Concise
+
+- Task instructions should be concise and clear, ranging from a single sentence to at most three paragraphs.
+- Tasks should not be long-running with many separate instructions or requirements.
+- Aim for genuinely challenging coding problems, not tasks that only test instruction-following endurance.
+- Instructions should read like how a human prompts a coding agent: no emojis, minimal markdown styling, and no bloated prompt format.
+
+##### 2. Task Instructions Must Be Well Specified
+
+- Instructions must stay concise while still being clearly specified so the task goal is obvious.
+- Prefer tasks with coherent requirements; reject tasks that are mainly difficult because of an excessive number of poorly specified edge cases.
+
+##### 3. Task Instructions Must Be Interesting
+
+- Task instructions should not be obscure or irrelevant. Each task should be useful or interesting to some realistic developer audience.
+
+##### 4. Task Instructions Must Not Give the Answers or Hints
+
+- These should resemble one-shot user-to-agent requests.
+- Requirements are fine, but step-by-step hints, solution rubrics, or explicit guidance on how to solve the task are not.
+
+##### 5. Task Instructions Must Be Unique
+
+- The task should be noticeably distinct from tasks in Terminal Bench 2, Terminal Bench 3, or Snorkel's original Project Terminus (Edition 1).
+- Use similarity-search outputs to assess uniqueness.
+- A task is usually sufficiently unique if either:
+  1. The initial state/instructions are non-trivially different, or
+  2. The expected output is non-trivially different.
+
+##### 6. Task Instructions Must Use Absolute Paths
+
+- The `instruction.md` file should not contain a canary string. This usually indicates an outdated task skeleton and should not be represented in the dataset prompt.
 
 #### Human-Centric vs. Synthetic Styling
 
 | Category | Synthetic style | Human style |
 | --- | --- | --- |
 | Tone | "You are an expert programmer. Your goal is to..." | "We need to migrate the existing SQLite schema to..." |
-| Length | 500+ words of redundant context | 150-200 words of actionable information |
+| Length | 500+ words of redundant context | 150-200 words of actionable info |
 | Guidance | "First, use the `ls` command to see files, then..." | "The source data is in `/data`. Output the result to..." |
-| Formatting | Heavy bolding and flowery transitions | Standard technical Markdown |
-
-#### Example Prompt Style (`instruction.md`)
-
-The legacy log-processing script in `scripts/parser.py` is failing to handle new multi-line stack traces from Java services. This is causing the ETL pipeline to drop critical error events.
-
-Refactor the parser so it supports multi-line events and groups them correctly by timestamp.
-
-Requirements:
-
-- Modify `parser.py` to treat lines starting with `[` as a new record.
-- Append lines not starting with `[` to the previous record's `message` field.
-- Output valid JSONL to `output/cleaned_logs.jsonl`.
-- Handle input files up to 500MB without exceeding 1GB RAM.
-- Run `tests/verify_format.sh` to validate output structure.
-
-#### Final Checklist
-
-- [ ] Is the problem described in 2 paragraphs or less?
-- [ ] Are there fewer than 20 bullet points?
-- [ ] Does it sound like a senior engineer speaking to a peer?
-- [ ] Have all LLM-isms been removed (for example: "Certainly! I will help you...")?
 
 ### `tests/test.sh` and `tests/test_outputs.py` format
 
@@ -871,7 +873,8 @@ To implement milestones correctly, align these four components:
 ./scripts_bash/harbor-run-auto-increment.sh --agent oracle --path harbor_tasks/"task-name" --job-name oracle-"task-name"
 
 # Run LLMaj (Quality check)
-harbor tasks check -m openai/gpt-5 --output-path output-"task-name".json harbor_tasks/"task-name"
+# DO NOT RUN THIS UNLESS SPECIFIED TO
+# harbor tasks check -m openai/gpt-5 --output-path output-"task-name".json harbor_tasks/"task-name"
 ```
 
 ### Linting and Code Quality

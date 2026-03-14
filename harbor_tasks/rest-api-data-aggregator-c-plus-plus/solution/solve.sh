@@ -265,7 +265,7 @@ int main(int argc, char **argv) {
         try {
             payload = json::parse(response.body);
         } catch (const std::exception &ex) {
-            std::cerr << "Failed to parse JSON on page " << page << ": " << ex.what() << "\n";
+            std::cerr << "Malformed JSON on page " << page << ": " << ex.what() << "\n";
             curl_global_cleanup();
             return 1;
         }

@@ -1,42 +1,42 @@
 {
     "behavior_in_task_description": {
-        "explanation": "instruction.md specifies all key behaviors the tests check: API base URL and API_KEY header, pagination 1..total_pages, merge/dedup rules, active filtering and user-id filter, date filter semantics, known activity types only, event_id dedup per type, CSV path/header/escaping/sorting/line-endings, mkdir for /app/output, transient 429/503 retry with backoff, and error handling for malformed JSON and persistent failures.",
+        "explanation": "instruction.md clearly specifies files (/app/aggregate_users.cpp, /app/aggregate_users, /app/output/user_activity.csv), compile/run commands, API endpoint and headers, pagination/merge rules, CLI args, error handling (malformed/HTTP), retry logic, and exact CSV schema/formatting/sorting. All behaviors tested are explicitly described.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover compilation and presence of declared binary, baseline CSV content and schema, user-id filtering (including inactive after merge), date range variants (inclusive), pagination with retries, API_BASE_URL override and default, missing API_KEY, invalid date args, persistent 503 logging + nonzero exit, transient 429/mixed retries, malformed JSON exit with stderr, malformed user records skipped, and LF + single trailing newline. Coverage matches the instruction requirements.",
+        "explanation": "Tests cover: source and artifact existence, verifier-side compile, CSV schema and exact rows, pagination with retries via server stats, API_BASE_URL default/override, missing API_KEY failure message, user-id and UTC date filters (incl. inclusivity), merging with latest scalars (e.g., u106/u107), dedup by (type,event_id), ignoring unknown types, malformed JSON stderr content, skipping malformed users, UTF-8, LF endings and single trailing newline, no trailing spaces/tabs, numeric digits-only, and persistent errors with HTTP context. Backoff duration isn’t measured but retry behavior is validated.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "test_outputs.py uses clear fixtures, helper functions (_start_server/_compute_expected_rows), per-test docstrings describing behavior, and distinct server modes to isolate cases, making intent and coverage easy to follow.",
+        "explanation": "test_outputs.py uses clear fixtures, helper functions (_compute_expected_rows, _start_server), and descriptive test names/docstrings that state what each test checks. Server modes isolate scenarios (normal, transient, malformed).",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "No answers are embedded; a live Flask server generates data at runtime; tests and solution are not in the image; verifier recompiles from source, discouraging pre-baked outputs.",
+        "explanation": "Agent cannot see tests/solution. Data is served by an internal Flask API started by tests; no external resources or embedded answers. Behavior is validated through runtime interactions and counters, discouraging shortcuts.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "instruction.md explicitly specifies output file path and exact CSV header plus encoding/line ending/escaping and sorting rules.",
+        "explanation": "instruction.md defines the CSV columns, order, encoding, escaping, sorting, and line ending requirements explicitly. Tests assert exact header, row content, ordering, encoding, and formatting.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Test dependencies are pinned via uvx (-w pytest==8.4.1, requests==2.31.0, flask==3.0.0, etc.). Apt packages in Dockerfile are acceptable unpinned.",
+        "explanation": "Python test deps are pinned via uvx (-w pytest==8.4.1, flask==3.0.0, etc.). Base image is python:3.13-slim-bookworm. Apt packages need not be pinned per guidance.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "Paths and names are consistent (/app/aggregate_users.cpp, /app/aggregate_users, /app/output/user_activity.csv). No apparent typos.",
+        "explanation": "No typos found in filenames, paths, or variable names. Paths in instruction match tests and Dockerfile packages are correct.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile does not copy tests/ or solution/. Tests are provided only at runtime by the harness.",
+        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; tests are run later by the harness.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only Python deps are installed in test.sh via uv; the image only has build/runtime tools (g++, curl, nlohmann-json, libcurl).",
+        "explanation": "Test-only dependencies are installed in test.sh (uv, pytest, flask). The image only includes build/runtime tools (g++, libcurl, nlohmann-json).",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "solution/solve.sh builds a C++ program that fetches API pages, parses JSON, aggregates, and writes CSV; it does not echo a fixed answer.",
+        "explanation": "The provided solution compiles a C++ program that fetches, parses, merges, filters, and writes CSV; it does not echo a predetermined answer.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {

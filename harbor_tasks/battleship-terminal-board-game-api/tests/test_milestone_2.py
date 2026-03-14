@@ -290,6 +290,39 @@ class TestMilestone2:
         assert proc.returncode == 0, f"fleet-length script failed: {proc.stderr}"
         assert "OK" in proc.stdout
 
+    def test_engine_enforces_fleet_order_5_4_3_3_2(self) -> None:
+        """Engine rejects placements that use valid lengths but in the wrong order."""
+        script = r"""
+        let engine;
+        try { engine = require('/app/game-engine.js'); } catch { engine = require('/app/src/game-engine.js'); }
+        const g = engine.createGame();
+        const gameId = typeof g === 'string' ? g : (g.id || g.gameId);
+        let caught = false;
+        try {
+          engine.placeShips(gameId, 'p1', [
+            {row:0,col:0,length:4,orientation:'horizontal'},
+            {row:2,col:0,length:5,orientation:'horizontal'},
+            {row:4,col:0,length:3,orientation:'horizontal'},
+            {row:6,col:0,length:3,orientation:'horizontal'},
+            {row:8,col:0,length:2,orientation:'horizontal'}
+          ]);
+        } catch {
+          caught = true;
+        }
+        if (!caught) throw new Error('Expected rejection for incorrect fleet order (must be 5,4,3,3,2)');
+        console.log('OK');
+        """
+        proc = subprocess.run(
+            ["node", "-e", script],
+            cwd="/app",
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        assert proc.returncode == 0, f"fleet-order script failed: {proc.stderr}"
+        assert "OK" in proc.stdout
+
     def test_engine_uses_10x10_board_bounds(self) -> None:
         """Engine accepts row/col 0..9 and rejects row/col 10, validating 10x10 board bounds."""
         script = r"""

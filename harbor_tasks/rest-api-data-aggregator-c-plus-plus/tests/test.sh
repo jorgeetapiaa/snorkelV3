@@ -7,7 +7,7 @@ apt-get install -y curl lsof
 # Install uv
 curl -LsSf https://astral.sh/uv/0.9.5/install.sh | sh
 
-source $HOME/.local/bin/env
+source "$HOME/.local/bin/env"
 
 # Check if we're in a valid working directory
 if [ "$PWD" = "/" ]; then
@@ -20,7 +20,7 @@ export API_KEY="tb-secret-key"
 
 # Ensure test ports are free before pytest starts API fixtures
 for port in 5000 5001 5002; do
-  PIDS_ON_PORT="$(lsof -ti tcp:${port} || true)"
+  PIDS_ON_PORT="$(lsof -ti "tcp:${port}" || true)"
   if [ -n "$PIDS_ON_PORT" ]; then
     kill -9 $PIDS_ON_PORT || true
   fi
