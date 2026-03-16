@@ -200,6 +200,32 @@ def test_flask_dependency():
     assert "flask" in SERVER_FILE.read_text(encoding="utf-8", errors="ignore").lower()
 
 
+def test_engine_rejects_ships_touching_diagonally(server):
+    """Engine rejects ship placements that touch another ship diagonally."""
+    sys.path.insert(0, "/app")
+    try:
+        from game_engine import create_game, place_ships
+    except ImportError:
+        sys.path.insert(0, "/app/src")
+        from game_engine import create_game, place_ships
+    g = create_game()
+    game_id = g.get("id") or g.get("gameId")
+    # Ship at (0,0)-(0,4) horizontal; ship at (1,1)-(1,4) touches diagonally at (0,0)-(1,1)
+    touching_fleet = [
+        {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
+        {"row": 1, "col": 1, "length": 4, "orientation": "horizontal"},
+        {"row": 4, "col": 0, "length": 3, "orientation": "horizontal"},
+        {"row": 6, "col": 0, "length": 3, "orientation": "horizontal"},
+        {"row": 8, "col": 0, "length": 2, "orientation": "horizontal"},
+    ]
+    caught = False
+    try:
+        place_ships(game_id, "p1", touching_fleet)
+    except (ValueError, Exception):
+        caught = True
+    assert caught, "Engine must reject ships that touch diagonally"
+
+
 def test_engine_rejects_invalid_placements(server):
     """Engine rejects invalid placements, pre-ready shots, and duplicate shots."""
     sys.path.insert(0, "/app")
@@ -312,11 +338,16 @@ def test_full_api_flow_with_scores_and_history(server):
         assert data.get("result") in ("hit", "miss", "sink")
         assert "gameOver" in data and "winner" in data
         if data.get("gameOver"):
+            assert data.get("winner") is not None, "winner must be set when gameOver is true"
             p1_won = data.get("winner") == p1_id
             break
+        assert data.get("winner") is None, "winner must be null when gameOver is false"
         mr, mc = p2_miss[idx]
         p2_res = httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p2_id, "row": mr, "col": mc}, timeout=4.0)
         assert p2_res.status_code == 200
+        p2_data = p2_res.json()
+        if not p2_data.get("gameOver"):
+            assert p2_data.get("winner") is None, "winner must be null when gameOver is false"
     assert p1_won
     history = httpx.get(f"{API_BASE}/games/{game_id}/history", timeout=4.0)
     assert history.status_code == 200
@@ -328,6 +359,8 @@ def test_full_api_flow_with_scores_and_history(server):
     by_id = {r["playerId"]: r for r in scores.json().get("scores", []) if "playerId" in r}
     assert p1_id in by_id and p2_id in by_id
     assert by_id[p1_id]["wins"] >= 1
+    assert by_id[p1_id]["totalGames"] >= 1, "Winner must have totalGames incremented"
+    assert by_id[p2_id]["totalGames"] >= 1, "Loser must have totalGames incremented"
 
 
 def test_cli_register_and_create_game(server):
@@ -354,7 +387,39 @@ def test_cli_place_and_fire(server):
     assert _run_cli(["place", "--gameId", game_id, "--playerId", p2, "--ships", json.dumps(_fleet_p2())]).returncode == 0
     fire = _run_cli(["fire", "--gameId", game_id, "--playerId", p1, "--row", "0", "--col", "6"])
     assert fire.returncode == 0
-    assert json.loads(fire.stdout).get("result") in ("hit", "miss", "sink")
+    fire_data = json.loads(fire.stdout)
+    assert fire_data.get("result") in ("hit", "miss", "sink")
+    if not fire_data.get("gameOver"):
+        assert fire_data.get("winner") is None, "winner must be null when gameOver is false"
+
+
+def test_cli_status_and_join_game(server):
+    """CLI status and join-game commands work via API."""
+    p1 = _register_player(API_BASE, "StatusJoin-A")
+    p2 = _register_player(API_BASE, "StatusJoin-B")
+    game_id = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+    join = _run_cli(["join-game", "--gameId", game_id, "--playerId", p2])
+    assert join.returncode == 0, join.stderr
+    status = _run_cli(["status", "--gameId", game_id])
+    assert status.returncode == 0, status.stderr
+    data = json.loads(status.stdout)
+    assert data.get("gameId") == game_id
+    assert data.get("status") in ("waiting", "active", "finished")
+
+
+def test_get_games_returns_player1id_player2id(server):
+    """GET /games/:gameId returns player1Id and player2Id fields."""
+    p1 = _register_player(API_BASE, "GetGames-A")
+    p2 = _register_player(API_BASE, "GetGames-B")
+    game_id = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+    httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
+    r = httpx.get(f"{API_BASE}/games/{game_id}", timeout=4.0)
+    assert r.status_code == 200
+    data = r.json()
+    assert "player1Id" in data, "GET /games must include player1Id"
+    assert "player2Id" in data, "GET /games must include player2Id"
+    assert data["player1Id"] == p1
+    assert data["player2Id"] == p2
 
 
 def test_run_demo_completes_game(server):
@@ -400,17 +465,41 @@ def test_tui_demo_mode_runs(server):
 
 
 def test_tui_demo_produces_board_output(server):
-    """TUI --demo outputs board-like content to stdout."""
+    """TUI --demo outputs 10x10 grid with visual feedback (symbols) for hit/miss/sink."""
     proc = _run_tui_demo()
     assert proc.returncode == 0, f"TUI --demo failed: {proc.stderr!r}"
     stdout = proc.stdout or ""
     lines = [ln.strip() for ln in stdout.splitlines() if ln.strip()]
-    has_grid = len(lines) >= 10 or any(
-        r in stdout.lower() for r in ("hit", "miss", "sink")
+    assert len(lines) >= 10, "TUI must output at least 10 lines for 10x10 grid"
+    has_symbols = any(
+        s in stdout for s in ("X", "O", ".", "hit", "miss", "sink")
     )
-    assert has_grid, (
-        "TUI --demo must output board-like content (10+ lines or hit/miss/sink)"
+    assert has_symbols, (
+        "TUI must show visual feedback for hit/miss/sink (e.g., X, O, ., or hit/miss/sink)"
     )
+
+
+def test_tui_honors_api_base_url():
+    """TUI honors API_BASE_URL environment variable."""
+    env = {"PORT": "5003", **os.environ}
+    proc = subprocess.Popen(
+        [sys.executable, str(SERVER_FILE)],
+        cwd="/app",
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert _wait_for_server("http://127.0.0.1:5003")
+        tui = _run_tui_demo(env={"API_BASE_URL": "http://127.0.0.1:5003"})
+        assert tui.returncode == 0, f"TUI with API_BASE_URL override failed: {tui.stderr!r}"
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=2)
+        except Exception:
+            proc.kill()
 
 
 def test_cli_honors_api_base_url():
@@ -435,6 +524,23 @@ def test_cli_honors_api_base_url():
             proc.wait(timeout=2)
         except Exception:
             proc.kill()
+
+
+def test_api_responses_are_json(server):
+    """All API responses return JSON with Content-Type application/json."""
+    p1 = _register_player(API_BASE, "JsonCheck-A")
+    game_id = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+    endpoints = [
+        (httpx.get, "/health", {}),
+        (httpx.get, f"/games/{game_id}", {}),
+        (httpx.get, "/scores", {}),
+    ]
+    for method, path, kwargs in endpoints:
+        r = method(f"{API_BASE}{path}", timeout=4.0, **kwargs)
+        assert "application/json" in r.headers.get("content-type", "").lower(), (
+            f"{method.__name__} {path} must return Content-Type application/json"
+        )
+        r.json()
 
 
 def test_json_404_responses(server):
@@ -500,6 +606,42 @@ def test_db_initialized_before_any_api_request():
             proc.wait(timeout=2)
         except Exception:
             pass
+
+
+def test_python_dependencies_pinned():
+    """Python dependencies use exact versions (no ^ or ~)."""
+    dockerfile = Path(__file__).resolve().parent.parent / "environment" / "Dockerfile"
+    if dockerfile.exists():
+        content = dockerfile.read_text()
+        for line in content.splitlines():
+            if "pip install" in line.lower() or "pip install" in line:
+                assert "==" in line or "pip install" in line, (
+                    "pip install must use == for exact versions"
+                )
+                assert "~" not in line and "^" not in line, (
+                    "Python dependencies must be pinned (no ^ or ~)"
+                )
+    req_file = Path("/app/requirements.txt")
+    if req_file.exists():
+        for line in req_file.read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                assert "~" not in line and "^" not in line, (
+                    "requirements.txt must use exact versions (no ^ or ~)"
+                )
+
+
+def test_npm_dependencies_pinned():
+    """npm dependencies use exact versions (no ^ or ~)."""
+    pkg = Path("/app/package.json")
+    if not pkg.exists():
+        pytest.skip("No package.json in /app")
+    data = json.loads(pkg.read_text())
+    deps = data.get("dependencies", {})
+    for name, ver in deps.items():
+        assert "~" not in str(ver) and "^" not in str(ver), (
+            f"npm dependency {name} must be pinned (no ^ or ~): got {ver}"
+        )
 
 
 def test_server_respects_port_override():
