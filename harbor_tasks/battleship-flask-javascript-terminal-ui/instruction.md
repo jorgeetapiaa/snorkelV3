@@ -1,6 +1,6 @@
 # Battleship with Flask API and JavaScript Terminal UI
 
-Build a terminal-based interactive Battleship game that integrates with a Flask API for game state management. Implement a Flask API backend and a Node.js CLI that talks to it. Users can place ships, make attacks, and receive updates through the API. All code and data live under /app. Implement in order: (1) in-memory game engine in Python, (2) SQLite persistence, (3) Flask REST API and JavaScript terminal CLI.
+Build a terminal-based interactive Battleship game that integrates with a Flask API for game state management. Implement a Flask API backend and a Node.js CLI that talks to it. Users can place ships, make attacks, and receive updates through the API. All code and data live under /app.
 
 ## Requirements
 
