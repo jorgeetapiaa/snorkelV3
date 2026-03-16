@@ -14,6 +14,7 @@ import pytest
 API_BASE = "http://127.0.0.1:5000"
 SERVER_FILE = Path("/app/server.py")
 CLI_FILE = Path("/app/game-cli.js")
+TUI_FILE = Path("/app/game-tui.js")
 
 
 def _engine_path() -> Path:
@@ -368,6 +369,48 @@ def test_run_demo_completes_game(server):
     assert "gameId" in summary and "winner" in summary and "shots" in summary
     assert isinstance(summary["shots"], list)
     assert summary["winner"] is not None
+
+
+def _run_tui_demo(env: dict | None = None) -> subprocess.CompletedProcess:
+    """Run game-tui.js --demo and return the result."""
+    merged = os.environ.copy()
+    if env:
+        merged.update(env)
+    return subprocess.run(
+        ["node", str(TUI_FILE), "--demo"],
+        cwd="/app",
+        env=merged,
+        text=True,
+        capture_output=True,
+        timeout=90,
+    )
+
+
+def test_tui_file_exists():
+    """TUI file exists at /app/game-tui.js."""
+    assert TUI_FILE.exists(), f"Expected TUI file at {TUI_FILE}"
+
+
+def test_tui_demo_mode_runs(server):
+    """TUI --demo mode runs and exits with code 0."""
+    proc = _run_tui_demo()
+    assert proc.returncode == 0, (
+        f"TUI --demo must exit 0. stderr: {proc.stderr!r}"
+    )
+
+
+def test_tui_demo_produces_board_output(server):
+    """TUI --demo outputs board-like content to stdout."""
+    proc = _run_tui_demo()
+    assert proc.returncode == 0, f"TUI --demo failed: {proc.stderr!r}"
+    stdout = proc.stdout or ""
+    lines = [ln.strip() for ln in stdout.splitlines() if ln.strip()]
+    has_grid = len(lines) >= 10 or any(
+        r in stdout.lower() for r in ("hit", "miss", "sink")
+    )
+    assert has_grid, (
+        "TUI --demo must output board-like content (10+ lines or hit/miss/sink)"
+    )
 
 
 def test_cli_honors_api_base_url():

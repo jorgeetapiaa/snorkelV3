@@ -25,6 +25,7 @@ Build a terminal-based interactive Battleship game that integrates with a Flask 
 - GET /games/:gameId/history: Return 200 with shot history entries containing at least shooterId, row, col, result. Return 404 if game not found.
 - GET /health must return HTTP 200 so tests can wait for server readiness.
 - CLI commands: register --name <name>, create-game --playerId <id>, join-game --gameId <id> --playerId <id>, place --gameId <id> --playerId <id> --ships <json>, fire --gameId <id> --playerId <id> --row <r> --col <c>, status --gameId <id>, run-demo --name <name>.
+- Implement a terminal TUI at /app/game-tui.js using a JavaScript TUI framework (e.g., blessed, ink) for a visually interactive experience. The TUI must display a 10×10 grid with visual feedback for hit/miss/sink (e.g., colors, symbols). It must support --demo mode: when run as node game-tui.js --demo, it performs an automated two-player game via the API and outputs a visual representation of the board(s) to stdout, then exits with code 0. The TUI uses API_BASE_URL (default http://127.0.0.1:5000) like the CLI. Pin any npm dependencies (exact versions).
 - register creates player via API and writes /app/output/session.json with playerId.
 - create-game creates game via API and appends gameId to session.json (or writes both playerId and gameId).
 - run-demo performs an automated two-player game via API and writes /app/output/game_summary.json with gameId, winner, and shots (history). Ensure /app/output exists before writing.
