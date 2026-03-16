@@ -29,11 +29,13 @@ Finally, a Terminal-Bench task should be realistic, interesting, and non-adversa
 
 The `instruction.md` file is the primary interface between the task and the AI agent. To ensure Terminus Edition 2 reflects real-world usage, we want instructions to be realistic to how users type into a terminal agent, and how everyday people communicate with Claude Code and/or Cursor.
 
-*NOTE: The guidelines below are purposely vague to prevent the dataset we are building from becoming repetitive in how prompts are written. Lean on your own voice and vary your style from one task to another.*
+*NOTE: The guidelines below are purposely vague to prevent the dataset we are building from becoming repetitive in how prompts are written. Lean always on the side of injecting your own voice and remember to change your style up from one task to another!*
 
 #### The Core Philosophy
 
-Some engineers are structured and formatted in how they prompt models, while others are more casual and provide a couple of vague sentences. The goal is to capture that broad range of real prompting styles across tasks.
+Some engineers might be more structured and well formatted in how they prompt models, while others are more casual and just throw a couple sentences with vague details. The idea is to capture this wide swath of variance from one task to another.
+
+We want to give the agent the what (requirements) but not the how (as that would be essentially giving the agent the answers/hints!).
 
 The primary challenge in crafting instructions is achieving realistic variance in style while maintaining adherence to the six core principles below.
 
@@ -45,36 +47,36 @@ Every `instruction.md` should adhere to these six general principles:
 
 ##### 1. Task Instructions Must Be Concise
 
-- Task instructions should be concise and clear, ranging from a single sentence to at most three paragraphs.
-- Tasks should not be long-running with many separate instructions or requirements.
-- Aim for genuinely challenging coding problems, not tasks that only test instruction-following endurance.
-- Instructions should read like how a human prompts a coding agent: no emojis, minimal markdown styling, and no bloated prompt format.
+- Task instructions should be concise and clear. This means outlining the task in as little as one sentence, and as much as three paragraphs.
+- Tasks should not be long-running with many different instructions or requirements to follow.
+- Aim for genuinely challenging coding problems, not tasks that simply challenge an AI agent's ability for instruction following.
+- Instructions should generally read like how a human would prompt a coding agent. This means no emojis, not a lot of markdown styling, and no long-running prompts.
 
 ##### 2. Task Instructions Must Be Well Specified
 
-- Instructions must stay concise while still being clearly specified so the task goal is obvious.
-- Prefer tasks with coherent requirements; reject tasks that are mainly difficult because of an excessive number of poorly specified edge cases.
+- While task instructions are now required to be concise, they still must be well specified. This means that the goal of a task is clear and obvious to the human/agent.
+- The main criteria to look for here is tasks with a larger number of edge cases and requirements. If a task is primarily hard due to a large number of edge cases/requirements that are not handled well, it should be rejected.
 
 ##### 3. Task Instructions Must Be Interesting
 
-- Task instructions should not be obscure or irrelevant. Each task should be useful or interesting to some realistic developer audience.
+- The task instruction should not be obscure or irrelevant to the point that no group of developers or users would find them interesting. Every task must be interesting or useful in some way.
 
 ##### 4. Task Instructions Must Not Give the Answers or Hints
 
-- These should resemble one-shot user-to-agent requests.
-- Requirements are fine, but step-by-step hints, solution rubrics, or explicit guidance on how to solve the task are not.
+- Conceptually, we are going for tasks that represent one-shot tasks from a user to a terminal agent.
+- If tasks contain significant hints or rubrics in the instruction.md for how to solve the task, it is not representative of the style of task we are looking for.
+- Requirements can be included, but hints or stepwise instructions should not.
 
 ##### 5. Task Instructions Must Be Unique
 
-- The task should be noticeably distinct from tasks in Terminal Bench 2, Terminal Bench 3, or Snorkel's original Project Terminus (Edition 1).
-- Use similarity-search outputs to assess uniqueness.
-- A task is usually sufficiently unique if either:
-  1. The initial state/instructions are non-trivially different, or
-  2. The expected output is non-trivially different.
+- The task must be noticeably unique to any task in Terminal Bench 2, Terminal Bench 3, or Snorkel's original Project Terminus (Edition 1).
+- Similarity search evaluation results are provided to help make this determination. Generally, the logic for too similar tasks is:
+  - Are the initial state/instructions different in a way that is non-trivial?
+  - OR is the expected output different in a way that is non-trivial?
 
 ##### 6. Task Instructions Must Use Absolute Paths
 
-- The `instruction.md` file should not contain a canary string. This usually indicates an outdated task skeleton and should not be represented in the dataset prompt.
+- The `instruction.md` file should not contain a canary string. This is usually an indicator that you are using an older task skeleton. The canary string gets passed as part of the prompt which we do not want represented in the data.
 
 #### Human-Centric vs. Synthetic Styling
 
