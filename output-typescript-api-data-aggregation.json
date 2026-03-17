@@ -1,0 +1,46 @@
+{
+    "behavior_in_task_description": {
+        "explanation": "Instruction.md explicitly specifies program path (/app/ExportActivityJson.ts), run command (npx tsx), API endpoint and pagination, retries on 429/500/502/503/504, malformed user skipping, merge+dedupe, active filtering, count keys, zeros for missing, ignore unknown types, sorting rules, UTF-8, output dir and file path (/app/output/user_activity.json), and error-handling messages with specific phrases and non-zero exit; tests check these behaviors.",
+        "outcome": "pass"
+    },
+    "behavior_in_tests": {
+        "explanation": "Tests cover file existence, output path, schema/keys, inactive filtering, fetching all pages and retry behavior, dedup and merged counts, directory recreation, exact counts, sorting, UTF-8/unicode and escaping, integer counts, ignoring unknown types, honoring API_BASE_URL, transient retry evidence, skipping malformed records, persistent 503 and 400 error exits with clear stderr, and malformed JSON failure with required phrases.",
+        "outcome": "pass"
+    },
+    "informative_test_structure": {
+        "explanation": "Tests are organized by milestones with clear docstrings and helper fixtures in conftest.py. Each test name and docstring states the behavior checked.",
+        "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+        "explanation": "Agent cannot see tests; API server is started only during verification with varying modes and stats; no ground-truth data embedded. Output depends on runtime API, discouraging hardcoding.",
+        "outcome": "pass"
+    },
+    "structured_data_schema": {
+        "explanation": "Instruction.md provides an explicit JSON schema block for output with required fields and additional constraints (integers, one object per active user).",
+        "outcome": "pass"
+    },
+    "pinned_dependencies": {
+        "explanation": "npm tsx is pinned to 4.19.0 in Dockerfile; test Python deps are pinned via uvx (pytest==8.4.1, requests==2.31.0, fastapi==0.115.0, uvicorn==0.32.0). Apt packages need not be pinned.",
+        "outcome": "pass"
+    },
+    "typos": {
+        "explanation": "File paths and names match between instructions and tests (/app/ExportActivityJson.ts, /app/output/user_activity.json). No misspellings detected.",
+        "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; it only installs runtime tools.",
+        "outcome": "pass"
+    },
+    "test_deps_in_image": {
+        "explanation": "Test-only Python dependencies are installed in test.sh via uvx, not baked into the image.",
+        "outcome": "pass"
+    },
+    "hardcoded_solution": {
+        "explanation": "No precomputed answer is embedded; the task requires fetching and processing API data at runtime, and no solution output is hardcoded in the repository.",
+        "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+        "explanation": "Instruction.md explicitly requires writing to /app/output/user_activity.json and creating /app/ExportActivityJson.ts.",
+        "outcome": "pass"
+    }
+}

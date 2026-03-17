@@ -1,6 +1,6 @@
 # TypeScript API Data Aggregation
 
-Create a TypeScript CLI program that fetches paginated JSON data from a provided API, transforms it, and exports a JSON file.
+Create a TypeScript CLI program that fetches paginated JSON data from a provided API, transforms it, and exports a JSON file. Implement in two stages: (1) working pipeline, (2) clear failure handling.
 
 ## Program location
 
@@ -43,24 +43,39 @@ Response schema:
 
 If the same user appears on multiple pages, deduplicate by id and merge activities from all occurrences.
 
-## Requirements
+---
+
+## Milestone 1: Working pipeline
 
 1. Use TypeScript to fetch data from GET {API_BASE_URL}/api/activities?page=N.
-2. Fetch all pages (1 through total_pages) and merge users before filtering.
-3. Keep only users where active is true.
-4. For each active user, count activities by type into:
+2. If the API returns transient errors (HTTP 429, 500, 502, 503, 504), retry that page request with a short backoff and continue processing when it succeeds.
+3. If a user record is malformed (for example missing id, wrong type for activities, or wrong object shape), skip that record instead of crashing.
+4. Fetch all pages (1 through total_pages) and merge users before filtering.
+5. Keep only users where active is true.
+6. For each active user, count activities by type into:
    - login_count
    - page_view_count
    - download_count
    - logout_count
-5. Missing activity types must be 0.
-6. Activity types outside this schema (for example upload or share) must be ignored.
-7. If the API returns transient errors (HTTP 429, 500, 502, 503, 504), retry that page request with a short backoff and continue processing when it succeeds.
-8. If the API returns malformed JSON for a page, exit with a non-zero code and print an error message to stderr that explicitly includes either "malformed JSON" or "invalid JSON".
-9. If a user record is malformed (for example missing id, wrong type for activities, or wrong object shape), skip that record instead of crashing.
-10. If a page request keeps failing with non-transient errors or repeated transient failures, exit with a non-zero code and print an error message to stderr that includes both an error word (for example "error", "failed", "failure", or "fail") and HTTP/transient context (for example "503", "http", "status", or "transient").
-11. Ensure /app/output exists.
-12. Write output JSON to /app/output/user_activity.json.
+7. Missing activity types must be 0.
+8. Activity types outside this schema (for example upload or share) must be ignored.
+9. Sort users by total activity (login_count + page_view_count + download_count + logout_count) descending.
+10. For ties on total activity, sort by user_name ascending (lexicographic/code-point order).
+11. For ties on both total activity and user_name, sort by user_id ascending (lexicographic order).
+12. If a user's name is missing or null, use an empty string for user_name.
+13. Write JSON as UTF-8 encoded text.
+14. Ensure /app/output exists.
+15. Write output JSON to /app/output/user_activity.json with the schema below.
+16. Honor API_BASE_URL if present. Otherwise default to http://127.0.0.1:5000.
+
+---
+
+## Milestone 2: Clear failure handling
+
+17. If the API returns malformed JSON for a page, exit with a non-zero code and print an error message to stderr that explicitly includes either "malformed JSON" or "invalid JSON".
+18. If a page request keeps failing with non-transient errors or repeated transient failures, exit with a non-zero code and print an error message to stderr that includes both an error word (for example "error", "failed", "failure", or "fail") and HTTP/transient context (for example "503", "http", "status", or "transient").
+
+---
 
 ## JSON schema
 
@@ -81,17 +96,11 @@ The output JSON must have this structure:
 }
 ```
 
-Additional JSON requirements:
+Additional requirements:
 
 - Output one object per active user in the users array.
 - Numeric count fields must be integers.
-- Sort users by total activity (login_count + page_view_count + download_count + logout_count) descending.
-- For ties on total activity, sort by user_name ascending (lexicographic/code-point order).
-- For ties on both total activity and user_name, sort by user_id ascending (lexicographic order).
-- If a user's name is missing or null, use an empty string for user_name.
-- Write JSON as UTF-8 encoded text.
 
 ## Environment behavior
 
-- Honor API_BASE_URL if present. Otherwise default to http://127.0.0.1:5000.
 - The verifier will run your program multiple times and may delete /app/output between runs.
