@@ -408,8 +408,8 @@ version = "2.0"
 
 # Task metadata (author, difficulty, categorization)
 [metadata]
-author_name = "anonymous"
-author_email = "anonymous"
+author_name = "Alejandro Tapia"
+author_email = "Alejandro.TapiaPi@gmail.com"
 difficulty = "unknown"
 category = "software-engineering"
 # Options for subcategories are: "long_context", "tool_specific", "api_integration", "db_interaction", "ui_building"
