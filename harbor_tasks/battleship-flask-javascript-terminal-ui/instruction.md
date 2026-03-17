@@ -1,17 +1,8 @@
 # Battleship with Flask API and JavaScript Terminal UI
 
-Build a terminal-based interactive Battleship game that integrates with a Flask API for game state management. Implement a Flask API backend and a Node.js CLI that talks to it. Users can place ships, make attacks, and receive updates through the API. All code and data live under /app.
+Build a terminal-based interactive Battleship game that integrates with a Flask API for game state management. Implement in three stages: (1) game engine, SQLite, and Flask API, (2) Node CLI, (3) Node TUI. All code and data live under /app.
 
-## Requirements
-
-### API and CLI
-
-- Implement Flask API at /app/server.py and Node CLI at /app/game-cli.js. API binds to 0.0.0.0 and uses PORT (default 5000); CLI uses API_BASE_URL (default http://127.0.0.1:5000).
-- Run the server via python server.py or flask run from /app, listening on the PORT env (default 5000). All API responses must be JSON.
-- CLI commands: register --name <name>, create-game --playerId <id>, join-game --gameId <id> --playerId <id>, place --gameId <id> --playerId <id> --ships <json>, fire --gameId <id> --playerId <id> --row <r> --col <c>, status --gameId <id>, run-demo --name <name>.
-- register creates player via API and writes /app/output/session.json with playerId.
-- create-game creates game via API and appends gameId to session.json (or writes both playerId and gameId).
-- run-demo performs an automated two-player game via API and writes /app/output/game_summary.json with gameId, winner, and shots (history). Ensure /app/output exists before writing.
+## Milestone 1: Game Engine, Database, and API
 
 ### Game Engine
 
@@ -27,8 +18,9 @@ Build a terminal-based interactive Battleship game that integrates with a Flask 
   - scores: player_id (TEXT PRIMARY KEY), wins (INTEGER), total_games (INTEGER)
   When a shot ends the game (fire_shot returns game_over: true), immediately persist the winner's win and both players' total_games updates to the scores table.
 
-### API Endpoints
+### API
 
+- Implement Flask API at /app/server.py. API binds to 0.0.0.0 and uses PORT (default 5000). Run the server via python server.py or flask run from /app. All API responses must be JSON.
 - POST /register: body: name. Return 201 with playerId and name. Persist in players table.
 - POST /games: body: playerId. Return 201 with gameId, playerId, status "waiting". Creator is player 1.
 - POST /games/:gameId/join: body: playerId. Return 200 with gameId, status "active" when joined. Return 404 if game missing, 404 or 400 if game full.
@@ -40,7 +32,16 @@ Build a terminal-based interactive Battleship game that integrates with a Flask 
 - GET /games/:gameId/history: Return 200 with shot history entries containing at least shooterId, row, col, result. Return 404 if game not found.
 - GET /health must return HTTP 200 so tests can wait for server readiness.
 
-### Terminal TUI
+## Milestone 2: Node CLI
+
+- Implement Node CLI at /app/game-cli.js. CLI uses API_BASE_URL (default http://127.0.0.1:5000).
+- CLI commands: register --name <name>, create-game --playerId <id>, join-game --gameId <id> --playerId <id>, place --gameId <id> --playerId <id> --ships <json>, fire --gameId <id> --playerId <id> --row <r> --col <c>, status --gameId <id>, run-demo --name <name>.
+- register creates player via API and writes /app/output/session.json with playerId.
+- create-game creates game via API and appends gameId to session.json (or writes both playerId and gameId).
+- run-demo performs an automated two-player game via API and writes /app/output/game_summary.json with gameId, winner, and shots (history). Ensure /app/output exists before writing.
+- Pin any npm dependencies (exact versions).
+
+## Milestone 3: Node TUI
 
 - Implement a terminal TUI at /app/game-tui.js using a JavaScript TUI framework (e.g., blessed, ink) for a visually interactive experience. The TUI must display a 10×10 grid with visual feedback for hit/miss/sink (e.g., colors, symbols). It must support --demo mode: when run as node game-tui.js --demo, it performs an automated two-player game via the API and outputs a visual representation of the board(s) to stdout, then exits with code 0. The TUI uses API_BASE_URL (default http://127.0.0.1:5000) like the CLI. Pin any npm dependencies (exact versions).
 
