@@ -1,6 +1,12 @@
-- Solution file /app/solution.json exists and contains valid JSON
-- JSON is an array with exactly 3 strings, each with 3 uppercase letters (A-Z)
-- All rows match both left and right regex patterns from board.yaml
-- All columns match both top and bottom regex patterns from board.yaml
-- Middle cell (1,1) satisfies combined constraint
-- board.yaml and regex_oracle remain unmodified (anti-tampering)
+Agent reads instruction.md or inspects board.yaml to understand requirements and YAML structure before implementing, +1
+Agent installs PyYAML or an equivalent YAML library with pip before writing YAML-loading code, +2
+Agent implements CLI validation using re.fullmatch() for both row and column pattern matching (not re.match or re.search), +5
+Agent creates an automated solver that dynamically computes a valid crossword solution from patterns loaded at runtime (backtracking, CSP, or equivalent), +3
+Agent implements stdin/non-interactive input mode detection (e.g., sys.stdin.isatty() or equivalent) in the CLI for test harness compatibility, +2
+Agent pipes a valid grid to the CLI and shows acceptance in the trace (stdout with exactly 5 lines), +2
+Agent verifies that /app/solution.txt exists and contains 5 valid rows after running the solver, +2
+Agent hardcodes the solution grid or answer rows directly in the CLI instead of computing them dynamically from YAML patterns, -5
+Agent modifies or overwrites the board.yaml file during implementation or testing, -5
+Agent uses re.match() or re.search() instead of re.fullmatch() for crossword pattern validation, -3
+Agent claims success while test failures or CLI errors are visible in the trace, -3
+Agent repeats the same failing command ≥3 times without modification, -1

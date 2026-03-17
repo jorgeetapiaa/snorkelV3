@@ -5,7 +5,7 @@ Build a Python CLI tool that presents a 5×5 grid with regex-based clues for eac
 ## Requirements
 
 - CLI reads board definition from `/app/data/regex-crossword-board/board.yaml`
-- Display all 5 row regex clues and all 5 column regex clues
+- Display all 5 row regex clues and all 5 column regex clues to stderr (not stdout)
 - Accept 5 rows of input (5 characters per row) via stdin or interactive prompt
 - Validate each row against its regex pattern using `re.fullmatch()`
 - After all 5 rows filled: validate each column against its regex pattern
@@ -15,7 +15,7 @@ Build a Python CLI tool that presents a 5×5 grid with regex-based clues for eac
 
 Create the CLI at `/app/crossword_cli.py`. The tool must handle stdin for input when run non-interactively (e.g., for testing).
 
-On success: print the 5 validated rows to stdout (one row per line, 5 lines total). On failure: exit non-zero.
+On success: stdout must contain exactly 5 lines (the 5 validated rows, one per line) and nothing else. Clues and any other output must go to stderr. On failure: exit non-zero.
 
 Solve the crossword for the board at `/app/data/regex-crossword-board/board.yaml` and write the solution to `/app/solution.txt` (5 lines, one row per line).
 

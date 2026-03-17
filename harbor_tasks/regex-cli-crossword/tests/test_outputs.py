@@ -16,6 +16,9 @@ EXPECTED_BOARD_YAML_HASH = "ccb66c22edcd3a739a561681b67bb530cd2486a092ced2ecf3cc
 # Valid solution (derived from board patterns - used only to verify CLI accepts valid input)
 VALID_GRID = "?!!!?\n!?!?!\n!!?!!\n!?!?!\n?!!!?"
 
+# Grid where all rows match their patterns but at least one column fails (tests column validation)
+ROWS_MATCH_COLUMNS_FAIL = "?!!!;\n!;!;!\n!!?!#\n!;!!!\n?;;!?"
+
 
 def test_cli_exists():
     """Verify crossword_cli.py exists at /app/crossword_cli.py."""
@@ -54,7 +57,7 @@ def test_cli_uses_fullmatch():
 
 
 def test_cli_accepts_valid_input():
-    """Verify CLI accepts a valid 5x5 grid that satisfies all patterns."""
+    """Verify CLI accepts a valid 5x5 grid and stdout contains exactly 5 lines (solution rows only)."""
     result = subprocess.run(
         ["python3", str(CLI_PATH)],
         input=VALID_GRID,
@@ -66,7 +69,10 @@ def test_cli_accepts_valid_input():
         f"CLI rejected valid input. stderr: {result.stderr}"
     )
     lines = result.stdout.strip().split("\n")
-    assert len(lines) == 5, f"Expected 5 output lines, got {len(lines)}"
+    assert len(lines) == 5, (
+        f"stdout must contain exactly 5 lines (solution rows only). "
+        f"Got {len(lines)} lines. Clues must go to stderr."
+    )
 
 
 def test_cli_rejects_invalid_input():
@@ -82,8 +88,22 @@ def test_cli_rejects_invalid_input():
     assert result.returncode != 0, "CLI should reject invalid grid"
 
 
+def test_cli_rejects_rows_match_columns_fail():
+    """Verify CLI rejects input where all rows match but at least one column fails."""
+    result = subprocess.run(
+        ["python3", str(CLI_PATH)],
+        input=ROWS_MATCH_COLUMNS_FAIL,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    assert result.returncode != 0, (
+        "CLI must reject when column patterns fail even if all row patterns match"
+    )
+
+
 def test_cli_displays_all_row_and_column_clues():
-    """Verify CLI displays all 5 row clues and all 5 column clues from board.yaml."""
+    """Verify CLI displays all 5 row clues and all 5 column clues (to stderr)."""
     with open(BOARD_PATH) as f:
         board = yaml.safe_load(f)
     row_pats = board["matrix"]["row_patterns"]
@@ -96,7 +116,7 @@ def test_cli_displays_all_row_and_column_clues():
         text=True,
         timeout=5,
     )
-    output = result.stdout + result.stderr
+    output = result.stderr
     for i, pat in enumerate(row_pats):
         assert pat in output, (
             f"CLI must display row {i+1} clue '{pat}'"
@@ -107,6 +127,11 @@ def test_cli_displays_all_row_and_column_clues():
         )
 
 
+# Grid where all rows match their patterns but col 0 fails: row 0 uses '#' and ':'
+# so col 0 becomes '#!!!?' which (!!|\?!|;\?)*\? cannot match (leading '#' invalid).
+COL_VALID_ROWS_INVALID = "#!!!:\n!?!?!\n!!?!!\n!?!?!\n?!!!?"
+
+
 def test_cli_validates_rows_and_columns():
     """Verify CLI validates both row and column patterns from board.yaml."""
     with open(BOARD_PATH) as f:
@@ -114,9 +139,7 @@ def test_cli_validates_rows_and_columns():
     row_pats = board["matrix"]["row_patterns"]
     col_pats = board["matrix"]["col_patterns"]
 
-    # Grid that matches rows but not columns (if such exists) - or vice versa
-    # For this puzzle, rows and columns are interdependent
-    # Just verify the valid grid passes
+    # Verify the valid grid passes
     result = subprocess.run(
         ["python3", str(CLI_PATH)],
         input=VALID_GRID,
@@ -124,7 +147,7 @@ def test_cli_validates_rows_and_columns():
         text=True,
         timeout=5,
     )
-    assert result.returncode == 0
+    assert result.returncode == 0, "CLI must accept valid grid"
 
     # Verify the grid actually matches all patterns
     rows = VALID_GRID.strip().split("\n")
@@ -133,6 +156,24 @@ def test_cli_validates_rows_and_columns():
     for j, pat in enumerate(col_pats):
         col = "".join(rows[i][j] for i in range(5))
         assert re.fullmatch(pat, col), f"Column {j} should match pattern"
+
+
+def test_cli_rejects_row_valid_but_column_invalid_grid():
+    """Verify CLI rejects grid satisfying row patterns but failing column patterns.
+
+    Row 0 uses '#' and ':' so col 0 becomes '#!!!?' which (!!|\\?!|;\\?)*\\?
+    cannot match. All 5 rows match their patterns; at least one column fails.
+    """
+    result = subprocess.run(
+        ["python3", str(CLI_PATH)],
+        input=COL_VALID_ROWS_INVALID,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    assert result.returncode != 0, (
+        "CLI must reject a grid that passes row patterns but fails column patterns"
+    )
 
 
 def test_solution_file_exists_and_valid():
