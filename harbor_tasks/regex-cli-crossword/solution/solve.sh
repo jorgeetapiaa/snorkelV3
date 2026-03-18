@@ -107,7 +107,7 @@ PYTHON_CLI
 
 # Solve programmatically from board.yaml - derive answer via constraint satisfaction (no hardcoding)
 # Extracts character set from pattern character classes in board; searches with column pruning
-python3 << 'PYTHON_SOLVE'
+SOLVED=$(python3 << 'PYTHON_SOLVE'
 import re
 import yaml
 from pathlib import Path
@@ -165,60 +165,14 @@ def solve():
     raise RuntimeError("No solution found")
 
 grid = solve()
-with open("/app/solution.txt", "w") as f:
-    for row in grid:
-        f.write(row + "\n")
 for row in grid:
     print(row)
 PYTHON_SOLVE
+)
+
+echo "$SOLVED" > /app/solution.txt
 
 # Verify CLI accepts the solved grid (CLI validates from board, not from any hardcoded value)
-SOLVED=$(python3 << 'VERIFY'
-import re, yaml
-from itertools import product
-
-def chars_from_patterns(patterns):
-    s = set()
-    for p in patterns:
-        for m in re.finditer(r"\[([^\]]*)\]", p):
-            for c in m.group(1).replace("\\\\", ""):
-                if c not in "^-\\":
-                    s.add(c)
-        for c in p:
-            if c not in "[](){}|*+?.^$\\":
-                s.add(c)
-    return "".join(sorted(s)) or "?!"
-
-with open("/app/data/regex-crossword-board/board.yaml") as f:
-    d = yaml.safe_load(f)
-rp, cp = d["matrix"]["row_patterns"], d["matrix"]["col_patterns"]
-rr = [re.compile(p) for p in rp]
-cr = [re.compile(p) for p in cp]
-full_chars = chars_from_patterns(rp + cp)
-
-for chars in ["?!", full_chars]:
-    for r0 in product(chars, repeat=5):
-        r0s = "".join(r0)
-        if not rr[0].fullmatch(r0s): continue
-        for r1 in product(chars, repeat=5):
-            r1s = "".join(r1)
-            if not rr[1].fullmatch(r1s): continue
-            for r2 in product(chars, repeat=5):
-                r2s = "".join(r2)
-                if not rr[2].fullmatch(r2s): continue
-                for r3 in product(chars, repeat=5):
-                    r3s = "".join(r3)
-                    if not rr[3].fullmatch(r3s): continue
-                    for r4 in product(chars, repeat=5):
-                        r4s = "".join(r4)
-                        if not rr[4].fullmatch(r4s): continue
-                        rows = [r0s, r1s, r2s, r3s, r4s]
-                        if all(cr[j].fullmatch("".join(rows[i][j] for i in range(5))) for j in range(5)):
-                            for row in rows: print(row)
-                            exit(0)
-exit(1)
-VERIFY
-)
 
 echo "$SOLVED" | python3 /app/crossword_cli.py > /tmp/cli_out.txt
 if [ $? -ne 0 ]; then

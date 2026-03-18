@@ -127,9 +127,9 @@ def test_cli_displays_all_row_and_column_clues():
         )
 
 
-# Grid where all rows match their patterns but col 0 fails: row 0 uses '#' and ':'
-# so col 0 becomes '#!!!?' which (!!|\?!|;\?)*\? cannot match (leading '#' invalid).
-COL_VALID_ROWS_INVALID = "#!!!:\n!?!?!\n!!?!!\n!?!?!\n?!!!?"
+# Grid where all rows match their patterns but col 0 fails (leading '#' is not in
+# (!!|\?!|;\?)*\?)
+ROWS_VALID_COL_INVALID = "#!!!:\n!?!?!\n!!?!!\n!?!?!\n?!!!?"
 
 
 def test_cli_validates_rows_and_columns():
@@ -166,7 +166,7 @@ def test_cli_rejects_row_valid_but_column_invalid_grid():
     """
     result = subprocess.run(
         ["python3", str(CLI_PATH)],
-        input=COL_VALID_ROWS_INVALID,
+        input=ROWS_VALID_COL_INVALID,
         capture_output=True,
         text=True,
         timeout=5,
