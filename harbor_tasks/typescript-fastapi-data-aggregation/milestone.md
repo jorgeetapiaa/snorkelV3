@@ -1,0 +1,3 @@
+1. Set up a connection with the server: create the TypeScript program, connect to the API (honor API_BASE_URL), and make at least one successful request.
+
+2. Retrieve and parse data, perform transformations, and write output JSON: fetch all pages (with retry for transient errors), skip malformed user records, filter active users, merge and deduplicate across pages, count activities, sort correctly, handle edge cases, and write output JSON. Add clear failure handling: exit with non-zero and print to stderr when the API returns malformed JSON or when requests keep failing with persistent errors.

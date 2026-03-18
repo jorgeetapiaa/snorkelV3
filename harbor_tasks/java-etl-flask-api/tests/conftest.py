@@ -12,6 +12,7 @@ PORT = 5000
 PORT_ALT = 5001
 PORT_ERR = 5002
 PORT_BADJSON = 5004
+PORT_NONTRANSIENT = 5005
 API_BASE = f"http://127.0.0.1:{PORT}"
 JAVA_FILE = Path("/app/ExportActivityCsv.java")
 OUTPUT_DIR = Path("/app/output")
@@ -29,6 +30,7 @@ EXPECTED_ACTIVE_USERS = {
     "u009": ("Eve Brown", {"login": 1, "page_view": 1, "download": 0, "logout": 0}),
     "u011": ("", {"login": 1, "page_view": 0, "download": 0, "logout": 0}),
     "u012": ("Zoë Álvarez", {"login": 1, "page_view": 1, "download": 0, "logout": 0}),
+    "u013": ('He said "hello"', {"login": 1, "page_view": 0, "download": 0, "logout": 0}),
 }
 INACTIVE_USER_IDS = {"u002", "u004"}
 MALFORMED_USER_ID = "u010"

@@ -128,6 +128,14 @@ USER_ACTIVITY_DATA = {
                 {"type": "page_view", "timestamp": "2025-02-24T19:05:00Z"},
             ],
         },
+        {
+            "id": "u013",
+            "name": 'He said "hello"',
+            "active": True,
+            "activities": [
+                {"type": "login", "timestamp": "2025-02-24T20:00:00Z"},
+            ],
+        },
     ]
 }
 
@@ -176,6 +184,9 @@ def get_activities():
 
         if api_mode == "persistent_503":
             return jsonify({"error": "upstream unavailable"}), 503
+
+        if api_mode == "persistent_404":
+            return jsonify({"error": "not found"}), 404
 
         if api_mode == "transient_once" and _page_2_request_count == 1:
             with _activities_lock:

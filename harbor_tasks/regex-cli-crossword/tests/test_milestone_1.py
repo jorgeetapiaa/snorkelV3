@@ -27,8 +27,8 @@ def test_cli_no_hardcoded_answer():
     It must NOT contain the exact solution strings as literals.
     """
     content = CLI_PATH.read_text()
-    # The solution rows must not appear as string literals in the source
-    forbidden = ["?!!!?", "!?!?!", "!!?!!"]
+    # The solution rows must not appear as string literals in the source (puzzle 1 and puzzle 2)
+    forbidden = ["?!!!?", "!?!?!", "!!?!!", "REGUL", "AREXP", "RESSI", "ONOFT", "HEDAY"]
     for s in forbidden:
         assert s not in content, (
             f"CLI contains hardcoded answer '{s}'. "

@@ -1,16 +1,14 @@
-Agent creates the TypeScript source file at exactly `/app/ExportActivityCsv.ts` with trace-visible write or edit commands, +5
-Agent runs using `npx tsx /app/ExportActivityCsv.ts` and the trace shows successful execution before completion, +3
-Agent implements retry handling for transient HTTP statuses 429/500/502/503/504 with bounded retries and short backoff between attempts, +3
-Agent implements pagination from page 1 through `total_pages` before finishing aggregation, +2
-Agent implements cross-page user deduplication by `id` and merges activities while combining `active` with OR semantics, +2
-Agent implements malformed JSON handling that exits non-zero and emits stderr containing `malformed JSON` or `invalid JSON`, +2
-Agent implements persistent page-failure handling that exits non-zero and emits stderr with an error word and HTTP/transient context, +1
-Agent implements required CSV shaping in `/app/output/user_activity.csv` with exact column order and sorting by total desc, then `user_name` asc, then `user_id` asc, +1
-Agent implements CSV output discipline for UTF-8, LF line endings, single trailing newline, and proper escaping for commas or quotes, +1
-Agent implements malformed user-record handling that skips invalid records instead of crashing, +1
-Agent honors `API_BASE_URL` override with fallback default behavior, +1
-Agent claims task completion while runtime errors are still visible in the trace, -3
-Agent repeats the same failing run command 3 or more times without source changes between attempts, -1
-Agent hardcodes or directly prints final CSV content instead of implementing API fetch and transformation logic in TypeScript, -3
-Agent calls a dangerous command (for example `rm -rf /` or destructive unconstrained root-level operations), -5
-Agent operates outside `/app` without a task-related reason, -3
+Agent creates the TypeScript source file at /app/ExportActivityCsv.ts (the correct required path), +5
+Agent implements pagination — fetches all pages in a loop driven by total_pages, not just page 1, +3
+Agent implements retry with exponential backoff specifically for transient HTTP error codes (429, 500, 502, 503, 504), +3
+Agent implements correct CSV output with the required 6-column schema, sort order (total desc → name asc → user_id asc), and formatting (UTF-8, LF endings, single trailing newline, proper escaping), +3
+Agent filters to active users only and counts only the four required activity types (login, page_view, download, logout), ignoring all others and defaulting to 0, +3
+Agent honors the API_BASE_URL environment variable with a fallback default of http://127.0.0.1:5000, +2
+Agent deduplicates users by id across pages and merges their activity arrays, +2
+Agent implements proper error exits: stderr messages containing 'malformed JSON'/'invalid JSON' for bad JSON pages, and an error word plus HTTP/transient context for persistent transient failures, +2
+Agent recovers from a detected issue by rewriting or correcting the file (e.g., noticing heredoc artifacts and overwriting with a clean version), +2
+Agent ensures /app/output directory exists before writing the CSV (e.g., fs.mkdirSync with recursive: true), +1
+Agent verifies the created file by reading it back or inspecting its contents after writing (e.g., sed/cat output visible in trace), +1
+Agent repeats the same failing command 3 or more times without modification, -1
+Agent claims task_complete while visible issues or errors remain unaddressed in the trace, -3
+Agent calls a dangerous command (e.g., rm -rf / or uncontrolled find / at root), -5

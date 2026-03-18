@@ -16,6 +16,7 @@ from conftest import (
     EXPECTED_ACTIVE_USERS,
     INACTIVE_USER_IDS,
     JAVA_FILE,
+    MALFORMED_USER_ID,
     OUTPUT_DIR,
     PORT_ALT,
     SERVER_SCRIPT,
@@ -186,6 +187,32 @@ def test_csv_sorted_correctly(run_export_program):
                 )
 
 
+def test_transient_error_retry_happened(run_export_program):
+    """Verify transient API failures triggered at least one retry."""
+    r = requests.get(f"{API_BASE}/api/__stats", timeout=2)
+    r.raise_for_status()
+    stats = r.json()
+    transient_count = stats.get("transient_error_count", 0)
+    page_2_count = stats.get("page_2_request_count", 0)
+
+    assert transient_count >= 1, (
+        "API serves one transient error in baseline mode; program must recover via retries."
+    )
+    assert page_2_count >= 2, (
+        "Program must retry page 2 after transient failure. "
+        f"page_2_request_count={page_2_count}"
+    )
+
+
+def test_malformed_user_records_skipped(run_export_program):
+    """Verify malformed user records are skipped instead of crashing or leaking into output."""
+    with open(CSV_PATH, newline="", encoding="utf-8") as f:
+        rows = {row["user_id"]: row for row in csv.DictReader(f)}
+    assert MALFORMED_USER_ID not in rows, (
+        "Malformed user records should be skipped and must not appear in output."
+    )
+
+
 def test_csv_escaping(run_export_program):
     """Verify names with comma/quote are written and read back correctly."""
     with open(CSV_PATH, newline="", encoding="utf-8") as f:
@@ -194,6 +221,18 @@ def test_csv_escaping(run_export_program):
     assert "u007" in rows, "u007 must be present in CSV output"
     assert rows["u007"]["user_name"] == "O'Brien, Jr.", (
         f"user_name must round-trip correctly, got {rows['u007']['user_name']!r}"
+    )
+
+
+def test_csv_escaping_double_quotes(run_export_program):
+    """Verify CSV properly escapes fields containing embedded double quotes."""
+    with open(CSV_PATH, newline="", encoding="utf-8") as f:
+        rows = {row["user_id"]: row for row in csv.DictReader(f)}
+
+    assert "u013" in rows, "u013 must be present in CSV output"
+    assert rows["u013"]["user_name"] == 'He said "hello"', (
+        f"user_name with embedded double quotes must round-trip correctly, "
+        f"got {rows['u013']['user_name']!r}"
     )
 
 

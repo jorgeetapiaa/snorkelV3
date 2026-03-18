@@ -1,12 +1,17 @@
-Agent reads instruction.md or inspects board.yaml to understand requirements and YAML structure before implementing, +1
+Agent reads instruction.md or inspects board files to understand requirements and YAML structure before implementing, +1
 Agent installs PyYAML or an equivalent YAML library with pip before writing YAML-loading code, +2
 Agent implements CLI validation using re.fullmatch() for both row and column pattern matching (not re.match or re.search), +5
 Agent creates an automated solver that dynamically computes a valid crossword solution from patterns loaded at runtime (backtracking, CSP, or equivalent), +3
 Agent implements stdin/non-interactive input mode detection (e.g., sys.stdin.isatty() or equivalent) in the CLI for test harness compatibility, +2
 Agent pipes a valid grid to the CLI and shows acceptance in the trace (stdout with exactly 5 lines), +2
-Agent verifies that /app/solution.txt exists and contains 5 valid rows after running the solver, +2
+Agent verifies that /app/solution.txt exists and contains 5 valid rows after running the solver for puzzle 1, +2
+Agent verifies that /app/solution2.txt exists and contains 5 valid rows after running the solver for puzzle 2, +2
+Agent verifies that both solution.txt and solution2.txt pass CLI validation, +2
+Agent implements CLI to accept optional board path argument for validating both puzzles, +1
+Agent implements separate solution scripts for each milestone (solve1.sh, solve2.sh, solve3.sh), +2
+Agent uses CSP or constraint propagation for puzzle 2 (larger character set), +3
 Agent hardcodes the solution grid or answer rows directly in the CLI instead of computing them dynamically from YAML patterns, -5
-Agent modifies or overwrites the board.yaml file during implementation or testing, -5
+Agent modifies or overwrites board.yaml or board2.yaml during implementation or testing, -5
 Agent uses re.match() or re.search() instead of re.fullmatch() for crossword pattern validation, -3
 Agent claims success while test failures or CLI errors are visible in the trace, -3
 Agent repeats the same failing command ≥3 times without modification, -1

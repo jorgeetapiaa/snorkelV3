@@ -8,6 +8,8 @@ RUN pip install --no-cache-dir PyYAML==6.0.1
 # Copy board data files
 RUN mkdir -p /app/data/regex-crossword-board
 COPY data/regex-crossword-board/board.yaml /app/data/regex-crossword-board/board.yaml
+COPY data/regex-crossword-board/board2.yaml /app/data/regex-crossword-board/board2.yaml
 
-# Verify board.yaml exists and is valid YAML
+# Verify board files exist and are valid YAML
 RUN python -c "import yaml; yaml.safe_load(open('/app/data/regex-crossword-board/board.yaml'))"
+RUN python -c "import yaml; yaml.safe_load(open('/app/data/regex-crossword-board/board2.yaml'))"
