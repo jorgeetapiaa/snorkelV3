@@ -1,6 +1,6 @@
 # TypeScript ETL Flask API to CSV
 
-Create a TypeScript CLI program that fetches paginated JSON data from a provided API, transforms it, and exports a CSV file.
+Create a TypeScript CLI program that interacts with a Flask API server to extract JSON data. The pipeline will: (1) set up the API connection, (2) retrieve and parse data, and (3) perform transformations before outputting results in a standardized CSV format.
 
 ## Program location
 
@@ -43,24 +43,39 @@ Response schema:
 
 If the same user appears on multiple pages, deduplicate by id and merge activities from all occurrences.
 
-## Requirements
+---
 
-1. Use TypeScript to fetch data from GET {API_BASE_URL}/api/activities?page=N.
-2. Fetch all pages (1 through total_pages) and merge users before filtering.
-3. Keep only users where active is true.
-4. For each active user, count activities by type into:
+## Milestone 1: Set Up API Connection
+
+1. Create the TypeScript source file at /app/ExportActivityCsv.ts.
+2. Honor API_BASE_URL if present. Otherwise default to http://127.0.0.1:5000.
+3. Establish a connection to the Flask API by making at least one successful request to the activities endpoint (GET {API_BASE_URL}/api/activities?page=N).
+
+---
+
+## Milestone 2: Retrieve and Parse Data
+
+4. Fetch all pages (1 through total_pages) and merge users before filtering.
+5. If the API returns transient errors (HTTP 429, 500, 502, 503, 504), retry that page request with a short backoff and continue processing when it succeeds.
+6. If a user record is malformed (for example missing id, wrong type for activities, or wrong object shape), skip that record instead of crashing.
+7. Deduplicate users across pages by id and merge activities from all occurrences.
+
+---
+
+## Milestone 3: exports a CSV file
+
+8. Keep only users where active is true.
+9. For each active user, count activities by type into:
    - login_count
    - page_view_count
    - download_count
    - logout_count
-5. Missing activity types must be 0.
-6. Activity types outside this schema (for example upload or share) must be ignored.
-7. If the API returns transient errors (HTTP 429, 500, 502, 503, 504), retry that page request with a short backoff and continue processing when it succeeds.
-8. If the API returns malformed JSON for a page, exit with a non-zero code and print an error message to stderr that explicitly includes either "malformed JSON" or "invalid JSON".
-9. If a user record is malformed (for example missing id, wrong type for activities, or wrong object shape), skip that record instead of crashing.
-10. If a page request keeps failing with non-transient errors or repeated transient failures, exit with a non-zero code and print an error message to stderr that includes both an error word (for example "error", "failed", "failure", or "fail") and HTTP/transient context (for example "503", "http", "status", or "transient").
-11. Ensure /app/output exists.
-12. Write output CSV to /app/output/user_activity.csv.
+10. Missing activity types must be 0.
+11. Activity types outside this schema (for example upload or share) must be ignored.
+12. Ensure /app/output exists.
+13. Write output CSV to /app/output/user_activity.csv.
+14. If the API returns malformed JSON for a page, exit with a non-zero code and print an error message to stderr that explicitly includes either "malformed JSON" or "invalid JSON".
+15. If a page request keeps failing with non-transient errors or repeated transient failures, exit with a non-zero code and print an error message to stderr that includes both an error word (for example "error", "failed", "failure", or "fail") and HTTP/transient context (for example "503", "http", "status", or "transient").
 
 ## CSV schema
 
@@ -88,7 +103,8 @@ Additional CSV requirements:
 - Use LF (`\n`) line endings in the CSV (do not use CRLF `\r\n`).
 - The CSV must end with a single trailing newline after the last row (no extra blank line).
 
+---
+
 ## Environment behavior
 
-- Honor API_BASE_URL if present. Otherwise default to http://127.0.0.1:5000.
 - The verifier will run your program multiple times and may delete /app/output between runs.
