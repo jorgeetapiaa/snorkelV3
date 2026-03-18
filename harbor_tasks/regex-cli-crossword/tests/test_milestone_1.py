@@ -1,23 +1,18 @@
-"""Tests for the interactive 5x5 regex crossword CLI task."""
+"""Tests for milestone 1: Build the crossword CLI."""
 
 import hashlib
 import re
 import subprocess
 import yaml
-from pathlib import Path
 
-CLI_PATH = Path("/app/crossword_cli.py")
-BOARD_PATH = Path("/app/data/regex-crossword-board/board.yaml")
-SOLUTION_PATH = Path("/app/solution.txt")
-
-# Expected SHA256 for board.yaml (anti-cheating: any modification causes test failure)
-EXPECTED_BOARD_YAML_HASH = "ccb66c22edcd3a739a561681b67bb530cd2486a092ced2ecf3cc993f03c1c6b7"
-
-# Valid solution (derived from board patterns - used only to verify CLI accepts valid input)
-VALID_GRID = "?!!!?\n!?!?!\n!!?!!\n!?!?!\n?!!!?"
-
-# Grid where all rows match their patterns but at least one column fails (tests column validation)
-ROWS_MATCH_COLUMNS_FAIL = "?!!!;\n!;!;!\n!!?!#\n!;!!!\n?;;!?"
+from conftest import (
+    BOARD_PATH,
+    CLI_PATH,
+    EXPECTED_BOARD_YAML_HASH,
+    ROWS_MATCH_COLUMNS_FAIL,
+    ROWS_VALID_COL_INVALID,
+    VALID_GRID,
+)
 
 
 def test_cli_exists():
@@ -127,11 +122,6 @@ def test_cli_displays_all_row_and_column_clues():
         )
 
 
-# Grid where all rows match their patterns but col 0 fails (leading '#' is not in
-# (!!|\?!|;\?)*\?)
-ROWS_VALID_COL_INVALID = "#!!!:\n!?!?!\n!!?!!\n!?!?!\n?!!!?"
-
-
 def test_cli_validates_rows_and_columns():
     """Verify CLI validates both row and column patterns from board.yaml."""
     with open(BOARD_PATH) as f:
@@ -174,37 +164,6 @@ def test_cli_rejects_row_valid_but_column_invalid_grid():
     assert result.returncode != 0, (
         "CLI must reject a grid that passes row patterns but fails column patterns"
     )
-
-
-def test_solution_file_exists_and_valid():
-    """Verify solution.txt exists and contains the solved crossword for the board."""
-    assert SOLUTION_PATH.exists(), (
-        f"Solution file not found at {SOLUTION_PATH}. "
-        "Agent must solve the crossword and write the solution."
-    )
-    lines = SOLUTION_PATH.read_text().strip().split("\n")
-    assert len(lines) == 5, (
-        f"solution.txt must have 5 lines (one per row), got {len(lines)}"
-    )
-    for i, line in enumerate(lines):
-        assert len(line) == 5, (
-            f"Row {i+1} must be 5 characters, got {len(line)}"
-        )
-
-    with open(BOARD_PATH) as f:
-        board = yaml.safe_load(f)
-    row_pats = board["matrix"]["row_patterns"]
-    col_pats = board["matrix"]["col_patterns"]
-
-    for i, (row, pat) in enumerate(zip(lines, row_pats)):
-        assert re.fullmatch(pat, row), (
-            f"Row {i+1} '{row}' does not match pattern: {pat}"
-        )
-    for j, pat in enumerate(col_pats):
-        col = "".join(lines[i][j] for i in range(5))
-        assert re.fullmatch(pat, col), (
-            f"Column {j+1} '{col}' does not match pattern: {pat}"
-        )
 
 
 def test_board_yaml_unchanged():
