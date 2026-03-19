@@ -12,6 +12,7 @@ from conftest import (
     API_BASE,
     OUTPUT_DIR,
     PORT_ALT,
+    SEED_DATA_PATH,
     SERVER_SCRIPT,
     TS_FILE,
     _run_typescript,
@@ -43,6 +44,7 @@ def test_api_base_url_honored(start_flask_server):
 
     env = os.environ.copy()
     env["PORT"] = str(PORT_ALT)
+    env["API_SEED_PATH"] = SEED_DATA_PATH
     proc = subprocess.Popen(
         [sys.executable, str(SERVER_SCRIPT)],
         stdout=subprocess.DEVNULL,
