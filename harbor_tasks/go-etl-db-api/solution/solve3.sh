@@ -272,6 +272,9 @@ func persistToSQLite(usersById map[string]*userAccumulator) *sql.DB {
 	defer insUser.Close()
 	defer insAct.Close()
 
+	allowedTypes := map[string]bool{
+		"login": true, "page_view": true, "download": true, "logout": true,
+	}
 	for _, user := range usersById {
 		activeInt := 0
 		if user.active {
@@ -279,6 +282,9 @@ func persistToSQLite(usersById map[string]*userAccumulator) *sql.DB {
 		}
 		insUser.Exec(user.userID, user.userName, activeInt)
 		for _, a := range user.activities {
+			if !allowedTypes[a.actType] {
+				continue
+			}
 			ts := a.timestamp
 			if ts == "" {
 				ts = ""

@@ -39,6 +39,7 @@ public class ExportActivityCsv {
     private static final Path DATA_DIR = Path.of("/app/data");
     private static final Path DB_PATH = DATA_DIR.resolve("etl.db");
     private static final Set<Integer> RETRYABLE_STATUS = Set.of(429, 500, 502, 503, 504);
+    private static final Set<String> ALLOWED_ACTIVITY_TYPES = Set.of("login", "page_view", "download", "logout");
     private static final int MAX_RETRIES = 3;
     private static final int BASE_BACKOFF_MS = 200;
 
@@ -275,6 +276,9 @@ public class ExportActivityCsv {
                     insertUser.executeUpdate();
 
                     for (ActivityEntry act : user.activities) {
+                        if (!ALLOWED_ACTIVITY_TYPES.contains(act.type)) {
+                            continue;
+                        }
                         insertActivity.setString(1, user.userId);
                         insertActivity.setString(2, act.type);
                         insertActivity.setString(3, act.timestamp.isEmpty() ? null : act.timestamp);

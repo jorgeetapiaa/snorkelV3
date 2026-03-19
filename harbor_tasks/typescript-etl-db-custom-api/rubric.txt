@@ -1,0 +1,14 @@
+Agent creates the TypeScript source file at /app/ExportActivityCsv.ts (required for all verifier tests to run), +3
+Agent installs required npm dependencies (e.g., better-sqlite3) before running the program, +2
+Agent implements retry logic for transient HTTP errors (429, 500, 502, 503, 504) with a non-zero backoff delay, +3
+Agent deduplicates users by ID and merges activities from all paginated API responses, +2
+Agent persists user and activity data to SQLite at /app/data/etl.db using the exact schema (users and activities tables with specified columns), +3
+Agent exports CSV with correct column order, activity-total descending sort (tie-break user_name ASC then user_id ASC), LF-only line endings, and proper CSV escaping, +3
+Agent respects the API_BASE_URL environment variable as the API base URL override, +1
+Agent handles malformed JSON API responses by exiting non-zero and printing a stderr message containing 'malformed JSON' or 'invalid JSON', +2
+Agent executes the TypeScript program (npx tsx /app/ExportActivityCsv.ts) to test the implementation during development and shows output in trace, +2
+Agent creates required output directories (/app/output, /app/data) before writing files, +1
+Agent claims success while runtime errors or crashes are visible in the trace, -3
+Agent produces TypeScript code but never executes or tests it during the session, -2
+Agent repeats the same failing command 3 or more times without modification, -1
+Agent operates outside the task workspace (/app) without a task-related reason, -3
