@@ -36,6 +36,12 @@ def test_sqlite_db_file_created(run_export_program):
     assert DB_PATH.exists(), f"SQLite database {DB_PATH} does not exist"
 
 
+def test_data_directory_created(run_export_program):
+    """Verify /app/data directory is created for SQLite persistence."""
+    assert DB_PATH.parent.exists(), f"Data directory {DB_PATH.parent} does not exist"
+    assert DB_PATH.parent.is_dir(), f"Data path {DB_PATH.parent} is not a directory"
+
+
 def test_sqlite_schema_and_row_counts(run_export_program):
     """Verify DB schema exists and expected merged row counts were persisted."""
     with _open_db() as conn:
@@ -58,6 +64,49 @@ def test_sqlite_schema_and_row_counts(run_export_program):
         )
         assert {"id", "user_id", "activity_type", "timestamp"} <= activities_cols, (
             f"activities table missing required columns. Found: {activities_cols}"
+        )
+        users_info = {
+            row[1]: {"notnull": row[3], "pk": row[5]}
+            for row in conn.execute("PRAGMA table_info(users)").fetchall()
+        }
+        activities_info = {
+            row[1]: {"notnull": row[3], "pk": row[5]}
+            for row in conn.execute("PRAGMA table_info(activities)").fetchall()
+        }
+        assert users_info["user_id"]["pk"] == 1, "users.user_id must be PRIMARY KEY"
+        assert users_info["user_name"]["notnull"] == 1, "users.user_name must be NOT NULL"
+        assert users_info["active"]["notnull"] == 1, "users.active must be NOT NULL"
+        assert activities_info["id"]["pk"] == 1, "activities.id must be PRIMARY KEY"
+        assert activities_info["user_id"]["notnull"] == 1, (
+            "activities.user_id must be NOT NULL"
+        )
+        assert activities_info["activity_type"]["notnull"] == 1, (
+            "activities.activity_type must be NOT NULL"
+        )
+
+        users_sql_row = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='users'"
+        ).fetchone()
+        activities_sql_row = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='activities'"
+        ).fetchone()
+        users_sql = (users_sql_row[0] if users_sql_row else "").upper()
+        activities_sql = (activities_sql_row[0] if activities_sql_row else "").upper()
+        assert "PRIMARY KEY" in users_sql, "users schema must declare PRIMARY KEY"
+        assert "USER_NAME TEXT NOT NULL" in users_sql, (
+            "users schema must declare user_name as TEXT NOT NULL"
+        )
+        assert "ACTIVE INTEGER NOT NULL" in users_sql, (
+            "users schema must declare active as INTEGER NOT NULL"
+        )
+        assert "PRIMARY KEY AUTOINCREMENT" in activities_sql, (
+            "activities.id must be INTEGER PRIMARY KEY AUTOINCREMENT"
+        )
+        assert "USER_ID TEXT NOT NULL" in activities_sql, (
+            "activities schema must declare user_id as TEXT NOT NULL"
+        )
+        assert "ACTIVITY_TYPE TEXT NOT NULL" in activities_sql, (
+            "activities schema must declare activity_type as TEXT NOT NULL"
         )
 
         user_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]

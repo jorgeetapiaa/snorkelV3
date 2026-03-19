@@ -56,7 +56,7 @@ If the same user appears on multiple pages, deduplicate by id and merge activiti
 ## Milestone 2: Retrieve and Parse Data
 
 4. Fetch all pages (1 through total_pages) and merge users before filtering.
-5. If the API returns transient errors (HTTP 429, 500, 502, 503, 504), retry that page request with a short non-zero backoff (for example between 50ms and 2000ms) and continue processing when it succeeds.
+5. If the API returns transient errors (HTTP 429, 500, 502, 503, 504), retry that page request with a short non-zero backoff between 50ms and 2000ms, and continue processing when it succeeds.
 6. If a user record is malformed (for example missing id, wrong type for activities, or wrong object shape), skip that record instead of crashing.
 7. Deduplicate users across pages by id and merge activities from all occurrences.
 
