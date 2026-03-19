@@ -1,5 +1,6 @@
 """Shared fixtures and helpers for Go ETL Flask API milestone tests."""
 
+import os
 import sqlite3
 import subprocess
 import sys
@@ -10,6 +11,7 @@ import pytest
 import requests
 
 PORT = 5000
+SEED_DATA_PATH = "/tests/seed_data.json"
 PORT_ALT = 5001
 PORT_ERR = 5002
 PORT_BADJSON = 5004
@@ -76,12 +78,16 @@ def start_flask_server():
     if not SERVER_SCRIPT.exists():
         pytest.fail(f"API server script not found: {SERVER_SCRIPT}")
 
+    env = os.environ.copy()
+    env["API_SEED_PATH"] = SEED_DATA_PATH
+
     proc = subprocess.Popen(
         [sys.executable, str(SERVER_SCRIPT)],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
         cwd="/app",
+        env=env,
     )
 
     if not _wait_for_server():
