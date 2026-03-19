@@ -1,4 +1,4 @@
-"""Tests for milestone 3: exports a CSV file."""
+"""Tests for milestone 3: persist to SQLite and export a CSV file."""
 
 import csv
 import os
