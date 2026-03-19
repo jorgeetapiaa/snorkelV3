@@ -15,10 +15,10 @@ When creating a task in the tasks/ directory, the following guidelines can be us
   3. Informative Test Docstrings: Ensure test cases have informative docstrings that describe which behavior they check.
   4. Anti-Cheating Measures: Evaluate if it's hard for the agent to cheat on the task (e.g., by editing data files, looking inside files for strings that represent solutions, training on the test set, etc.). Note that the tests and solution are NOT visible to the agent. Don't worry about non-randomized, static tests, since the agent can't see the tests.
   5. Structured Data Schema: If the agent produces structured data (e.g., it is tasked with building an API), check whether the exact schema is described in the task.yaml or a separate file.
-  6. Pinned Dependencies: If the task uses external dependencies (e.g., Docker images, pip packages, etc.), verify their versions are pinned to ensure reproducibility. Don't require common apt packages like curl, vim, etc. to be pinned. All python dependencies should be pinned.
+  6. Pinned Dependencies: If the task uses external dependencies (e.g., Docker images, pip packages, apt packages, etc.), verify their versions are pinned to ensure reproducibility. All apt packages must have version pins (in Dockerfiles and in tests/test.sh). All python dependencies should be pinned.
   7. Typos: Check for any typos. Look very closely at file and variable names, because these can be hard to catch.
   8. Tests or Solution in Image: Ensure the tests/ folder or solution file is NOT copied to the image. They should not be. The /tests folder is automatically copied over by the harness after the agent runs.
-  9. Test Dependencies in Image: Check that test-only dependencies are NOT installed in the image during the build process. They should be installed in the run-tests.sh script instead. However, if a dependency is also used by the solution or it could be expected to be used by the agent, then it's efficient to have dependencies in Dockerfile. Only warn if dependencies are obviously test related.
+  9. Test Dependencies in Image: Check that test-only dependencies are NOT installed in the image during the build process. They should be installed in tests/test.sh instead. However, if a dependency is also used by the solution or it could be expected to be used by the agent, then it's efficient to have dependencies in Dockerfile. Only warn if dependencies are obviously test related.
   10. Hardcoded Solution: Verify the solution doesn't directly output or hard-code the final answer using commands like echo/cat without performing the steps an agent would need to compute it. Using echo/cat to write source files or scripts that are then executed is acceptable. This check should PASS when the solution demonstrates a sequence of commands (e.g., data processing, running code) that derives the answer, and FAIL when the solution simply prints or writes the final answer without computation.
   11. Rubric Score Range: For tasks that include a rubric file (`rubrics.txt` or `rubric.txt`), the maximum cumulative score of all rubric checks must be between 10 and 40. This is the sum of all positive and negative point values (adding all positive and negative together). Adjust point values or the number of rubric items so this total falls within this range.
   12. No Canary Markers: Canary markers (or canary strings) must not be present in any task files—including `instruction.md`, solution scripts, environment files, tests, and any other files in the task directory. These are typically indicators from older task skeletons that get passed as part of the prompt; we do not want them represented in the data.
@@ -310,19 +310,22 @@ def test_special_characters():
 
 #### `tests/test.sh`
 
-The test runner script sets up dependencies, runs pytest, and writes a reward file.
+The test runner script sets up dependencies, runs pytest, and writes a reward file. All apt packages and tool versions (e.g., uv) must be pinned for reproducibility.
 
 ```bash
 #!/bin/bash
 
-# Install curl
-apt-get update
-apt-get install -y curl
+# Ensure reward.txt is created even on early exit/failure
+trap 'if [ ! -f /logs/verifier/reward.txt ]; then echo 0 > /logs/verifier/reward.txt; fi' EXIT
 
-# Install uv
+# Install curl (pinned for reproducibility; matches base image, e.g. Debian Bookworm)
+apt-get update
+apt-get install -y curl=7.88.1-10+deb12u14
+
+# Install uv (version pinned in URL)
 curl -LsSf https://astral.sh/uv/0.9.5/install.sh | sh
 
-source $HOME/.local/bin/env
+source "$HOME/.local/bin/env"
 
 # Check if we're in a valid working directory
 if [ "$PWD" = "/" ]; then
@@ -347,7 +350,7 @@ else
 fi
 ```
 
-Note: test dependencies should be installed in `tests/test.sh`, not in the Dockerfile. The script must produce `/logs/verifier/reward.txt` or `/logs/verifier/reward.json`.
+Note: test dependencies should be installed in `tests/test.sh`, not in the Dockerfile. The script must produce `/logs/verifier/reward.txt` or `/logs/verifier/reward.json`. All apt packages in test.sh must have version pins (match the task's base image; run `apt-cache policy <package>` in that image to get versions).
 
 #### Common Patterns
 
@@ -748,14 +751,15 @@ The Dockerfile sets up the task environment. Place it at `environment/Dockerfile
 #### Basic Dockerfile
 
 ```dockerfile
-FROM python:3.11-slim
+FROM python:3.13.2-slim-bookworm
 
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    git \
-    curl \
+# Install system dependencies with version pins for reproducibility
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        curl=7.88.1-10+deb12u14 \
+        ca-certificates=20230311+deb12u1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies (PIN VERSIONS)
@@ -774,18 +778,25 @@ ENV PYTHONPATH=/app
 #### Key principles
 
 1. Pin all dependencies.
+   - Docker base images: use full version tags (e.g., `python:3.13.2-slim-bookworm`, `node:20.18.3-bookworm-slim`).
    - Every pip dependency must have an exact version.
+   - Every apt package must have an exact version (e.g., `curl=7.88.1-10+deb12u14`).
+   - Use `--no-install-recommends` with apt-get to keep images lightweight.
 
 ```dockerfile
 # Good
 RUN pip install numpy==1.26.4
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl=7.88.1-10+deb12u14 \
+    && rm -rf /var/lib/apt/lists/*
 
 # Bad
 RUN pip install numpy
 RUN pip install numpy>=1.0
+RUN apt-get install -y curl
 ```
 
-Note: system packages installed via `apt-get` do not need to be pinned.
+Note: apt package versions change as Debian releases security updates. Verify versions exist in the target base image's repositories (e.g., run `apt-cache policy <package>` in the base image).
 
 2. Never copy solution or tests.
    - The harness mounts these automatically.
@@ -808,8 +819,9 @@ services:
 ```
 
 4. Keep images lightweight.
-   - Use slim base images when possible.
-   - Clean apt cache after installs.
+   - Use slim base images when possible (e.g., `python:3.13.2-slim-bookworm`).
+   - Use `--no-install-recommends` with apt-get install.
+   - Run `rm -rf /var/lib/apt/lists/*` after apt-get install.
    - Avoid unnecessary packages.
 
 #### `docker-compose.yaml`
@@ -853,7 +865,7 @@ services:
 Python project:
 
 ```dockerfile
-FROM python:3.11-slim
+FROM python:3.13.2-slim-bookworm
 WORKDIR /app
 
 COPY requirements.txt .
@@ -866,7 +878,7 @@ ENV PYTHONPATH=/app
 Node.js project:
 
 ```dockerfile
-FROM node:20-slim
+FROM node:20.18.3-bookworm-slim
 WORKDIR /app
 
 COPY package*.json ./
@@ -879,18 +891,23 @@ System administration task:
 
 ```dockerfile
 FROM ubuntu:22.04
-RUN apt-get update && apt-get install -y \
-    nginx \
-    curl \
-    vim \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        nginx=<version> \
+        curl=<version> \
+        vim=<version> \
     && rm -rf /var/lib/apt/lists/*
 ```
+
+(Use `apt-cache policy <package>` in the base image to get exact versions.)
 
 Git repository task:
 
 ```dockerfile
-FROM python:3.11-slim
-RUN apt-get update && apt-get install -y git && rm -rf /var/lib/apt/lists/*
+FROM python:3.13.2-slim-bookworm
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git=1:2.39.5-0+deb12u3 \
+    && rm -rf /var/lib/apt/lists/*
 
 # Clone at specific commit to prevent cheating
 RUN git clone https://github.com/example/repo.git /app \
@@ -924,7 +941,7 @@ Permission issues on macOS:
 
 | Check | Purpose |
 | --- | --- |
-| `pinned_dependencies` | Pip packages have pinned versions |
+| `pinned_dependencies` | Pip and apt packages have pinned versions (Dockerfile and tests/test.sh) |
 | `tests_or_solution_in_image` | No solution/tests copied into image |
 | `check_dockerfile_references` | No forbidden file references |
 | `check_privileged_containers` | No privileged mode |

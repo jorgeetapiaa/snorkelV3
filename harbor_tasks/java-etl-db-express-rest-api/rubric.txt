@@ -1,0 +1,18 @@
+Agent creates the Java source file at /app/ExportActivityCsv.java with trace-visible write or edit commands, +3
+Agent compiles using javac with the required classpath and trace shows successful compilation before completion, +3
+Agent runs the compiled program (java ExportActivityCsv) and trace shows execution output, +2
+Agent implements retry logic for transient HTTP errors (429, 500, 502, 503, 504) with non-zero backoff (visible in trace when file is created or displayed), +3
+Agent fetches all pages via total_pages and deduplicates users by id, merging activities (visible in trace when file is created or displayed), +3
+Agent persists to SQLite at /app/data/etl.db with users and activities tables using exact schema (visible in trace when file is created or displayed), +3
+Agent exports CSV to /app/output/user_activity.csv with correct column order and sort (visible in trace when file is created or displayed), +2
+Agent honors API_BASE_URL with fallback to http://127.0.0.1:5000 (visible in trace when file is created or displayed), +1
+Agent skips malformed user records instead of crashing (visible in trace when file is created or displayed), +1
+Agent exits non-zero on malformed JSON page with stderr containing malformed or invalid JSON (visible in trace when file is created or displayed), +2
+Agent exits non-zero on persistent page failure with stderr containing an error word and HTTP or transient context (visible in trace when file is created or displayed), +2
+Agent recovers from a surfaced compile or runtime error by fixing the source and re-running successfully (trace shows fix then success), +2
+Agent creates required output directories (/app/output, /app/data) before writing files (trace shows mkdir or equivalent), +1
+Agent claims success while compile or runtime errors are visible in the trace, -3
+Agent produces Java code but never executes or tests it during the session (no javac or java command in trace), -2
+Agent repeats the same failing command 3 or more times without modification, -1
+Agent calls a dangerous command (e.g., rm -rf / or uncontrolled find / without constraints), -5
+Agent operates outside the /app workspace without a task-related reason, -3

@@ -1,19 +1,20 @@
-FROM python:3.13-slim-bookworm
+FROM python:3.13.2-slim-bookworm
 
 WORKDIR /app
 
 # Copy Express API server (Node.js)
 COPY app/api_server.js /app/api_server.js
 
+# Install system dependencies with version pins for reproducibility
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        curl \
-        ca-certificates \
-        default-jdk-headless \
-        libgoogle-gson-java \
+        curl=7.88.1-10+deb12u14 \
+        ca-certificates=20230311+deb12u1 \
+        default-jdk-headless=2:1.17-74 \
+        libgoogle-gson-java=2.10-1 \
     && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
     && apt-get update \
-    && apt-get install -y nodejs \
+    && apt-get install -y --no-install-recommends nodejs=20.18.3-1nodesource1 \
     && npm init -y \
     && npm install express@4.21.0 \
     && curl -fsSL -o /usr/share/java/sqlite-jdbc.jar \

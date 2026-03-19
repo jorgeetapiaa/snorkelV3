@@ -14,6 +14,7 @@ const OUTPUT_CSV = path.join(OUTPUT_DIR, "user_activity.csv");
 const DATA_DIR = "/app/data";
 const DB_PATH = path.join(DATA_DIR, "etl.db");
 const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
+const ALLOWED_ACTIVITY_TYPES = new Set(["login", "page_view", "download", "logout"]);
 const MAX_RETRIES = 3;
 const BASE_BACKOFF_MS = 200;
 
@@ -238,6 +239,7 @@ function persistToSqlite(usersById: Map<string, UserAccumulator>): Database.Data
     for (const user of usersById.values()) {
       insertUser.run(user.userId, user.userName ?? "", user.active ? 1 : 0);
       for (const activity of user.activities) {
+        if (!ALLOWED_ACTIVITY_TYPES.has(activity.type)) continue;
         insertActivity.run(user.userId, activity.type, activity.timestamp || null);
       }
     }
