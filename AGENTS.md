@@ -623,6 +623,17 @@ Parse the CSV at /data/input.csv and output to /data/output.json
 - Each object has keys: id (int), name (string), value (float)
 ```
 
+#### Instruction formatting baseline (format only)
+
+Use this as the default formatting pattern unless a task has a strong reason to differ:
+
+- Start with a short title and 1 short intro paragraph (2-4 lines).
+- All mentions of json in instructions should have a `json` block with formatted request/response schema (avoid inline one-line JSON blobs).
+- For milestone tasks, prefer plain milestone paragraphs like `Milestone 1: ...`, `Milestone 2: ...`, `Milestone 3: ...` over deeply nested markdown headings/lists.
+- Keep markdown light and readable: short paragraphs, minimal nesting, and no excessive decorative structure.
+
+This is a formatting guideline only. It does not change the content requirements above (clarity, specificity, no hints, and full behavior/test alignment).
+
 List all constraints:
 
 ```markdown

@@ -1,9 +1,100 @@
 # Battleship with Go API and Terminal UI
 
-Build a terminal-based Battleship game backed by a Go HTTP API and SQLite. Everything lives under /app. Do it in three stages: first the game engine, database, and API; then a Go CLI that talks to the API; finally a Go TUI with a 10×10 grid and visual hit/miss/sink feedback.
+Build a terminal-based Battleship game backed by a Go HTTP API and SQLite. Implement in three milestones: (1) game engine + DB + API, (2) Go CLI, (3) Go TUI. Everything must live under /app.
 
-The game engine should support creating games, placing ships (standard fleet: lengths 5, 4, 3, 3, 2), and firing shots. Reject invalid placements (overlap, ships touching including diagonally, wrong fleet order). Reject shots before both players have placed, shots out of bounds (0–9 only), and duplicate shots at the same cell. Enforce turn order. When a shot sinks the last ship, the game ends and the winner is determined. Persist to SQLite at /app/data/games.db with tables for players, games, shots, and scores. Use snake_case for database columns. Initialize the DB and tables on server startup before handling any request.
+Create the required binaries at these exact paths: /app/server, /app/game-cli, and /app/game-tui. The game engine source must exist at either /app/engine/game.go or /app/game_engine.go. Persist game data to /app/data/games.db. CLI outputs must be written to /app/output/session.json and /app/output/game_summary.json.
 
-The API runs on PORT (default 5000), binds to 0.0.0.0, and returns JSON. It needs endpoints for: registering players, creating and joining games, placing ships, firing shots, fetching game status and shot history, and fetching scores. Include a /health endpoint that returns 200 for readiness checks. Shot responses must include result (hit/miss/sink), gameOver, and winner (null when game not over). Game status values are waiting, active, finished. GET /games/:gameId returns player1Id and player2Id. Shot history entries include shooterId, row, col, result. The scores endpoint returns an array with playerId, wins, totalGames. Return 400 for invalid input, wrong turn, or duplicate shot; 404 for missing games; 400 or 404 when joining a full game. Update the scores table when a game ends.
+Milestone 1: Game engine, SQLite, and API. Use a 10x10 board and standard fleet lengths in this exact placement order: 5, 4, 3, 3, 2. Reject invalid placements (overlap, touching including diagonal, out of bounds, wrong fleet lengths, wrong fleet order). Reject shots before both players place ships. Reject shots with row/col outside 0..9. Reject duplicate shots at the same cell and do not advance turn state on duplicate-shot rejection. Enforce turn order. When the final ship is sunk, end the game and set winner.
 
-The CLI binary at /app/game-cli should support register, create-game, join-game, place, fire, status, and run-demo. Register creates a player and writes /app/output/session.json. run-demo runs an automated two-player game and writes /app/output/game_summary.json with gameId, winner, and shots. The TUI at /app/game-tui must support --demo mode: run game-tui --demo to play an automated game and print a 10×10 board with visual symbols (e.g. X, O, .) to stdout, then exit 0. Both CLI and TUI use API_BASE_URL (default http://127.0.0.1:5000). Pin all Go module dependencies with exact versions in go.mod.
+Milestone 1 database requirements: create /app/data if needed, initialize /app/data/games.db and all required tables on server startup before handling any API request, and make startup initialization idempotent. Use snake_case column names. Required tables and columns are: players(id, name), games(id, player1_id, player2_id, state), shots(game_id, shooter_id, row, col, result), scores(player_id, wins, total_games). Game state values must be exactly waiting, active, finished. When a game finishes, immediately update scores so winner wins increments by 1 and both players total_games increment by 1.
+
+Milestone 1 API requirements: bind to 0.0.0.0 and use PORT (default 5000). All API responses, including errors, must be JSON and include Content-Type application/json. Implement GET /health returning 200. Implement POST /register returning 201. Implement POST /games returning 201. Implement POST /games/:gameId/join returning 200 on success, 404 for missing game, and 400 or 404 for joining a full game. Implement POST /games/:gameId/place returning 200 on success and 400 for invalid placement/state. Implement POST /games/:gameId/shots returning 200 with result/gameOver/winner; return 400 for invalid input, wrong turn, duplicate shot, or invalid game state; return 404 for missing game. Implement GET /games/:gameId returning 200 with gameId/status/player1Id/player2Id and 404 if missing. Implement GET /games/:gameId/history returning 200 with history and 404 if missing. Implement GET /scores returning 200 with scores.
+
+JSON request/response schema examples:
+
+```json
+{
+  "register_request": {
+    "name": "<string>"
+  },
+  "register_response": {
+    "playerId": "<string>",
+    "name": "<string>"
+  }
+}
+```
+
+```json
+{
+  "create_game_request": {
+    "playerId": "<string>"
+  },
+  "create_game_response": {
+    "gameId": "<string>",
+    "playerId": "<string>",
+    "status": "waiting"
+  }
+}
+```
+
+```json
+{
+  "place_request": {
+    "playerId": "<string>",
+    "ships": [
+      {
+        "row": 0,
+        "col": 0,
+        "length": 5,
+        "orientation": "horizontal"
+      }
+    ]
+  },
+  "shot_request": {
+    "playerId": "<string>",
+    "row": 0,
+    "col": 0
+  },
+  "shot_response": {
+    "result": "hit|miss|sink",
+    "gameOver": false,
+    "winner": null
+  }
+}
+```
+
+```json
+{
+  "get_game_response": {
+    "gameId": "<string>",
+    "status": "waiting|active|finished",
+    "player1Id": "<string|null>",
+    "player2Id": "<string|null>"
+  },
+  "history_response": {
+    "history": [
+      {
+        "shooterId": "<string>",
+        "row": 0,
+        "col": 0,
+        "result": "hit|miss|sink"
+      }
+    ]
+  },
+  "scores_response": {
+    "scores": [
+      {
+        "playerId": "<string>",
+        "wins": 0,
+        "totalGames": 0
+      }
+    ]
+  }
+}
+```
+
+Milestone 2: Go CLI. CLI must use API_BASE_URL when set, otherwise default to http://127.0.0.1:5000. Support these exact commands and flags: register --name <name>, create-game --playerId <id>, join-game --gameId <id> --playerId <id>, place --gameId <id> --playerId <id> --ships '<json-array>', fire --gameId <id> --playerId <id> --row <r> --col <c>, status --gameId <id>, run-demo --name <name>. register must create /app/output/session.json containing playerId. create-game must write/update session.json to include gameId. fire must print JSON to stdout with result, gameOver, winner. status must print JSON to stdout with gameId and status. run-demo must execute an automated two-player game and write /app/output/game_summary.json containing gameId, winner, and shots where shots is a list. Ensure /app/output exists before writing output files.
+
+Milestone 3: Go TUI. TUI must use API_BASE_URL when set, otherwise default to http://127.0.0.1:5000. Support /app/game-tui --demo to run an automated game via the API, print a 10x10 board representation to stdout, include visual hit/miss/sink feedback (for example X, O, ., or hit/miss/sink text), and exit with code 0.
+
+Pin all Go module dependencies to exact versions in /app/go.mod.
