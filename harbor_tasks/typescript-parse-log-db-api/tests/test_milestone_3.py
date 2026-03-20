@@ -23,7 +23,6 @@ from conftest import (
     SERVER_SCRIPT,
     _open_db,
     _run_typescript,
-    _setup_log_files,
     _wait_for_server,
 )
 
@@ -348,9 +347,8 @@ def test_csv_ends_with_single_newline(run_export_program):
     assert not content.endswith("\n\n"), "CSV must not end with an extra blank line."
 
 
-def test_output_directory_created(start_api_server):
+def test_output_directory_created(start_flask_server):
     """Verify program recreates /app/output if it is removed."""
-    _setup_log_files()
     if OUTPUT_DIR.exists():
         shutil.rmtree(OUTPUT_DIR)
     assert not OUTPUT_DIR.exists(), "Output directory removal failed in test setup"
@@ -364,9 +362,8 @@ def test_output_directory_created(start_api_server):
     assert CSV_PATH.exists(), "Program must write /app/output/user_activity.csv"
 
 
-def test_persistent_transient_failure_exits_with_clear_stderr(start_api_server):
+def test_persistent_transient_failure_exits_with_clear_stderr(start_flask_server):
     """Verify program fails clearly when transient errors never recover."""
-    _setup_log_files()
     env = os.environ.copy()
     env["PORT"] = str(PORT_ERR)
     env["API_MODE"] = "persistent_503"
@@ -409,9 +406,8 @@ def test_persistent_transient_failure_exits_with_clear_stderr(start_api_server):
             proc.wait()
 
 
-def test_malformed_json_exits_with_clear_stderr(start_api_server):
+def test_malformed_json_exits_with_clear_stderr(start_flask_server):
     """Verify malformed JSON causes clean failure with clear stderr context."""
-    _setup_log_files()
     env = os.environ.copy()
     env["PORT"] = str(PORT_BADJSON)
     env["API_MODE"] = "malformed_json_once"

@@ -1,7 +1,6 @@
-"""Shared fixtures and helpers for TypeScript parse-log Flask API milestone tests."""
+"""Shared fixtures and helpers for TypeScript log parse Flask API milestone tests."""
 
 import os
-import shutil
 import sqlite3
 import subprocess
 import sys
@@ -13,8 +12,7 @@ import requests
 
 PORT = 5000
 SEED_DATA_PATH = "/tests/seed_data.json"
-LOG_DATA_PATH = "/tests/log_data.ndjson"
-LOGS_DIR = Path("/app/data/logs")
+LOG_DIR = "/tests"
 PORT_ALT = 5001
 PORT_ERR = 5002
 PORT_BADJSON = 5004
@@ -27,13 +25,12 @@ SERVER_SCRIPT = Path("/app/api_server.py")
 
 EXPECTED_ACTIVE_USERS = {
     "u001": ("Alice Chen", {"login": 1, "page_view": 2, "download": 0, "logout": 1}),
-    "u003": ("Carol Davis", {"login": 1, "page_view": 3, "download": 1, "logout": 1}),
+    "u003": ("Carol Davis", {"login": 2, "page_view": 3, "download": 1, "logout": 1}),
     "u005": ("Eve Brown", {"login": 1, "page_view": 1, "download": 0, "logout": 0}),
     "u006": ("Frank Miller", {"login": 1, "page_view": 4, "download": 0, "logout": 1}),
     "u007": ("O'Brien, Jr.", {"login": 1, "page_view": 0, "download": 0, "logout": 0}),
     "u008": ("", {"login": 1, "page_view": 0, "download": 0, "logout": 0}),
     "u009": ("Eve Brown", {"login": 1, "page_view": 1, "download": 0, "logout": 0}),
-    "u010": ("Malformed Activities", {"login": 1, "page_view": 0, "download": 0, "logout": 0}),
     "u011": ("", {"login": 1, "page_view": 0, "download": 0, "logout": 0}),
     "u012": ("Zoë Álvarez", {"login": 1, "page_view": 1, "download": 0, "logout": 0}),
 }
@@ -60,6 +57,10 @@ def _wait_for_server(
 
 def _run_typescript(env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     """Run the TypeScript program."""
+    run_env = os.environ.copy()
+    run_env["LOG_DIR"] = LOG_DIR
+    if env:
+        run_env.update(env)
     run_cmd = ["npx", "tsx", str(TS_FILE)]
     return subprocess.run(
         run_cmd,
@@ -67,7 +68,7 @@ def _run_typescript(env: dict[str, str] | None = None) -> subprocess.CompletedPr
         text=True,
         cwd="/app",
         timeout=30,
-        env=env,
+        env=run_env,
     )
 
 
@@ -76,22 +77,8 @@ def _open_db() -> sqlite3.Connection:
     return sqlite3.connect(DB_PATH)
 
 
-def _setup_log_files():
-    """Copy log data to /app/data/logs/ for the script to read."""
-    LOGS_DIR.mkdir(parents=True, exist_ok=True)
-    dest = LOGS_DIR / "activity_log.ndjson"
-    shutil.copy(LOG_DATA_PATH, dest)
-
-
 @pytest.fixture(scope="module", autouse=True)
-def setup_logs():
-    """Ensure log files exist in /app/data/logs/ before any test runs."""
-    _setup_log_files()
-    yield
-
-
-@pytest.fixture(scope="module", autouse=True)
-def start_api_server(setup_logs):
+def start_flask_server():
     """Start API server before tests and stop it afterwards."""
     if not SERVER_SCRIPT.exists():
         pytest.fail(f"API server script not found: {SERVER_SCRIPT}")
@@ -127,7 +114,7 @@ def start_api_server(setup_logs):
 
 
 @pytest.fixture(scope="module", autouse=True)
-def run_export_program(start_api_server):
+def run_export_program(start_flask_server):
     """Run the agent's TypeScript program after the Flask API is ready."""
     if not TS_FILE.exists():
         pytest.fail(f"TypeScript source file not found: {TS_FILE}")

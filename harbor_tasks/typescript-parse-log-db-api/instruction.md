@@ -1,19 +1,36 @@
-# TypeScript Parse Log and Enrich via API
+# TypeScript Log Parse and Enrichment via Flask API
 
-Create a TypeScript CLI program that parses JSON log files, generates aggregate statistics about user activities, and enriches the data by calling a Flask API. The pipeline will: (1) parse log files and connect to the API, (2) aggregate activities and enrich via the API, and (3) persist to SQLite and export a CSV.
+Create a TypeScript CLI program that parses NDJSON log files and interacts with a Flask API to enrich the data. The pipeline will: (1) parse log files and connect to the API, (2) aggregate activity statistics and fetch user metadata for enrichment, and (3) persist to SQLite and export a CSV with aggregate statistics.
 
 Create your TypeScript source file at /app/ParseLogActivityCsv.ts. The verifier will run it with: npx tsx /app/ParseLogActivityCsv.ts.
 
-JSON log files are located in /app/data/logs/. Each file contains NDJSON (newline-delimited JSON): one JSON object per line. Each line has user_id (string), activity_type (string), and timestamp (string). Skip malformed lines instead of crashing.
+Log files are NDJSON at /app/data/logs/*.ndjson (or LOG_DIR env var, default /app/data/logs). Each line is a JSON object: user_id (string), activity_type (string), timestamp (string, optional). Skip malformed lines (invalid JSON, missing user_id or activity_type).
 
-A Flask API will be available at http://127.0.0.1:5000 when the verifier runs your program (or use the API_BASE_URL environment variable if set). Endpoint: GET /api/users/{user_id}. Returns { "id", "name", "active" } for enrichment. Call this endpoint for each unique user_id found in the logs to obtain user names and active status.
+A Flask API will be available at http://127.0.0.1:5000 when the verifier runs your program (or use API_BASE_URL if set). The API provides user enrichment: GET /api/users?page=N. page is 1-based. Fetch all pages to enrich log data with user names and active status.
 
-Milestone 1: Parse Logs and Connect to API. Create the TypeScript source file at /app/ParseLogActivityCsv.ts. Honor API_BASE_URL if present. Otherwise default to http://127.0.0.1:5000. Parse the JSON log files in /app/data/logs/ and establish a connection to the API by making at least one successful request to the users endpoint (GET {API_BASE_URL}/api/users/{user_id}).
+Response schema:
 
-Milestone 2: Aggregate and Enrich. Parse all log files, aggregate activity counts by user_id (count only login, page_view, download, logout; ignore other activity types). For each unique user_id, call the API to get name and active status. If the API returns transient errors (HTTP 429, 500, 502, 503, 504), retry that request with a short non-zero backoff between 50ms and 2000ms. Skip users whose API response is malformed. Ensure /app/output exists and write the enriched user data to /app/output/user_activity.csv with columns user_id, user_name, login_count, page_view_count, download_count, logout_count (one row per active user).
+```json
+{
+  "users": [
+    { "id": "<string>", "name": "<string|null>", "active": <boolean> }
+  ],
+  "page": <number>,
+  "total_pages": <number>
+}
+```
 
-Milestone 3: Persist to SQLite and Export CSV. Create /app/data if it does not exist. Persist the aggregated and enriched user data into SQLite at /app/data/etl.db. Use exactly these tables and columns: users: user_id (TEXT PRIMARY KEY), user_name (TEXT NOT NULL), active (INTEGER NOT NULL); activities: id (INTEGER PRIMARY KEY AUTOINCREMENT), user_id (TEXT NOT NULL), activity_type (TEXT NOT NULL), timestamp (TEXT). After loading data into SQLite, keep only users where active is true. Compute per-user counts from the persisted SQLite data by aggregating activity_type into login_count, page_view_count, download_count, logout_count. Missing activity types must be 0. Ensure /app/output exists. Write output CSV to /app/output/user_activity.csv. If the API returns malformed JSON for a user lookup, exit with a non-zero code and print an error message to stderr that explicitly includes either "malformed JSON" or "invalid JSON". If a user lookup keeps failing with non-transient errors or repeated transient failures, exit with a non-zero code and print an error message to stderr that includes both an error word (for example "error", "failed", "failure", or "fail") and HTTP/transient context (for example "503", "http", "status", or "transient").
+If the same user appears on multiple pages, deduplicate by id and keep the first valid record (merge name if one is empty).
 
-CSV schema: The CSV must have exactly these columns in this order: user_id, user_name, login_count, page_view_count, download_count, logout_count. Include a header row with these exact names. Use proper CSV escaping for fields containing commas or quotes. Write CSV as UTF-8 encoded text. Output one row per active user. Numeric count columns must be plain base-10 integers (digits only, no spaces, no signs, no decimals). Sort rows by total activity (login_count + page_view_count + download_count + logout_count) descending. For ties on total activity, sort by user_name ascending. For ties on both total activity and user_name, sort by user_id ascending. If a user's name is missing or null, output an empty string in user_name. Do not add leading/trailing whitespace around header names, user_id, user_name, or numeric values. Use LF line endings in the CSV (do not use CRLF). The CSV must end with a single trailing newline after the last row (no extra blank line).
 
-The verifier will run your program multiple times and may delete /app/output between runs.
+Milestone 1: Parse Logs and Connect to API. Create /app/ParseLogActivityCsv.ts. Honor API_BASE_URL if present, otherwise default to http://127.0.0.1:5000. Parse NDJSON from the log directory. Establish a connection to the Flask API by making at least one successful request to the users endpoint (GET {API_BASE_URL}/api/users?page=N).
+
+
+Milestone 2: Aggregate and Enrich. Aggregate activity counts from logs by user_id. Fetch all API pages (1 through total_pages) and merge user metadata. If the API returns transient errors (HTTP 429, 500, 502, 503, 504), retry that page with a short non-zero backoff between 50ms and 2000ms. Skip malformed log lines and malformed API user records (e.g. missing id, wrong type for active). Deduplicate users across API pages by id.
+
+
+Milestone 3: Persist to SQLite and export CSV. Create /app/data if it does not exist. Replace or recreate the database on each run—do not append to an existing database. Persist only users successfully returned by the API (after skipping malformed records). Persist only activities for those users whose activity_type is login, page_view, download, or logout; exclude other types (e.g. upload, share) and exclude activities for user IDs not in the API user list. Schema: users: user_id (TEXT PRIMARY KEY), user_name (TEXT NOT NULL), active (INTEGER NOT NULL); activities: id (INTEGER PRIMARY KEY AUTOINCREMENT), user_id (TEXT NOT NULL), activity_type (TEXT NOT NULL), timestamp (TEXT). For CSV export, filter to users where active is true. Compute per-user counts from SQLite aggregates: login_count, page_view_count, download_count, logout_count. Missing types must be 0. Ensure /app/output exists. Write output to /app/output/user_activity.csv. If the API returns malformed JSON for a page, exit non-zero and print to stderr an error that includes "malformed JSON" or "invalid JSON". If a page keeps failing with non-transient errors or repeated transient failures, exit non-zero and print to stderr an error that includes both an error word (error, failed, failure, fail) and HTTP/transient context (503, http, status, transient).
+
+CSV schema: columns in order: user_id, user_name, login_count, page_view_count, download_count, logout_count. Header row with these exact names. Proper CSV escaping for commas/quotes. UTF-8. One row per active user. Count columns as plain base-10 integers. Sort by total activity (login_count + page_view_count + download_count + logout_count) descending, then user_name ascending, then user_id ascending. Null/missing name outputs empty string. LF line endings. Single trailing newline. No leading/trailing whitespace.
+
+The verifier may delete /app/output between runs. Use LOG_DIR to specify the log directory (default /app/data/logs). The verifier sets LOG_DIR=/tests where log files are mounted.

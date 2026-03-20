@@ -10,11 +10,7 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 COPY app/api_server.py /app/api_server.py
 
-# Logs directory (tests copy log_data.ndjson here at runtime)
 RUN mkdir -p /app/data/logs
-
-# Install Flask for API server (started by verifier during tests)
-RUN pip install --no-cache-dir flask==3.0.0
 
 # Install system dependencies with version pins for reproducibility
 RUN apt-get update \

@@ -1,4 +1,4 @@
-"""Flask API serving user metadata for log enrichment in TypeScript parse-log task."""
+"""Flask API serving paginated user metadata for TypeScript log parse enrichment task."""
 
 import json
 import os
@@ -6,20 +6,18 @@ import time
 from pathlib import Path
 from threading import Lock
 
-from flask import Flask, Response, jsonify
+from flask import Flask, Response, jsonify, request
 
 app = Flask(__name__)
 
-_user_request_count = 0
+_users_request_count = 0
 _transient_error_count = 0
-_u010_request_count = 0
+_page_2_request_count = 0
+_timeout_injected_count = 0
 _malformed_json_count = 0
-_u010_first_request_ts = None
-_u010_second_request_ts = None
-_lock = Lock()
-
-# User ID used for transient/malformed injection (must exist in seed)
-INJECTION_USER_ID = "u010"
+_page_2_first_request_ts = None
+_page_2_second_request_ts = None
+_users_lock = Lock()
 
 
 def _load_user_data() -> dict:
@@ -32,7 +30,20 @@ def _load_user_data() -> dict:
 
 
 USER_DATA = _load_user_data()
-USER_MAP = {u["id"]: {"id": u["id"], "name": u.get("name") or "", "active": u.get("active", True)} for u in USER_DATA.get("users", [])}
+PAGE_SIZE = 2
+TOTAL_PAGES = 3 if len(USER_DATA["users"]) >= 6 else 1
+
+MALFORMED_USER_ON_PAGE_2 = {
+    "id": "u010",
+    "name": "Malformed Activities",
+    "active": "not-a-boolean",
+}
+
+U003_DUPLICATE_ON_PAGE_3 = {
+    "id": "u003",
+    "name": "Carol Davis",
+    "active": True,
+}
 
 
 @app.route("/health")
@@ -41,68 +52,94 @@ def health():
     return jsonify({"status": "ok"}), 200
 
 
-@app.route("/api/users/<user_id>")
-def get_user(user_id):
-    """Return user metadata for enrichment: {id, name, active}."""
-    global _user_request_count
+@app.route("/api/users")
+def get_users():
+    """Return user metadata as JSON, paginated (for enrichment)."""
+    global _users_request_count
     global _transient_error_count
-    global _u010_request_count
+    global _page_2_request_count
+    global _timeout_injected_count
     global _malformed_json_count
-    global _u010_first_request_ts
-    global _u010_second_request_ts
+    global _page_2_first_request_ts
+    global _page_2_second_request_ts
+    with _users_lock:
+        _users_request_count += 1
 
-    with _lock:
-        _user_request_count += 1
-        if user_id == INJECTION_USER_ID:
-            _u010_request_count += 1
-            if _u010_request_count == 1:
-                _u010_first_request_ts = time.time()
-            elif _u010_request_count == 2:
-                _u010_second_request_ts = time.time()
-
+    users = USER_DATA["users"]
     api_mode = os.environ.get("API_MODE", "transient_once")
+    page = request.args.get("page", "1")
+    try:
+        page = max(1, min(int(page), TOTAL_PAGES))
+    except ValueError:
+        page = 1
 
-    if user_id == INJECTION_USER_ID:
+    if page == 2:
+        with _users_lock:
+            _page_2_request_count += 1
+            if _page_2_request_count == 1:
+                _page_2_first_request_ts = time.time()
+            elif _page_2_request_count == 2:
+                _page_2_second_request_ts = time.time()
+
         if api_mode == "persistent_503":
             return jsonify({"error": "upstream unavailable"}), 503
 
-        if api_mode == "transient_once" and _u010_request_count == 1:
-            with _lock:
+        if api_mode == "transient_once" and _page_2_request_count == 1:
+            with _users_lock:
                 _transient_error_count += 1
             return jsonify({"error": "temporary upstream failure"}), 503
 
-        if api_mode == "malformed_json_once" and _u010_request_count == 1:
-            with _lock:
+        if api_mode == "timeout_once" and _page_2_request_count == 1:
+            with _users_lock:
+                _timeout_injected_count += 1
+            time.sleep(3.0)
+
+        if api_mode == "malformed_json_once" and _page_2_request_count == 1:
+            with _users_lock:
                 _malformed_json_count += 1
             return Response("{not-valid-json", status=200, mimetype="application/json")
 
-    # Return user metadata
-    if user_id in USER_MAP:
-        return jsonify(USER_MAP[user_id])
-    # Unknown user: return minimal record
-    return jsonify({"id": user_id, "name": "", "active": True})
+    start = (page - 1) * PAGE_SIZE
+    end = start + PAGE_SIZE if page < TOTAL_PAGES else len(users)
+    page_users = list(users[start:end])
+
+    if page == 2:
+        page_users.append(dict(MALFORMED_USER_ON_PAGE_2))
+
+    if page == 3:
+        page_users.insert(0, dict(U003_DUPLICATE_ON_PAGE_3))
+
+    return jsonify(
+        {
+            "users": page_users,
+            "page": page,
+            "total_pages": TOTAL_PAGES,
+        }
+    )
 
 
 @app.route("/api/__stats")
 def get_stats():
-    """Return request counts for anti-cheating checks."""
-    with _lock:
-        count = _user_request_count
+    """Return count of /api/users requests for anti-cheating checks."""
+    with _users_lock:
+        count = _users_request_count
         transient = _transient_error_count
-        u010_count = _u010_request_count
+        page2 = _page_2_request_count
+        timeout_count = _timeout_injected_count
         malformed_count = _malformed_json_count
-        u010_first = _u010_first_request_ts
-        u010_second = _u010_second_request_ts
-    retry_delay_ms = None
-    if u010_first is not None and u010_second is not None:
-        retry_delay_ms = int((u010_second - u010_first) * 1000)
+        page2_first = _page_2_first_request_ts
+        page2_second = _page_2_second_request_ts
+    page2_retry_delay_ms = None
+    if page2_first is not None and page2_second is not None:
+        page2_retry_delay_ms = int((page2_second - page2_first) * 1000)
     return jsonify(
         {
-            "user_request_count": count,
+            "users_request_count": count,
             "transient_error_count": transient,
-            "u010_request_count": u010_count,
+            "page_2_request_count": page2,
+            "timeout_injected_count": timeout_count,
             "malformed_json_count": malformed_count,
-            "u010_retry_delay_ms": retry_delay_ms,
+            "page_2_retry_delay_ms": page2_retry_delay_ms,
         }
     )
 

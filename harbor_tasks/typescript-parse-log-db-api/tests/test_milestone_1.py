@@ -1,4 +1,4 @@
-"""Tests for milestone 1: Parse Logs and Connect to API."""
+"""Tests for milestone 1: Set Up API Connection."""
 
 import os
 import shutil
@@ -16,7 +16,6 @@ from conftest import (
     SERVER_SCRIPT,
     TS_FILE,
     _run_typescript,
-    _setup_log_files,
     _wait_for_server,
 )
 
@@ -30,7 +29,7 @@ def test_api_connection_makes_request(run_export_program):
     """Verify program establishes connection by making at least one request to the API."""
     r = requests.get(f"{API_BASE}/api/__stats", timeout=2)
     r.raise_for_status()
-    count = r.json().get("user_request_count", 0)
+    count = r.json().get("users_request_count", 0)
 
     assert count >= 1, (
         "Program must establish API connection by making at least one request. "
@@ -38,7 +37,7 @@ def test_api_connection_makes_request(run_export_program):
     )
 
 
-def test_api_base_url_honored(start_api_server):
+def test_api_base_url_honored(start_flask_server):
     """Verify program honors API_BASE_URL and connects to alternate server."""
     if not TS_FILE.exists():
         pytest.fail(f"TypeScript source file not found: {TS_FILE}")
@@ -61,7 +60,6 @@ def test_api_base_url_honored(start_api_server):
             stderr = proc.stderr.read() if proc.stderr else ""
             pytest.fail(f"Alt server failed to start: {stderr}")
 
-        _setup_log_files()
         if OUTPUT_DIR.exists():
             shutil.rmtree(OUTPUT_DIR)
 
@@ -75,7 +73,7 @@ def test_api_base_url_honored(start_api_server):
 
         r = requests.get(f"{alt_base}/api/__stats", timeout=2)
         r.raise_for_status()
-        alt_count = r.json().get("user_request_count", 0)
+        alt_count = r.json().get("users_request_count", 0)
         assert alt_count >= 1, (
             "Program must connect to API_BASE_URL server. "
             f"Alt request count was {alt_count}; expected >= 1."
