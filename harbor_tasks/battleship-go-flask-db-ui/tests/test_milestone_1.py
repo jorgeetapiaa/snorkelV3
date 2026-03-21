@@ -347,3 +347,162 @@ class TestMilestone1:
                 proc.wait(timeout=2)
             except Exception:
                 proc.kill()
+
+    def test_server_binds_to_all_interfaces(self) -> None:
+        """Server listens on 0.0.0.0 for the configured PORT."""
+        port = 5124
+        proc = subprocess.Popen(
+            [str(SERVER_BIN)],
+            cwd="/app",
+            env={"PORT": str(port), **os.environ},
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            assert _wait_for_server(f"http://127.0.0.1:{port}")
+            port_hex = f"{port:04X}"
+            deadline = time.time() + 4.0
+            found = False
+            while time.time() < deadline and not found:
+                for proc_net in ("/proc/net/tcp", "/proc/net/tcp6"):
+                    if not Path(proc_net).exists():
+                        continue
+                    lines = Path(proc_net).read_text(encoding="utf-8", errors="ignore").splitlines()[1:]
+                    for line in lines:
+                        parts = line.split()
+                        if len(parts) < 4:
+                            continue
+                        local = parts[1]
+                        state = parts[3]
+                        if ":" not in local:
+                            continue
+                        local_ip, local_port = local.split(":", 1)
+                        if local_port.upper() == port_hex and state == "0A":
+                            if proc_net.endswith("tcp") and local_ip == "00000000":
+                                found = True
+                                break
+                            if proc_net.endswith("tcp6") and local_ip == "00000000000000000000000000000000":
+                                found = True
+                                break
+                    if found:
+                        break
+                if not found:
+                    time.sleep(0.2)
+            assert found, "Server must bind on 0.0.0.0 (or IPv6 ::) for PORT"
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=2)
+            except Exception:
+                proc.kill()
+
+    def test_startup_db_initialization_is_idempotent(self) -> None:
+        """Startup DB initialization is idempotent across restarts."""
+        port = 5125
+        first = subprocess.Popen(
+            [str(SERVER_BIN)],
+            cwd="/app",
+            env={"PORT": str(port), **os.environ},
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            assert _wait_for_server(f"http://127.0.0.1:{port}")
+            marker_name = "Idempotent-Marker"
+            marker_id = _register_player(f"http://127.0.0.1:{port}", marker_name)
+            assert marker_id
+        finally:
+            first.terminate()
+            try:
+                first.wait(timeout=2)
+            except Exception:
+                first.kill()
+
+        second = subprocess.Popen(
+            [str(SERVER_BIN)],
+            cwd="/app",
+            env={"PORT": str(port), **os.environ},
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            assert _wait_for_server(f"http://127.0.0.1:{port}")
+            conn = sqlite3.connect("/app/data/games.db")
+            try:
+                tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+                assert {"players", "games", "shots", "scores"}.issubset(tables)
+                marker_count = conn.execute("SELECT COUNT(*) FROM players WHERE name = ?", (marker_name,)).fetchone()[0]
+                assert marker_count >= 1, "Restart must not drop or recreate tables destructively"
+            finally:
+                conn.close()
+        finally:
+            second.terminate()
+            try:
+                second.wait(timeout=2)
+            except Exception:
+                second.kill()
+
+    def test_shots_wrong_turn_returns_400(self, server) -> None:
+        """POST /games/:gameId/shots enforces turn order with 400 on wrong-turn."""
+        p1 = _register_player(API_BASE, "Turn-A")
+        p2 = _register_player(API_BASE, "Turn-B")
+        game_id = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+        assert httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0).status_code == 200
+        assert httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1, "ships": _fleet_p1()}, timeout=4.0).status_code == 200
+        assert httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2, "ships": _fleet_p2()}, timeout=4.0).status_code == 200
+        first = httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p1, "row": 0, "col": 6}, timeout=4.0)
+        assert first.status_code == 200
+        wrong_turn = httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p1, "row": 1, "col": 6}, timeout=4.0)
+        assert wrong_turn.status_code == 400
+
+    def test_place_rejects_out_of_bounds_ship(self, server) -> None:
+        """POST /games/:gameId/place rejects ships that exceed 10x10 bounds."""
+        p1 = _register_player(API_BASE, "OutBounds-A")
+        p2 = _register_player(API_BASE, "OutBounds-B")
+        game_id = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+        assert httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0).status_code == 200
+        out_of_bounds = [
+            {"row": 0, "col": 7, "length": 5, "orientation": "horizontal"},
+            {"row": 2, "col": 0, "length": 4, "orientation": "horizontal"},
+            {"row": 4, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 6, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 8, "col": 0, "length": 2, "orientation": "horizontal"},
+        ]
+        r = httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1, "ships": out_of_bounds}, timeout=4.0)
+        assert r.status_code == 400
+
+    def test_400_responses_are_json(self, server) -> None:
+        """Representative 400 API errors return JSON Content-Type."""
+        p1 = _register_player(API_BASE, "ErrJson-A")
+        p2 = _register_player(API_BASE, "ErrJson-B")
+        game_id = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+        assert httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0).status_code == 200
+
+        bad_place = [
+            {"row": 0, "col": 7, "length": 5, "orientation": "horizontal"},
+            {"row": 2, "col": 0, "length": 4, "orientation": "horizontal"},
+            {"row": 4, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 6, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 8, "col": 0, "length": 2, "orientation": "horizontal"},
+        ]
+        r_place = httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1, "ships": bad_place}, timeout=4.0)
+        assert r_place.status_code == 400
+        assert "application/json" in r_place.headers.get("content-type", "").lower()
+        r_place.json()
+
+        assert httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1, "ships": _fleet_p1()}, timeout=4.0).status_code == 200
+        assert httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2, "ships": _fleet_p2()}, timeout=4.0).status_code == 200
+        assert httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p1, "row": 0, "col": 6}, timeout=4.0).status_code == 200
+
+        r_wrong_turn = httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p1, "row": 1, "col": 6}, timeout=4.0)
+        assert r_wrong_turn.status_code == 400
+        assert "application/json" in r_wrong_turn.headers.get("content-type", "").lower()
+        r_wrong_turn.json()
+
+        r_oob_shot = httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p2, "row": 10, "col": 0}, timeout=4.0)
+        assert r_oob_shot.status_code == 400
+        assert "application/json" in r_oob_shot.headers.get("content-type", "").lower()
+        r_oob_shot.json()

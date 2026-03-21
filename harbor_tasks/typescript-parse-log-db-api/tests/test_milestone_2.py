@@ -8,7 +8,9 @@ from conftest import (
     API_BASE,
     CSV_PATH,
     EXPECTED_ACTIVE_USERS,
+    EXPECTED_DB_ACTIVITY_COUNT,
     MALFORMED_USER_ID,
+    _open_db,
 )
 
 
@@ -90,4 +92,13 @@ def test_malformed_user_records_skipped(run_export_program):
         rows = {row["user_id"]: row for row in csv.DictReader(f)}
     assert MALFORMED_USER_ID not in rows, (
         "Malformed user records should be skipped and must not appear in output."
+    )
+
+
+def test_malformed_log_lines_skipped(run_export_program):
+    """Verify malformed log lines (invalid JSON, missing user_id or activity_type) are skipped."""
+    with _open_db() as conn:
+        activity_count = conn.execute("SELECT COUNT(*) FROM activities").fetchone()[0]
+    assert activity_count == EXPECTED_DB_ACTIVITY_COUNT, (
+        f"Malformed log lines must be skipped; expected {EXPECTED_DB_ACTIVITY_COUNT} activities, got {activity_count}"
     )

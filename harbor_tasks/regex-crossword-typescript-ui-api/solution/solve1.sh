@@ -55,11 +55,17 @@ cat > /app/public/index.html << 'HTMLEOF'
 <head>
   <meta charset="UTF-8">
   <title>Regex Crossword</title>
+  <style>
+    #solution-display {
+      min-height: 1.25rem;
+      white-space: pre-wrap;
+    }
+  </style>
 </head>
 <body>
   <h1>Regex Crossword</h1>
   <div data-testid="crossword-grid" id="grid"></div>
-  <div data-testid="solution-display" id="solution-display"></div>
+  <div data-testid="solution-display" id="solution-display">Waiting to solve...</div>
   <button data-testid="solve-btn" id="solve-btn">Solve</button>
   <script src="/crossword-ui.js"></script>
 </body>

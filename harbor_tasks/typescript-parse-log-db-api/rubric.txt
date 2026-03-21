@@ -1,16 +1,16 @@
 Agent creates the TypeScript source file at /app/ParseLogActivityCsv.ts with trace-visible write or edit commands, +3
 Agent installs required npm dependencies (e.g., better-sqlite3) before running the program (trace shows npm install or equivalent), +2
 Agent runs the program (npx tsx /app/ParseLogActivityCsv.ts) and trace shows execution output, +2
-Agent parses NDJSON log files from LOG_DIR (visible in trace when file is created or displayed), +3
-Agent implements retry logic for transient HTTP errors (429, 500, 502, 503, 504) with non-zero backoff (visible in trace when file is created or displayed), +3
-Agent fetches all API pages via total_pages and deduplicates users by id (visible in trace when file is created or displayed), +3
-Agent persists to SQLite at /app/data/etl.db with users and activities tables using exact schema (visible in trace when file is created or displayed), +3
-Agent exports CSV to /app/output/user_activity.csv with correct column order and sort (visible in trace when file is created or displayed), +2
-Agent honors API_BASE_URL with fallback to http://127.0.0.1:5000 (visible in trace when file is created or displayed), +1
-Agent skips malformed log lines and malformed API user records instead of crashing (visible in trace when file is created or displayed), +1
-Agent exits non-zero on malformed JSON page with stderr containing malformed or invalid JSON (visible in trace when file is created or displayed), +2
-Agent recovers from a surfaced compile or runtime error by fixing the source and re-running successfully (trace shows fix then success), +2
-Agent creates required output directories (/app/output, /app/data) before writing files (trace shows mkdir or equivalent), +1
+Agent parses NDJSON log files from LOG_DIR and skips malformed lines (invalid JSON, missing user_id, missing activity_type), +3
+Agent implements retry logic for transient HTTP errors (429, 500, 502, 503, 504) with non-zero backoff, +3
+Agent fetches all API pages via total_pages and deduplicates users by id while keeping the first valid record (merging name if one is empty), +3
+Agent persists to SQLite at /app/data/etl.db using the required users/activities schema and persists activities only for users present in the valid API user set, +3
+Agent exports CSV to /app/output/user_activity.csv with correct columns/order/sort and count values derived from SQLite aggregates for active users only, +2
+Agent honors API_BASE_URL with fallback to http://127.0.0.1:5000, +1
+Agent skips malformed API user records instead of crashing or leaking them into persisted/output data, +1
+Agent exits non-zero on malformed JSON API page and prints stderr containing malformed JSON or invalid JSON, +2
+Agent exits non-zero with clear stderr context when page fetches keep failing due to non-transient errors or repeated transient failures, +2
+Agent creates required output directories (/app/output, /app/data) before writing files, +1
 Agent claims success while compile or runtime errors are visible in the trace, -3
 Agent produces TypeScript code but never executes or tests it during the session (no npx tsx or equivalent in trace), -2
 Agent repeats the same failing command 3 or more times without modification, -1

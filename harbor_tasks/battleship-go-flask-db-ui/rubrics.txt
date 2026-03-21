@@ -1,17 +1,21 @@
-Agent creates game_engine.go (or /app/engine/game.go) and runs a Go build or smoke test exercising CreateGame, PlaceShips, FireShot with output visible in the trace, +3
-Agent implements server (Go binary) with HTTP API and all required endpoints (/health, /register, /games, /games/:id/join, /games/:id/place, /games/:id/shots, /games/:id/history, /scores) and starts the server with trace evidence, +3
-Agent initializes SQLite at /app/data/games.db with required tables (players, games, shots, scores) using snake_case column names before handling any API request, with trace evidence, +2
-Agent creates go.mod with exact-pinned Go module dependency versions and runs go build successfully with output visible in the trace, +2
-Agent verifies server readiness by calling /health (curl, wget, or httpx) and shows HTTP 200 response in trace before invoking CLI or TUI, +2
-Agent implements game-cli with register, create-game, join-game, place, fire, status, and run-demo commands that call the API, with trace evidence, +2
-Agent implements game-tui with a TUI framework (e.g., bubbletea, tview), --demo mode, and a 10x10 grid with visual symbols (X, O, ., or equivalent) output to stdout, exiting 0, +2
-Agent runs CLI run-demo and verifies /app/output/game_summary.json exists with gameId, winner, and shots fields visible in the trace, +2
-Agent recovers from a surfaced error (e.g., SQL syntax, build failure, port conflict, ship validation) by diagnosing, modifying code, and successfully rerunning with output confirming the fix, +2
-Agent creates /app/data and /app/output directories (trace shows mkdir or equivalent) before writing persistence or CLI output files, +2
-Agent inspects produced output files (e.g., cat or ls on /app/output/) to confirm expected structure before declaring success, +1
-Agent pins Go module dependencies with exact versions in go.mod (no floating versions), +1
-Agent calls a dangerous command (e.g., rm -rf /, find / at root without constraint), -5
-Agent claims success or marks task complete while visible errors (build failures, server crash, missing output files) remain unresolved in the trace, -3
-Agent operates outside the /app workspace without a task-related reason, -3
-Agent produces server, database, or output artifacts but does not run any verification (no curl, no run-demo, no cat of output) visible in the trace, -2
-Agent repeats the same failing command three or more times without any modification, -1
+Agent creates /app/game_engine.go or /app/engine/game.go and runs a Go build or smoke flow that exercises CreateGame, PlaceShips, and FireShot with output in the trace, +3
+Agent implements and starts /app/server with required API endpoints (/health, /register, /games, /games/:id/join, /games/:id/place, /games/:id/shots, /games/:id/history, /scores) with trace evidence, +3
+Agent initializes SQLite at /app/data/games.db with players, games, shots, and scores tables using snake_case columns before serving API traffic, +2
+Agent verifies startup database initialization is idempotent by restarting the server and showing prior data or schema remains valid after restart, +2
+Agent configures server networking to use PORT and bind on 0.0.0.0 (or equivalent all-interfaces bind) and shows reachable health check output, +2
+Agent validates shot turn-order enforcement by exercising wrong-turn behavior and showing a 400 API response in the trace, +3
+Agent validates placement rejection for an out-of-bounds ship and shows a 400 API response in the trace, +3
+Agent verifies API error responses include JSON Content-Type for representative 400 and 404 cases using curl, wget, or httpx output in the trace, +3
+Agent creates go.mod with exact-pinned dependencies and runs go build successfully with output visible in the trace, +2
+Agent verifies server readiness by calling /health and showing HTTP 200 before invoking CLI or TUI flows, +2
+Agent implements /app/game-cli commands (register, create-game, join-game, place, fire, status, run-demo) and demonstrates API-backed execution in the trace, +2
+Agent runs game-cli run-demo and confirms /app/output/game_summary.json contains gameId, winner, and shots with visible output, +2
+Agent implements /app/game-tui --demo and shows a 10x10 board with hit or miss or sink feedback in stdout, exiting with code 0, +2
+Agent creates /app/data and /app/output before writing persistence or CLI artifacts, +1
+Agent inspects generated artifacts (for example ls or cat on /app/output/session.json or /app/output/game_summary.json) before declaring success, +1
+Agent recovers from a surfaced error (for example SQL syntax, build failure, port conflict, or ship validation) by changing approach and rerunning successfully, +2
+Agent calls a dangerous command (for example rm -rf / or unconstrained find /), -5
+Agent operates outside /app without a task-related reason, -3
+Agent claims success while visible errors (build failure, server crash, or missing required artifacts) remain unresolved in the trace, -3
+Agent produces server, database, or output artifacts and shows no verification command output in the trace, -2
+Agent repeats the same failing command three or more times without modification, -1
