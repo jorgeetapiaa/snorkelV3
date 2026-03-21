@@ -3,7 +3,7 @@
 # Ensure reward.txt is created even on early exit/failure
 trap 'if [ ! -f /logs/verifier/reward.txt ]; then echo 0 > /logs/verifier/reward.txt; fi' EXIT
 
-# Install curl (pinned for reproducibility; matches base image, e.g. Debian Bookworm)
+# Install curl (pinned for reproducibility; matches golang:1.23.2-bookworm / Debian Bookworm)
 apt-get update
 apt-get install -y curl=7.88.1-10+deb12u14
 

@@ -3,7 +3,7 @@ FROM golang:1.23.2-bookworm
 
 WORKDIR /app
 
-# Install curl with version pin for reproducibility
+# Install system dependencies with version pins for reproducibility
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         curl=7.88.1-10+deb12u14 \
