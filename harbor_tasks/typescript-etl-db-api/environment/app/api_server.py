@@ -15,8 +15,6 @@ _transient_error_count = 0
 _page_2_request_count = 0
 _timeout_injected_count = 0
 _malformed_json_count = 0
-_page_2_first_request_ts = None
-_page_2_second_request_ts = None
 _activities_lock = Lock()
 
 
@@ -65,8 +63,6 @@ def get_activities():
     global _page_2_request_count
     global _timeout_injected_count
     global _malformed_json_count
-    global _page_2_first_request_ts
-    global _page_2_second_request_ts
     with _activities_lock:
         _activities_request_count += 1
 
@@ -81,10 +77,6 @@ def get_activities():
     if page == 2:
         with _activities_lock:
             _page_2_request_count += 1
-            if _page_2_request_count == 1:
-                _page_2_first_request_ts = time.time()
-            elif _page_2_request_count == 2:
-                _page_2_second_request_ts = time.time()
 
         if api_mode == "persistent_503":
             return jsonify({"error": "upstream unavailable"}), 503
@@ -132,11 +124,6 @@ def get_stats():
         page2 = _page_2_request_count
         timeout_count = _timeout_injected_count
         malformed_count = _malformed_json_count
-        page2_first = _page_2_first_request_ts
-        page2_second = _page_2_second_request_ts
-    page2_retry_delay_ms = None
-    if page2_first is not None and page2_second is not None:
-        page2_retry_delay_ms = int((page2_second - page2_first) * 1000)
     return jsonify(
         {
             "activities_request_count": count,
@@ -144,7 +131,6 @@ def get_stats():
             "page_2_request_count": page2,
             "timeout_injected_count": timeout_count,
             "malformed_json_count": malformed_count,
-            "page_2_retry_delay_ms": page2_retry_delay_ms,
         }
     )
 

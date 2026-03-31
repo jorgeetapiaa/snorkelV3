@@ -1,7 +1,7 @@
 Agent creates the TypeScript source file at /app/ExportActivityCsv.ts with trace-visible write or edit commands, +3
 Agent installs required npm dependencies (e.g., better-sqlite3) before running the program (trace shows npm install or equivalent), +2
 Agent runs the program (npx tsx /app/ExportActivityCsv.ts) and trace shows execution output, +2
-Agent implements retry logic for transient HTTP errors (429, 500, 502, 503, 504) with non-zero backoff (visible in trace when file is created or displayed), +3
+Agent implements retry logic for transient HTTP errors (429, 500, 502, 503, 504) and continues processing when retries succeed (visible in trace when file is created or displayed), +3
 Agent fetches all pages via total_pages and deduplicates users by id, merging activities (visible in trace when file is created or displayed), +3
 Agent persists to SQLite at /app/data/etl.db with users and activities tables using exact schema (visible in trace when file is created or displayed), +3
 Agent exports CSV to /app/output/user_activity.csv with correct column order and sort (visible in trace when file is created or displayed), +2
