@@ -1,5 +1,5 @@
-FROM node:20.18.3-bookworm-slim AS node-source
-FROM python:3.13.2-slim-bookworm
+FROM node:20.18.3-bookworm-slim@sha256:01693d1c09e64d6117b33b9c88ee1b48249d256eb857112f836fa124272fbbdb AS node-source
+FROM python:3.13.2-slim-bookworm@sha256:0b3498e251759df85a00474be7d3b791d6abe1600ce3531a649e42964749655f
 
 WORKDIR /app
 
@@ -12,11 +12,11 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 # Copy clues API (environment-owned, not test-owned)
 COPY app/clues_api.py /app/clues_api.py
 
-# Install system dependencies with version pins for reproducibility
+# Install system dependencies
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        curl=7.88.1-10+deb12u14 \
-        ca-certificates=20230311+deb12u1 \
+        curl \
+        ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Flask for clues API (pinned)

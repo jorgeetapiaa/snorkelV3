@@ -32,19 +32,45 @@ class TestMilestone2:
         assert "board" in data
 
     def test_flag_toggle(self, server) -> None:
-        """POST /games/:gameId/flag toggles flag on hidden cell."""
+        """POST /games/:gameId/flag toggles hidden cell to flagged and back."""
         game_id = _create_game()
         httpx.post(f"{API_BASE}/games/{game_id}/reveal", json={"row": 8, "col": 8}, timeout=4.0)
-        r = httpx.post(
+        first = httpx.post(
             f"{API_BASE}/games/{game_id}/flag",
             json={"row": 0, "col": 0},
             timeout=4.0,
         )
-        assert r.status_code == 200
-        data = r.json()
-        assert "board" in data
-        board = data["board"]
-        assert board[0][0] == -2
+        assert first.status_code == 200
+        first_data = first.json()
+        assert "board" in first_data
+        assert first_data["board"][0][0] == -2
+
+        second = httpx.post(
+            f"{API_BASE}/games/{game_id}/flag",
+            json={"row": 0, "col": 0},
+            timeout=4.0,
+        )
+        assert second.status_code == 200
+        second_data = second.json()
+        assert "board" in second_data
+        assert second_data["board"][0][0] == -1
+
+    def test_reveal_already_revealed_returns_400(self, server) -> None:
+        """POST /games/:gameId/reveal returns 400 for already revealed cell."""
+        game_id = _create_game()
+        first = httpx.post(
+            f"{API_BASE}/games/{game_id}/reveal",
+            json={"row": 0, "col": 0},
+            timeout=4.0,
+        )
+        assert first.status_code == 200
+        second = httpx.post(
+            f"{API_BASE}/games/{game_id}/reveal",
+            json={"row": 0, "col": 0},
+            timeout=4.0,
+        )
+        assert second.status_code == 400
+        assert "application/json" in second.headers.get("content-type", "").lower()
 
     def test_flag_revealed_returns_400(self, server) -> None:
         """POST /games/:gameId/flag returns 400 for revealed cell."""
@@ -67,6 +93,7 @@ class TestMilestone2:
                 timeout=4.0,
             )
             assert rr.status_code == 400
+            assert "application/json" in rr.headers.get("content-type", "").lower()
 
     def test_reveal_flagged_returns_400(self, server) -> None:
         """POST /games/:gameId/reveal returns 400 for flagged cell."""
@@ -79,6 +106,7 @@ class TestMilestone2:
             timeout=4.0,
         )
         assert r.status_code == 400
+        assert "application/json" in r.headers.get("content-type", "").lower()
 
     def test_reveal_missing_game_404(self, server) -> None:
         """POST /games/:gameId/reveal returns 404 for missing game."""
@@ -88,3 +116,52 @@ class TestMilestone2:
             timeout=4.0,
         )
         assert r.status_code == 404
+        assert "application/json" in r.headers.get("content-type", "").lower()
+
+    def test_flag_missing_game_404(self, server) -> None:
+        """POST /games/:gameId/flag returns 404 JSON for missing game."""
+        r = httpx.post(
+            f"{API_BASE}/games/nonexistent/flag",
+            json={"row": 0, "col": 0},
+            timeout=4.0,
+        )
+        assert r.status_code == 404
+        assert "application/json" in r.headers.get("content-type", "").lower()
+
+    def test_invalid_json_payloads_return_400_json(self, server) -> None:
+        """Reveal/flag reject non-integer coordinates with JSON 400."""
+        game_id = _create_game()
+        for route in ("reveal", "flag"):
+            r = httpx.post(
+                f"{API_BASE}/games/{game_id}/{route}",
+                json={"row": "1", "col": None},
+                timeout=4.0,
+            )
+            assert r.status_code == 400
+            assert "application/json" in r.headers.get("content-type", "").lower()
+
+    def test_invalid_game_state_returns_400_json(self, server) -> None:
+        """Reveal/flag reject moves after game is over."""
+        game_id = _create_game()
+        board = httpx.get(f"{API_BASE}/games/{game_id}/board", timeout=4.0).json()["board"]
+        hidden_cells = [(r, c) for r in range(16) for c in range(16) if board[r][c] == -1]
+        for row, col in hidden_cells:
+            response = httpx.post(
+                f"{API_BASE}/games/{game_id}/reveal",
+                json={"row": row, "col": col},
+                timeout=4.0,
+            )
+            if response.status_code != 200:
+                continue
+            data = response.json()
+            if data.get("gameOver"):
+                for route in ("reveal", "flag"):
+                    r = httpx.post(
+                        f"{API_BASE}/games/{game_id}/{route}",
+                        json={"row": 0, "col": 0},
+                        timeout=4.0,
+                    )
+                    assert r.status_code == 400
+                    assert "application/json" in r.headers.get("content-type", "").lower()
+                return
+        assert False, "Expected game to reach gameOver after repeated reveals"

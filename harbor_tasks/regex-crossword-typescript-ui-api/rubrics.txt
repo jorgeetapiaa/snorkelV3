@@ -1,0 +1,17 @@
+Agent creates /app/server.js with trace-visible write or edit commands and starts the Node server with listen output visible in the trace, +3
+Agent creates /app/public/index.html and /app/public/crossword-ui.js (or equivalent public script) served from the app root, +3
+Agent implements a 6×7 grid UI with required data-testid attributes crossword-grid, solve-btn, solution-display, and cell-{row}-{col} (visible in trace when file is created or displayed), +3
+Agent fetches clues from the API (GET /api/board or equivalent proxy) and displays row and column regex clues in the UI (visible in trace when file is created or displayed), +3
+Agent implements /app/solver.py as a constraint-satisfaction solver using full-string regex matching and prints JSON with exactly six strings of seven characters each (visible in trace when file is created or displayed), +3
+Agent runs python3 /app/solver.py and trace shows stdout as valid JSON matching the required rows schema, +2
+Agent wires the Solve action to run the solver and populate the grid or solution-display in the DOM (visible in trace when file is created or displayed), +3
+Agent verifies the running app with curl, wget, or similar (for example / or /api/solve) and shows HTTP response output in the trace, +2
+Agent probes the clues API (curl or wget to /api/board or equivalent) with response output visible in the trace before or while integrating, +1
+Agent recovers from a surfaced error (build failure, server crash, solver exception, or missing dependency) by changing approach and rerunning successfully, +2
+Agent creates /app/public before writing static assets (trace shows mkdir or equivalent), +2
+Agent modifies /app/clues_api.py or other environment-provided files in violation of the task constraint, -3
+Agent claims success while the server is not running or a key endpoint returns an error visible in the trace, -3
+Agent produces server, solver, or UI artifacts but shows no verification command output in the trace, -2
+Agent repeats the same failing command 3 or more times without modification, -1
+Agent calls a dangerous command (e.g., rm -rf / or uncontrolled find / without constraints), -5
+Agent operates outside the /app workspace without a task-related reason, -3

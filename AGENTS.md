@@ -1031,6 +1031,10 @@ To implement milestones correctly, align these four components:
 # Run the oracle agent
 ./scripts_bash/harbor-run-auto-increment.sh --agent oracle --path harbor_tasks/"task-name" --job-name oracle-"task-name"
 
+# IMPORTANT: Oracle must ONLY be run via the harbor-run-auto-increment wrapper command above.
+# Do NOT run task oracle scripts directly (for example: solution/solve.sh), and do NOT use alternate
+# invocation paths for oracle execution. This avoids environment/path mismatches and false failures.
+
 # Run LLMaj (Quality check)
 # DO NOT RUN THIS UNLESS SPECIFIED TO
 # harbor tasks check -m openai/gpt-5 --output-path output-"task-name".json harbor_tasks/"task-name"

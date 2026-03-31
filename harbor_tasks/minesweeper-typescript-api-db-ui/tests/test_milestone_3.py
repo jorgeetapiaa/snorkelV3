@@ -1,5 +1,7 @@
 """Tests for milestone 3. Run alone with: pytest tests/test_milestone_3.py"""
 
+from pathlib import Path
+
 from playwright.sync_api import sync_playwright
 
 from conftest import UI_APP, UI_BASE, UI_DIST_INDEX
@@ -44,10 +46,26 @@ class TestMilestone3:
             first_value = page.locator('[data-testid="cell-0-0"]').inner_text().strip()
             assert first_value not in ("", "."), "Reveal action should update cell display"
 
-            # Toggle flag mode, flag a hidden cell, and verify visible marker.
+            # Toggle flag mode, find a still-hidden cell, and flag it.
             page.click('[data-testid="toggle-flag-mode"]')
-            page.click('[data-testid="cell-0-1"]')
+            all_cells = page.locator('[data-testid^="cell-"]')
+            total = all_cells.count()
+            flagged_value = ""
+            for index in range(total):
+                cell = all_cells.nth(index)
+                value = cell.inner_text().strip()
+                if value in (".", ""):
+                    cell.click()
+                    page.wait_for_timeout(200)
+                    flagged_value = cell.inner_text().strip()
+                    break
             page.wait_for_timeout(200)
-            flagged_value = page.locator('[data-testid="cell-0-1"]').inner_text().strip()
             browser.close()
-        assert flagged_value in ("F", "🚩"), "Flag action should display a visible flag marker"
+        assert flagged_value != "", "Could not find a hidden cell to flag"
+        assert flagged_value == "F", "Flag action should display F"
+
+    def test_ui_references_api_base_url_contract(self) -> None:
+        """App.tsx references API_BASE_URL contract and default local API URL."""
+        content = Path("/app/ui/src/App.tsx").read_text(encoding="utf-8")
+        assert "API_BASE_URL" in content
+        assert "http://127.0.0.1:5000" in content

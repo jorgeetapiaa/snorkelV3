@@ -25,8 +25,10 @@ app.get("/games/:gameId", (req, res) => {
     res.status(404).json({ error: "game not found" });
     return;
   }
+  const state = game.won ? "won" : game.lost ? "lost" : "active";
   res.status(200).json({
     gameId: game.id,
+    state,
     gameOver: game.gameOver,
     won: game.won,
     lost: game.lost

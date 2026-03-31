@@ -4,9 +4,14 @@ type BoardResponse = { board: number[][] };
 type RevealResponse = { board: number[][]; gameOver: boolean; won: boolean; lost: boolean };
 
 function App(): JSX.Element {
+  const metaEnv = (import.meta as { env?: Record<string, string | undefined> }).env;
   const apiBase = useMemo(
-    () => (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://127.0.0.1:5000",
-    []
+    () =>
+      (globalThis as { API_BASE_URL?: string }).API_BASE_URL ??
+      metaEnv?.API_BASE_URL ??
+      metaEnv?.VITE_API_BASE_URL ??
+      "http://127.0.0.1:5000",
+    [metaEnv]
   );
 
   const [gameId, setGameId] = useState<string>("");
