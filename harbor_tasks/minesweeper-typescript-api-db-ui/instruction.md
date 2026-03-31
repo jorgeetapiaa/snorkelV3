@@ -1,0 +1,31 @@
+# Minesweeper with TypeScript API, SQLite, and React UI
+
+Build a Minesweeper game backed by a TypeScript HTTP API and SQLite, with a React UI and an automated demo run. Implement in four milestones. All code and data live under /app.
+
+Create the required runtime entrypoints at these exact paths: /app/server.js, /app/ui/dist/index.html, and /app/demo.js. Persist game data to /app/data/games.db.
+
+Milestone 1: Game engine and SQLite backend in TypeScript. Use a 16x16 board with 40 mines. Implement first-reveal safety (if a mine would be hit on first reveal, regenerate the board). Cascade reveal when a cell shows 0 adjacent mines. Win when all non-mine cells are revealed; lose when a mine is revealed. Reject invalid moves (out of bounds, reveal already revealed or flagged cell, flag revealed cell). Create /app/data if needed, initialize /app/data/games.db and all required tables on server startup before handling any API request, and make startup initialization idempotent. Use snake_case column names. Bind the server to 0.0.0.0 and use PORT (default 5000). Implement GET /health returning 200. Implement POST /games returning 201 with gameId. Implement GET /games/:gameId returning 200 with game status and 404 if missing. Implement GET /games/:gameId/board returning 200 with the 2D board (each cell: -1 hidden, -2 flagged, 0-8 revealed count) and 404 if missing.
+
+Milestone 2: Full API. Implement POST /games/:gameId/reveal with JSON body:
+```json
+{ "row": 0, "col": 0 }
+```
+Return 200 with updated board, gameOver, won, lost. Return 400 for invalid input, wrong cell state, or invalid game state; 404 for missing game. Implement POST /games/:gameId/flag with JSON body:
+```json
+{ "row": 0, "col": 0 }
+```
+to toggle flag; return 400 for revealed cells or invalid input, 404 for missing game. All API responses, including errors, must be JSON with Content-Type application/json.
+
+Milestone 3: Edit the existing React UI at /app/ui/src/App.tsx. The starter UI is provided in the task. Use API_BASE_URL when set, otherwise default to http://127.0.0.1:5000. Render a playable 16x16 board with visual feedback for hidden, flagged, and revealed cells (for example: ., F, 0-8 or equivalent UI glyphs). Support creating a new game, revealing cells, and toggling flags through the API. The built frontend must be served from /app/ui/dist/index.html.
+
+Milestone 4: Automated demo player. Implement /app/demo.js to create a game via API, make random or simple heuristic reveal/flag moves until win or loss, and write /app/output/demo_result.json when complete. The JSON must include:
+```json
+{
+  "gameId": "string",
+  "outcome": "won or lost",
+  "moves": 1
+}
+```
+Ensure /app/output exists before writing.
+
+Pin all npm dependencies to exact versions in /app/package.json and /app/ui/package.json.

@@ -1,0 +1,99 @@
+import { useMemo, useState } from "react";
+
+type BoardResponse = { board: number[][] };
+type RevealResponse = { board: number[][]; gameOver: boolean; won: boolean; lost: boolean };
+
+function App(): JSX.Element {
+  const apiBase = useMemo(
+    () => (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://127.0.0.1:5000",
+    []
+  );
+
+  const [gameId, setGameId] = useState<string>("");
+  const [board, setBoard] = useState<number[][]>([]);
+  const [flagMode, setFlagMode] = useState<boolean>(false);
+  const [status, setStatus] = useState<string>("Click New Game to begin");
+
+  async function createGame(): Promise<void> {
+    const response = await fetch(`${apiBase}/games`, { method: "POST" });
+    if (!response.ok) {
+      setStatus("Failed to create game");
+      return;
+    }
+    const data = (await response.json()) as { gameId: string };
+    setGameId(data.gameId);
+    const boardResponse = await fetch(`${apiBase}/games/${data.gameId}/board`);
+    const boardData = (await boardResponse.json()) as BoardResponse;
+    setBoard(boardData.board);
+    setStatus("Game active");
+  }
+
+  async function revealOrFlag(row: number, col: number): Promise<void> {
+    if (!gameId) {
+      return;
+    }
+    const route = flagMode ? "flag" : "reveal";
+    const response = await fetch(`${apiBase}/games/${gameId}/${route}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ row, col })
+    });
+    const data = (await response.json()) as RevealResponse | BoardResponse | { error: string };
+    if (!response.ok) {
+      setStatus("Invalid move");
+      return;
+    }
+    if ("board" in data) {
+      setBoard(data.board);
+    }
+    if ("gameOver" in data && data.gameOver) {
+      setStatus(data.won ? "Won" : "Lost");
+    }
+  }
+
+  function renderCell(value: number): string {
+    if (value === -1) {
+      return ".";
+    }
+    if (value === -2) {
+      return "F";
+    }
+    return String(value);
+  }
+
+  return (
+    <main className="app">
+      <h1>Minesweeper</h1>
+      <div className="toolbar">
+        <button data-testid="new-game" type="button" onClick={createGame}>
+          New Game
+        </button>
+        <button
+          data-testid="toggle-flag-mode"
+          type="button"
+          onClick={() => setFlagMode((value) => !value)}
+        >
+          {flagMode ? "Flag Mode On" : "Flag Mode Off"}
+        </button>
+      </div>
+      <p>{status}</p>
+      <div data-testid="board" className="board">
+        {board.map((row, rowIndex) =>
+          row.map((value, colIndex) => (
+            <button
+              data-testid={`cell-${rowIndex}-${colIndex}`}
+              key={`${rowIndex}-${colIndex}`}
+              type="button"
+              className="cell"
+              onClick={() => revealOrFlag(rowIndex, colIndex)}
+            >
+              {renderCell(value)}
+            </button>
+          ))
+        )}
+      </div>
+    </main>
+  );
+}
+
+export default App;

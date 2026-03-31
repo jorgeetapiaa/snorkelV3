@@ -14,6 +14,7 @@ const host = "0.0.0.0";
 const port = Number(process.env.PORT || "3000");
 const apiBase = process.env.API_BASE_URL || "http://127.0.0.1:5000";
 const publicDir = "/app/public";
+let cachedSolve = null;
 
 function sendFile(res, filePath) {
   fs.readFile(filePath, (err, data) => {
@@ -36,6 +37,10 @@ function proxyGet(req, res, url) {
   }).on("error", () => { res.writeHead(502); res.end('{"error":"API unavailable"}'); });
 }
 
+function runSolver() {
+  return execSync("python3 /app/solver.py", { encoding: "utf8", timeout: 60000 });
+}
+
 const server = http.createServer((req, res) => {
   const url = req.url || "/";
   if (req.method === "GET" && url.startsWith("/api/") && url !== "/api/solve") {
@@ -44,7 +49,8 @@ const server = http.createServer((req, res) => {
   }
   if (req.method === "GET" && url === "/api/solve") {
     try {
-      const out = execSync("python3 /app/solver.py", { encoding: "utf8", timeout: 60000 });
+      const out = cachedSolve || runSolver();
+      cachedSolve = out;
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(out);
     } catch (e) {
@@ -64,6 +70,11 @@ const server = http.createServer((req, res) => {
   res.writeHead(404);
   res.end("Not found");
 });
+try {
+  cachedSolve = runSolver();
+} catch (e) {
+  // Keep startup resilient; endpoint retries solver on demand.
+}
 server.listen(port, host, () => console.log("Listening on " + host + ":" + port));
 JSSRV
 

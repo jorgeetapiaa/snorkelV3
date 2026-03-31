@@ -68,3 +68,8 @@ class TestMilestone3:
                 proc.wait(timeout=2)
             except Exception:
                 proc.kill()
+
+    def test_tui_uses_api_base_url_and_fails_when_unreachable(self, server) -> None:
+        """TUI must use API_BASE_URL and fail when that endpoint is unreachable."""
+        proc = _run_tui_demo(env={"API_BASE_URL": "http://127.0.0.1:5999"})
+        assert proc.returncode != 0, "If API_BASE_URL points to an unreachable server, --demo should fail"
