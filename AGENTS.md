@@ -532,7 +532,7 @@ category = "software-engineering"
 subcategories = [ ]
 # The number of milestones in the task (can be zero if not a milestone task)
 number_of_milestones = 0
-# Size of the codebase: minimal -> 0-20 files, small -> 20+ files, large -> 200+ files
+# Size of the codebase: minimal -> 0-20 files, small -> 20+ files (unless large applies), large -> 200+ files
 codebase_size = "minimal"
 # Coding languages used in the oracle solution or required by the agent
 languages = [ "bash" ]
@@ -708,7 +708,7 @@ Metadata section:
 | `metadata.difficulty` | Yes | `easy`, `medium`, or `hard` |
 | `metadata.category` | Yes | From task taxonomy |
 | `metadata.tags` | Yes | 3-6 descriptive tags (array) |
-| `metadata.codebase_size` | Yes | `minimal`, `small`, or `large` |
+| `metadata.codebase_size` | Yes | `minimal` (0-20 files), `small` (20+ files unless `large` applies), or `large` (200+ files) |
 | `metadata.author_name` | Yes | Can be `anonymous` |
 | `metadata.author_email` | Yes | Can be `anonymous` |
 | `metadata.number_of_milestones` | Yes | Integer; use `0` if no milestones |
@@ -796,6 +796,7 @@ ENV PYTHONPATH=/app
 ```
 
 Replace the example `sha256` digest with one from the registry for the image you choose (`docker manifest inspect` or the image page on Docker Hub).
+This example uses Python, but the same rules apply to other stacks: choose a slim, pinned base image that matches the task language or runtime (for example, `node:20-slim@sha256:...` for Node.js tasks).
 
 #### Key Principles
 
@@ -803,11 +804,15 @@ Replace the example `sha256` digest with one from the registry for the image you
 
 **Base image:** The `FROM` line is a dependency too. Pin it with a **digest** (`image@sha256:...`) or another **immutable** reference. Floating tags (including many `major.minor` tags that get rebuilt) can change system libraries and tools without you editing the Dockerfile.
 
-**Application packages:** Every pip dependency must have an exact version:
+**Application packages:** Every application dependency should be reproducible. For pip, use exact versions. For npm, keep exact versions in `package.json` and install from the lockfile with `npm ci`.
 
 ```dockerfile
 # Good — pip pins
 RUN pip install numpy==1.26.4
+
+# Good — npm uses exact versions plus lockfile install
+COPY package*.json ./
+RUN npm ci
 
 # Bad — unpinned pip
 RUN pip install numpy
@@ -989,22 +994,29 @@ The milestone rule:
 
 #### Milestone components
 
-To implement milestones correctly, align these four components:
+To implement milestones correctly, align these five components:
 
 1. Instructions (`instruction.md`)
    - Clearly describe requirements for each milestone.
    - Use headings or numbered lists that map directly to stage objectives.
 
-2. Verifiers (`tests/`)
+2. Oracle solution (`solution/`)
+   - Include `solution/solve1.sh` through `solution/solveN.sh`, where `N` is `number_of_milestones`.
+   - Include a single `solution/solve.sh` that chains milestone solutions in order: `solve1.sh` -> `solve2.sh` -> ... -> `solveN.sh`.
+   - Each `solveX.sh` should advance the task through milestone `X` without skipping the milestone structure.
+
+3. Verifiers (`tests/`)
    - Use milestone-aligned verifier tests rather than a single undifferentiated check.
+   - Name milestone verifier entrypoints `tests/test_m1.py` through `tests/test_mN.py`.
+   - Each `test_mX.py` should score only milestone `X`.
    - Deterministic checks: each milestone verifier should produce a clear pass/fail result.
    - State persistence: environment state must remain stable between milestone validations.
 
-3. Metadata (`task.toml`)
+4. Metadata (`task.toml`)
    - Include `number_of_milestones` as the total milestone count (integer).
    - Do not use `milestone_descriptions` in task.toml; that field is not part of the schema.
 
-4. Milestone descriptions (`milestone.md`)
+5. Milestone descriptions (`milestone.md`)
    - Create a `milestone.md` file in the task directory.
    - Provide relatively short descriptions (1–2 sentences) of each milestone.
    - Number each milestone to match the verifier stages (e.g., 1. …, 2. …, 3. …).
