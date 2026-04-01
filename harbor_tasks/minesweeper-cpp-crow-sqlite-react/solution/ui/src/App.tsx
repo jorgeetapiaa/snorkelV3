@@ -3,6 +3,24 @@ import { useMemo, useState } from "react";
 type BoardResponse = { board: number[][] };
 type RevealResponse = { board: number[][]; gameOver: boolean; won: boolean; lost: boolean };
 
+function cloneBoard(board: number[][]): number[][] {
+  return board.map((row) => [...row]);
+}
+
+function applyOptimisticMove(board: number[][], row: number, col: number, flagMode: boolean): number[][] {
+  return board.map((boardRow, rowIndex) =>
+    boardRow.map((value, colIndex) => {
+      if (rowIndex !== row || colIndex !== col) {
+        return value;
+      }
+      if (flagMode) {
+        return value === -2 ? -1 : -2;
+      }
+      return value === -1 ? 0 : value;
+    })
+  );
+}
+
 function App(): JSX.Element {
   const metaEnv = (import.meta as { env?: Record<string, string | undefined> }).env;
   const apiBase = useMemo(
@@ -37,7 +55,11 @@ function App(): JSX.Element {
     if (!gameId) {
       return;
     }
+
+    const previousBoard = cloneBoard(board);
     const route = flagMode ? "flag" : "reveal";
+    setBoard((currentBoard) => applyOptimisticMove(currentBoard, row, col, flagMode));
+
     const response = await fetch(`${apiBase}/games/${gameId}/${route}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -45,6 +67,7 @@ function App(): JSX.Element {
     });
     const data = (await response.json()) as RevealResponse | BoardResponse | { error: string };
     if (!response.ok) {
+      setBoard(previousBoard);
       setStatus("Invalid move");
       return;
     }

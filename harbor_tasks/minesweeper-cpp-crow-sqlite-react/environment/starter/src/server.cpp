@@ -6,9 +6,16 @@
 
 namespace {
 
+void add_cors_headers(crow::response& response) {
+    response.set_header("Access-Control-Allow-Origin", "*");
+    response.set_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    response.set_header("Access-Control-Allow-Headers", "Content-Type");
+}
+
 crow::response json_response(int status_code, const crow::json::wvalue& payload) {
     crow::response response(status_code);
     response.set_header("Content-Type", "application/json");
+    add_cors_headers(response);
     response.write(payload.dump());
     return response;
 }
@@ -35,6 +42,48 @@ int main() {
         crow::json::wvalue body;
         body["status"] = "ok";
         return json_response(200, body);
+    });
+
+    CROW_ROUTE(app, "/").methods(crow::HTTPMethod::Options)([] {
+        crow::response response(204);
+        add_cors_headers(response);
+        return response;
+    });
+
+    CROW_ROUTE(app, "/games").methods(crow::HTTPMethod::Options)([] {
+        crow::response response(204);
+        add_cors_headers(response);
+        return response;
+    });
+
+    CROW_ROUTE(app, "/games/<string>").methods(crow::HTTPMethod::Options)([](const std::string&) {
+        crow::response response(204);
+        add_cors_headers(response);
+        return response;
+    });
+
+    CROW_ROUTE(app, "/games/<string>/board").methods(crow::HTTPMethod::Options)([](const std::string&) {
+        crow::response response(204);
+        add_cors_headers(response);
+        return response;
+    });
+
+    CROW_ROUTE(app, "/games/<string>/reveal").methods(crow::HTTPMethod::Options)([](const std::string&) {
+        crow::response response(204);
+        add_cors_headers(response);
+        return response;
+    });
+
+    CROW_ROUTE(app, "/games/<string>/flag").methods(crow::HTTPMethod::Options)([](const std::string&) {
+        crow::response response(204);
+        add_cors_headers(response);
+        return response;
+    });
+
+    CROW_ROUTE(app, "/<path>").methods(crow::HTTPMethod::Options)([](const std::string&) {
+        crow::response response(204);
+        add_cors_headers(response);
+        return response;
     });
 
     CROW_ROUTE(app, "/")([] {

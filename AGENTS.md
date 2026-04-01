@@ -21,8 +21,9 @@ When creating a task in the tasks/ directory, the following guidelines can be us
   9. Test Dependencies in Image: Check that test-only dependencies are NOT installed in the image during the build process. They should be installed in tests/test.sh instead. However, if a dependency is also used by the solution or it could be expected to be used by the agent, then it's efficient to have dependencies in Dockerfile. Only warn if dependencies are obviously test related.
   10. Hardcoded Solution: Verify the solution doesn't directly output or hard-code the final answer using commands like echo/cat without performing the steps an agent would need to compute it. Using echo/cat to write source files or scripts that are then executed is acceptable. This check should PASS when the solution demonstrates a sequence of commands (e.g., data processing, running code) that derives the answer, and FAIL when the solution simply prints or writes the final answer without computation.
   11. Rubric Score Range: For tasks that include a rubric file (`rubrics.txt` or `rubric.txt`), the maximum cumulative score of all rubric checks must be between 10 and 40. This is the sum of all positive and negative point values (adding all positive and negative together). Adjust point values or the number of rubric items so this total falls within this range.
-  12. No Canary Markers: Canary markers (or canary strings) must not be present in any task files—including `instruction.md`, solution scripts, environment files, tests, and any other files in the task directory. These are typically indicators from older task skeletons that get passed as part of the prompt; we do not want them represented in the data.
-  13. No Time-Based Assertions: Do not use elapsed-time assertions in tests (for example asserting sleeps, retry delay windows, or total runtime thresholds) because pass/fail should not depend on hardware or environment timing variability. Prefer deterministic behavioral assertions instead.
+  12. Rubric Run References: The rubric must not mention oracle runs or NOP runs. Keep rubric items focused on observable task quality and completion criteria, not internal evaluation workflows.
+  13. No Canary Markers: Canary markers (or canary strings) must not be present in any task files—including `instruction.md`, solution scripts, environment files, tests, and any other files in the task directory. These are typically indicators from older task skeletons that get passed as part of the prompt; we do not want them represented in the data.
+  14. No Time-Based Assertions: Do not use elapsed-time assertions in tests (for example asserting sleeps, retry delay windows, or total runtime thresholds) because pass/fail should not depend on hardware or environment timing variability. Prefer deterministic behavioral assertions instead.
 
 Finally, a Terminal-Bench task should be realistic, interesting, and non-adversarial. Please comment if that is not the case.
 
@@ -81,6 +82,10 @@ Every `instruction.md` should adhere to these six general principles:
 ##### 6. Task Instruction Must use Absolute Paths
 
 - Use absolute paths (e.g., `/app/config/settings.json`) in instructions. The task instruction.md file should not contain a canary string. This is usually an indicator that you are using an older task skeleton. The canary string gets passed as part of the prompt which we do not want represented in the data.
+
+##### 7. Task Instruction Must NOT Contain the Task Name
+
+- Do not include the internal Harbor task name in `instruction.md`. Write the prompt the way a real user would ask for the work, without exposing repository/task identifiers.
 
 #### Human-Centric vs. Synthetic Styling
 
@@ -494,6 +499,8 @@ Clear, unambiguous instructions are critical to task quality.
 #### `instruction.md` structure
 
 The `instruction.md` file should use natural language, written the way engineers communicate with AI agents in practice. Keep prompts concise.
+
+Do not include the task's internal name anywhere in `instruction.md`.
 
 ```markdown
 # Fix Empty Input Bug
@@ -1003,12 +1010,12 @@ To implement milestones correctly, align these five components:
 2. Oracle solution (`solution/`)
    - Include `solution/solve1.sh` through `solution/solveN.sh`, where `N` is `number_of_milestones`.
    - Include a single `solution/solve.sh` that chains milestone solutions in order: `solve1.sh` -> `solve2.sh` -> ... -> `solveN.sh`.
-   - Each `solveX.sh` should advance the task through milestone `X` without skipping the milestone structure.
+   - Each `solveX.sh` must be independently scoped to milestone `X`; it should advance the task through that milestone without relying on `solve.sh` to define milestone boundaries.
 
 3. Verifiers (`tests/`)
    - Use milestone-aligned verifier tests rather than a single undifferentiated check.
    - Name milestone verifier entrypoints `tests/test_m1.py` through `tests/test_mN.py`.
-   - Each `test_mX.py` should score only milestone `X`.
+   - Each `test_mX.py` should score only milestone `X`, matching `solveX.sh` one-to-one (for example, `solve1.sh` <-> `test_m1.py`).
    - Deterministic checks: each milestone verifier should produce a clear pass/fail result.
    - State persistence: environment state must remain stable between milestone validations.
 
