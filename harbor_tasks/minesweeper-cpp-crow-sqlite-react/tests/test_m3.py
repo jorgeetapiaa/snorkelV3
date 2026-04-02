@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from conftest import UI_APP, UI_BASE, UI_DIST_INDEX
 
@@ -58,9 +58,10 @@ class TestMilestone3:
             page.wait_for_selector('[data-testid="cell-0-0"]', timeout=7000)
 
             # Reveal a cell and verify it's no longer hidden.
+            first_cell = page.locator('[data-testid="cell-0-0"]')
             page.click('[data-testid="cell-0-0"]')
-            page.wait_for_timeout(200)
-            first_value = page.locator('[data-testid="cell-0-0"]').inner_text().strip()
+            expect(first_cell).not_to_have_text(".", timeout=5000)
+            first_value = first_cell.inner_text().strip()
             assert first_value not in ("", "."), "Reveal action should update cell display"
 
             # Toggle flag mode, find a still-hidden cell, and flag it.
@@ -73,10 +74,9 @@ class TestMilestone3:
                 value = cell.inner_text().strip()
                 if value == ".":
                     cell.click()
-                    page.wait_for_timeout(200)
+                    expect(cell).to_have_text("F", timeout=5000)
                     flagged_value = cell.inner_text().strip()
                     break
-            page.wait_for_timeout(200)
             browser.close()
         assert flagged_value != "", "Could not find a hidden cell to flag"
         assert flagged_value == "F", "Flag action should display F"

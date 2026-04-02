@@ -539,8 +539,8 @@ category = "software-engineering"
 subcategories = [ ]
 # The number of milestones in the task (can be zero if not a milestone task)
 number_of_milestones = 0
-# Size of the codebase: minimal -> 0-20 files, small -> 20+ files (unless large applies), large -> 200+ files
-codebase_size = "minimal"
+# Size of the codebase: small -> 20+ files, large -> 200+ files (minimal is not accepted)
+codebase_size = "small"
 # Coding languages used in the oracle solution or required by the agent
 languages = [ "bash" ]
 # For tool_specific, api_integration, and db_interaction subcategories, include specific tool, API framework, or database software
@@ -714,8 +714,8 @@ Metadata section:
 | --- | --- | --- |
 | `metadata.difficulty` | Yes | `easy`, `medium`, or `hard` |
 | `metadata.category` | Yes | From task taxonomy |
-| `metadata.tags` | Yes | 3-6 descriptive tags (array) |
-| `metadata.codebase_size` | Yes | `minimal` (0-20 files), `small` (20+ files unless `large` applies), or `large` (200+ files) |
+| `metadata.tags` | Yes | 3-5 descriptive tags (array); use at most five tags per task |
+| `metadata.codebase_size` | Yes | `small` (20+ files) or `large` (200+ files). `minimal` is not accepted. |
 | `metadata.author_name` | Yes | Can be `anonymous` |
 | `metadata.author_email` | Yes | Can be `anonymous` |
 | `metadata.number_of_milestones` | Yes | Integer; use `0` if no milestones |

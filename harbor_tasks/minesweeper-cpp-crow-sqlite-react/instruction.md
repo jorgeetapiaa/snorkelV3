@@ -6,13 +6,13 @@ Create the required runtime entrypoints at these exact paths: /app/server, /app/
 
 Milestone 1: Game engine and SQLite backend in C++. Use a 16x16 board with 40 mines. Implement first-reveal safety (if a mine would be hit on first reveal, regenerate the board). Cascade reveal when a cell shows 0 adjacent mines. Win when all non-mine cells are revealed; lose when a mine is revealed. Reject invalid moves (out of bounds, reveal already revealed or flagged cell, flag revealed cell). Create /app/data if needed, initialize /app/data/games.db and all required tables on server startup before handling any API request, and make startup initialization idempotent. Use snake_case column names. The database must include a games table with at least id and state columns. Bind the server to 0.0.0.0 and use PORT (default 5000). Implement GET /health returning 200 JSON. Implement POST /games returning 201 JSON with gameId. Implement GET /games/:gameId returning 200 JSON with gameId and state, where state is one of "active", "won", or "lost", and 404 JSON if missing. Implement GET /games/:gameId/board returning 200 JSON with the 2D board (each cell: -1 hidden, -2 flagged, 0-8 revealed count) and 404 JSON if missing.
 
-Milestone 1 engine module contract: build the native server entrypoint at /app/server. Implement the engine in /app/src/engine.hpp and /app/src/engine.cpp. The engine must expose create_game() and reveal_cell(Game& game, int row, int col). The Game struct must include board, game_over, won, lost, and first_reveal_done. Each Cell in board must include mine, adjacent, revealed, and flagged so the engine supports mine-count and win/loss behavior checks.
+Milestone 1 engine module contract: build the native server entrypoint at /app/server from /app/src/server.cpp. Implement the engine in /app/src/engine.hpp and /app/src/engine.cpp. Place the engine types and functions in a minesweeper namespace. The engine must expose create_game() and reveal_cell(Game& game, int row, int col). The Game struct must include board, game_over, won, lost, and first_reveal_done. Each Cell in board must include mine, adjacent, revealed, and flagged so the engine supports mine-count and win/loss behavior checks.
 
 Milestone 2: Full API. Implement POST /games/:gameId/reveal with JSON body:
 ```json
 { "row": 0, "col": 0 }
 ```
-Return 200 with updated board, gameOver, won, lost. Return 400 for invalid input, wrong cell state (including already revealed cells), or invalid game state; 404 for missing game. Implement POST /games/:gameId/flag with JSON body:
+Return 200 with updated board, gameOver, won, lost. For both reveal and flag requests, the row and col values must be integers. Return 400 for invalid input, including non-integer coordinates, wrong cell state (including already revealed cells), or invalid game state; 404 for missing game. Implement POST /games/:gameId/flag with JSON body:
 ```json
 { "row": 0, "col": 0 }
 ```
@@ -25,6 +25,7 @@ UI test contract for milestone 3:
 - Board container: data-testid="board"
 - Board cells: data-testid="cell-{row}-{col}" (example: cell-0-0)
 - Flag mode toggle: data-testid="toggle-flag-mode"
+- Without flag mode, clicking a cell must reveal it.
 - While flag mode is active, clicking a cell must toggle its flag state instead of revealing it.
 - Hidden cells must render as "."
 - Flagged cells must render as "F"
