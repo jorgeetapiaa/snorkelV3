@@ -159,17 +159,30 @@ int main() {
         [&games, &games_mutex](const std::string& game_id) {
             std::lock_guard<std::mutex> lock(games_mutex);
             const auto iterator = games.find(game_id);
-            if (iterator == games.end()) {
+            if (iterator != games.end()) {
+                const auto& game = iterator->second;
+                crow::json::wvalue body;
+                body["gameId"] = game.id;
+                body["state"] = current_state(game);
+                body["gameOver"] = game.game_over;
+                body["won"] = game.won;
+                body["lost"] = game.lost;
+                return json_response(200, std::move(body));
+            }
+
+            auto record = minesweeper::find_game_record(game_id);
+            if (!record.has_value()) {
                 return json_error(404, "game not found");
             }
 
-            const auto& game = iterator->second;
+            bool is_won = record->second == "won";
+            bool is_lost = record->second == "lost";
             crow::json::wvalue body;
-            body["gameId"] = game.id;
-            body["state"] = current_state(game);
-            body["gameOver"] = game.game_over;
-            body["won"] = game.won;
-            body["lost"] = game.lost;
+            body["gameId"] = record->first;
+            body["state"] = record->second;
+            body["gameOver"] = is_won || is_lost;
+            body["won"] = is_won;
+            body["lost"] = is_lost;
             return json_response(200, std::move(body));
         }
     );

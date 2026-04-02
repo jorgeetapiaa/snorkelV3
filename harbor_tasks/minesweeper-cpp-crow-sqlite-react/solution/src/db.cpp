@@ -1,7 +1,9 @@
 #include "src/db.hpp"
 
 #include <filesystem>
+#include <optional>
 #include <stdexcept>
+#include <utility>
 
 namespace minesweeper {
 namespace {
@@ -84,6 +86,25 @@ void update_game_state(const std::string& game_id, const std::string& state) {
     bind_text_or_throw(statement, 1, state);
     bind_text_or_throw(statement, 2, game_id);
     step_and_finalize(db, statement);
+}
+
+std::optional<std::pair<std::string, std::string>> find_game_record(const std::string& game_id) {
+    sqlite3* db = init_db();
+    sqlite3_stmt* statement = nullptr;
+    const char* sql = "SELECT id, state FROM games WHERE id = ?;";
+    if (sqlite3_prepare_v2(db, sql, -1, &statement, nullptr) != SQLITE_OK) {
+        throw std::runtime_error(sqlite3_errmsg(db));
+    }
+    bind_text_or_throw(statement, 1, game_id);
+    const int rc = sqlite3_step(statement);
+    if (rc == SQLITE_ROW) {
+        std::string id = reinterpret_cast<const char*>(sqlite3_column_text(statement, 0));
+        std::string state = reinterpret_cast<const char*>(sqlite3_column_text(statement, 1));
+        sqlite3_finalize(statement);
+        return std::make_pair(std::move(id), std::move(state));
+    }
+    sqlite3_finalize(statement);
+    return std::nullopt;
 }
 
 }  // namespace minesweeper

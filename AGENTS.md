@@ -15,7 +15,7 @@ When creating a task in the tasks/ directory, the following guidelines can be us
   3. Informative Test Docstrings: Ensure test cases have informative docstrings that describe which behavior they check.
   4. Anti-Cheating Measures: Evaluate if it's hard for the agent to cheat on the task (e.g., by editing data files, looking inside files for strings that represent solutions, training on the test set, etc.). Note that the tests and solution are NOT visible to the agent. Don't worry about non-randomized, static tests, since the agent can't see the tests.
   5. Structured Data Schema: If the agent produces structured data (e.g., it is tasked with building an API), check whether the exact schema is described in the task.yaml or a separate file.
-  6. Pinned Dependencies: If the task uses external dependencies, verify they are pinned for reproducibility. The `FROM` base image should use a digest (`image@sha256:...`) or another immutable reference. Pip (and other application) packages must have exact versions. System packages installed with `apt-get` do not need to be pinned. In `docker-compose.yaml`, pin every service `image:` the same way. Tool installers in `tests/test.sh` (e.g. uv) should use a pinned version in the URL where applicable.
+  6. Pinned Dependencies: If the task uses external dependencies, verify they are pinned for reproducibility. The `FROM` base image should use a digest (`image@sha256:...`) or another immutable reference. Pip (and other application) packages must have exact versions. System packages installed with `apt-get` should be pinned to specific versions. In `docker-compose.yaml`, pin every service `image:` the same way. Tool installers in `tests/test.sh` (e.g. uv) should use a pinned version in the URL where applicable.
   7. Typos: Check for any typos. Look very closely at file and variable names, because these can be hard to catch.
   8. Tests or Solution in Image: Ensure the tests/ folder or solution file is NOT copied to the image. They should not be. The /tests folder is automatically copied over by the harness after the agent runs.
   9. Test Dependencies in Image: Check that test-only dependencies are NOT installed in the image during the build process. They should be installed in tests/test.sh instead. However, if a dependency is also used by the solution or it could be expected to be used by the agent, then it's efficient to have dependencies in Dockerfile. Only warn if dependencies are obviously test related.
@@ -320,7 +320,7 @@ def test_special_characters():
 
 #### `tests/test.sh`
 
-The test runner script sets up dependencies, runs pytest, and writes a reward file. Pin Python packages passed to `uvx` with exact versions. Pin external installers (e.g. uv) via a versioned URL. System `apt-get` packages in this script do not need to be pinned (same as in the Dockerfile).
+The test runner script sets up dependencies, runs pytest, and writes a reward file. Pin Python packages passed to `uvx` with exact versions. Pin external installers (e.g. uv) via a versioned URL. System `apt-get` packages in this script should be pinned to specific versions (same as in the Dockerfile).
 
 ```bash
 #!/bin/bash
@@ -328,7 +328,7 @@ The test runner script sets up dependencies, runs pytest, and writes a reward fi
 # Ensure reward.txt is created even on early exit/failure
 trap 'if [ ! -f /logs/verifier/reward.txt ]; then echo 0 > /logs/verifier/reward.txt; fi' EXIT
 
-# Install curl (system packages need not be pinned)
+# Install curl (pin system packages to specific versions)
 apt-get update
 apt-get install -y curl
 
@@ -811,22 +811,18 @@ This example uses Python, but the same rules apply to other stacks: choose a sli
 
 **Base image:** The `FROM` line is a dependency too. Pin it with a **digest** (`image@sha256:...`) or another **immutable** reference. Floating tags (including many `major.minor` tags that get rebuilt) can change system libraries and tools without you editing the Dockerfile.
 
-**Application packages:** Every application dependency should be reproducible. For pip, use exact versions. For npm, keep exact versions in `package.json` and install from the lockfile with `npm ci`.
+**Application packages:** Every pip dependency must have an exact version:
 
 ```dockerfile
 # Good — pip pins
 RUN pip install numpy==1.26.4
-
-# Good — npm uses exact versions plus lockfile install
-COPY package*.json ./
-RUN npm ci
 
 # Bad — unpinned pip
 RUN pip install numpy
 RUN pip install numpy>=1.0
 ```
 
-**Note:** System packages (`apt-get`) don't need to be pinned.
+**Note:** System packages (`apt-get`) should be pinned to specific versions.
 
 If you use **`docker-compose.yaml`**, pin **every** service `image:` the same way (digest or immutable tag), not only the image built from your Dockerfile.
 

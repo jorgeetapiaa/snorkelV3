@@ -86,14 +86,14 @@ class TestMilestone2:
                     break
             if revealed:
                 break
-        if revealed:
-            rr = httpx.post(
-                f"{API_BASE}/games/{game_id}/flag",
-                json={"row": revealed[0], "col": revealed[1]},
-                timeout=4.0,
-            )
-            assert rr.status_code == 400
-            assert "application/json" in rr.headers.get("content-type", "").lower()
+        assert revealed is not None, "Expected at least one revealed cell after reveal at (8, 8)"
+        rr = httpx.post(
+            f"{API_BASE}/games/{game_id}/flag",
+            json={"row": revealed[0], "col": revealed[1]},
+            timeout=4.0,
+        )
+        assert rr.status_code == 400
+        assert "application/json" in rr.headers.get("content-type", "").lower()
 
     def test_reveal_flagged_returns_400(self, server) -> None:
         """POST /games/:gameId/reveal returns 400 for flagged cell."""

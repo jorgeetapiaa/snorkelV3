@@ -292,6 +292,82 @@ class TestMilestone1:
         finally:
             conn.close()
 
+    def test_game_persists_across_restart(self) -> None:
+        """Game created before restart is retrievable after restart."""
+        env = os.environ.copy()
+        env["PORT"] = "5055"
+        base = "http://127.0.0.1:5055"
+
+        proc1 = subprocess.Popen(
+            [str(SERVER_BIN)],
+            cwd="/app",
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            deadline = time.time() + 15
+            while time.time() < deadline:
+                try:
+                    r = httpx.get(f"{base}/health", timeout=1.5)
+                    if r.status_code == 200:
+                        break
+                except Exception:
+                    pass
+                time.sleep(0.2)
+            else:
+                pytest.fail("First server instance did not start")
+
+            game_id = _create_game(base_url=base)
+            status_before = httpx.get(f"{base}/games/{game_id}", timeout=4.0)
+            assert status_before.status_code == 200
+        finally:
+            if proc1.poll() is None:
+                proc1.terminate()
+                try:
+                    proc1.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    proc1.kill()
+                    proc1.wait()
+
+        proc2 = subprocess.Popen(
+            [str(SERVER_BIN)],
+            cwd="/app",
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            deadline = time.time() + 15
+            while time.time() < deadline:
+                try:
+                    r = httpx.get(f"{base}/health", timeout=1.5)
+                    if r.status_code == 200:
+                        break
+                except Exception:
+                    pass
+                time.sleep(0.2)
+            else:
+                pytest.fail("Second server instance did not start")
+
+            status_after = httpx.get(f"{base}/games/{game_id}", timeout=4.0)
+            assert status_after.status_code == 200, (
+                f"Game {game_id} not found after restart (expected 200, got {status_after.status_code})"
+            )
+            data = status_after.json()
+            assert data["gameId"] == game_id
+            assert data["state"] in ("active", "won", "lost")
+        finally:
+            if proc2.poll() is None:
+                proc2.terminate()
+                try:
+                    proc2.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    proc2.kill()
+                    proc2.wait()
+
     def test_engine_uses_exactly_40_mines(self) -> None:
         """Engine generates boards with exactly 40 mines."""
         data = _compile_and_run_engine_probe(
