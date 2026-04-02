@@ -1,4 +1,4 @@
-"""Tests for milestone 1. Run alone with: pytest tests/test_milestone_1.py"""
+"""Tests for milestone 1. Run alone with: pytest tests/test_m1.py"""
 
 import os
 import sqlite3

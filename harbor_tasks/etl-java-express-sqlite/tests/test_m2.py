@@ -41,16 +41,26 @@ def test_transient_error_retry_happened(run_export_program):
     )
 
 
-def test_retry_uses_short_backoff(run_export_program):
-    """Verify retry delay for transient errors uses a short non-zero backoff."""
+def test_retry_contract_is_satisfied_without_timing_assertions(run_export_program):
+    """Verify transient failures are retried and processing recovers without wall-clock assertions."""
     r = requests.get(f"{API_BASE}/api/__stats", timeout=2)
     r.raise_for_status()
     stats = r.json()
-    delay_ms = stats.get("page_2_retry_delay_ms")
-    assert delay_ms is not None, "Retry delay metric must be reported by API stats."
-    assert 50 <= delay_ms <= 2000, (
-        "Retry for transient errors must use a short non-zero backoff. "
-        f"Observed delay was {delay_ms}ms."
+
+    transient_count = stats.get("transient_error_count", 0)
+    page_2_count = stats.get("page_2_request_count", 0)
+    total_count = stats.get("activities_request_count", 0)
+
+    assert transient_count >= 1, (
+        "Expected at least one transient API failure to be injected by the verifier API."
+    )
+    assert page_2_count >= 2, (
+        "Client must retry page 2 after transient failure; "
+        f"observed page_2_request_count={page_2_count}."
+    )
+    assert total_count >= 4, (
+        "Client should fetch all pages and recover from transient failure; "
+        f"observed activities_request_count={total_count}."
     )
 
 

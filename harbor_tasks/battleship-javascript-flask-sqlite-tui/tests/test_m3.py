@@ -1,4 +1,4 @@
-"""Tests for milestone 3. Run alone with: pytest tests/test_milestone_3.py"""
+"""Tests for milestone 3. Run alone with: pytest tests/test_m3.py"""
 
 import os
 import subprocess

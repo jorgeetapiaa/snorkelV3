@@ -1,4 +1,4 @@
-"""Tests for milestone 2. Run alone with: pytest tests/test_milestone_2.py"""
+"""Tests for milestone 2. Run alone with: pytest tests/test_m2.py"""
 
 import json
 import os
