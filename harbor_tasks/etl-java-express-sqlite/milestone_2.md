@@ -1,0 +1,1 @@
+Milestone 2. Page through everything, merge users by id, retry 429 / 5xx on a given page, and skip broken user rows instead of dying. Create /app/output if needed and write /app/output/user_activity.csv with columns user_id, user_name, login_count, page_view_count, download_count, logout_count (one row per user where active is true, counts from merged activities).

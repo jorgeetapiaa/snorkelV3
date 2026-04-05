@@ -15,7 +15,7 @@ When creating a task in the tasks/ directory, the following guidelines can be us
   3. Informative Test Docstrings: Ensure test cases have informative docstrings that describe which behavior they check.
   4. Anti-Cheating Measures: Evaluate if it's hard for the agent to cheat on the task (e.g., by editing data files, looking inside files for strings that represent solutions, training on the test set, etc.). Note that the tests and solution are NOT visible to the agent. Don't worry about non-randomized, static tests, since the agent can't see the tests.
   5. Structured Data Schema: If the agent produces structured data (e.g., it is tasked with building an API), check whether the exact schema is described in the task.yaml or a separate file.
-  6. Pinned Dependencies: If the task uses external dependencies, verify they are pinned for reproducibility. The `FROM` base image should use a digest (`image@sha256:...`) or another immutable reference. Pip (and other application) packages must have exact versions. System packages installed with `apt-get` should be pinned to specific versions. In `docker-compose.yaml`, pin every service `image:` the same way. Tool installers in `tests/test.sh` (e.g. uv) should use a pinned version in the URL where applicable.
+  6. Pinned Dependencies: If the task uses external dependencies, verify they are pinned for reproducibility. The `FROM` base image should use a digest (`image@sha256:...`) or another immutable reference. Pip (and other application) packages must have exact versions. System packages installed with `apt-get` should be pinned to specific versions. In `docker-compose.yaml`, pin every service `image:` the same way. Tool installers in `tests/test.sh` (e.g. uv) should use a pinned version in the URL where applicable. **Exception:** `curl` installed in `tests/test.sh` (to fetch the uv installer) does **not** need a version-pinned `apt-get` package.
   7. Typos: Check for any typos. Look very closely at file and variable names, because these can be hard to catch.
   8. Tests or Solution in Image: Ensure the tests/ folder or solution file is NOT copied to the image. They should not be. The /tests folder is automatically copied over by the harness after the agent runs.
   9. Test Dependencies in Image: Check that test-only dependencies are NOT installed in the image during the build process. They should be installed in tests/test.sh instead. However, if a dependency is also used by the solution or it could be expected to be used by the agent, then it's efficient to have dependencies in Dockerfile. Only warn if dependencies are obviously test related.
@@ -45,13 +45,13 @@ Some engineers might be more structured and well formatted in how they prompt mo
 
 We want to give the agent the *what (requirements)* but not the *how (as that would be essentially giving the agent the answers/hints!)*
 
-The primary challenge in crafting your instructions will be achieving this realistic variance in style while maintaining adherence to the six core principles below.
+The primary challenge in crafting your instructions will be achieving this realistic variance in style while maintaining adherence to the eight core principles below.
 
 > **Important:** Prompts should **NOT** be LLM-generated. We want to avoid the "GPT-style" of writing (verbose, repetitive, and overly polite).
 
 #### Requirements
 
-Every `instruction.md` should adhere to these six general principles:
+Every `instruction.md` and each `milestone_X.md` should adhere to these eight general principles (milestone files use the same styling rules as the main instructions where applicable):
 
 ##### 1. Task Instructions Must be Concise
 
@@ -89,6 +89,12 @@ Every `instruction.md` should adhere to these six general principles:
 
 - Do not include the internal Harbor task name in `instruction.md`. Write the prompt the way a real user would ask for the work, without exposing repository/task identifiers.
 
+##### 8. No Inline Backticks (JSON Fenced Blocks Only)
+
+- In `instruction.md` and each `milestone_X.md`, do not use single backticks for inline code (no `path/to/file` or `ENV_VAR` formatting). Write absolute paths, env vars, commands, and identifiers as plain text.
+- The **only** allowed use of grave-accent characters in those files is a **single fenced JSON block** in standard Markdown style: one line that is three grave accents immediately followed by the word json, then the JSON body, then one line that is three grave accents alone. Do not add other fenced blocks just to work around this rule—non-JSON structured data stays plain text or prose.
+- Rationale: prompts should read like natural terminal-agent messages, not API docs full of monospace snippets; JSON remains an exception because schema must stay unambiguous.
+
 #### Human-Centric vs. Synthetic Styling
 
 To maintain authenticity, compare these two styles:
@@ -97,7 +103,7 @@ To maintain authenticity, compare these two styles:
 | --- | --- | --- |
 | **Tone** | "You are an expert programmer. Your goal is to..." | "We need to migrate the existing SQLite schema to..." |
 | **Length** | 500+ words of redundant context. | 150-200 words of actionable info. |
-| **Guidance** | "First, use the `ls` command to see files, then..." | "The source data is in `/data`. Output the result to..." |
+| **Guidance** | "First, use the `ls` command to see files, then..." | "The source data is in /data. Output the result to /out/result.json" (plain paths; no inline backticks) |
 
 #### Common Prompting Errors + Examples
 
@@ -322,7 +328,7 @@ def test_special_characters():
 
 #### `tests/test.sh`
 
-The test runner script sets up dependencies, runs pytest, and writes a reward file. Pin Python packages passed to `uvx` with exact versions. Pin external installers (e.g. uv) via a versioned URL. System `apt-get` packages in this script should be pinned to specific versions (same as in the Dockerfile).
+The test runner script sets up dependencies, runs pytest, and writes a reward file. Pin Python packages passed to `uvx` with exact versions. Pin external installers (e.g. uv) via a versioned URL. Other system `apt-get` packages in this script should be pinned to specific versions (same as in the Dockerfile) where practical. **`curl` is exempt:** installing `curl` via `apt-get install -y curl` for the uv install step does not require a pinned Debian package version.
 
 ```bash
 #!/bin/bash
@@ -330,7 +336,7 @@ The test runner script sets up dependencies, runs pytest, and writes a reward fi
 # Ensure reward.txt is created even on early exit/failure
 trap 'if [ ! -f /logs/verifier/reward.txt ]; then echo 0 > /logs/verifier/reward.txt; fi' EXIT
 
-# Install curl (pin system packages to specific versions)
+# Install curl (no pinned version required — used only to fetch the uv installer)
 apt-get update
 apt-get install -y curl
 
@@ -642,8 +648,8 @@ Parse the CSV at /data/input.csv and output to /data/output.json
 Use this as the default formatting pattern unless a task has a strong reason to differ:
 
 - Start with a short title and 1 short intro paragraph (2-4 lines).
-- All mentions of json in instructions should have a `json` block with formatted request/response schema (avoid inline one-line JSON blobs).
-- For milestone tasks, prefer plain milestone paragraphs like `Milestone 1: ...`, `Milestone 2: ...`, `Milestone 3: ...` over deeply nested markdown headings/lists.
+- Put request/response JSON in one **fenced** code block whose language tag is json, with formatted schema—avoid inline one-line JSON blobs. Principle 8: that JSON fence is the only place grave-accent characters belong in task prompts; everywhere else use plain text for paths, commands, and names.
+- For milestone tasks, prefer plain milestone paragraphs (e.g., Milestone 1 followed by a short paragraph) over deeply nested markdown headings and long bullet lists.
 - Keep markdown light and readable: short paragraphs, minimal nesting, and no excessive decorative structure.
 
 This is a formatting guideline only. It does not change the content requirements above (clarity, specificity, no hints, and full behavior/test alignment).
@@ -986,49 +992,71 @@ Your Dockerfile will be validated:
 
 #### Understanding milestones
 
-In Terminal Bench Edition 2, some tasks move beyond all-or-nothing completion by using milestones. This supports better evaluation of agent reasoning traces with incremental validation and reward.
+In Terminal Bench Edition 2, we are moving beyond "all-or-nothing" task completion. To better evaluate the reasoning traces of frontier agents, a subset of tasks now incorporates milestones.
 
 #### What milestones are
 
-Milestones break a complex engineering task into standalone, sequential subtasks. This provides a structured path where Harbor can validate each stage and assign incremental rewards.
+Milestones divide a complex, multi-step engineering task into standalone, sequential subtasks. Instead of the agent wandering blindly toward a final state, milestones provide a structured path that allows the Harbor framework to assign incremental rewards and validate the agent's process.
 
 The milestone rule:
 
-- Each milestone must be a prerequisite for the next.
-- The agent must explicitly signal completion of a milestone before framework validation and progression.
+- A milestone task must be designed so that each stage is a prerequisite for the next.
+- The agent must explicitly signal completion of a milestone before the framework validates the environment and allows progression.
 
 #### Milestone components
 
-To implement milestones correctly, align these five components:
+To implement milestones correctly, align these six components:
 
 1. Instructions (`instruction.md`)
    - Clearly describe requirements for each milestone.
-   - Use headings or numbered lists that map directly to stage objectives.
 
-2. Oracle solution (`solution/`)
-   - Include `solution/solve1.sh` through `solution/solveN.sh`, where `N` is `number_of_milestones`.
-   - Include a single `solution/solve.sh` that chains milestone solutions in order: `solve1.sh` -> `solve2.sh` -> ... -> `solveN.sh`.
-   - Each `solveX.sh` must be independently scoped to milestone `X`; it should advance the task through that milestone without relying on `solve.sh` to define milestone boundaries.
+2. Verifiers (`tests/`)
+   - Milestone tasks must include one milestone-scoped test file per milestone.
+   - Required naming: `tests/test_m1.py`, `tests/test_m2.py`, ... `tests/test_mX.py` (where X is the milestone number).
+   - Scoring scope: `test_mX.py` must score only milestone X completion (not future milestones).
+   - Deterministic checks: each milestone verifier must trigger a pass/fail state.
+   - State persistence: the environment must remain stable between milestone validations.
 
-3. Verifiers (`tests/`)
-   - Use milestone-aligned verifier tests rather than a single undifferentiated check.
-   - Name milestone verifier entrypoints `tests/test_m1.py` through `tests/test_mN.py`.
-   - Each `test_mX.py` should score only milestone `X`, matching `solveX.sh` one-to-one (for example, `solve1.sh` <-> `test_m1.py`).
-   - Deterministic checks: each milestone verifier should produce a clear pass/fail result.
-   - State persistence: environment state must remain stable between milestone validations.
+3. Rubric
+   - Your rubric should cover aspects of all your task's milestones.
 
-4. Metadata (`task.toml`)
-   - Include `number_of_milestones` as the total milestone count (integer).
+4. Oracle solutions (`solution/`)
+   - Use one directory per milestone under `solution/`, each containing a `solve.sh` entrypoint. Required layout (for N milestones):
+     - `solution/milestone_1/solve.sh` … `solution/milestone_N/solve.sh` — one script per milestone; scope each file to that milestone only.
+     - `solution/solve.sh` at the repo root of `solution/` — runs all milestone scripts in order (full oracle for end-to-end runs).
+   - Do not use the legacy flat names `solution/solve1.sh`, `solution/solve2.sh`, etc.; milestone scripts live only under `solution/milestone_X/`.
+   - Root `solution/solve.sh` should be a thin wrapper: `set -euo pipefail`, resolve `SCRIPT_DIR` from the script path, then `bash "$SCRIPT_DIR/milestone_1/solve.sh"` through `milestone_N` in sequence. Example for three milestones:
+
+```bash
+#!/usr/bin/env bash
+# Run milestone solutions in order.
+
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+bash "$SCRIPT_DIR/milestone_1/solve.sh"
+bash "$SCRIPT_DIR/milestone_2/solve.sh"
+bash "$SCRIPT_DIR/milestone_3/solve.sh"
+```
+
+   - Replace `milestone_3` with `milestone_N` as needed; keep numbering aligned with `tests/test_m1.py` … `test_mN.py` and `number_of_milestones` in `task.toml`.
+
+5. Metadata (`task.toml`)
+   - Include `number_of_milestones` as the total milestone count (integer). Use `0` if no milestones.
    - Do not use `milestone_descriptions` in task.toml; that field is not part of the schema.
 
-5. Milestone descriptions (`milestone.md`)
-   - Create a `milestone.md` file in the task directory.
-   - Provide relatively short descriptions (1–2 sentences) of each milestone.
-   - Number each milestone to match the verifier stages (e.g., 1. …, 2. …, 3. …).
+6. Milestone descriptions (`milestone_X.md`)
+   - If your task has milestones, you must include an individual `milestone_X.md` file for each milestone in the task root directory.
+   - Each file should contain the description of what is to be achieved in that milestone. Apply the same instruction prompt styling and the same backtick rules as `instruction.md` (principles 1–8 and the instruction formatting baseline).
+   - `instruction.md` must still include descriptions of all milestones as before.
+   - `milestone_1.md` must include the general task description paragraph (the intro from `instruction.md`) along with the Milestone 1 content.
+   - Remaining `milestone_X.md` files contain their respective milestone descriptions only.
+   - In short, your `milestone_X.md` files are your `instruction.md` sliced up: overall task intro + Milestone 1 goes into `milestone_1.md`, Milestone 2 description goes into `milestone_2.md`, and so on.
+
+   Recommended workflow: write your `instruction.md` first with all milestone descriptions included (required), then copy-paste each milestone's description from `instruction.md` into its own `milestone_X.md` file.
 
 #### Best practices for milestone design
 
-- No leaky milestones: milestone `N+1` should be infeasible when milestone `N` is incomplete.
+- No leaky milestones: ensure milestone N+1 cannot be completed if milestone N fails.
 - Clear boundaries: the agent should know exactly when a milestone is complete from `instruction.md`.
 - Balanced segmentation: most milestone tasks should have 2-5 milestones.
 - Avoid over-segmentation: if a task trends toward ~10 milestones, merge closely related steps or focus milestones on the most challenging transitions.
@@ -1043,7 +1071,7 @@ Rubrics are structured, objective binary checks over the agent's trace that:
 - Penalize incorrect, unsafe, or wasteful steps.
 - Provide a graded view of the trajectory quality beyond unit and functional tests.
 
-They connect the task spec & assets (e.g., `task.toml`, `solution.sh`, Dockerfile, data files), the deterministic tests (e.g., `test_outputs.py`) that authoritatively verify final state, and the agent's trace (commands + stdout/stderr). Rubrics will be used to grade agent traces for task quality beyond unit/functional tests.
+They connect the task spec & assets (e.g., `task.toml`, `solution/solve.sh` and `solution/milestone_X/solve.sh`, Dockerfile, data files), the deterministic tests (e.g., `test_outputs.py`) that authoritatively verify final state, and the agent's trace (commands + stdout/stderr). Rubrics will be used to grade agent traces for task quality beyond unit/functional tests.
 
 **NOTE:** Rubrics must contain at least 3 negative rewards.
 
@@ -1052,7 +1080,7 @@ They connect the task spec & assets (e.g., `task.toml`, `solution.sh`, Dockerfil
 **Goal:** If an agent follows a correct (or equivalent) procedure, the rubric yields a high score; if it deviates or cuts corners, the score drops in a diagnostic way.
 
 1. Determine the (ideally optimal) sequence of steps that solve the given task correctly.
-2. Additionally, list each key step in `solution.sh` that is necessary to achieve success.
+2. Additionally, list each key step in the oracle solution (`solution/solve.sh` and each `solution/milestone_X/solve.sh`) that is necessary to achieve success.
 3. For every step, define one or more checks that confirm the step occurred (or its visible effect).
 4. Add checks for edge cases and safety (what must not occur).
 5. Do not mirror deterministic outcome tests; focus on the process that must be taken to arrive at the correct answer / solve the task successfully.
@@ -1203,7 +1231,7 @@ Beyond that minimum, include negative penalties wherever appropriate. A mix of p
 
 ##### Coverage & correctness
 
-- **Coverage:** Verify all steps to solve the task in the optimal or preferred way (or valid equivalents) are represented by rubric checks. Verify that checks extend beyond steps in `solution.sh` and unit/functional tests to include the full process of getting to the correct answer.
+- **Coverage:** Verify all steps to solve the task in the optimal or preferred way (or valid equivalents) are represented by rubric checks. Verify that checks extend beyond steps in the oracle solution scripts (`solution/solve.sh` / `solution/milestone_X/solve.sh`) and unit/functional tests to include the full process of getting to the correct answer.
 - **Edge-case/safety:** Confirm penalties cover dangerous or disallowed behavior likely for this task.
 - **Trace-only:** Every check can be verified from an agent's trace; no environment inspection required.
 

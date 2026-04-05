@@ -14,6 +14,7 @@ SEED_DATA_PATH = "/tests/seed_data.json"
 PORT_ALT = 5001
 PORT_ERR = 5002
 PORT_BADJSON = 5004
+PORT_429 = 5005
 API_BASE = f"http://127.0.0.1:{PORT}"
 JAVA_FILE = Path("/app/ExportActivityCsv.java")
 OUTPUT_DIR = Path("/app/output")
@@ -128,7 +129,7 @@ def start_api_server():
             proc.wait()
 
 
-@pytest.fixture(scope="module", autouse=True)
+@pytest.fixture(scope="module")
 def run_export_program(start_api_server):
     """Run the agent's Java program after the custom API is ready."""
     if not JAVA_FILE.exists():

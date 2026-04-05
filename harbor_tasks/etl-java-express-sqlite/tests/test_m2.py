@@ -1,7 +1,11 @@
 """Tests for milestone 2: Retrieve and Parse Data."""
 
 import csv
+import os
+import shutil
+import subprocess
 
+import pytest
 import requests
 
 from conftest import (
@@ -9,6 +13,12 @@ from conftest import (
     CSV_PATH,
     EXPECTED_ACTIVE_USERS,
     MALFORMED_USER_ID,
+    OUTPUT_DIR,
+    PORT_429,
+    SEED_DATA_PATH,
+    SERVER_SCRIPT,
+    _compile_and_run_java,
+    _wait_for_server,
 )
 
 
@@ -101,3 +111,54 @@ def test_malformed_user_records_skipped(run_export_program):
     assert MALFORMED_USER_ID not in rows, (
         "Malformed user records should be skipped and must not appear in output."
     )
+
+
+def test_429_retry_recovers(start_api_server):
+    """Verify program retries and recovers after receiving a 429 rate-limit response."""
+    env = os.environ.copy()
+    env["PORT"] = str(PORT_429)
+    env["API_MODE"] = "transient_429_once"
+    env["API_SEED_PATH"] = SEED_DATA_PATH
+    proc = subprocess.Popen(
+        ["node", str(SERVER_SCRIPT)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        cwd="/app",
+        env=env,
+    )
+
+    try:
+        base_429 = f"http://127.0.0.1:{PORT_429}"
+        if not _wait_for_server(base=base_429):
+            stderr = proc.stderr.read() if proc.stderr else ""
+            pytest.fail(f"429-mode server failed to start: {stderr}")
+
+        if OUTPUT_DIR.exists():
+            shutil.rmtree(OUTPUT_DIR)
+
+        run_env = os.environ.copy()
+        run_env["API_BASE_URL"] = base_429
+        result = _compile_and_run_java(env=run_env)
+
+        assert result.returncode == 0, (
+            f"Program must recover from 429 via retry. stderr: {result.stderr}"
+        )
+
+        r = requests.get(f"{base_429}/api/__stats", timeout=2)
+        r.raise_for_status()
+        stats = r.json()
+        assert stats.get("transient_error_count", 0) >= 1, (
+            "Server must have injected at least one 429 error."
+        )
+        assert stats.get("page_2_request_count", 0) >= 2, (
+            "Program must retry page 2 after 429. "
+            f"page_2_request_count={stats.get('page_2_request_count', 0)}"
+        )
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()

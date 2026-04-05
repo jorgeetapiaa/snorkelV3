@@ -119,6 +119,22 @@ def test_sqlite_schema_and_row_counts(run_export_program):
         )
 
 
+def test_only_allowed_activity_types_stored(run_export_program):
+    """Verify only login, page_view, download, logout activity types are persisted in the DB."""
+    with _open_db() as conn:
+        types = {
+            row[0]
+            for row in conn.execute(
+                "SELECT DISTINCT activity_type FROM activities"
+            ).fetchall()
+        }
+    allowed = {"login", "page_view", "download", "logout"}
+    unexpected = types - allowed
+    assert not unexpected, (
+        f"Only allowed activity types should be stored. Found unexpected: {unexpected}"
+    )
+
+
 def test_csv_matches_db_query_results(run_export_program):
     """Verify CSV output rows exactly match SQL aggregate query results."""
     with _open_db() as conn:

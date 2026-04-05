@@ -74,6 +74,11 @@ app.get("/api/activities", (req, res) => {
       return res.status(503).json({ error: "temporary upstream failure" });
     }
 
+    if (apiMode === "transient_429_once" && page2RequestCount === 1) {
+      transientErrorCount += 1;
+      return res.status(429).json({ error: "rate limit exceeded" });
+    }
+
     if (apiMode === "timeout_once" && page2RequestCount === 1) {
       timeoutInjectedCount += 1;
       setTimeout(() => {

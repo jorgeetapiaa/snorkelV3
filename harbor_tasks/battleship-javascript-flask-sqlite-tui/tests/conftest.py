@@ -21,6 +21,15 @@ def _engine_path() -> Path:
     return p1 if p1.exists() else p2
 
 
+def _engine_game_id(create_game_result: dict) -> str:
+    """create_game must return {\"id\": \"...\"} per task spec (not gameId only)."""
+    assert isinstance(create_game_result, dict), "create_game must return a dict"
+    assert "id" in create_game_result and create_game_result["id"], (
+        'create_game must return {"id": "<non-empty string>"}'
+    )
+    return str(create_game_result["id"])
+
+
 def _wait_for_server(base_url: str, timeout_sec: float = 8.0) -> bool:
     deadline = time.time() + timeout_sec
     while time.time() < deadline:

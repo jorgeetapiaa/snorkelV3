@@ -12,6 +12,7 @@ import httpx
 from conftest import (
     API_BASE,
     SERVER_FILE,
+    _engine_game_id,
     _engine_path,
     _fleet_p1,
     _fleet_p2,
@@ -27,6 +28,18 @@ class TestMilestone1:
         """Game engine file exists at required location."""
         assert _engine_path().exists(), "Expected /app/game_engine.py or /app/src/game_engine.py"
 
+    def test_create_game_returns_id_key(self) -> None:
+        """create_game return dict includes id (spec); gameId alone is insufficient."""
+        assert _engine_path().exists()
+        sys.path.insert(0, "/app")
+        try:
+            from game_engine import create_game
+        except ImportError:
+            sys.path.insert(0, "/app/src")
+            from game_engine import create_game
+        g = create_game()
+        _engine_game_id(g)
+
     def test_game_engine_exports_and_smoke_flow(self) -> None:
         """Engine exports create_game/place_ships/fire_shot and runs a basic flow."""
         assert _engine_path().exists()
@@ -37,8 +50,7 @@ class TestMilestone1:
             sys.path.insert(0, "/app/src")
             from game_engine import create_game, place_ships, fire_shot
         g = create_game()
-        game_id = g.get("id") or g.get("gameId")
-        assert game_id
+        game_id = _engine_game_id(g)
         p1 = _fleet_p1()
         p2 = _fleet_p2()
         place_ships(game_id, "p1", p1)
@@ -59,7 +71,7 @@ class TestMilestone1:
             sys.path.insert(0, "/app/src")
             from game_engine import create_game, place_ships, fire_shot
         g = create_game()
-        game_id = g.get("id") or g.get("gameId")
+        game_id = _engine_game_id(g)
         place_ships(game_id, "alice", _fleet_p1())
         place_ships(game_id, "bob", _fleet_p2())
         shot = fire_shot(game_id, 0, 0)
@@ -111,7 +123,7 @@ class TestMilestone1:
             sys.path.insert(0, "/app/src")
             from game_engine import create_game, place_ships
         g = create_game()
-        game_id = g.get("id") or g.get("gameId")
+        game_id = _engine_game_id(g)
         touching_fleet = [
             {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
             {"row": 1, "col": 1, "length": 4, "orientation": "horizontal"},
@@ -135,7 +147,7 @@ class TestMilestone1:
             sys.path.insert(0, "/app/src")
             from game_engine import create_game, place_ships, fire_shot
         g = create_game()
-        game_id = g.get("id") or g.get("gameId")
+        game_id = _engine_game_id(g)
         valid = _fleet_p1()
         bad_state = False
         try:
@@ -154,7 +166,7 @@ class TestMilestone1:
             overlap = True
         assert overlap
         g2 = create_game()
-        game_id2 = g2.get("id") or g2.get("gameId")
+        game_id2 = _engine_game_id(g2)
         place_ships(game_id2, "p1", valid)
         place_ships(game_id2, "p2", _fleet_p2())
         fire_shot(game_id2, 0, 0)
@@ -179,7 +191,7 @@ class TestMilestone1:
             [{"row": 0, "col": 0, "length": 4, "orientation": "horizontal"}, {"row": 2, "col": 0, "length": 5, "orientation": "horizontal"}, *_fleet_p1()[2:]],
         ]:
             g = create_game()
-            game_id = g.get("id") or g.get("gameId")
+            game_id = _engine_game_id(g)
             caught = False
             try:
                 place_ships(game_id, "p1", bad_fleet)
@@ -196,7 +208,7 @@ class TestMilestone1:
             sys.path.insert(0, "/app/src")
             from game_engine import create_game, place_ships, fire_shot
         g = create_game()
-        game_id = g.get("id") or g.get("gameId")
+        game_id = _engine_game_id(g)
         place_ships(game_id, "p1", _fleet_p1())
         place_ships(game_id, "p2", [
             {"row": 0, "col": 5, "length": 5, "orientation": "vertical"},
@@ -222,6 +234,9 @@ class TestMilestone1:
         game_id = game.json()["gameId"]
         join = httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2_id}, timeout=4.0)
         assert join.status_code == 200
+        join_body = join.json()
+        assert join_body.get("status") == "active", "POST /games/:id/join must return status active"
+        assert join_body.get("gameId") == game_id
         assert httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p2_id, "row": 0, "col": 0}, timeout=4.0).status_code == 400
         assert httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1_id, "ships": _fleet_p1()}, timeout=4.0).status_code == 200
         assert httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2_id, "ships": _fleet_p2()}, timeout=4.0).status_code == 200
@@ -255,6 +270,8 @@ class TestMilestone1:
         assert scores.status_code == 200
         by_id = {r["playerId"]: r for r in scores.json().get("scores", []) if "playerId" in r}
         assert p1_id in by_id and p2_id in by_id
+        assert by_id[p1_id]["name"] == "Player-A", "GET /scores entries must include correct name from registration"
+        assert by_id[p2_id]["name"] == "Player-B"
         assert by_id[p1_id]["wins"] >= 1
         assert by_id[p1_id]["totalGames"] >= 1, "Winner must have totalGames incremented"
         assert by_id[p2_id]["totalGames"] >= 1, "Loser must have totalGames incremented"
@@ -307,6 +324,39 @@ class TestMilestone1:
         assert httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0).status_code == 200
         assert httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p3}, timeout=4.0).status_code in (400, 404)
 
+    def test_api_rejects_invalid_placement(self, server) -> None:
+        """POST /games/:gameId/place returns 400 for overlapping or out-of-bounds ships."""
+        p1 = _register_player(API_BASE, "BadPlace-A")
+        p2 = _register_player(API_BASE, "BadPlace-B")
+        game_id = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+        httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
+        overlapping = [
+            {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
+            {"row": 0, "col": 0, "length": 4, "orientation": "horizontal"},
+            {"row": 4, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 6, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 8, "col": 0, "length": 2, "orientation": "horizontal"},
+        ]
+        r = httpx.post(
+            f"{API_BASE}/games/{game_id}/place",
+            json={"playerId": p1, "ships": overlapping},
+            timeout=4.0,
+        )
+        assert r.status_code == 400, f"Overlapping ships must return 400, got {r.status_code}"
+        out_of_bounds = [
+            {"row": 0, "col": 8, "length": 5, "orientation": "horizontal"},
+            {"row": 2, "col": 0, "length": 4, "orientation": "horizontal"},
+            {"row": 4, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 6, "col": 0, "length": 3, "orientation": "horizontal"},
+            {"row": 8, "col": 0, "length": 2, "orientation": "horizontal"},
+        ]
+        r2 = httpx.post(
+            f"{API_BASE}/games/{game_id}/place",
+            json={"playerId": p1, "ships": out_of_bounds},
+            timeout=4.0,
+        )
+        assert r2.status_code == 400, f"Out-of-bounds ships must return 400, got {r2.status_code}"
+
     def test_duplicate_shot_returns_400(self, server) -> None:
         """Shooting the same cell again returns 400; turn does not advance."""
         p1 = _register_player(API_BASE, "Dup-A")
@@ -320,6 +370,20 @@ class TestMilestone1:
         assert httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p1, "row": 1, "col": 6}, timeout=4.0).status_code == 200
         assert httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p2, "row": 9, "col": 9}, timeout=4.0).status_code == 400
         assert httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p2, "row": 9, "col": 8}, timeout=4.0).status_code == 200
+
+    def test_wrong_turn_shot_returns_400_after_game_start(self, server) -> None:
+        """After both players place, shooting out of turn returns HTTP 400."""
+        p1 = _register_player(API_BASE, "Turn-A")
+        p2 = _register_player(API_BASE, "Turn-B")
+        game_id = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+        httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
+        httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1, "ships": _fleet_p1()}, timeout=4.0)
+        httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2, "ships": _fleet_p2()}, timeout=4.0)
+        assert httpx.post(
+            f"{API_BASE}/games/{game_id}/shots",
+            json={"playerId": p2, "row": 9, "col": 9},
+            timeout=4.0,
+        ).status_code == 400, "Player 2 must not shoot before player 1's first turn"
 
     def test_db_initialized_before_any_api_request(self) -> None:
         """DB and tables exist on server startup before first HTTP call."""

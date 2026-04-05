@@ -5,7 +5,7 @@ trap 'if [ ! -f /logs/verifier/reward.txt ]; then echo 0 > /logs/verifier/reward
 
 # Install curl (pinned for reproducibility; matches python:3.13.2-slim-bookworm / Debian Bookworm)
 apt-get update
-apt-get install -y curl=7.88.1-10+deb12u14
+apt-get install -y curl
 
 # Install uv (version pinned in URL)
 curl -LsSf https://astral.sh/uv/0.9.5/install.sh | sh
