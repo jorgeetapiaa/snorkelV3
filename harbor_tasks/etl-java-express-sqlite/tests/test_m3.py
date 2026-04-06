@@ -383,6 +383,7 @@ def test_persistent_transient_failure_exits_with_clear_stderr(start_api_server):
     env["PORT"] = str(PORT_ERR)
     env["API_MODE"] = "persistent_503"
     env["API_SEED_PATH"] = SEED_DATA_PATH
+    env["NODE_PATH"] = "/app/node_modules"
     proc = subprocess.Popen(
         ["node", str(SERVER_SCRIPT)],
         stdout=subprocess.DEVNULL,
@@ -427,6 +428,7 @@ def test_malformed_json_exits_with_clear_stderr(start_api_server):
     env["PORT"] = str(PORT_BADJSON)
     env["API_MODE"] = "malformed_json_once"
     env["API_SEED_PATH"] = SEED_DATA_PATH
+    env["NODE_PATH"] = "/app/node_modules"
     proc = subprocess.Popen(
         ["node", str(SERVER_SCRIPT)],
         stdout=subprocess.DEVNULL,

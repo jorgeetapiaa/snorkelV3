@@ -3,7 +3,7 @@ FROM node:20.18.3-bookworm-slim@sha256:01693d1c09e64d6117b33b9c88ee1b48249d256eb
 
 WORKDIR /app
 
-# Install the native toolchain, SQLite and curl development headers, Python for UI serving,
+# Install the native toolchain, SQLite and curl development headers,
 # and git so Crow can be fetched at a pinned commit during the image build.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -15,7 +15,6 @@ RUN apt-get update \
         libcurl4-openssl-dev=7.88.1-10+deb12u14 \
         libsqlite3-dev=3.40.1-2+deb12u2 \
         make=4.3-4.1 \
-        python3=3.11.2-1+b1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Crow headers from a pinned upstream revision.

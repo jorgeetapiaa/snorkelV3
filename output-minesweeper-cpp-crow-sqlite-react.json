@@ -1,0 +1,46 @@
+{
+    "behavior_in_task_description": {
+        "explanation": "Instruction.md specifies all required behaviors and interfaces that tests verify: exact entrypoints (/app/server, /app/ui/dist/index.html, /app/demo), SQLite path (/app/data/games.db), engine contract (files, namespace, functions, struct fields), 16x16 board with 40 mines, first-reveal safety, cascade reveal, win/loss rules, full API with JSON responses and error handling, binding to 0.0.0.0 with PORT, UI test contract (data-testids, markers, API_BASE_URL default), and demo JSON schema.",
+        "outcome": "pass"
+    },
+    "behavior_in_tests": {
+        "explanation": "Tests cover all specified behaviors: server binary and health, game creation and retrieval with required fields, board shape/encoding, reveal/flag flows including 400/404 JSON errors and invalid states, first-reveal safety, cascade, persistence and idempotent DB init, exact 40 mines and win/loss via engine probe (accessing mine/adjacent/revealed/flagged and game_over/won/lost/first_reveal_done), PORT binding and presence of '0.0.0.0' in server.cpp, UI source/build, UI interactions and data-testids, API_BASE_URL reference, and demo output file/structure. No major instruction items left untested.",
+        "outcome": "pass"
+    },
+    "informative_test_structure": {
+        "explanation": "Tests are organized by milestone (test_m1–m4.py) with clear docstrings and per-test descriptions; conftest.py provides reusable fixtures and helpers. Readable and maintainable.",
+        "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+        "explanation": "Tests require compiled C++ engine and server at exact paths, compile-time probes enforce engine API/struct fields, persistence validated via SQLite file/tables, and UI behaviors checked in a headless browser. No answers embedded and no reliance on mutable external services. Crow headers are pinned at a specific commit.",
+        "outcome": "pass"
+    },
+    "structured_data_schema": {
+        "explanation": "Instruction explicitly defines API endpoints and response fields (including error JSON requirement), board cell encoding (-1, -2, 0–8), DB schema minimum (games table with id, state; snake_case), UI testids and markers, and demo_result.json schema. Tests verify these.",
+        "outcome": "pass"
+    },
+    "pinned_dependencies": {
+        "explanation": "Base image pinned by version+digest; apt packages pinned to exact versions; Crow commit pinned; npm ci uses lockfile; test.sh pins Python packages via uvx (pytest, httpx, playwright). Adequately pinned.",
+        "outcome": "pass"
+    },
+    "typos": {
+        "explanation": "No typos found in paths, filenames, or variable names. Paths in tests match instruction (e.g., /app/server, /app/ui/src/App.tsx, /app/ui/dist/index.html, /app/demo, /app/data/games.db).",
+        "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+        "explanation": "Dockerfile copies only starter/ into /app; tests/ and solution/ are not copied into the image.",
+        "outcome": "pass"
+    },
+    "test_deps_in_image": {
+        "explanation": "Dockerfile installs python3 for UI serving, which is only used by tests (python3 -m http.server). Test-only dependencies should be installed in test.sh instead.",
+        "outcome": "fail"
+    },
+    "hardcoded_solution": {
+        "explanation": "Provided solution script orchestrates multi-step solves (solve1–4). No hardcoded final outputs; the task requires building server/UI and running logic.",
+        "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+        "explanation": "Instruction explicitly names required files/paths: /app/server, /app/ui/dist/index.html, /app/demo, /app/data/games.db, and /app/output/demo_result.json.",
+        "outcome": "pass"
+    }
+}

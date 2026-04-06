@@ -95,7 +95,7 @@ class TestMilestone1:
         assert len(data["gameId"]) > 0
 
     def test_get_game(self, server) -> None:
-        """GET /games/:gameId returns game status."""
+        """GET /games/:gameId returns game status with gameId, state, gameOver, won, lost."""
         game_id = _create_game()
         r = httpx.get(f"{API_BASE}/games/{game_id}", timeout=4.0)
         assert r.status_code == 200
@@ -104,6 +104,15 @@ class TestMilestone1:
         assert "state" in data, "GET /games/:id must return state"
         assert isinstance(data["state"], str)
         assert data["state"] in ("active", "won", "lost")
+        assert "gameOver" in data, "GET /games/:id must return gameOver"
+        assert "won" in data, "GET /games/:id must return won"
+        assert "lost" in data, "GET /games/:id must return lost"
+        assert isinstance(data["gameOver"], bool)
+        assert isinstance(data["won"], bool)
+        assert isinstance(data["lost"], bool)
+        assert data["gameOver"] is False, "New game must not be over"
+        assert data["won"] is False, "New game must not be won"
+        assert data["lost"] is False, "New game must not be lost"
 
     def test_get_board(self, server) -> None:
         """GET /games/:gameId/board returns 16x16 board."""
@@ -480,3 +489,6 @@ class TestMilestone1:
         status_json = game_status.json()
         expected_state = "won" if final["won"] else "lost"
         assert status_json["state"] == expected_state
+        assert status_json["gameOver"] is True, "Terminal game must have gameOver=true"
+        assert status_json["won"] == final["won"]
+        assert status_json["lost"] == final["lost"]

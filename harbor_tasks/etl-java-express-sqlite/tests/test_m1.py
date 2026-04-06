@@ -44,6 +44,7 @@ def test_api_base_url_honored(start_api_server):
     env = os.environ.copy()
     env["PORT"] = str(PORT_ALT)
     env["API_SEED_PATH"] = SEED_DATA_PATH
+    env["NODE_PATH"] = "/app/node_modules"
     proc = subprocess.Popen(
         ["node", str(SERVER_SCRIPT)],
         stdout=subprocess.DEVNULL,

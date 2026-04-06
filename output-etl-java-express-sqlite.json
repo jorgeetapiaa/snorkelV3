@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "instruction.md specifies all required behaviors: file path (/app/ExportActivityCsv.java), API base URL env override, pagination using total_pages, dedupe by id, retries for 429/5xx, skipping malformed user rows, output CSV path/columns/sorting/encoding/whitespace/newline, and SQLite DB schema/allowed activities/errors with clear stderr. Tests directly verify these points.",
+        "explanation": "instruction.md specifies all required behaviors: Java file path, compile/run classpath, API_BASE_URL default/override, pagination until total_pages, dedupe by id, retry on 429/5xx, skip broken user rows, create /app/output, exact CSV schema/ordering/sorting/encoding/newlines/escaping, DB path/tables/constraints/allowed activity types, CSV derived from stored activities, and clear stderr/exit codes for persistent failures and malformed JSON.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover every instruction point: API connectivity and API_BASE_URL (test_m1), pagination/dedup/retries/malformed user skip and 429 retry (test_m2), CSV creation and strict formatting/sorting/UTF-8/escaping, output dir recreation, DB file creation with exact schema and only allowed activities, CSV matching DB aggregates, and error handling for persistent 5xx and malformed JSON with stderr content (test_m3).",
+        "explanation": "Tests cover all milestones: connectivity and API_BASE_URL override (test_m1), fetching all pages with retries, deduping/merging, skipping malformed users, 429 retry (test_m2), DB schema/constraints and allowed activity types, CSV rows equal DB aggregates, filtering inactive, counts, sorting, UTF-8/newlines/escaping/integers/trailing newline, recreating /app/output, persistent 503 and malformed JSON failure messaging (test_m3).",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are split by milestones (test_m1.py, test_m2.py, test_m3.py) with clear docstrings explaining what each test checks. conftest.py provides reusable helpers for clarity.",
+        "explanation": "Tests are split by milestones with descriptive docstrings and clear helper functions/fixtures in conftest.py; each test name states the behavior checked.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Agent cannot see /tests at runtime. Tests verify actual API calls via /api/__stats counters and retry behavior, preventing hardcoded outputs. Seed data is only provided to the server at test time via env; no ground-truth files are embedded in the image.",
+        "explanation": "Agent cannot see tests/seed; API server is started only in tests and request counts are verified; expected CSV/DB content is asserted against fixed values and DB aggregates, making hardcoding without API/data processing infeasible.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "instruction.md normatively defines the API response shape, CSV header/order/formatting, and the SQLite schema (tables, column types, PK/NOT NULL), plus which activity types to persist.",
+        "explanation": "instruction.md defines the API response shape, exact CSV header/order/formatting and DB schema (tables, columns, PK/NOT NULL, AUTOINCREMENT), plus which activity types to persist.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Dockerfile pins base images by digest and apt package versions; npm express is pinned (4.21.0); JDBC/SLF4J JARs pinned by versioned URLs. test.sh pins Python test deps via uv. This ensures reproducibility.",
+        "explanation": "Docker base image pinned by digest; apt packages pinned to versions; downloaded jars have exact versions; test.sh pins Node version tarball, express version, and Python test deps via uv with versions.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "Paths, env vars, and commands are consistent (e.g., /app/ExportActivityCsv.java, /app/output/user_activity.csv, /app/data/etl.db). No apparent misspellings. Classpath jars match tests’ paths.",
+        "explanation": "Paths and names are consistent (/app/ExportActivityCsv.java, /app/output/user_activity.csv, /app/data/etl.db). Classpath jar names match tests. No apparent typos.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile does not copy /tests or /solution into the image. Only the API server script is included as part of the runtime environment.",
+        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; tests are run by the harness separately.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only Python deps (pytest, requests) are installed in test.sh via uv. The Node server and express are part of the task’s runtime fixture, not test harness tooling.",
+        "explanation": "Test-only tools (Node.js, npm express, pytest, requests) are installed in test.sh, not baked into the Docker image.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "Tests enforce dynamic behavior (actual API requests, retries, DB writes, and CSV generated from DB aggregates), making hardcoding infeasible. The provided solution wrapper does not echo fixed outputs.",
-        "outcome": "pass"
+        "explanation": "No solution logic is embedded in the image; provided solution scripts are not evaluated here, and tests enforce dynamic behavior requiring API paging/DB/CSV generation.",
+        "outcome": "not_applicable"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly names required files/paths: /app/ExportActivityCsv.java, /app/output/user_activity.csv, and /app/data/etl.db.",
+        "explanation": "instruction.md explicitly names required files and locations: /app/ExportActivityCsv.java, /app/output/user_activity.csv, and /app/data/etl.db.",
         "outcome": "pass"
     }
 }

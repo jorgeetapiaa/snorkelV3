@@ -4,5 +4,4 @@
 
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SOLUTION_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-bash "$SOLUTION_ROOT/milestone_1/solve.sh"
+bash "$SCRIPT_DIR/solve1.sh"

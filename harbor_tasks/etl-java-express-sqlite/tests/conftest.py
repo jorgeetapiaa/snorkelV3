@@ -20,7 +20,7 @@ JAVA_FILE = Path("/app/ExportActivityCsv.java")
 OUTPUT_DIR = Path("/app/output")
 CSV_PATH = Path("/app/output/user_activity.csv")
 DB_PATH = Path("/app/data/etl.db")
-SERVER_SCRIPT = Path("/app/api_server.js")
+SERVER_SCRIPT = Path("/tests/api_server.js")
 GSON_JAR = "/usr/share/java/gson.jar"
 SQLITE_JAR = "/usr/share/java/sqlite-jdbc.jar"
 SLF4J_API = "/usr/share/java/slf4j-api.jar"
@@ -101,6 +101,7 @@ def start_api_server():
 
     env = os.environ.copy()
     env["API_SEED_PATH"] = SEED_DATA_PATH
+    env["NODE_PATH"] = "/app/node_modules"
 
     proc = subprocess.Popen(
         ["node", str(SERVER_SCRIPT)],

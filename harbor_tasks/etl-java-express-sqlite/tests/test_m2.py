@@ -34,23 +34,6 @@ def test_api_was_called_for_all_pages(run_export_program):
     )
 
 
-def test_transient_error_retry_happened(run_export_program):
-    """Verify transient API failures triggered at least one retry."""
-    r = requests.get(f"{API_BASE}/api/__stats", timeout=2)
-    r.raise_for_status()
-    stats = r.json()
-    transient_count = stats.get("transient_error_count", 0)
-    page_2_count = stats.get("page_2_request_count", 0)
-
-    assert transient_count >= 1, (
-        "API serves one transient error in baseline mode; program must recover via retries."
-    )
-    assert page_2_count >= 2, (
-        "Program must retry page 2 after transient failure. "
-        f"page_2_request_count={page_2_count}"
-    )
-
-
 def test_retry_contract_is_satisfied_without_timing_assertions(run_export_program):
     """Verify transient failures are retried and processing recovers without wall-clock assertions."""
     r = requests.get(f"{API_BASE}/api/__stats", timeout=2)
@@ -119,6 +102,7 @@ def test_429_retry_recovers(start_api_server):
     env["PORT"] = str(PORT_429)
     env["API_MODE"] = "transient_429_once"
     env["API_SEED_PATH"] = SEED_DATA_PATH
+    env["NODE_PATH"] = "/app/node_modules"
     proc = subprocess.Popen(
         ["node", str(SERVER_SCRIPT)],
         stdout=subprocess.DEVNULL,

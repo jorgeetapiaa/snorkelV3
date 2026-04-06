@@ -1021,11 +1021,10 @@ To implement milestones correctly, align these six components:
    - Your rubric should cover aspects of all your task's milestones.
 
 4. Oracle solutions (`solution/`)
-   - Use one directory per milestone under `solution/`, each containing a `solve.sh` entrypoint. Required layout (for N milestones):
-     - `solution/milestone_1/solve.sh` … `solution/milestone_N/solve.sh` — one script per milestone; scope each file to that milestone only.
+   - Use flat milestone scripts in `solution/`, named `solve1.sh`, `solve2.sh`, … `solveN.sh`. Required layout (for N milestones):
+     - `solution/solve1.sh` … `solution/solveN.sh` — one script per milestone; scope each file to that milestone only.
      - `solution/solve.sh` at the repo root of `solution/` — runs all milestone scripts in order (full oracle for end-to-end runs).
-   - Do not use the legacy flat names `solution/solve1.sh`, `solution/solve2.sh`, etc.; milestone scripts live only under `solution/milestone_X/`.
-   - Root `solution/solve.sh` should be a thin wrapper: `set -euo pipefail`, resolve `SCRIPT_DIR` from the script path, then `bash "$SCRIPT_DIR/milestone_1/solve.sh"` through `milestone_N` in sequence. Example for three milestones:
+   - Root `solution/solve.sh` should be a thin wrapper: `set -euo pipefail`, resolve `SCRIPT_DIR` from the script path, then `bash "$SCRIPT_DIR/solve1.sh"` through `solveN.sh` in sequence. Example for three milestones:
 
 ```bash
 #!/usr/bin/env bash
@@ -1033,12 +1032,12 @@ To implement milestones correctly, align these six components:
 
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-bash "$SCRIPT_DIR/milestone_1/solve.sh"
-bash "$SCRIPT_DIR/milestone_2/solve.sh"
-bash "$SCRIPT_DIR/milestone_3/solve.sh"
+bash "$SCRIPT_DIR/solve1.sh"
+bash "$SCRIPT_DIR/solve2.sh"
+bash "$SCRIPT_DIR/solve3.sh"
 ```
 
-   - Replace `milestone_3` with `milestone_N` as needed; keep numbering aligned with `tests/test_m1.py` … `test_mN.py` and `number_of_milestones` in `task.toml`.
+   - Replace `solve3.sh` with `solveN.sh` as needed; keep numbering aligned with `tests/test_m1.py` … `test_mN.py` and `number_of_milestones` in `task.toml`.
 
 5. Metadata (`task.toml`)
    - Include `number_of_milestones` as the total milestone count (integer). Use `0` if no milestones.
@@ -1071,7 +1070,7 @@ Rubrics are structured, objective binary checks over the agent's trace that:
 - Penalize incorrect, unsafe, or wasteful steps.
 - Provide a graded view of the trajectory quality beyond unit and functional tests.
 
-They connect the task spec & assets (e.g., `task.toml`, `solution/solve.sh` and `solution/milestone_X/solve.sh`, Dockerfile, data files), the deterministic tests (e.g., `test_outputs.py`) that authoritatively verify final state, and the agent's trace (commands + stdout/stderr). Rubrics will be used to grade agent traces for task quality beyond unit/functional tests.
+They connect the task spec & assets (e.g., `task.toml`, `solution/solve.sh` and `solution/solveX.sh`, Dockerfile, data files), the deterministic tests (e.g., `test_outputs.py`) that authoritatively verify final state, and the agent's trace (commands + stdout/stderr). Rubrics will be used to grade agent traces for task quality beyond unit/functional tests.
 
 **NOTE:** Rubrics must contain at least 3 negative rewards.
 
@@ -1080,7 +1079,7 @@ They connect the task spec & assets (e.g., `task.toml`, `solution/solve.sh` and 
 **Goal:** If an agent follows a correct (or equivalent) procedure, the rubric yields a high score; if it deviates or cuts corners, the score drops in a diagnostic way.
 
 1. Determine the (ideally optimal) sequence of steps that solve the given task correctly.
-2. Additionally, list each key step in the oracle solution (`solution/solve.sh` and each `solution/milestone_X/solve.sh`) that is necessary to achieve success.
+2. Additionally, list each key step in the oracle solution (`solution/solve.sh` and each `solution/solveX.sh`) that is necessary to achieve success.
 3. For every step, define one or more checks that confirm the step occurred (or its visible effect).
 4. Add checks for edge cases and safety (what must not occur).
 5. Do not mirror deterministic outcome tests; focus on the process that must be taken to arrive at the correct answer / solve the task successfully.
@@ -1231,7 +1230,7 @@ Beyond that minimum, include negative penalties wherever appropriate. A mix of p
 
 ##### Coverage & correctness
 
-- **Coverage:** Verify all steps to solve the task in the optimal or preferred way (or valid equivalents) are represented by rubric checks. Verify that checks extend beyond steps in the oracle solution scripts (`solution/solve.sh` / `solution/milestone_X/solve.sh`) and unit/functional tests to include the full process of getting to the correct answer.
+- **Coverage:** Verify all steps to solve the task in the optimal or preferred way (or valid equivalents) are represented by rubric checks. Verify that checks extend beyond steps in the oracle solution scripts (`solution/solve.sh` / `solution/solveX.sh`) and unit/functional tests to include the full process of getting to the correct answer.
 - **Edge-case/safety:** Confirm penalties cover dangerous or disallowed behavior likely for this task.
 - **Trace-only:** Every check can be verified from an agent's trace; no environment inspection required.
 

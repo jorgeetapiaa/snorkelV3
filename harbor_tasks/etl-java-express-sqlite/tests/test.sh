@@ -3,9 +3,14 @@
 # Ensure reward.txt is created even on early exit/failure
 trap 'if [ ! -f /logs/verifier/reward.txt ]; then echo 0 > /logs/verifier/reward.txt; fi' EXIT
 
-# Install curl (pinned for reproducibility; matches python:3.13.2-slim-bookworm / Debian Bookworm)
+# Install curl (no pinned version required -- used only to fetch installers)
 apt-get update
 apt-get install -y curl
+
+# Install Node.js (test-only: runs the API server for test verification)
+curl -fsSL "https://nodejs.org/dist/v20.18.3/node-v20.18.3-linux-x64.tar.gz" \
+    | tar -xz -C /usr/local --strip-components=1
+cd /app && npm install express@4.21.0
 
 # Install uv
 curl -LsSf https://astral.sh/uv/0.9.5/install.sh | sh
