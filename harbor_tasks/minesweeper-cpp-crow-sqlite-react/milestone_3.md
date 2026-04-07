@@ -1,4 +1,4 @@
-Milestone 3: Edit the existing React UI at /app/ui/src/App.tsx. The starter UI is provided in the task. Use API_BASE_URL when set, otherwise default to http://127.0.0.1:5000. Render a playable 16x16 board with visual feedback for hidden, flagged, and revealed cells using these markers: hidden ".", flagged "F", and revealed "0" through "8". Support creating a new game, revealing cells, and toggling flags through the API. Build the frontend output to /app/ui/dist/.
+Milestone 3: Edit the existing React UI at /app/ui/src/App.tsx. The starter UI is provided in the task. Render a playable 16x16 board with visual feedback for hidden, flagged, and revealed cells using these markers: hidden ".", flagged "F", and revealed "0" through "8". Support creating a new game, revealing cells, and toggling flags through the API. Build the frontend output to /app/ui/dist/.
 
 UI test contract for milestone 3:
 - New game button: data-testid="new-game"

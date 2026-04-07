@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 type BoardResponse = { board: number[][] };
 type RevealResponse = { board: number[][]; gameOver: boolean; won: boolean; lost: boolean };
@@ -32,7 +32,7 @@ function App(): JSX.Element {
     [metaEnv]
   );
 
-  const [gameId, setGameId] = useState<string>("");
+  const gameIdRef = useRef<string>("");
   const [board, setBoard] = useState<number[][]>([]);
   const [flagMode, setFlagMode] = useState<boolean>(false);
   const [status, setStatus] = useState<string>("Click New Game to begin");
@@ -44,7 +44,7 @@ function App(): JSX.Element {
       return;
     }
     const data = (await response.json()) as { gameId: string };
-    setGameId(data.gameId);
+    gameIdRef.current = data.gameId;
     const boardResponse = await fetch(`${apiBase}/games/${data.gameId}/board`);
     const boardData = (await boardResponse.json()) as BoardResponse;
     setBoard(boardData.board);
@@ -52,7 +52,8 @@ function App(): JSX.Element {
   }
 
   async function revealOrFlag(row: number, col: number): Promise<void> {
-    if (!gameId) {
+    const activeGameId = gameIdRef.current;
+    if (!activeGameId) {
       return;
     }
 
@@ -60,7 +61,7 @@ function App(): JSX.Element {
     const route = flagMode ? "flag" : "reveal";
     setBoard((currentBoard) => applyOptimisticMove(currentBoard, row, col, flagMode));
 
-    const response = await fetch(`${apiBase}/games/${gameId}/${route}`, {
+    const response = await fetch(`${apiBase}/games/${activeGameId}/${route}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ row, col })

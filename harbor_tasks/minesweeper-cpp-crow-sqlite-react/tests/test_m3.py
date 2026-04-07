@@ -1,7 +1,5 @@
 """Tests for milestone 3. Run alone with: pytest tests/test_m3.py"""
 
-from pathlib import Path
-
 from playwright.sync_api import expect, sync_playwright
 
 from conftest import UI_APP, UI_BASE, UI_DIST_INDEX
@@ -81,8 +79,28 @@ class TestMilestone3:
         assert flagged_value != "", "Could not find a hidden cell to flag"
         assert flagged_value == "F", "Flag action should display F"
 
-    def test_ui_references_api_base_url_contract(self) -> None:
-        """App.tsx references API_BASE_URL contract and default local API URL."""
-        content = Path("/app/ui/src/App.tsx").read_text(encoding="utf-8")
-        assert "API_BASE_URL" in content
-        assert "http://127.0.0.1:5000" in content
+    def test_ui_revealed_cells_render_valid_digits(self, server, ui_server) -> None:
+        """Revealed cells show exactly one digit 0-8; other cells remain '.' or 'F'."""
+        valid_values = {".", "F"} | {str(i) for i in range(9)}
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.goto(UI_BASE, wait_until="networkidle")
+            page.click('[data-testid="new-game"]')
+            cell = page.locator('[data-testid="cell-0-0"]')
+            expect(cell).to_have_text(".", timeout=7000)
+
+            cell.click()
+            expect(cell).not_to_have_text(".", timeout=7000)
+
+            all_cells = page.locator('[data-testid^="cell-"]')
+            count = all_cells.count()
+            revealed = 0
+            for i in range(count):
+                value = all_cells.nth(i).inner_text().strip()
+                assert value in valid_values, f"Cell {i}: unexpected display value '{value}'"
+                if value not in (".", "F"):
+                    revealed += 1
+
+            browser.close()
+        assert revealed >= 1, "At least one cell should show a digit after reveal"
