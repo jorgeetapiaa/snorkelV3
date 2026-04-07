@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instructions specify exact binaries/paths (/app/server, /app/ui/dist/index.html, /app/demo), DB path (/app/data/games.db), API routes and JSON contracts (incl. errors and content-type), board encoding (-1/-2/0-8), engine contract (engine.hpp/engine.cpp, BOARD_SIZE=16, fields, 40 mines, 0.0.0.0 literal), React UI test-ids, and demo output file (/app/output/demo_result.json with schema). Minor ambiguity: tests call `make server` while instruction only says “compile with make,” but binary path is explicit.",
+        "explanation": "instruction.md explicitly specifies all APIs and behaviors tested: endpoints and status codes (GET /health, POST /games 201, GET /games/:id, GET /games/:id/board, POST /reveal, POST /flag), JSON Content-Type, engine contract (engine.hpp/engine.cpp, BOARD_SIZE=16, createGame/revealCell, cell fields, 40 mines, first-reveal safety, cascade), DB location/schema/idempotent init (/app/data/games.db, games table with id/state, snake_case), server binding to 0.0.0.0 with PORT default 5000, exact binary/file paths (/app/server, /app/ui/dist/index.html, /app/demo), UI contract (data-testids, rendering '.' and '0'-'8', API_BASE_URL default), and demo_result.json schema.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover server health, port/default binding and 0.0.0.0 literal, game create/get/board, reveal/flag with validations and JSON errors, first-reveal safety, zero cascade, engine compile-time API and 40 mines, DB existence/schema and idempotent init, Makefile building server, UI build presence, UI rendering and interactions with specified test-ids/markers and API_BASE_URL fallback, and demo binary/output schema. Only minor untested nuances (e.g., exact pre-request DB init timing), otherwise comprehensive.",
+        "explanation": "Tests cover all specified behaviors: server health and ports (incl. literal '0.0.0.0' in source), game creation and retrieval, board format, reveal safety and cascade, engine compile/link and win/loss rules, DB presence/schema and idempotency, JSON Content-Type (incl. errors), invalid/404 cases, Makefile build, UI source/build and testids/rendering, API_BASE_URL default string, demo binary behavior and exact output JSON. No major required behavior appears untested.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Clear module separation per milestone with descriptive docstrings and helper fixtures. Each test name/docstring states the behavior checked, improving readability and maintenance.",
+        "explanation": "Tests are organized per milestone (test_m1.py–test_m4.py) with clear docstrings naming each check and shared helpers in conftest.py. Assertions include descriptive messages, improving readability.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "No solutions or tests in image; endpoints require functional implementation; engine API verified by compiling against engine.cpp; multiple API interactions and UI/browser checks reduce chances to fake behavior. No reliance on mutable external data.",
+        "explanation": "Tests rely on runtime behavior (HTTP server, DB ops, UI rendering via Chromium, compiled engine, demo run). No answers or fixtures are embedded in the image. External downloads are version-pinned. The agent can’t see tests, and checks like engine compilation and literal '0.0.0.0' reduce trivial bypasses.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "Instruction defines exact JSON payloads/responses, board cell encodings, allowed state values, and demo_result.json schema. DB schema requirements (games table with id, state; snake_case) are stated.",
+        "explanation": "instruction.md defines precise API contracts (routes, status codes, JSON keys/values), board encoding (-1/-2/0-8), DB requirements (games table with id/state, snake_case), and demo_result.json fields with allowed outcome values. UI testids and markers are specified.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Node base image pinned by version and digest; Crow/json/httplib pinned by exact versions; npm uses ci (lockfile); test.sh pins Python packages via uvx and pins Playwright and uv version in URL. Apt packages are unpinned, which is acceptable.",
+        "explanation": "Dockerfile pins node base image with digest and pins Crow/json/httplib versions via exact tags. test.sh pins uv (0.9.5) and Python packages (pytest, httpx, playwright) to exact versions. Apt packages are unpinned as acceptable by guidance. NPM uses 'npm ci' (lockfile).",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "Paths, routes, and identifiers appear consistent (e.g., /app/server, /app/ui/dist/index.html, API routes). No misspellings spotted.",
+        "explanation": "Paths, filenames, endpoints, and identifiers appear consistent (e.g., /app/server, /app/ui/dist/index.html, /app/demo, /app/data/games.db). No typos detected.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies only starter/ into /app; no tests/ or solution/ are included in the image.",
+        "explanation": "Dockerfile copies only starter/ into /app and does not include tests/ or solution/. Tests are run by the harness after build.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Browser/pytest/httpx/playwright installed in test.sh via uvx; image includes only build/runtime deps (g++, sqlite, headers, npm).",
+        "explanation": "Test-only tools (pytest, httpx, playwright, Chromium runtime) are installed in test.sh via uv, not in the image. The image only installs build/runtime deps (node, g++, sqlite headers, Crow/json headers).",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "This is an implementation task, not a single-answer problem. Provided solution wrapper only chains scripts; no evidence of hardcoded final outputs.",
-        "outcome": "not_applicable"
+        "explanation": "No final-answer shortcut exists; the task requires building a server/UI/demo with runtime behavior. The provided solution wrapper just sequences scripts; no echo/cat of final outputs.",
+        "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "Instruction explicitly names required files and locations: /app/server, /app/ui/dist/index.html, /app/demo, /app/data/games.db, and /app/output/demo_result.json.",
+        "explanation": "instruction.md explicitly names all required files/paths: /app/server, /app/ui/dist/index.html, /app/demo, /app/data/games.db, and /app/output/demo_result.json.",
         "outcome": "pass"
     }
 }

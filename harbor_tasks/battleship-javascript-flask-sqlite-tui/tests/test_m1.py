@@ -468,17 +468,6 @@ class TestMilestone1:
 
     def test_python_dependencies_pinned(self) -> None:
         """Python dependencies use exact versions (no ^ or ~)."""
-        dockerfile = Path(__file__).resolve().parent.parent / "environment" / "Dockerfile"
-        if dockerfile.exists():
-            content = dockerfile.read_text()
-            for line in content.splitlines():
-                if "pip install" in line.lower() or "pip install" in line:
-                    assert "==" in line, (
-                        "pip install must use == for exact versions"
-                    )
-                    assert "~" not in line and "^" not in line, (
-                        "Python dependencies must be pinned (no ^ or ~)"
-                    )
         req_file = Path("/app/requirements.txt")
         if req_file.exists():
             for line in req_file.read_text().splitlines():

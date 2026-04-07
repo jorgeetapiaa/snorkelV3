@@ -1,6 +1,7 @@
 """Tests for milestone 4. Run alone with: pytest tests/test_m4.py"""
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -24,6 +25,20 @@ class TestMilestone4:
     def test_demo_binary_exists(self) -> None:
         """Demo binary exists at /app/demo."""
         assert DEMO_BIN.exists(), f"Expected demo binary at {DEMO_BIN}"
+
+    def test_demo_creates_output_directory(self, server) -> None:
+        """Demo creates /app/output directory if it does not exist."""
+        output_dir = Path("/app/output")
+        if output_dir.exists():
+            shutil.rmtree(output_dir)
+        proc = _run_demo()
+        assert proc.returncode == 0, f"demo must exit 0. stderr: {proc.stderr!r}"
+        assert output_dir.exists() and output_dir.is_dir(), (
+            "Demo must create /app/output directory before writing"
+        )
+        assert (output_dir / "demo_result.json").exists(), (
+            "Demo must write demo_result.json in /app/output"
+        )
 
     def test_demo_result_exists(self, server) -> None:
         """/app/demo exits 0 and creates /app/output/demo_result.json."""
