@@ -8,7 +8,7 @@ A clues API is available at http://127.0.0.1:5000 when the verifier runs. It ret
 
 Create a web app served by Node at /app/server.js. Serve / with /app/public/index.html, and keep UI logic in /app/public/crossword-ui.js (or an equivalent public script).
 
-The UI must render a 6×7 grid for the regex crossword with empty cells initially. Use data-testid attributes: crossword-grid, cell-{row}-{col} (e.g. cell-0-0), solve-btn, solution-display.
+The UI must render a 6×7 grid for the regex crossword with empty cells initially. Use data-testid attributes: crossword-grid, cell-{row}-{col} (e.g. cell-0-0), solve-btn, solution-display. All of these elements must be visible in the DOM on initial page load (empty or placeholder content is fine).
 
 ## Milestone 2: API Integration
 
@@ -23,7 +23,7 @@ Connect to the clues API. GET http://127.0.0.1:5000/api/board returns:
 }
 ```
 
-Fetch and cache patterns when the page loads. Display row and column regex clues in the UI (e.g. margins or tooltips).
+Fetch patterns when the page loads. Display row and column regex clues in the UI (e.g. margins or tooltips).
 
 ## Milestone 3: Solver
 

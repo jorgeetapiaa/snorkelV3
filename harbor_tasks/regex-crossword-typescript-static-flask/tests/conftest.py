@@ -13,6 +13,7 @@ PORT_UI = 3000
 API_BASE = f"http://127.0.0.1:{PORT_CLUES}"
 SERVER_JS = Path("/app/server.js")
 CLUES_API = Path("/app/clues_api.py")
+CLUES_API_SHA256 = "afb89c8d97b69e62b83e36ae1ba1d7dab5cc0be1416ced7dab42a3f710e755f2"
 
 # Expected 6x7 solution (Hamlet: "Revenge his foul and most unnatural murder")
 EXPECTED_ROWS = [

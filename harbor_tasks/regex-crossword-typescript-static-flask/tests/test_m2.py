@@ -40,8 +40,10 @@ def test_api_board_returns_correct_schema():
 
 
 def test_e2e_displays_clues():
-    """Verify UI displays clues from API."""
+    """Verify UI fetches and displays regex pattern clues from the API on page load."""
     result = _run_e2e("displays clues from API")
     assert result.returncode == 0, (
         f"E2E clues test failed. stdout: {result.stdout} stderr: {result.stderr}"
     )
+
+
