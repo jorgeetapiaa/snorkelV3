@@ -3,10 +3,9 @@
 # Ensure reward.txt is created even on early exit/failure
 trap 'if [ ! -f /logs/verifier/reward.txt ]; then echo 0 > /logs/verifier/reward.txt; fi' EXIT
 
-# Install curl for downloading uv (curl exempt from version pin per task harness rules).
-# python3 serves the built UI in tests via http.server; keep it test-only, not in the image.
+# Install curl for downloading uv. System packages do not need version pins.
 apt-get update
-apt-get install -y curl python3=3.11.2-1+b1
+apt-get install -y curl
 
 # Install uv (version pinned in URL)
 curl -LsSf https://astral.sh/uv/0.9.5/install.sh | sh

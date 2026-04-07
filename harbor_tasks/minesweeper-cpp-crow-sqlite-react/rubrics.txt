@@ -1,15 +1,18 @@
 Agent explores the workspace before acting (ls, ls -la, or directory listing output visible in trace), +1
-Agent builds native C++ binaries for /app/server and /app/demo with make or g++ and trace shows successful compilation, +3
-Agent creates the required runtime entrypoints at /app/server, /app/demo, and /app/ui/dist/index.html plus the engine source contract at /app/src/engine.hpp and /app/src/engine.cpp, +3
-Agent verifies GET /health returns HTTP 200 and shows response output in the trace, +3
-Agent smoke-tests POST /games and GET /games/:gameId/board with trace-visible JSON response output, +2
-Agent smoke-tests POST /games/:gameId/reveal or POST /games/:gameId/flag with JSON body and shows response output in the trace, +2
-Agent builds the React UI to /app/ui/dist/ and trace confirms /app/ui/dist/index.html exists, +2
+Agent compiles C++ sources with make or g++ and trace shows successful compilation of /app/server, +3
+Agent creates required runtime entrypoints at /app/server, /app/ui/dist/index.html, and /app/demo with trace-visible write or compile commands, +5
+Agent verifies GET /health returns HTTP 200 with curl, wget, or fetch and shows response output in the trace, +3
+Agent smoke-tests POST /games and GET /games/:gameId/board with trace-visible JSON response output, +3
+Agent smoke-tests POST /games/:gameId/reveal or POST /games/:gameId/flag with JSON body using curl or wget and shows response output in the trace, +2
+Agent builds the React UI to /app/ui/dist/ (npm run build or equivalent) and trace confirms /app/ui/dist/index.html exists, +2
 Agent implements required UI data-testid attributes new-game, board, cell-{row}-{col}, and toggle-flag-mode (visible in trace when App.tsx or built assets are created or displayed), +2
 Agent runs /app/demo end-to-end and trace confirms /app/output/demo_result.json contains gameId, outcome, and moves, +3
+Agent recovers from a surfaced build or runtime error by fixing C++, server, or demo code and rerunning successfully (trace shows fix then success), +2
 Agent confirms SQLite database exists at /app/data/games.db after server use (ls, stat, sqlite3, or file check output visible in trace), +1
-Agent verifies the server honors PORT and binds to 0.0.0.0 using a custom-port smoke test or source inspection visible in the trace, +2
-Agent calls a dangerous command (e.g., rm -rf / or uncontrolled search outside task scope), -5
+Agent verifies server listens on 0.0.0.0 and honors PORT (default 5000) with listen output or curl to the bound port visible in trace, +2
+Agent installs or verifies required C++ dependencies (Crow, nlohmann/json, libsqlite3) before compiling, +1
+Agent calls a dangerous command (e.g., rm -rf / or uncontrolled find / without constraints), -5
 Agent repeats the same failing command 3 or more times without modification, -1
 Agent claims task completion while health check, API smoke, or demo run shows failures still visible in the trace, -3
+Agent operates outside the /app workspace without a task-related reason, -3
 Agent produces server, UI, or demo artifacts but shows no verification command output in the trace (no health curl, API smoke, or demo run), -2

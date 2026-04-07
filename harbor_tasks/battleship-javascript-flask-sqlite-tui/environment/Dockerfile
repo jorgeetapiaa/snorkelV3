@@ -10,3 +10,7 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
 RUN pip install --no-cache-dir flask==3.0.0
+
+COPY starter/package.json /app/package.json
+COPY starter/game-tui.js /app/game-tui.js
+RUN cd /app && npm install --omit=dev

@@ -1,25 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 
 type BoardResponse = { board: number[][] };
 type RevealResponse = { board: number[][]; gameOver: boolean; won: boolean; lost: boolean };
-
-function cloneBoard(board: number[][]): number[][] {
-  return board.map((row) => [...row]);
-}
-
-function applyOptimisticMove(board: number[][], row: number, col: number, flagMode: boolean): number[][] {
-  return board.map((boardRow, rowIndex) =>
-    boardRow.map((value, colIndex) => {
-      if (rowIndex !== row || colIndex !== col) {
-        return value;
-      }
-      if (flagMode) {
-        return value === -2 ? -1 : -2;
-      }
-      return value === -1 ? 0 : value;
-    })
-  );
-}
 
 function App(): JSX.Element {
   const metaEnv = (import.meta as { env?: Record<string, string | undefined> }).env;
@@ -32,7 +14,7 @@ function App(): JSX.Element {
     [metaEnv]
   );
 
-  const gameIdRef = useRef<string>("");
+  const [gameId, setGameId] = useState<string>("");
   const [board, setBoard] = useState<number[][]>([]);
   const [flagMode, setFlagMode] = useState<boolean>(false);
   const [status, setStatus] = useState<string>("Click New Game to begin");
@@ -44,7 +26,7 @@ function App(): JSX.Element {
       return;
     }
     const data = (await response.json()) as { gameId: string };
-    gameIdRef.current = data.gameId;
+    setGameId(data.gameId);
     const boardResponse = await fetch(`${apiBase}/games/${data.gameId}/board`);
     const boardData = (await boardResponse.json()) as BoardResponse;
     setBoard(boardData.board);
@@ -52,23 +34,17 @@ function App(): JSX.Element {
   }
 
   async function revealOrFlag(row: number, col: number): Promise<void> {
-    const activeGameId = gameIdRef.current;
-    if (!activeGameId) {
+    if (!gameId) {
       return;
     }
-
-    const previousBoard = cloneBoard(board);
     const route = flagMode ? "flag" : "reveal";
-    setBoard((currentBoard) => applyOptimisticMove(currentBoard, row, col, flagMode));
-
-    const response = await fetch(`${apiBase}/games/${activeGameId}/${route}`, {
+    const response = await fetch(`${apiBase}/games/${gameId}/${route}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ row, col })
     });
     const data = (await response.json()) as RevealResponse | BoardResponse | { error: string };
     if (!response.ok) {
-      setBoard(previousBoard);
       setStatus("Invalid move");
       return;
     }

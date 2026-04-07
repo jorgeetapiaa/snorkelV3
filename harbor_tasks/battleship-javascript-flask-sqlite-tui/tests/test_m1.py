@@ -1,6 +1,7 @@
 """Tests for milestone 1. Run alone with: pytest tests/test_m1.py"""
 
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -103,11 +104,13 @@ class TestMilestone1:
 
     def test_uses_python_sqlite(self) -> None:
         """Application uses Python sqlite3 for persistence."""
-        for path in [Path("/app/db.py"), Path("/app/server.py")]:
-            if path.exists():
-                assert "sqlite3" in path.read_text(encoding="utf-8", errors="ignore")
-                return
-        raise AssertionError("No db.py or server.py found")
+        for py_dir in [Path("/app"), Path("/app/src")]:
+            if not py_dir.is_dir():
+                continue
+            for path in py_dir.glob("*.py"):
+                if "sqlite3" in path.read_text(encoding="utf-8", errors="ignore"):
+                    return
+        raise AssertionError("No Python file in /app or /app/src imports sqlite3")
 
     def test_flask_dependency(self) -> None:
         """server.py uses Flask."""
@@ -231,7 +234,9 @@ class TestMilestone1:
         p2_id = _register_player(API_BASE, "Player-B")
         game = httpx.post(f"{API_BASE}/games", json={"playerId": p1_id}, timeout=4.0)
         assert game.status_code == 201
-        game_id = game.json()["gameId"]
+        game_body = game.json()
+        assert game_body.get("status") == "waiting", "POST /games must return status waiting"
+        game_id = game_body["gameId"]
         join = httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2_id}, timeout=4.0)
         assert join.status_code == 200
         join_body = join.json()
@@ -263,7 +268,8 @@ class TestMilestone1:
         assert p1_won
         history = httpx.get(f"{API_BASE}/games/{game_id}/history", timeout=4.0)
         assert history.status_code == 200
-        hist = history.json().get("history", [])
+        hist_json = history.json()
+        hist = hist_json if isinstance(hist_json, list) else hist_json.get("history", [])
         assert len(hist) >= 1
         assert all(k in hist[0] for k in ("shooterId", "row", "col", "result"))
         scores = httpx.get(f"{API_BASE}/scores", timeout=4.0)
@@ -280,11 +286,17 @@ class TestMilestone1:
         """GET /games/:gameId returns player1Id and player2Id fields."""
         p1 = _register_player(API_BASE, "GetGames-A")
         p2 = _register_player(API_BASE, "GetGames-B")
-        game_id = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        assert create.status_code == 201
+        create_body = create.json()
+        assert create_body.get("status") == "waiting", "POST /games must return status waiting"
+        game_id = create_body["gameId"]
         httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
         r = httpx.get(f"{API_BASE}/games/{game_id}", timeout=4.0)
         assert r.status_code == 200
         data = r.json()
+        assert "status" in data, "GET /games must include status"
+        assert data["status"] in ("waiting", "active", "finished")
         assert "player1Id" in data, "GET /games must include player1Id"
         assert "player2Id" in data, "GET /games must include player2Id"
         assert data["player1Id"] == p1
@@ -293,7 +305,11 @@ class TestMilestone1:
     def test_api_responses_are_json(self, server) -> None:
         """All API responses return JSON with Content-Type application/json."""
         p1 = _register_player(API_BASE, "JsonCheck-A")
-        game_id = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        assert create.status_code == 201
+        create_body = create.json()
+        assert create_body.get("status") == "waiting", "POST /games must return status waiting"
+        game_id = create_body["gameId"]
         endpoints = [
             (httpx.get, "/health", {}),
             (httpx.get, f"/games/{game_id}", {}),
@@ -320,7 +336,11 @@ class TestMilestone1:
     def test_join_full_game_returns_400_or_404(self, server) -> None:
         """Joining a full game returns 400 or 404."""
         p1, p2, p3 = _register_player(API_BASE, "A"), _register_player(API_BASE, "B"), _register_player(API_BASE, "C")
-        game_id = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        assert create.status_code == 201
+        create_body = create.json()
+        assert create_body.get("status") == "waiting", "POST /games must return status waiting"
+        game_id = create_body["gameId"]
         assert httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0).status_code == 200
         assert httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p3}, timeout=4.0).status_code in (400, 404)
 
@@ -328,7 +348,11 @@ class TestMilestone1:
         """POST /games/:gameId/place returns 400 for overlapping or out-of-bounds ships."""
         p1 = _register_player(API_BASE, "BadPlace-A")
         p2 = _register_player(API_BASE, "BadPlace-B")
-        game_id = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        assert create.status_code == 201
+        create_body = create.json()
+        assert create_body.get("status") == "waiting", "POST /games must return status waiting"
+        game_id = create_body["gameId"]
         httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
         overlapping = [
             {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
@@ -361,7 +385,11 @@ class TestMilestone1:
         """Shooting the same cell again returns 400; turn does not advance."""
         p1 = _register_player(API_BASE, "Dup-A")
         p2 = _register_player(API_BASE, "Dup-B")
-        game_id = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        assert create.status_code == 201
+        create_body = create.json()
+        assert create_body.get("status") == "waiting", "POST /games must return status waiting"
+        game_id = create_body["gameId"]
         httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
         httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1, "ships": _fleet_p1()}, timeout=4.0)
         httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2, "ships": _fleet_p2()}, timeout=4.0)
@@ -371,11 +399,35 @@ class TestMilestone1:
         assert httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p2, "row": 9, "col": 9}, timeout=4.0).status_code == 400
         assert httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p2, "row": 9, "col": 8}, timeout=4.0).status_code == 200
 
+    def test_shot_with_unknown_player_returns_404(self, server) -> None:
+        """POST /games/:gameId/shots returns 404 for an unknown player ID."""
+        p1 = _register_player(API_BASE, "MissingShotPlayer-A")
+        p2 = _register_player(API_BASE, "MissingShotPlayer-B")
+        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        assert create.status_code == 201
+        create_body = create.json()
+        assert create_body.get("status") == "waiting", "POST /games must return status waiting"
+        game_id = create_body["gameId"]
+        assert httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0).status_code == 200
+        assert httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1, "ships": _fleet_p1()}, timeout=4.0).status_code == 200
+        assert httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2, "ships": _fleet_p2()}, timeout=4.0).status_code == 200
+        bad_player = httpx.post(
+            f"{API_BASE}/games/{game_id}/shots",
+            json={"playerId": "not-a-real-player", "row": 0, "col": 0},
+            timeout=4.0,
+        )
+        assert bad_player.status_code == 404
+        assert "application/json" in bad_player.headers.get("content-type", "").lower()
+
     def test_wrong_turn_shot_returns_400_after_game_start(self, server) -> None:
         """After both players place, shooting out of turn returns HTTP 400."""
         p1 = _register_player(API_BASE, "Turn-A")
         p2 = _register_player(API_BASE, "Turn-B")
-        game_id = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0).json()["gameId"]
+        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        assert create.status_code == 201
+        create_body = create.json()
+        assert create_body.get("status") == "waiting", "POST /games must return status waiting"
+        game_id = create_body["gameId"]
         httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
         httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1, "ships": _fleet_p1()}, timeout=4.0)
         httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2, "ships": _fleet_p2()}, timeout=4.0)
@@ -421,7 +473,7 @@ class TestMilestone1:
             content = dockerfile.read_text()
             for line in content.splitlines():
                 if "pip install" in line.lower() or "pip install" in line:
-                    assert "==" in line or "pip install" in line, (
+                    assert "==" in line, (
                         "pip install must use == for exact versions"
                     )
                     assert "~" not in line and "^" not in line, (
@@ -454,3 +506,15 @@ class TestMilestone1:
                 proc.wait(timeout=2)
             except Exception:
                 proc.kill()
+
+    def test_server_binds_to_0_0_0_0(self) -> None:
+        """server.py startup config binds Flask to host 0.0.0.0."""
+        assert SERVER_FILE.exists()
+        content = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
+        has_host_config = bool(re.search(r"host\s*=", content)) or bool(
+            re.search(r"""['"]host['"]\s*:""", content)
+        )
+        has_bind_address = "0.0.0.0" in content
+        assert has_host_config and has_bind_address, (
+            "Server must bind Flask to 0.0.0.0 (e.g., app.run(host='0.0.0.0', ...))"
+        )

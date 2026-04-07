@@ -1,32 +1,37 @@
-# Pinned slim Node base so the task can build the React UI and native C++ binaries.
+# Pinned slim Node base (still needed for React UI build).
 FROM node:20.18.3-bookworm-slim@sha256:01693d1c09e64d6117b33b9c88ee1b48249d256eb857112f836fa124272fbbdb
 
 WORKDIR /app
 
-# Install the native toolchain, SQLite and curl development headers,
-# and git so Crow can be fetched at a pinned commit during the image build.
+# Install system packages for C++ build and tooling.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        ca-certificates=20230311+deb12u1 \
-        curl=7.88.1-10+deb12u14 \
-        g++=4:12.2.0-3 \
-        git=1:2.39.5-0+deb12u3 \
-        libasio-dev=1:1.22.1-1 \
-        libcurl4-openssl-dev=7.88.1-10+deb12u14 \
-        libsqlite3-dev=3.40.1-2+deb12u2 \
-        make=4.3-4.1 \
+        curl \
+        ca-certificates \
+        g++ \
+        make \
+        libasio-dev \
+        libsqlite3-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Crow headers from a pinned upstream revision.
-RUN git clone --depth 1 --branch v1.2.1.2 https://github.com/CrowCpp/Crow.git /tmp/crow \
-    && cd /tmp/crow \
-    && git checkout 2f224d4622381ef02d47fc03d1fcbe0190f079d5 \
-    && cp -r include/* /usr/local/include/ \
-    && rm -rf /tmp/crow
+# Download Crow v1.3.1 header-only HTTP framework.
+RUN curl -sSL https://github.com/CrowCpp/Crow/archive/refs/tags/v1.3.1.tar.gz \
+    | tar xz -C /tmp \
+    && cp -r /tmp/Crow-1.3.1/include/* /usr/local/include/ \
+    && rm -rf /tmp/Crow-1.3.1
+
+# Download nlohmann/json v3.12.0 single header.
+RUN mkdir -p /usr/local/include/nlohmann \
+    && curl -sSL -o /usr/local/include/nlohmann/json.hpp \
+       https://github.com/nlohmann/json/releases/download/v3.12.0/json.hpp
+
+# Download cpp-httplib v0.39.0 single header (used by demo client).
+RUN curl -sSL -o /usr/local/include/httplib.h \
+    https://raw.githubusercontent.com/yhirose/cpp-httplib/v0.39.0/httplib.h
 
 # Copy starter app for agent to edit.
 COPY starter/ /app/
 
-# Install pinned frontend dependencies from the UI lockfile.
+# Install pinned npm dependencies for React UI.
 RUN npm --prefix /app/ui ci \
     && npm cache clean --force

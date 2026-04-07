@@ -1,218 +1,183 @@
-#include "src/engine.hpp"
+#include "engine.hpp"
 
-#include <array>
+#include <algorithm>
 #include <queue>
 #include <random>
-#include <sstream>
+#include <set>
 #include <stdexcept>
-#include <string>
+#include <unordered_map>
 
-namespace minesweeper {
-namespace {
+static std::unordered_map<std::string, Game> games;
 
-std::mt19937& rng() {
-    static std::mt19937 generator(std::random_device{}());
-    return generator;
+static std::string generateUuid() {
+    static std::random_device rd;
+    static std::mt19937 gen(rd());
+    static std::uniform_int_distribution<int> dis(0, 15);
+    static const char hex[] = "0123456789abcdef";
+
+    std::string uuid;
+    uuid.reserve(36);
+    for (int i = 0; i < 32; ++i) {
+        if (i == 8 || i == 12 || i == 16 || i == 20) uuid += '-';
+        uuid += hex[dis(gen)];
+    }
+    return uuid;
 }
 
-bool in_bounds(int row, int col) {
+static bool inBounds(int row, int col) {
     return row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE;
 }
 
-std::vector<std::pair<int, int>> neighbors(int row, int col) {
-    std::vector<std::pair<int, int>> result;
-    for (int dr = -1; dr <= 1; dr += 1) {
-        for (int dc = -1; dc <= 1; dc += 1) {
-            if (dr == 0 && dc == 0) {
-                continue;
-            }
-            const int next_row = row + dr;
-            const int next_col = col + dc;
-            if (in_bounds(next_row, next_col)) {
-                result.emplace_back(next_row, next_col);
-            }
+static std::vector<std::pair<int, int>> neighbors(int row, int col) {
+    std::vector<std::pair<int, int>> out;
+    for (int dr = -1; dr <= 1; ++dr) {
+        for (int dc = -1; dc <= 1; ++dc) {
+            if (dr == 0 && dc == 0) continue;
+            int nr = row + dr, nc = col + dc;
+            if (inBounds(nr, nc)) out.push_back({nr, nc});
         }
     }
-    return result;
+    return out;
 }
 
-std::vector<std::vector<Cell>> create_empty_board() {
-    return std::vector<std::vector<Cell>>(
-        BOARD_SIZE,
-        std::vector<Cell>(BOARD_SIZE)
-    );
+static std::vector<std::vector<Cell>> createEmptyBoard() {
+    return std::vector<std::vector<Cell>>(BOARD_SIZE, std::vector<Cell>(BOARD_SIZE));
 }
 
-void place_mines(std::vector<std::vector<Cell>>& board) {
-    std::uniform_int_distribution<int> distribution(0, BOARD_SIZE - 1);
+static void placeMines(std::vector<std::vector<Cell>>& board) {
+    static std::random_device rd;
+    static std::mt19937 gen(rd());
+    std::uniform_int_distribution<int> dist(0, BOARD_SIZE - 1);
+
     int placed = 0;
     while (placed < MINE_COUNT) {
-        const int row = distribution(rng());
-        const int col = distribution(rng());
-        if (board[row][col].mine) {
-            continue;
-        }
+        int row = dist(gen);
+        int col = dist(gen);
+        if (board[row][col].mine) continue;
         board[row][col].mine = true;
-        placed += 1;
+        ++placed;
     }
 }
 
-void compute_adjacency(std::vector<std::vector<Cell>>& board) {
-    for (int row = 0; row < BOARD_SIZE; row += 1) {
-        for (int col = 0; col < BOARD_SIZE; col += 1) {
+static void computeAdjacency(std::vector<std::vector<Cell>>& board) {
+    for (int row = 0; row < BOARD_SIZE; ++row) {
+        for (int col = 0; col < BOARD_SIZE; ++col) {
             if (board[row][col].mine) {
                 board[row][col].adjacent = -1;
                 continue;
             }
             int count = 0;
-            for (const auto& [next_row, next_col] : neighbors(row, col)) {
-                if (board[next_row][next_col].mine) {
-                    count += 1;
-                }
+            for (auto [nr, nc] : neighbors(row, col)) {
+                if (board[nr][nc].mine) ++count;
             }
             board[row][col].adjacent = count;
         }
     }
 }
 
-std::vector<std::vector<Cell>> generate_board() {
-    auto board = create_empty_board();
-    place_mines(board);
-    compute_adjacency(board);
+static std::vector<std::vector<Cell>> generateBoard() {
+    auto board = createEmptyBoard();
+    placeMines(board);
+    computeAdjacency(board);
     return board;
 }
 
-std::string random_hex_id() {
-    std::uniform_int_distribution<int> distribution(0, 15);
-    std::ostringstream buffer;
-    for (int index = 0; index < 32; index += 1) {
-        buffer << std::hex << distribution(rng());
-    }
-    return buffer.str();
-}
+static void revealCascade(Game& game, int startRow, int startCol) {
+    std::queue<std::pair<int, int>> q;
+    std::set<std::pair<int, int>> seen;
+    q.push({startRow, startCol});
 
-void reveal_cascade(Game& game, int start_row, int start_col) {
-    std::queue<std::pair<int, int>> pending;
-    std::array<std::array<bool, BOARD_SIZE>, BOARD_SIZE> seen{};
-    pending.emplace(start_row, start_col);
-
-    while (!pending.empty()) {
-        const auto [row, col] = pending.front();
-        pending.pop();
-        if (seen[row][col]) {
-            continue;
-        }
-        seen[row][col] = true;
+    while (!q.empty()) {
+        auto [row, col] = q.front();
+        q.pop();
+        if (seen.count({row, col})) continue;
+        seen.insert({row, col});
 
         auto& cell = game.board[row][col];
-        if (cell.flagged || cell.revealed) {
-            continue;
-        }
+        if (cell.flagged || cell.revealed) continue;
         cell.revealed = true;
-        if (cell.mine || cell.adjacent != 0) {
-            continue;
-        }
 
-        for (const auto& [next_row, next_col] : neighbors(row, col)) {
-            const auto& next = game.board[next_row][next_col];
+        if (cell.adjacent != 0 || cell.mine) continue;
+        for (auto [nr, nc] : neighbors(row, col)) {
+            auto& next = game.board[nr][nc];
             if (!next.revealed && !next.flagged) {
-                pending.emplace(next_row, next_col);
+                q.push({nr, nc});
             }
         }
     }
 }
 
-bool check_win(const Game& game) {
-    for (const auto& row : game.board) {
-        for (const auto& cell : row) {
-            if (!cell.mine && !cell.revealed) {
-                return false;
-            }
+static bool checkWin(const Game& game) {
+    for (int row = 0; row < BOARD_SIZE; ++row) {
+        for (int col = 0; col < BOARD_SIZE; ++col) {
+            const auto& cell = game.board[row][col];
+            if (!cell.mine && !cell.revealed) return false;
         }
     }
     return true;
 }
 
-}  // namespace
-
-Game create_game() {
+Game& createGame() {
+    std::string id = generateUuid();
     Game game;
-    game.id = random_hex_id();
-    game.board = generate_board();
-    return game;
+    game.id = id;
+    game.board = generateBoard();
+    games[id] = std::move(game);
+    return games[id];
 }
 
-std::vector<std::vector<int>> get_visible_board(const Game& game) {
-    std::vector<std::vector<int>> visible(
-        BOARD_SIZE,
-        std::vector<int>(BOARD_SIZE, -1)
-    );
-    for (int row = 0; row < BOARD_SIZE; row += 1) {
-        for (int col = 0; col < BOARD_SIZE; col += 1) {
+Game* getGame(const std::string& gameId) {
+    auto it = games.find(gameId);
+    if (it == games.end()) return nullptr;
+    return &it->second;
+}
+
+std::vector<std::vector<int>> getVisibleBoard(const Game& game) {
+    std::vector<std::vector<int>> visible(BOARD_SIZE, std::vector<int>(BOARD_SIZE));
+    for (int row = 0; row < BOARD_SIZE; ++row) {
+        for (int col = 0; col < BOARD_SIZE; ++col) {
             const auto& cell = game.board[row][col];
-            if (cell.flagged) {
-                visible[row][col] = -2;
-            } else if (!cell.revealed) {
-                visible[row][col] = -1;
-            } else {
-                visible[row][col] = cell.adjacent < 0 ? 0 : cell.adjacent;
-            }
+            if (cell.flagged) visible[row][col] = -2;
+            else if (!cell.revealed) visible[row][col] = -1;
+            else visible[row][col] = std::max(0, cell.adjacent);
         }
     }
     return visible;
 }
 
-void reveal_cell(Game& game, int row, int col) {
-    if (!in_bounds(row, col)) {
-        throw std::runtime_error("out of bounds");
-    }
-    if (game.game_over) {
-        throw std::runtime_error("game already over");
-    }
+void revealCell(Game& game, int row, int col) {
+    if (!inBounds(row, col)) throw std::runtime_error("out of bounds");
+    if (game.gameOver) throw std::runtime_error("game already over");
+    auto& cell = game.board[row][col];
+    if (cell.revealed) throw std::runtime_error("cell already revealed");
+    if (cell.flagged) throw std::runtime_error("cannot reveal flagged cell");
 
-    auto& current = game.board[row][col];
-    if (current.revealed) {
-        throw std::runtime_error("cell already revealed");
-    }
-    if (current.flagged) {
-        throw std::runtime_error("cannot reveal flagged cell");
-    }
-
-    if (!game.first_reveal_done) {
-        game.first_reveal_done = true;
+    if (!game.firstRevealDone) {
+        game.firstRevealDone = true;
         while (game.board[row][col].mine) {
-            game.board = generate_board();
+            game.board = generateBoard();
         }
     }
 
     auto& target = game.board[row][col];
     if (target.mine) {
         target.revealed = true;
-        game.game_over = true;
+        game.gameOver = true;
         game.lost = true;
         return;
     }
 
-    reveal_cascade(game, row, col);
-    if (check_win(game)) {
-        game.game_over = true;
+    revealCascade(game, row, col);
+    if (checkWin(game)) {
+        game.gameOver = true;
         game.won = true;
     }
 }
 
-void toggle_flag(Game& game, int row, int col) {
-    if (!in_bounds(row, col)) {
-        throw std::runtime_error("out of bounds");
-    }
-    if (game.game_over) {
-        throw std::runtime_error("game already over");
-    }
-
+void toggleFlag(Game& game, int row, int col) {
+    if (!inBounds(row, col)) throw std::runtime_error("out of bounds");
+    if (game.gameOver) throw std::runtime_error("game already over");
     auto& cell = game.board[row][col];
-    if (cell.revealed) {
-        throw std::runtime_error("cannot flag revealed cell");
-    }
+    if (cell.revealed) throw std::runtime_error("cannot flag revealed cell");
     cell.flagged = !cell.flagged;
 }
-
-}  // namespace minesweeper

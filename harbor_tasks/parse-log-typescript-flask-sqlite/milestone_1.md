@@ -20,6 +20,6 @@ Response schema:
 }
 ```
 
-If the same user appears on multiple pages, deduplicate by id and keep the first valid record (merge name if one is empty).
+If the same user appears on multiple pages, deduplicate by id.
 
 Milestone 1: Parse Logs and Connect to API. Create /app/ParseLogActivityCsv.ts. Honor API_BASE_URL if present, otherwise default to http://127.0.0.1:5000. Parse NDJSON from the log directory. Establish a connection to the Flask API by making at least one successful request to the users endpoint (GET {API_BASE_URL}/api/users?page=N).

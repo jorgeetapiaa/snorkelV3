@@ -16,6 +16,7 @@ from conftest import (
     EXPECTED_DB_ACTIVITY_COUNT,
     EXPECTED_DB_USER_COUNT,
     INACTIVE_USER_IDS,
+    NON_API_USER_IDS,
     OUTPUT_DIR,
     PORT_BADJSON,
     PORT_ERR,
@@ -192,6 +193,26 @@ def test_inactive_users_filtered(run_export_program):
     assert not found_inactive, (
         f"Inactive users must be filtered out. Found inactive user IDs: {found_inactive}"
     )
+
+
+def test_activities_excluded_for_non_api_users(run_export_program):
+    """Verify activities for user IDs not in the API user list are excluded from the DB."""
+    with _open_db() as conn:
+        for uid in NON_API_USER_IDS:
+            count = conn.execute(
+                "SELECT COUNT(*) FROM activities WHERE user_id = ?", (uid,)
+            ).fetchone()[0]
+            assert count == 0, (
+                f"Activities for user {uid} (not in API user list) must be excluded "
+                f"from the activities table, but found {count} rows."
+            )
+            user_row = conn.execute(
+                "SELECT COUNT(*) FROM users WHERE user_id = ?", (uid,)
+            ).fetchone()[0]
+            assert user_row == 0, (
+                f"User {uid} (not in API user list) must not appear in users table, "
+                f"but found {user_row} rows."
+            )
 
 
 def test_activity_counts_correct(run_export_program):

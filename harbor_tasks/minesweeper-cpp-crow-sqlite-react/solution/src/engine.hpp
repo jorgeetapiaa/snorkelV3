@@ -1,14 +1,11 @@
 #pragma once
 
-#include "src/types.hpp"
-
+#include "types.hpp"
+#include <string>
 #include <vector>
 
-namespace minesweeper {
-
-Game create_game();
-void reveal_cell(Game& game, int row, int col);
-void toggle_flag(Game& game, int row, int col);
-std::vector<std::vector<int>> get_visible_board(const Game& game);
-
-}  // namespace minesweeper
+Game& createGame();
+Game* getGame(const std::string& gameId);
+std::vector<std::vector<int>> getVisibleBoard(const Game& game);
+void revealCell(Game& game, int row, int col);
+void toggleFlag(Game& game, int row, int col);

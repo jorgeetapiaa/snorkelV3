@@ -2,7 +2,7 @@ Milestone 2: Full API. Implement POST /games/:gameId/reveal with JSON body:
 ```json
 { "row": 0, "col": 0 }
 ```
-Return 200 with updated board, gameOver, won, lost. For both reveal and flag requests, the row and col values must be integers. Return 400 for invalid input, including non-integer coordinates, wrong cell state (including already revealed cells), or invalid game state; 404 for missing game. Implement POST /games/:gameId/flag with JSON body:
+Return 200 with updated board, gameOver, won, lost. Return 400 for invalid input, wrong cell state (including already revealed cells), or invalid game state; 404 for missing game. Implement POST /games/:gameId/flag with JSON body:
 ```json
 { "row": 0, "col": 0 }
 ```

@@ -24,10 +24,10 @@ Flask API at /app/server.py, bind 0.0.0.0, PORT env var defaulting to 5000. All 
 
 Milestone 2: Node CLI
 
-Implement /app/game-cli.js, reads API_BASE_URL env var (default http://127.0.0.1:5000). Commands: register --name, create-game --playerId, join-game --gameId --playerId, place --gameId --playerId --ships (JSON array), fire --gameId --playerId --row --col, status --gameId, run-demo --name. register writes /app/output/session.json with playerId, create-game adds gameId to it. run-demo plays a full automated two-player game and writes /app/output/game_summary.json with gameId, winner, and shots array. Make sure /app/output exists before writing. Pin npm deps to exact versions.
+Implement /app/game-cli.js, reads API_BASE_URL env var (default http://127.0.0.1:5000). Commands: register --name, create-game --playerId, join-game --gameId --playerId, place --gameId --playerId --ships (JSON array), fire --gameId --playerId --row --col, status --gameId, run-demo --name. Each command prints its result as JSON to stdout. register writes /app/output/session.json with playerId, create-game adds gameId to it. run-demo plays a full automated two-player game and writes /app/output/game_summary.json with gameId, winner, and shots array. Make sure /app/output exists before writing. Pin npm deps to exact versions.
 
 Milestone 3: Node TUI
 
-Implement /app/game-tui.js using a JS TUI framework (blessed, ink, etc.). Display a 10x10 grid with visual hit/miss/sink feedback via colors or symbols. Must support --demo mode: `node game-tui.js --demo` runs an automated game via the API, renders the board(s) to stdout, and exits 0. Uses API_BASE_URL (default http://127.0.0.1:5000). Pin npm deps to exact versions.
+A starter /app/game-tui.js exists with blessed installed via /app/package.json and grid rendering scaffolding in place. Complete it to display a 10x10 grid with visual hit/miss/sink feedback via colors or symbols. Must support --demo mode: node game-tui.js --demo runs an automated game via the API, renders the board(s) to stdout, and exits 0. Uses API_BASE_URL (default http://127.0.0.1:5000). If adding npm deps, pin to exact versions.
 
 Pin all Python dependencies to exact versions (no ^ or ~).

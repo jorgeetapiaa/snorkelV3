@@ -19,6 +19,17 @@ class TestMilestone2:
         assert r.status_code == 400
         assert "application/json" in r.headers.get("content-type", "").lower()
 
+    def test_flag_invalid_bounds(self, server) -> None:
+        """POST /games/:gameId/flag returns 400 for out-of-bounds."""
+        game_id = _create_game()
+        r = httpx.post(
+            f"{API_BASE}/games/{game_id}/flag",
+            json={"row": -1, "col": 0},
+            timeout=4.0,
+        )
+        assert r.status_code == 400
+        assert "application/json" in r.headers.get("content-type", "").lower()
+
     def test_reveal_accepts_valid(self, server) -> None:
         """POST /games/:gameId/reveal accepts row/col 0-15."""
         game_id = _create_game()
@@ -86,7 +97,7 @@ class TestMilestone2:
                     break
             if revealed:
                 break
-        assert revealed is not None, "Expected at least one revealed cell after reveal at (8, 8)"
+        assert revealed is not None, "Expected at least one revealed cell"
         rr = httpx.post(
             f"{API_BASE}/games/{game_id}/flag",
             json={"row": revealed[0], "col": revealed[1]},

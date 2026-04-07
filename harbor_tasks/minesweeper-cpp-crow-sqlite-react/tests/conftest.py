@@ -1,4 +1,4 @@
-"""Shared fixtures and helpers for native C++ Minesweeper milestone tests."""
+"""Shared fixtures and helpers for Minesweeper C++ milestone tests."""
 
 import os
 import subprocess
@@ -31,9 +31,9 @@ def _wait_for_http(url: str, timeout_sec: float = 15.0) -> bool:
 
 @pytest.fixture(scope="module")
 def server():
-    """Start the native HTTP server for all tests."""
+    """Start the C++ HTTP server for all tests."""
     if not SERVER_BIN.exists():
-        pytest.fail(f"Expected native server entrypoint not found: {SERVER_BIN}")
+        pytest.fail(f"Expected server binary not found: {SERVER_BIN}")
     env = os.environ.copy()
     env["PORT"] = "5000"
     proc = subprocess.Popen(
