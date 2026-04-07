@@ -39,8 +39,6 @@ EXPECTED_ACTIVE_USERS = {
 }
 INACTIVE_USER_IDS = {"u002", "u004"}
 MALFORMED_USER_ID = "u010"
-EXPECTED_DB_USER_COUNT = 11
-EXPECTED_DB_ACTIVITY_COUNT = 27
 
 
 def _wait_for_server(
@@ -93,9 +91,9 @@ def _open_db() -> sqlite3.Connection:
     return sqlite3.connect(DB_PATH)
 
 
-@pytest.fixture(scope="module", autouse=True)
+@pytest.fixture(scope="session", autouse=True)
 def start_api_server():
-    """Start API server before tests and stop it afterwards."""
+    """Start API server once for the entire test session and stop it afterwards."""
     if not SERVER_SCRIPT.exists():
         pytest.fail(f"API server script not found: {SERVER_SCRIPT}")
 
@@ -130,9 +128,9 @@ def start_api_server():
             proc.wait()
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="session")
 def run_export_program(start_api_server):
-    """Run the agent's Java program after the custom API is ready."""
+    """Run the agent's Java program once after the API is ready."""
     if not JAVA_FILE.exists():
         pytest.fail(f"Java source file not found: {JAVA_FILE}")
 

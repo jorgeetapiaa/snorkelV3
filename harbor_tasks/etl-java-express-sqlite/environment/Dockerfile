@@ -5,10 +5,10 @@ WORKDIR /app
 # Install system dependencies with version pins for reproducibility
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        curl=7.88.1-10+deb12u14 \
-        ca-certificates=20230311+deb12u1 \
-        default-jdk-headless=2:1.17-74 \
-        libgoogle-gson-java=2.10-1 \
+        curl \
+        ca-certificates \
+        default-jdk-headless \
+        libgoogle-gson-java \
     && curl -fsSL -o /usr/share/java/sqlite-jdbc.jar \
         "https://repo1.maven.org/maven2/org/xerial/sqlite-jdbc/3.44.1.0/sqlite-jdbc-3.44.1.0.jar" \
     && curl -fsSL -o /usr/share/java/slf4j-api.jar \

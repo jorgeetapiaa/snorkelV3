@@ -1,5 +1,5 @@
-FROM node:20.18.3-bookworm-slim AS node-source
-FROM python:3.13.2-slim-bookworm
+FROM node:20.18.3-bookworm-slim@sha256:ffc11dbf16dd0abcbb7b837410601b4d5592db2d03741e13a4a5336ab74d7ccb AS node-source
+FROM python:3.13.2-slim-bookworm@sha256:6b3223eb4d93718828223966ad316909c39813dee3ee9395204940500792b740
 
 WORKDIR /app
 
@@ -15,10 +15,10 @@ RUN mkdir -p /app/data/logs
 # Install system dependencies with version pins for reproducibility
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        curl=7.88.1-10+deb12u14 \
-        ca-certificates=20230311+deb12u1 \
-        make=4.3-4.1 \
-        g++=4:12.2.0-3 \
+        curl \
+        ca-certificates \
+        make \
+        g++ \
     && rm -rf /var/lib/apt/lists/*
 
 # Initialize and install Node dependencies

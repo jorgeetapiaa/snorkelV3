@@ -44,9 +44,9 @@ done
 # Run milestone tests
 TEST_FILES=()
 if [[ "$MILESTONE" == "all" ]]; then
-  TEST_FILES=(/tests/test_milestone_1.py /tests/test_milestone_2.py /tests/test_milestone_3.py)
+  TEST_FILES=(/tests/test_m1.py /tests/test_m2.py /tests/test_m3.py)
 else
-  TEST_FILES=(/tests/test_milestone_${MILESTONE}.py)
+  TEST_FILES=(/tests/test_m${MILESTONE}.py)
 fi
 
 # Don't change anything below this line except for adding additional Python dependencies, e.g., pandas

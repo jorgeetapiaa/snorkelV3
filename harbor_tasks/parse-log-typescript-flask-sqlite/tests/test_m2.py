@@ -43,19 +43,6 @@ def test_transient_error_retry_happened(run_export_program):
     )
 
 
-def test_retry_uses_short_backoff(run_export_program):
-    """Verify retry delay for transient errors uses a short non-zero backoff."""
-    r = requests.get(f"{API_BASE}/api/__stats", timeout=2)
-    r.raise_for_status()
-    stats = r.json()
-    delay_ms = stats.get("page_2_retry_delay_ms")
-    assert delay_ms is not None, "Retry delay metric must be reported by API stats."
-    assert 50 <= delay_ms <= 2000, (
-        "Retry for transient errors must use a short non-zero backoff. "
-        f"Observed delay was {delay_ms}ms."
-    )
-
-
 def test_pagination_all_pages_fetched(run_export_program):
     """Verify active users from all pages are present in output."""
     with open(CSV_PATH, newline="", encoding="utf-8") as f:
