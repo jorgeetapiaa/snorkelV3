@@ -1,3 +1,4 @@
+/** Vite config for the Battleship UI (board: . water, O miss, X hit). */
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 

@@ -4,7 +4,7 @@ Build a Battleship game under /app — Python backend with game engine, SQLite, 
 
 Milestone 1: Game Engine, Database, and API
 
-Write a Python game engine at /app/game_engine.py (or /app/src/game_engine.py) that's importable and exports exactly `create_game`, `place_ships`, and `fire_shot`. `create_game` returns `{"id": "..."}`. `place_ships(game_id, player_id, placements)` takes any string as player_id with no pre-registration needed. `fire_shot(game_id, row, col)` returns result (hit/miss/sink), game_over (bool), and winner (string or null — must be null when game_over is false). Duplicate shots must raise an error without advancing the turn.
+Write a Python game engine at /app/game_engine.py (or /app/src/game_engine.py) that's importable and exports exactly create_game, place_ships, and fire_shot. create_game returns {"id": "..."}. place_ships(game_id, player_id, placements) takes any string as player_id with no pre-registration needed. fire_shot(game_id, row, col) returns result (hit/miss/sink), game_over (bool), and winner (string or null — must be null when game_over is false). Duplicate shots must raise an error without advancing the turn.
 
 10x10 board, standard fleet in order: 5, 4, 3, 3, 2. Reject placements that overlap or touch diagonally. Enforce turn alternation. Game ends when one side has no ships left.
 

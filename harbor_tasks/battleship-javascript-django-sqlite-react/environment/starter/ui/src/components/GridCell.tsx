@@ -1,13 +1,14 @@
 export type GridCellProps = {
   row: number;
   col: number;
+  /** One of: "." water, "O" miss, "X" hit (sink shows as "X"). */
   symbol: string;
   onActivate?: () => void;
 };
 
 /**
- * One cell in the 10x10 target grid. Parent maps board state into symbol:
- * "." unknown, "X" hit/sink, "O" miss.
+ * One cell in the 10x10 target grid. The parent passes symbol:
+ * "." = water (unfired), "O" = miss, "X" = hit.
  */
 export function GridCell({
   row,

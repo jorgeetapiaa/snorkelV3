@@ -112,10 +112,24 @@ class TestMilestone1:
                     return
         raise AssertionError("No Python file in /app or /app/src imports sqlite3")
 
-    def test_django_dependency(self) -> None:
-        """server.py uses Django."""
+    def test_server_imports_django_packages(self) -> None:
+        """server.py imports Django framework modules (not merely the word django)."""
         assert SERVER_FILE.exists()
-        assert "django" in SERVER_FILE.read_text(encoding="utf-8", errors="ignore").lower()
+        src = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
+        code_lines: list[str] = []
+        for ln in src.splitlines():
+            s = ln.strip()
+            if not s or s.startswith("#"):
+                continue
+            code_lines.append(ln)
+        block = "\n".join(code_lines)
+        imports_django = bool(re.search(r"(?m)^\s*from\s+django\.", block)) or bool(
+            re.search(r"(?m)^\s*import\s+django\b", block)
+        )
+        uses_wsgi_app = "get_wsgi_application" in block
+        assert imports_django or uses_wsgi_app, (
+            "server.py must import Django (e.g. from django.*) or use get_wsgi_application"
+        )
 
     def test_engine_rejects_ships_touching_diagonally(self, server) -> None:
         """Engine rejects ship placements that touch another ship diagonally."""
@@ -322,6 +336,56 @@ class TestMilestone1:
             )
             r.json()
 
+    def test_cors_get_health_allows_browser_origin(self, server) -> None:
+        """GET responses include Access-Control-Allow-Origin for cross-origin browser UI."""
+        origin = "http://127.0.0.1:3000"
+        r = httpx.get(f"{API_BASE}/health", headers={"Origin": origin}, timeout=4.0)
+        assert r.status_code == 200
+        acao = (r.headers.get("access-control-allow-origin") or "").strip()
+        assert acao in ("*", origin), (
+            f"Access-Control-Allow-Origin must allow UI origin or *, got {acao!r}"
+        )
+
+    def test_cors_post_register_allows_browser_origin(self, server) -> None:
+        """POST from a browser Origin receives Access-Control-Allow-Origin per task CORS requirement."""
+        origin = "http://127.0.0.1:3000"
+        r = httpx.post(
+            f"{API_BASE}/register",
+            json={"name": "CorsPostCheck"},
+            headers={"Origin": origin},
+            timeout=4.0,
+        )
+        assert r.status_code == 201
+        acao = (r.headers.get("access-control-allow-origin") or "").strip()
+        assert acao in ("*", origin), (
+            f"POST register must echo CORS allow origin, got {acao!r}"
+        )
+
+    def test_cors_options_preflight_succeeds(self, server) -> None:
+        """OPTIONS preflight for cross-origin POST succeeds with allow-origin and allow-methods."""
+        origin = "http://127.0.0.1:3000"
+        r = httpx.request(
+            "OPTIONS",
+            f"{API_BASE}/register",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+            timeout=4.0,
+        )
+        assert r.status_code in (200, 204), (
+            f"OPTIONS preflight must succeed, got {r.status_code}: {r.text}"
+        )
+        acao = (r.headers.get("access-control-allow-origin") or "").strip()
+        assert acao in ("*", origin), (
+            f"Preflight missing Access-Control-Allow-Origin, got {acao!r}"
+        )
+        methods = (r.headers.get("access-control-allow-methods") or "").upper()
+        assert "POST" in methods, (
+            f"Preflight must allow POST (Access-Control-Allow-Methods), got {methods!r}"
+        )
+
     def test_json_404_responses(self, server) -> None:
         """Unknown game endpoints return JSON 404."""
         for method, path, kwargs in [
@@ -467,15 +531,20 @@ class TestMilestone1:
                 pass
 
     def test_python_dependencies_pinned(self) -> None:
-        """Python dependencies use exact versions (no ^ or ~)."""
+        """requirements.txt pins every package with PEP 440 == (exact versions only)."""
         req_file = Path("/app/requirements.txt")
-        if req_file.exists():
-            for line in req_file.read_text().splitlines():
-                line = line.strip()
-                if line and not line.startswith("#"):
-                    assert "~" not in line and "^" not in line, (
-                        "requirements.txt must use exact versions (no ^ or ~)"
-                    )
+        assert req_file.exists(), "Expected /app/requirements.txt"
+        for raw in req_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = raw.split("#", 1)[0].strip()
+            if not line:
+                continue
+            if line.startswith(("-r ", "--requirement ")):
+                continue
+            assert "==" in line, f"requirements.txt must pin with == (line: {raw!r})"
+            for bad in ("~", "^", ">=", "<=", "!=", "~="):
+                assert bad not in line, (
+                    f"requirements.txt must use exact == pins only (found {bad} in {raw!r})"
+                )
 
     def test_server_respects_port_override(self) -> None:
         """Server starts on overridden PORT."""

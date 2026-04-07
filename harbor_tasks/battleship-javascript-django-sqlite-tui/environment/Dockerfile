@@ -12,5 +12,7 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 RUN pip install --no-cache-dir django==5.1.6
 
 COPY starter/package.json /app/package.json
+COPY starter/package-lock.json /app/package-lock.json
+RUN cd /app && npm ci --omit=dev
 COPY starter/game-tui.js /app/game-tui.js
-RUN cd /app && npm install --omit=dev
+COPY starter/lib /app/lib

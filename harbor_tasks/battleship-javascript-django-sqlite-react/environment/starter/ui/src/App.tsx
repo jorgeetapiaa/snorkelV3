@@ -1,27 +1,26 @@
-import { GridCell } from "./components/GridCell";
+import { Board } from "./components/Board";
 
-const BOARD_SIZE = 10;
+export type { GridCellProps } from "./components/GridCell";
+
+const API_BASE_URL =
+  typeof import.meta.env.VITE_API_BASE_URL === "string" &&
+  import.meta.env.VITE_API_BASE_URL !== ""
+    ? import.meta.env.VITE_API_BASE_URL
+    : "http://127.0.0.1:5000";
 
 function App(): JSX.Element {
-  const cells = Array.from({ length: BOARD_SIZE * BOARD_SIZE }, (_, i) => {
-    const r = Math.floor(i / BOARD_SIZE);
-    const c = i % BOARD_SIZE;
-    return <GridCell key={`${r}-${c}`} row={r} col={c} symbol="." />;
-  });
-
   return (
     <main className="app">
       <h1>Battleship</h1>
       <p>
-        Use GridCell for each cell. Wire the board to the Django API and build
-        output to /app/ui/dist/.
+        Use GridCell for each cell (see Board). Cells: period for water, O for
+        miss, X for hit. Wire the board to the Django API and build output to
+        /app/ui/dist/.
       </p>
       <button type="button" data-testid="run-demo">
         Run demo (implement)
       </button>
-      <div data-testid="board" className="board">
-        {cells}
-      </div>
+      <Board apiBaseUrl={API_BASE_URL} />
     </main>
   );
 }
