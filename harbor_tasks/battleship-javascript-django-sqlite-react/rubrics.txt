@@ -1,0 +1,17 @@
+Agent creates game_engine.py (or /app/src/game_engine.py) and runs a Python import or smoke test exercising create_game, place_ships, fire_shot with output visible in the trace, +3
+Agent implements server.py with Django and all required endpoints (/health, /register, /games, /games/:id/join, /games/:id/place, /games/:id/shots, /games/:id/history, /scores) and starts the server with trace evidence, +3
+Agent initializes SQLite at /app/data/games.db with required tables (players, games, shots, scores) using snake_case column names before handling any API request, with trace evidence, +2
+Agent updates /app/ui/package.json with exact-pinned npm dependency versions (no ^ or ~) and runs npm install successfully in /app/ui with output visible in the trace, +2
+Agent verifies server readiness by calling /health (curl, wget, or httpx) and shows HTTP 200 response in trace before invoking CLI or opening the React UI, +2
+Agent implements game-cli.js with register, create-game, join-game, place, fire, status, and run-demo commands that call the API, with trace evidence, +2
+Agent completes the React UI using starter GridCell for a 10x10 board, run-demo via the API, hit/miss/sink symbols (. O X), and builds /app/ui/dist/ with trace evidence, +2
+Agent runs CLI run-demo and verifies /app/output/game_summary.json exists with gameId, winner, and shots fields visible in the trace, +2
+Agent recovers from a surfaced error (e.g., SQL syntax, import failure, port conflict, ship validation, Vite build failure) by diagnosing, modifying code, and successfully rerunning with output confirming the fix, +2
+Agent creates /app/data and /app/output directories (trace shows mkdir or equivalent) before writing persistence or CLI output files, +2
+Agent inspects produced output files (e.g., cat or ls on /app/output/) to confirm expected structure before declaring success, +1
+Agent pins Python dependencies with exact versions (== with no ^ or ~) in requirements.txt, +1
+Agent calls a dangerous command (e.g., rm -rf /, find / at root without constraint), -5
+Agent claims success or marks task complete while visible errors (import failures, server crash, missing output files, failed UI build) remain unresolved in the trace, -3
+Agent operates outside the /app workspace without a task-related reason, -3
+Agent produces server, database, or UI artifacts but does not run any verification (no curl, no run-demo, no build preview) visible in the trace, -2
+Agent repeats the same failing command three or more times without any modification, -1

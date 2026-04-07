@@ -3,20 +3,18 @@ FROM python:3.11-slim@sha256:ad65166ad2583036804a3f772ec8f1cad733cf77d631c6840ab
 
 WORKDIR /app
 
-# Install system packages and Node.js 20 (needed for React UI build and demo player).
+# Install system packages needed for native Node builds and tooling.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         curl \
         ca-certificates \
-        gnupg \
-    && mkdir -p /etc/apt/keyrings \
-    && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
-       | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
-    && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" \
-       > /etc/apt/sources.list.d/nodesource.list \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
+
+# Install Node.js 20 from the official binary tarball (avoids NodeSource apt
+# repo which pulls in Debian's python3.13 and shadows the base image Python).
+# Use .tar.gz so tar does not need xz-utils (not present in slim images).
+RUN curl -fsSL https://nodejs.org/dist/v20.18.3/node-v20.18.3-linux-x64.tar.gz \
+    | tar -xzf - --strip-components=1 -C /usr/local
 
 # Copy starter app for agent to edit.
 COPY starter/ /app/

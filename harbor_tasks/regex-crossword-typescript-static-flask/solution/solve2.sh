@@ -63,6 +63,8 @@ cat > /app/public/crossword-ui.js << 'JSUI'
     gridEl.innerHTML = "";
     gridEl.appendChild(document.createElement("div")).textContent = "Row clues: " + (rowPatterns.length ? rowPatterns.join(" | ") : "loading...");
     gridEl.appendChild(document.createElement("br"));
+    gridEl.appendChild(document.createElement("div")).textContent = "Col clues: " + (colPatterns.length ? colPatterns.join(" | ") : "loading...");
+    gridEl.appendChild(document.createElement("br"));
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const cell = document.createElement("span");

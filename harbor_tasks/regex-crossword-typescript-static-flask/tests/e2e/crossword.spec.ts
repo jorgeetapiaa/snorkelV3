@@ -25,20 +25,28 @@ test("renders crossword UI contract - 6x7 grid and required data-testids", async
   await expect(page.getByTestId("solution-display")).toBeVisible();
 });
 
-test("displays clues from API - page has regex pattern content", async ({
+test("displays clues from API - renders patterns from /api/board", async ({
   page,
 }) => {
-  await page.goto("/");
-  await expect(page.getByTestId("crossword-grid")).toBeVisible();
+  const [boardResponse] = await Promise.all([
+    page.waitForResponse(
+      (r) => r.url().includes("/api/board") && r.status() === 200
+    ),
+    page.goto("/"),
+  ]);
+  const data = await boardResponse.json();
+  expect(Array.isArray(data.row_patterns)).toBe(true);
+  expect(data.row_patterns.length).toBeGreaterThan(0);
+  expect(Array.isArray(data.col_patterns)).toBe(true);
+  expect(data.col_patterns.length).toBeGreaterThan(0);
 
-  const content = await page.content();
-  expect(content.length).toBeGreaterThan(500);
-  expect(
-    content.includes("[") ||
-      content.includes("(") ||
-      content.includes("pattern") ||
-      content.includes("clue")
-  ).toBe(true);
+  await expect(page.getByTestId("crossword-grid")).toBeVisible();
+  await expect(page.locator("body")).toContainText(data.row_patterns[0], {
+    timeout: 10000,
+  });
+  await expect(page.locator("body")).toContainText(data.col_patterns[0], {
+    timeout: 10000,
+  });
 });
 
 test("solve button populates grid with correct solution", async ({ page }) => {

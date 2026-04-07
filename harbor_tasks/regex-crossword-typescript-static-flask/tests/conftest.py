@@ -42,9 +42,9 @@ def _wait_for_server(url: str = API_BASE, max_attempts: int = 30, delay: float =
     return False
 
 
-@pytest.fixture(scope="module", autouse=True)
+@pytest.fixture(scope="session", autouse=True)
 def start_clues_api():
-    """Start the clues API server before tests and stop it afterwards."""
+    """Start the clues API once for the full pytest session; stop it after all tests."""
     if not CLUES_API.exists():
         pytest.fail(f"Clues API not found: {CLUES_API}")
 

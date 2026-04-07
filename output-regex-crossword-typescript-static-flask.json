@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instruction specifies exact files/paths (/app/server.js, /app/public/index.html, /app/solver.py), UI data-testids, API endpoint/schema, solver output schema, and that Solve populates the UI. Matches what tests check.",
+        "explanation": "instruction.md explicitly specifies all required behaviors and interfaces that tests check: server at /app/server.js and /app/public/index.html, UI data-testids (grid and controls), API endpoint/schema for /api/board, solver /app/solver.py output schema and regex fullmatch, and showing solution in UI; also forbids modifying /app/clues_api.py.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover all milestones: file presence, UI contract and visibility, API schema and clue display, solver JSON schema and regex satisfaction, solve button populating correct grid, and that clues_api.py is unmodified. Minor note: character set hint (letters+space) isn’t directly asserted but not critical.",
+        "explanation": "Tests cover each milestone: M1 file presence and e2e UI contract (test_m1), M2 API schema and e2e clues display (test_m2), M3 solver JSON schema and regex fullmatches (test_m3), M4 e2e solution in UI (test_m4). Constraint on not modifying clues_api.py is enforced via SHA256. No significant instruction behavior is untested.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are split by milestone with clear docstrings and helper functions (e.g., _run_e2e), making intent readable and maintainable.",
+        "explanation": "Tests are organized per milestone with descriptive docstrings and function names; conftest provides clear fixtures/constants. E2E invocations use grep labels describing behavior (e.g., 'renders crossword UI contract').",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Tests/solution aren’t in the image; clues API integrity enforced via SHA-256; API is local; expected solution not present in environment. Hard to bypass by hardcoding or modifying API.",
+        "explanation": "Agent cannot see tests. Answers are not embedded in the image. The API is environment-owned and its file integrity is enforced (SHA in test_m1). Solution must satisfy regexes, not hardcoded strings. No trivial bypasses apparent.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "Instruction defines exact JSON schema for /api/board and solver output; tests validate fields, sizes, and patterns.",
+        "explanation": "instruction.md defines concrete schemas: solver output JSON with 'rows' (6 strings of length 7) and API response keys ('row_patterns','col_patterns','rows','cols'). Tests validate these schemas (test_m2, test_m3).",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Base images pinned by digest; Flask pinned (3.0.0); test.sh pins pytest and related deps via uvx and curl version; Node for tests installed via npm ci with lockfile. Adequately pinned.",
+        "explanation": "Docker base images are pinned by digest; Flask is pinned (Flask==3.0.0). Test.sh pins Python packages via uvx and installs a specific uv version. Apt packages are unpinned, which is acceptable.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "No typos found in paths, filenames, or commands (e.g., /app/server.js, /app/public, URLs).",
+        "explanation": "No typos found in file paths, variable names, or commands. Paths like /app/server.js, /app/public/index.html, and /app/solver.py are consistent across instructions and tests.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies only /app/clues_api.py; no tests/ or solution/ are added to the image.",
+        "explanation": "Dockerfile only copies /app/clues_api.py and Node binaries; it does not copy /tests or solution/ into the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Playwright/pytest and Node test deps are installed in test.sh, not in the image. Image only installs runtime Flask and minimal tools.",
+        "explanation": "Playwright and node test deps are installed in test.sh (npm ci; playwright install). The image installs Flask only to run the environment-owned API, not a test-only dep.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "No provided solution implementation to assess; nothing indicates hardcoded final output.",
-        "outcome": "not_applicable"
+        "explanation": "Provided solution/solve.sh orchestrates multiple steps (solve1.sh–solve4.sh) and does not directly echo a final answer. Tests require deriving a grid that matches regex constraints.",
+        "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly names required files and locations (/app/server.js, /app/public/index.html, public JS, /app/solver.py).",
+        "explanation": "instruction.md explicitly names required files/locations: /app/server.js, /app/public/index.html, /app/public/crossword-ui.js (or equivalent), and /app/solver.py.",
         "outcome": "pass"
     }
 }

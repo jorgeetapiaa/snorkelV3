@@ -94,6 +94,9 @@ cat > /app/public/crossword-ui.js << 'JSUI'
     const cluesDiv = document.createElement("div");
     cluesDiv.textContent = "Row clues: " + (rowPatterns.length ? rowPatterns.join(" | ") : "loading...");
     gridEl.appendChild(cluesDiv);
+    const colCluesDiv = document.createElement("div");
+    colCluesDiv.textContent = "Col clues: " + (colPatterns.length ? colPatterns.join(" | ") : "loading...");
+    gridEl.appendChild(colCluesDiv);
     gridEl.appendChild(document.createElement("br"));
     gridCells = [];
     for (let r = 0; r < rows; r++) {

@@ -1,5 +1,4 @@
-Milestone 2 -- API Integration
-
+Milestone 2: API Integration
 Connect to the clues API. GET http://127.0.0.1:5000/api/board returns:
 
 ```json

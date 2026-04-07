@@ -261,34 +261,37 @@ class TestMilestone1:
 
     def test_engine_win_and_loss_rules(self) -> None:
         """Engine sets won/lost correctly for forced win and forced loss states."""
+        script = (
+            "import sys, json\n"
+            "sys.path.insert(0, '/app')\n"
+            "from engine import create_game, reveal_cell\n"
+            "win_game = create_game()\n"
+            "for row in win_game.board:\n"
+            "    for cell in row:\n"
+            "        cell.mine = False\n"
+            "        cell.adjacent = 0\n"
+            "        cell.revealed = False\n"
+            "        cell.flagged = False\n"
+            "win_game.first_reveal_done = True\n"
+            "reveal_cell(win_game, 0, 0)\n"
+            "lose_game = create_game()\n"
+            "lose_game.first_reveal_done = True\n"
+            "mine_row = mine_col = -1\n"
+            "for r in range(len(lose_game.board)):\n"
+            "    for c in range(len(lose_game.board[r])):\n"
+            "        if lose_game.board[r][c].mine:\n"
+            "            mine_row, mine_col = r, c\n"
+            "            break\n"
+            "    if mine_row != -1:\n"
+            "        break\n"
+            "reveal_cell(lose_game, mine_row, mine_col)\n"
+            "print(json.dumps({\n"
+            "    'win': {'gameOver': win_game.game_over, 'won': win_game.won, 'lost': win_game.lost},\n"
+            "    'lose': {'gameOver': lose_game.game_over, 'won': lose_game.won, 'lost': lose_game.lost}\n"
+            "}))\n"
+        )
         proc = subprocess.run(
-            [
-                "python3",
-                "-c",
-                (
-                    "import sys, json; sys.path.insert(0, '/app'); "
-                    "from engine import create_game, reveal_cell, Cell; "
-                    "win_game = create_game(); "
-                    "for row in win_game.board:\n"
-                    "    for cell in row:\n"
-                    "        cell.mine = False; cell.adjacent = 0; cell.revealed = False; cell.flagged = False\n"
-                    "win_game.first_reveal_done = True; "
-                    "reveal_cell(win_game, 0, 0); "
-                    "lose_game = create_game(); "
-                    "lose_game.first_reveal_done = True; "
-                    "mine_row = mine_col = -1\n"
-                    "for r in range(len(lose_game.board)):\n"
-                    "    for c in range(len(lose_game.board[r])):\n"
-                    "        if lose_game.board[r][c].mine:\n"
-                    "            mine_row, mine_col = r, c; break\n"
-                    "    if mine_row != -1: break\n"
-                    "reveal_cell(lose_game, mine_row, mine_col); "
-                    "print(json.dumps({"
-                    "'win': {'gameOver': win_game.game_over, 'won': win_game.won, 'lost': win_game.lost},"
-                    "'lose': {'gameOver': lose_game.game_over, 'won': lose_game.won, 'lost': lose_game.lost}"
-                    "}))"
-                ),
-            ],
+            ["python3", "-c", script],
             cwd="/app",
             text=True,
             capture_output=True,
