@@ -1,6 +1,6 @@
 "use strict";
 
-const { API_BASE_URL } = require("./constants");
+const { getApiBaseUrl } = require("./env");
 
 /**
  * Call the Battleship API. Returns the parsed JSON response body.
@@ -17,7 +17,7 @@ async function callApi(path, method = "GET", body = undefined) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
   }
-  const res = await fetch(`${API_BASE_URL}${path}`, options);
+  const res = await fetch(`${getApiBaseUrl()}${path}`, options);
   const text = await res.text();
   let data;
   try {

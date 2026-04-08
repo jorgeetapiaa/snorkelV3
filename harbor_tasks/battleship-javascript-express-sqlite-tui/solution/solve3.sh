@@ -19,6 +19,16 @@ cd /app && npm install --omit=dev
 
 mkdir -p /app/lib
 
+cat > /app/lib/env.js << 'ENVJS'
+"use strict";
+
+function getApiBaseUrl() {
+  return process.env.API_BASE_URL || "http://127.0.0.1:5000";
+}
+
+module.exports = { getApiBaseUrl };
+ENVJS
+
 cat > /app/lib/constants.js << 'CONSTANTS'
 "use strict";
 
@@ -28,15 +38,12 @@ const HIT_SYMBOL = "X";
 const MISS_SYMBOL = "O";
 const SINK_SYMBOL = "X";
 
-const API_BASE_URL = process.env.API_BASE_URL || "http://127.0.0.1:5000";
-
 module.exports = {
   BOARD_SIZE,
   WATER_SYMBOL,
   HIT_SYMBOL,
   MISS_SYMBOL,
   SINK_SYMBOL,
-  API_BASE_URL,
 };
 CONSTANTS
 
@@ -123,7 +130,7 @@ DISPLAY
 cat > /app/lib/api-client.js << 'APICLIENT'
 "use strict";
 
-const { API_BASE_URL } = require("./constants");
+const { getApiBaseUrl } = require("./env");
 
 async function callApi(path, method = "GET", body = undefined) {
   const options = { method, headers: {} };
@@ -131,7 +138,7 @@ async function callApi(path, method = "GET", body = undefined) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
   }
-  const res = await fetch(`${API_BASE_URL}${path}`, options);
+  const res = await fetch(`${getApiBaseUrl()}${path}`, options);
   const text = await res.text();
   let data;
   try {
