@@ -4,7 +4,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from conftest import UI_APP, UI_BASE, UI_DIST_INDEX, UI_GRID_CELL
+from conftest import API_BASE, UI_APP, UI_BASE, UI_DIST_INDEX, UI_GRID_CELL
 
 
 class TestMilestone3:
@@ -77,3 +77,27 @@ class TestMilestone3:
         content = Path("/app/ui/src/App.tsx").read_text(encoding="utf-8")
         assert "API_BASE_URL" in content
         assert "http://127.0.0.1:5000" in content
+
+    def test_run_demo_issues_http_to_api(self, server, ui_server) -> None:
+        """Run demo must perform real HTTP requests to the API origin (not only local DOM stubs)."""
+        api_host = API_BASE.replace("http://", "").rstrip("/")
+        seen: list[str] = []
+
+        def _capture(request) -> None:
+            seen.append(request.url)
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.on("request", _capture)
+            page.goto(UI_BASE, wait_until="networkidle")
+            page.wait_for_selector('[data-testid="run-demo"]', timeout=7000)
+            page.click('[data-testid="run-demo"]')
+            page.wait_for_selector('[data-testid="board"]', timeout=15000)
+            page.wait_for_timeout(500)
+            browser.close()
+        api_urls = [u for u in seen if api_host in u]
+        assert len(api_urls) >= 4, f"Expected multiple API requests to {API_BASE}, got {api_urls!r}"
+        joined = " ".join(api_urls)
+        assert "/register" in joined, "Run demo should POST to /register on the API"
+        assert "/games" in joined, "Run demo should call /games on the API"

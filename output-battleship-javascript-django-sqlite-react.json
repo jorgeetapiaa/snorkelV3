@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instruction.md clearly specifies engine API (functions and return keys), DB schema (tables/columns, snake_case), Django HTTP endpoints with statuses and error cases, CORS requirements, CLI commands/outputs and output files, and UI elements/data-testids and build output. Filenames and paths (server.py, game_engine.py or src/game_engine.py, game-cli.js, ui/src/App.tsx, ui/src/components/GridCell.tsx, ui/dist) are explicitly stated. Minor implicitness: tests expect /app/requirements.txt, while instruction only says to pin Python deps (not exact file name), but Dockerfile copies starter/requirements.txt to /app/requirements.txt.",
+        "explanation": "Instructions explicitly define engine API (create_game/place_ships/fire_shot), SQLite path/schema (tables and snake_case columns), Django server entrypoint and requirements (DJANGO_SETTINGS_MODULE, from django.* import, runserver on 0.0.0.0:PORT), full REST endpoints and CORS behavior, Node CLI commands/outputs/env var, and React UI contract (GridCell, testids, API_BASE_URL, build to /app/ui/dist).",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover most specified behaviors: engine exports and rules (10x10 bounds, fleet sizes/order, overlap/diagonal adjacency, duplicate shots, pre-ready shots), DB location and init on startup, tables/columns snake_case, use of sqlite3, Django server import and binding/PORT override, full API flow with scores/history, JSON and CORS (GET/POST/OPTIONS), proper 404s and validation, turn/duplicate enforcement, CLI commands (register/create/join/place/fire/status/run-demo), CLI env var, npm/pip pinning, and UI presence/build/board rendering and run-demo behavior with data-testids and API_BASE_URL constant. A few specifics (e.g., CORS on every endpoint, exact score increments, default PORT without env) are not explicitly asserted, but core contract is well tested.",
+        "explanation": "Tests cover nearly all specified behavior: engine functions and rules (10x10 bounds, fleet lengths/order, diagonal touching, duplicate shots without turn advance), DB initialization and schema, sqlite3 usage, Django import/run mechanics and PORT/0.0.0.0, REST endpoints with JSON and error codes, CORS (GET/POST/OPTIONS), scores/history persistence, CLI commands/env var and output files, UI rendering with testids, API_BASE_URL usage, and npm/python pinning.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are organized by milestones with clear class and test docstrings, helper functions in conftest.py, and readable assertions describing expected behavior.",
+        "explanation": "Tests are organized by milestone (test_m1.py, test_m2.py, test_m3.py) with clear docstrings per test and shared helpers/fixtures in conftest.py (_register_player, _wait_for_server, _fleet_*). Readable and maintainable.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "No tests or solutions are copied into the image. Tests do not rely on external mutable resources. Server is actually started and exercised. One static check scans server.py for '0.0.0.0', which could be gamed, but functionality is otherwise verified by running endpoints; overall cheating avenues are limited.",
+        "explanation": "Agent cannot see tests/solution. Server is actually started and exercised via HTTP; UI requests are captured to ensure real API traffic; DB creation and persistence are verified. Base images are pinned. No obvious shortcuts or embedded answers.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "Instruction.md defines exact API endpoints, JSON response keys (e.g., gameId/playerId/status, gameOver/winner), required DB tables/columns, and engine function signatures and return shapes. Tests validate these schemas.",
+        "explanation": "Schema is explicit: DB tables/columns and snake_case, JSON response keys for all endpoints (playerId/gameId/status, result/gameOver/winner), scores format, CLI output files and shapes, UI testids and symbols. Tests reference these exact contracts.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Base images are pinned by digest in Dockerfile. Tests install Python test deps with exact versions via uvx. Instruction requires exact pins for Python and npm; tests enforce /app/requirements.txt '==' pins and no ^/~ in package.json. apt packages are unpinned, which is acceptable per guidance.",
+        "explanation": "Base images pinned by digest; instruction requires exact pins for Python and npm; tests enforce /app/requirements.txt uses == only and package.json has no ^/~. test.sh pins uv/playwright versions. Apt packages are only in test.sh (allowed).",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "No obvious typos or mismatched filenames/paths. Paths in tests align with instruction (server.py, game-cli.js, ui/src/App.tsx, GridCell.tsx, ui/dist).",
+        "explanation": "No evident typos. Filenames/paths in tests align with instructions: /app/server.py, /app/game-cli.js, /app/ui/src/App.tsx, /app/ui/dist/index.html, /app/data/games.db.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies starter requirements and UI only; it does not include tests/ or solution/.",
+        "explanation": "Dockerfile copies only starter files and installs deps; it does not include tests/ or solution/ in the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only dependencies (pytest, playwright, etc.) are installed in tests/test.sh via uvx. Dockerfile installs app deps (pip from requirements.txt, npm ci for UI) only.",
+        "explanation": "Test-only dependencies (pytest, httpx, django for testing, playwright) are installed in test.sh via uvx, not baked into the image.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "No final numeric/string answer to hardcode; the solution folder just chains milestone scripts and does not output a precomputed answer.",
-        "outcome": "pass"
+        "explanation": "Not applicable to this software-building task; provided solution scripts just orchestrate steps and do not hardcode final outputs.",
+        "outcome": "not_applicable"
     },
     "file_reference_mentioned": {
-        "explanation": "Instruction explicitly mentions required files/paths to be produced/used: /app/server.py, /app/game_engine.py or /app/src/game_engine.py, /app/game-cli.js, UI source files, built UI at /app/ui/dist, and CLI outputs at /app/output/session.json and /app/output/game_summary.json.",
+        "explanation": "Instructions clearly call out all required files/outputs checked by tests: /app/server.py, /app/game_engine.py or /app/src/game_engine.py, /app/data/games.db, /app/game-cli.js, /app/output/session.json and game_summary.json, /app/ui source and build to /app/ui/dist.",
         "outcome": "pass"
     }
 }

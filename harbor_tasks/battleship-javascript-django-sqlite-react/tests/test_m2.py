@@ -39,6 +39,8 @@ class TestMilestone2:
         assert _run_cli(["create-game", "--playerId", session["playerId"]]).returncode == 0
         session = json.loads(sf.read_text())
         assert "gameId" in session
+        game_chk = httpx.get(f"{API_BASE}/games/{session['gameId']}", timeout=4.0)
+        assert game_chk.status_code == 200, "create-game must persist via the HTTP API"
 
     def test_cli_place_and_fire(self, server) -> None:
         """CLI place and fire commands work via API."""
@@ -54,6 +56,11 @@ class TestMilestone2:
         assert fire_data.get("result") in ("hit", "miss", "sink")
         if not fire_data.get("gameOver"):
             assert fire_data.get("winner") is None, "winner must be null when gameOver is false"
+        hist = httpx.get(f"{API_BASE}/games/{game_id}/history", timeout=4.0)
+        assert hist.status_code == 200
+        hj = hist.json()
+        hist_list = hj if isinstance(hj, list) else hj.get("history", [])
+        assert len(hist_list) >= 1, "fire must record the shot on the server"
 
     def test_cli_status_and_join_game(self, server) -> None:
         """CLI status and join-game commands work via API."""
@@ -80,6 +87,15 @@ class TestMilestone2:
         assert "gameId" in summary and "winner" in summary and "shots" in summary
         assert isinstance(summary["shots"], list)
         assert summary["winner"] is not None
+        game_id = summary["gameId"]
+        gr = httpx.get(f"{API_BASE}/games/{game_id}", timeout=4.0)
+        assert gr.status_code == 200, "run-demo must use the API so the game exists on the server"
+        assert gr.json().get("status") == "finished"
+        hist_resp = httpx.get(f"{API_BASE}/games/{game_id}/history", timeout=4.0)
+        assert hist_resp.status_code == 200
+        hj = hist_resp.json()
+        hist_list = hj if isinstance(hj, list) else hj.get("history", [])
+        assert len(hist_list) == len(summary["shots"]), "summary shots must match server history"
 
     def test_cli_honors_api_base_url(self) -> None:
         """CLI honors API_BASE_URL environment variable."""

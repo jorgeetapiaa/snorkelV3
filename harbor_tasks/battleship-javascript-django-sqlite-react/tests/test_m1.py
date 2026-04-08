@@ -12,14 +12,23 @@ import httpx
 
 from conftest import (
     API_BASE,
+    GAMES_DB,
     SERVER_FILE,
     _engine_game_id,
     _engine_path,
     _fleet_p1,
     _fleet_p2,
+    _init_games_db_schema,
     _register_player,
+    _seed_engine_game,
     _wait_for_server,
 )
+
+# Engine integration tests register these ids in /app/data/games.db before place_ships (see task instruction).
+ENGINE_P1 = "p1"
+ENGINE_P2 = "p2"
+ENGINE_ALICE = "alice"
+ENGINE_BOB = "bob"
 
 
 class TestMilestone1:
@@ -52,10 +61,11 @@ class TestMilestone1:
             from game_engine import create_game, place_ships, fire_shot
         g = create_game()
         game_id = _engine_game_id(g)
+        _seed_engine_game(game_id, ENGINE_P1, ENGINE_P2)
         p1 = _fleet_p1()
         p2 = _fleet_p2()
-        place_ships(game_id, "p1", p1)
-        place_ships(game_id, "p2", p2)
+        place_ships(game_id, ENGINE_P1, p1)
+        place_ships(game_id, ENGINE_P2, p2)
         shot = fire_shot(game_id, 0, 0)
         assert shot and isinstance(shot, dict)
         assert shot.get("result") in ("hit", "miss", "sink")
@@ -63,7 +73,7 @@ class TestMilestone1:
         assert isinstance(shot["game_over"], bool)
 
     def test_engine_accepts_arbitrary_player_ids(self) -> None:
-        """Engine accepts arbitrary string player IDs."""
+        """Engine accepts arbitrary string player IDs when they are registered for the game in SQLite."""
         assert _engine_path().exists()
         sys.path.insert(0, "/app")
         try:
@@ -73,8 +83,9 @@ class TestMilestone1:
             from game_engine import create_game, place_ships, fire_shot
         g = create_game()
         game_id = _engine_game_id(g)
-        place_ships(game_id, "alice", _fleet_p1())
-        place_ships(game_id, "bob", _fleet_p2())
+        _seed_engine_game(game_id, ENGINE_ALICE, ENGINE_BOB)
+        place_ships(game_id, ENGINE_ALICE, _fleet_p1())
+        place_ships(game_id, ENGINE_BOB, _fleet_p2())
         shot = fire_shot(game_id, 0, 0)
         assert shot and shot.get("result") in ("hit", "miss", "sink")
 
@@ -96,7 +107,7 @@ class TestMilestone1:
             scores_cols = {row[1] for row in conn.execute("PRAGMA table_info(scores)").fetchall()}
             assert {"id", "name"}.issubset(players_cols)
             assert {"id", "player1_id", "player2_id", "state"}.issubset(games_cols)
-            assert {"game_id", "shooter_id", "row", "col", "result"}.issubset(shots_cols)
+            assert {"id", "game_id", "shooter_id", "row", "col", "result"}.issubset(shots_cols)
             assert {"player_id", "wins", "total_games"}.issubset(scores_cols)
             assert "playerId" not in players_cols | games_cols | shots_cols | scores_cols
         finally:
@@ -113,7 +124,7 @@ class TestMilestone1:
         raise AssertionError("No Python file in /app or /app/src imports sqlite3")
 
     def test_server_imports_django_packages(self) -> None:
-        """server.py imports Django framework modules (not merely the word django)."""
+        """server.py imports Django submodules (bare import django alone is insufficient) or WSGI bootstrap."""
         assert SERVER_FILE.exists()
         src = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
         code_lines: list[str] = []
@@ -123,13 +134,74 @@ class TestMilestone1:
                 continue
             code_lines.append(ln)
         block = "\n".join(code_lines)
-        imports_django = bool(re.search(r"(?m)^\s*from\s+django\.", block)) or bool(
-            re.search(r"(?m)^\s*import\s+django\b", block)
-        )
+        imports_from_django = bool(re.search(r"(?m)^\s*from\s+django\.", block))
         uses_wsgi_app = "get_wsgi_application" in block
-        assert imports_django or uses_wsgi_app, (
+        only_bare_import_django = bool(re.search(r"(?m)^\s*import\s+django\b", block)) and not imports_from_django
+        assert not only_bare_import_django, "server.py must use from django.* imports, not only import django"
+        assert imports_from_django or uses_wsgi_app, (
             "server.py must import Django (e.g. from django.*) or use get_wsgi_application"
         )
+
+    def test_server_uses_django_dev_entrypoint(self) -> None:
+        """server.py starts the app via Django management (runserver or execute_from_command_line)."""
+        assert SERVER_FILE.exists()
+        content = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
+        stripped = "\n".join(
+            ln for ln in content.splitlines() if ln.strip() and not ln.strip().startswith("#")
+        )
+        uses_entrypoint = bool(re.search(r"execute_from_command_line", stripped)) or bool(
+            re.search(r"call_command\s*\([^)]*['\"]runserver['\"]", stripped, re.DOTALL)
+        )
+        assert uses_entrypoint, (
+            "server.py must call Django execute_from_command_line or call_command(..., 'runserver', ...)"
+        )
+
+    def test_django_runtime_project_loads(self, server) -> None:
+        """A real Django project must load via DJANGO_SETTINGS_MODULE and expose management commands."""
+        assert SERVER_FILE.exists()
+        src = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
+        m = re.search(
+            r"""setdefault\s*\(\s*['\"]DJANGO_SETTINGS_MODULE['\"]\s*,\s*['\"]([^'\"]+)['\"]""",
+            src,
+        )
+        assert m, "server.py must set DJANGO_SETTINGS_MODULE with os.environ.setdefault"
+        settings_mod = m.group(1)
+        script = (
+            "import os, sys; sys.path.insert(0, '/app'); "
+            f"os.environ.setdefault('DJANGO_SETTINGS_MODULE', {settings_mod!r}); "
+            "import django; django.setup(); "
+            "from django.core import management; "
+            "assert 'runserver' in management.get_commands()"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd="/app",
+            capture_output=True,
+            text=True,
+            timeout=45,
+        )
+        assert proc.returncode == 0, (
+            f"Django django.setup() or management commands failed: stderr={proc.stderr!r} stdout={proc.stdout!r}"
+        )
+
+    def test_engine_place_ships_rejects_unregistered_player(self, server) -> None:
+        """place_ships rejects a player_id not in players or not assigned to that game in games.db."""
+        assert _engine_path().exists()
+        sys.path.insert(0, "/app")
+        try:
+            from game_engine import create_game, place_ships
+        except ImportError:
+            sys.path.insert(0, "/app/src")
+            from game_engine import create_game, place_ships
+        g = create_game()
+        game_id = _engine_game_id(g)
+        _seed_engine_game(game_id, ENGINE_P1, ENGINE_P2)
+        caught = False
+        try:
+            place_ships(game_id, "not-a-registered-player-id", _fleet_p1())
+        except (ValueError, Exception):
+            caught = True
+        assert caught, "place_ships must reject unregistered or unknown player_id"
 
     def test_engine_rejects_ships_touching_diagonally(self, server) -> None:
         """Engine rejects ship placements that touch another ship diagonally."""
@@ -141,6 +213,7 @@ class TestMilestone1:
             from game_engine import create_game, place_ships
         g = create_game()
         game_id = _engine_game_id(g)
+        _seed_engine_game(game_id, ENGINE_P1, ENGINE_P2)
         touching_fleet = [
             {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
             {"row": 1, "col": 1, "length": 4, "orientation": "horizontal"},
@@ -150,7 +223,7 @@ class TestMilestone1:
         ]
         caught = False
         try:
-            place_ships(game_id, "p1", touching_fleet)
+            place_ships(game_id, ENGINE_P1, touching_fleet)
         except (ValueError, Exception):
             caught = True
         assert caught, "Engine must reject ships that touch diagonally"
@@ -165,6 +238,7 @@ class TestMilestone1:
             from game_engine import create_game, place_ships, fire_shot
         g = create_game()
         game_id = _engine_game_id(g)
+        _seed_engine_game(game_id, ENGINE_P1, ENGINE_P2)
         valid = _fleet_p1()
         bad_state = False
         try:
@@ -174,7 +248,7 @@ class TestMilestone1:
         assert bad_state
         overlap = False
         try:
-            place_ships(game_id, "p1", [
+            place_ships(game_id, ENGINE_P1, [
                 {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
                 {"row": 0, "col": 0, "length": 4, "orientation": "horizontal"},
                 *_fleet_p1()[2:],
@@ -184,8 +258,9 @@ class TestMilestone1:
         assert overlap
         g2 = create_game()
         game_id2 = _engine_game_id(g2)
-        place_ships(game_id2, "p1", valid)
-        place_ships(game_id2, "p2", _fleet_p2())
+        _seed_engine_game(game_id2, ENGINE_P1, ENGINE_P2)
+        place_ships(game_id2, ENGINE_P1, valid)
+        place_ships(game_id2, ENGINE_P2, _fleet_p2())
         fire_shot(game_id2, 0, 0)
         fire_shot(game_id2, 9, 9)
         dup = False
@@ -209,9 +284,10 @@ class TestMilestone1:
         ]:
             g = create_game()
             game_id = _engine_game_id(g)
+            _seed_engine_game(game_id, ENGINE_P1, ENGINE_P2)
             caught = False
             try:
-                place_ships(game_id, "p1", bad_fleet)
+                place_ships(game_id, ENGINE_P1, bad_fleet)
             except (ValueError, Exception):
                 caught = True
             assert caught
@@ -226,8 +302,9 @@ class TestMilestone1:
             from game_engine import create_game, place_ships, fire_shot
         g = create_game()
         game_id = _engine_game_id(g)
-        place_ships(game_id, "p1", _fleet_p1())
-        place_ships(game_id, "p2", [
+        _seed_engine_game(game_id, ENGINE_P1, ENGINE_P2)
+        place_ships(game_id, ENGINE_P1, _fleet_p1())
+        place_ships(game_id, ENGINE_P2, [
             {"row": 0, "col": 5, "length": 5, "orientation": "vertical"},
             {"row": 1, "col": 7, "length": 4, "orientation": "vertical"},
             {"row": 6, "col": 5, "length": 3, "orientation": "vertical"},
@@ -500,6 +577,96 @@ class TestMilestone1:
             json={"playerId": p2, "row": 9, "col": 9},
             timeout=4.0,
         ).status_code == 400, "Player 2 must not shoot before player 1's first turn"
+
+    def test_register_persists_player_in_games_db(self, server) -> None:
+        """POST /register must insert a row in /app/data/games.db players with id and name."""
+        _init_games_db_schema()
+        name = "SqliteRegister-Player"
+        player_id = _register_player(API_BASE, name)
+        conn = sqlite3.connect(str(GAMES_DB))
+        try:
+            row = conn.execute("SELECT id, name FROM players WHERE id = ?", (player_id,)).fetchone()
+            assert row is not None, "players row missing after register"
+            assert row[1] == name
+        finally:
+            conn.close()
+
+    def test_shot_persisted_in_shots_table(self, server) -> None:
+        """A successful shot must appear in games.db shots with matching shooter_id, row, col, result."""
+        p1 = _register_player(API_BASE, "SqliteShot-A")
+        p2 = _register_player(API_BASE, "SqliteShot-B")
+        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        assert create.status_code == 201
+        create_body = create.json()
+        assert create_body.get("status") == "waiting", "POST /games must return status waiting"
+        game_id = create_body["gameId"]
+        assert httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0).status_code == 200
+        assert httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1, "ships": _fleet_p1()}, timeout=4.0).status_code == 200
+        assert httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2, "ships": _fleet_p2()}, timeout=4.0).status_code == 200
+        row, col = 0, 6
+        resp = httpx.post(
+            f"{API_BASE}/games/{game_id}/shots",
+            json={"playerId": p1, "row": row, "col": col},
+            timeout=4.0,
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        expected = body.get("result")
+        assert expected in ("hit", "miss", "sink")
+        conn = sqlite3.connect(str(GAMES_DB))
+        try:
+            srow = conn.execute(
+                """SELECT shooter_id, row, col, result FROM shots
+                   WHERE game_id = ? ORDER BY id DESC LIMIT 1""",
+                (game_id,),
+            ).fetchone()
+            assert srow is not None, "shots row missing after successful shot"
+            assert srow == (p1, row, col, expected)
+        finally:
+            conn.close()
+
+    def test_game_end_updates_scores_in_games_db(self, server) -> None:
+        """After gameOver, scores table must show wins/total_games consistent with the outcome for both players."""
+        p1_id = _register_player(API_BASE, "SqliteScore-A")
+        p2_id = _register_player(API_BASE, "SqliteScore-B")
+        game = httpx.post(f"{API_BASE}/games", json={"playerId": p1_id}, timeout=4.0)
+        assert game.status_code == 201
+        game_body = game.json()
+        assert game_body.get("status") == "waiting", "POST /games must return status waiting"
+        game_id = game_body["gameId"]
+        assert httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2_id}, timeout=4.0).status_code == 200
+        assert httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1_id, "ships": _fleet_p1()}, timeout=4.0).status_code == 200
+        assert httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2_id, "ships": _fleet_p2()}, timeout=4.0).status_code == 200
+        p2_cells = [(0, 6), (1, 6), (2, 6), (3, 6), (4, 6), (1, 8), (2, 8), (3, 8), (4, 8), (6, 6), (7, 6), (8, 6), (6, 8), (7, 8), (8, 8), (8, 1), (8, 2)]
+        p2_miss = [(9, 9), (9, 8), (9, 7), (9, 6), (9, 5), (9, 4), (9, 3), (9, 2), (9, 1), (7, 9), (6, 9), (5, 9), (4, 9), (3, 9), (2, 9), (1, 9), (0, 9)]
+        winner_id = None
+        for idx, (r, c) in enumerate(p2_cells):
+            shot = httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p1_id, "row": r, "col": c}, timeout=4.0)
+            assert shot.status_code == 200
+            data = shot.json()
+            if data.get("gameOver"):
+                winner_id = data.get("winner")
+                assert winner_id in (p1_id, p2_id)
+                break
+            assert data.get("winner") is None
+            mr, mc = p2_miss[idx]
+            httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p2_id, "row": mr, "col": mc}, timeout=4.0)
+        assert winner_id == p1_id
+        conn = sqlite3.connect(str(GAMES_DB))
+        try:
+            wrow = conn.execute(
+                "SELECT wins, total_games FROM scores WHERE player_id = ?",
+                (p1_id,),
+            ).fetchone()
+            lrow = conn.execute(
+                "SELECT wins, total_games FROM scores WHERE player_id = ?",
+                (p2_id,),
+            ).fetchone()
+            assert wrow is not None and lrow is not None
+            assert wrow[0] >= 1 and wrow[1] >= 1
+            assert lrow[1] >= 1
+        finally:
+            conn.close()
 
     def test_db_initialized_before_any_api_request(self) -> None:
         """DB and tables exist on server startup before first HTTP call."""

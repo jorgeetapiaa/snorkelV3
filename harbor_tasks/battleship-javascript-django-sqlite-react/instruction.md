@@ -4,13 +4,13 @@ Build a Battleship game under /app — Python backend with game engine, SQLite, 
 
 Milestone 1: Game Engine, Database, and API
 
-Write a Python game engine at /app/game_engine.py (or /app/src/game_engine.py) that's importable and exports exactly create_game, place_ships, and fire_shot. create_game returns {"id": "..."}. place_ships(game_id, player_id, placements) takes any string as player_id with no pre-registration needed. fire_shot(game_id, row, col) returns result (hit/miss/sink), game_over (bool), and winner (string or null — must be null when game_over is false). Duplicate shots must raise an error without advancing the turn.
+Write a Python game engine at /app/game_engine.py (or /app/src/game_engine.py) that's importable and exports exactly create_game, place_ships, and fire_shot. create_game returns {"id": "..."}. For place_ships(game_id, player_id, placements), player_id must already exist in the players table in /app/data/games.db and must be that game's player1_id or player2_id. fire_shot(game_id, row, col) returns result (hit/miss/sink), game_over (bool), and winner (string or null — must be null when game_over is false). Duplicate shots must raise an error without advancing the turn.
 
 10x10 board, standard fleet in order: 5, 4, 3, 3, 2. Reject placements that overlap or touch diagonally. Enforce turn alternation. Game ends when one side has no ships left.
 
-Persist to SQLite at /app/data/games.db using Python sqlite3. Create the data directory if needed and initialize all tables on server startup, idempotently. All column names snake_case. Tables: players (id TEXT PK, name TEXT), games (id TEXT PK, player1_id, player2_id, state — exactly "waiting"/"active"/"finished"), shots (game_id, shooter_id, row, col, result), scores (player_id TEXT PK, wins, total_games). When fire_shot returns game_over true, immediately update scores — winner's wins +1, both players' total_games +1.
+Persist to SQLite at /app/data/games.db using Python sqlite3. Create the data directory if needed and initialize all tables on server startup, idempotently. All column names snake_case. Tables: players (id TEXT PK, name TEXT), games (id TEXT PK, player1_id, player2_id, state — exactly "waiting"/"active"/"finished"), shots (id INTEGER PRIMARY KEY AUTOINCREMENT, game_id, shooter_id, row, col, result), scores (player_id TEXT PK, wins, total_games). When fire_shot returns game_over true, immediately update scores — winner's wins +1, both players' total_games +1.
 
-Django HTTP API with entry point /app/server.py that starts the dev server bound to 0.0.0.0 (PORT env var defaulting to 5000). All responses JSON. Same paths and semantics as a typical REST layer: trailing slashes off is fine as long as the listed paths work. Endpoints:
+Django HTTP API with entry point /app/server.py that starts the dev server bound to 0.0.0.0 (PORT env var defaulting to 5000). The file must set DJANGO_SETTINGS_MODULE (for example via os.environ.setdefault) to a real Django settings module under /app, import Django using at least one from django.<module> line (a bare import django line alone is not enough unless you use get_wsgi_application for WSGI bootstrap), and start HTTP using Django development server startup by calling django.core.management.execute_from_command_line with runserver or django.core.management.call_command with runserver. All responses JSON. Same paths and semantics as a typical REST layer: trailing slashes off is fine as long as the listed paths work. Endpoints:
 
 - POST /register (name) → 201 with playerId, name
 - POST /games (playerId) → 201 with gameId, playerId, status "waiting"
@@ -22,11 +22,11 @@ Django HTTP API with entry point /app/server.py that starts the dev server bound
 - GET /games/:gameId/history → 200 with shot entries (shooterId, row, col, result). 404 if not found
 - GET /health → 200
 
-The API must be callable from a browser UI served on a different port (for example static files on port 3000): responses must include cross-origin headers so POST and GET from that origin succeed (for example Access-Control-Allow-Origin and successful OPTIONS preflight where the browser requires it).
+So a browser UI on another port (for example http://127.0.0.1:3000) can call the API during development, GET /health, POST /register, and the OPTIONS preflight used for POST to /register must succeed with Access-Control-Allow-Origin (matching or *) and preflight must allow POST.
 
 Milestone 2: Node CLI
 
-Implement /app/game-cli.js, reads API_BASE_URL env var (default http://127.0.0.1:5000). Commands: register --name, create-game --playerId, join-game --gameId --playerId, place --gameId --playerId --ships (JSON array), fire --gameId --playerId --row --col, status --gameId, run-demo --name. Each command prints its result as JSON to stdout. register writes /app/output/session.json with playerId, create-game adds gameId to it. run-demo plays a full automated two-player game and writes /app/output/game_summary.json with gameId, winner, and shots array. Make sure /app/output exists before writing. Pin npm deps to exact versions.
+Implement /app/game-cli.js, reads API_BASE_URL env var (default http://127.0.0.1:5000). Commands: register --name, create-game --playerId, join-game --gameId --playerId, place --gameId --playerId --ships (JSON array), fire --gameId --playerId --row --col, status --gameId, run-demo --name. register writes /app/output/session.json with playerId, create-game adds gameId to it. run-demo plays a full automated two-player game and writes /app/output/game_summary.json with gameId, winner, and shots array. Make sure /app/output exists before writing. Pin npm deps to exact versions.
 
 Milestone 3: React UI
 

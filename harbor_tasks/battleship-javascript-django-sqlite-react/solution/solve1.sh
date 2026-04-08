@@ -7,10 +7,12 @@ mkdir -p /app /app/data /app/output
 cat > /app/game_engine.py << 'ENGINE'
 """Battleship game engine."""
 import random
+import sqlite3
 import string
 
 SIZE = 10
 FLEET = [5, 4, 3, 3, 2]
+DB_PATH = "/app/data/games.db"
 games: dict = {}
 
 
@@ -39,6 +41,29 @@ def get_game(game_id: str) -> dict:
     return games[game_id]
 
 
+def _require_registered_player_in_game(game_id: str, player_id: str) -> None:
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        row = conn.execute("SELECT 1 FROM players WHERE id = ?", (player_id,)).fetchone()
+        if not row:
+            raise ValueError("Player not registered")
+        grow = conn.execute(
+            "SELECT player1_id, player2_id FROM games WHERE id = ?",
+            (game_id,),
+        ).fetchone()
+        if not grow:
+            raise ValueError("Game not found")
+        p1, p2 = grow[0], grow[1]
+        if p2 is None:
+            if player_id != p1:
+                raise ValueError("Player not in game")
+        else:
+            if player_id not in (p1, p2):
+                raise ValueError("Player not in game")
+    finally:
+        conn.close()
+
+
 def _cells(row: int, col: int, length: int, orientation: str) -> list[tuple[int, int]]:
     out = []
     for i in range(length):
@@ -55,6 +80,7 @@ def _in_bounds(row: int, col: int) -> bool:
 
 def place_ships(game_id: str, player_id: str, placements: list[dict]) -> None:
     game = get_game(game_id)
+    _require_registered_player_in_game(game_id, player_id)
     if not isinstance(placements, list) or len(placements) != len(FLEET):
         raise ValueError("Invalid fleet")
     for i in range(len(FLEET)):
@@ -410,18 +436,11 @@ def not_found_handler(request, exception):
     return JsonResponse({"error": "Not found"}, status=404)
 
 
-def _side_for_player(record: dict | None, player_id: str) -> str | None:
-    if not record:
-        return None
-    if record["player1_id"] == player_id:
-        return "p1"
-    if record["player2_id"] == player_id:
-        return "p2"
-    return None
-
-
-def _side_to_player(record: dict, side: str) -> str | None:
-    return record["player1_id"] if side == "p1" else record["player2_id"]
+def _allowed_players(record: dict) -> set[str]:
+    out = {record["player1_id"]}
+    if record.get("player2_id"):
+        out.add(record["player2_id"])
+    return out
 
 
 @require_GET
@@ -475,11 +494,12 @@ def place_ships_route(request, game_id: str):
     if not player_id or not ships:
         return _err(400, "playerId and ships required")
     record = get_game_record(game_id)
-    side = _side_for_player(record, player_id)
-    if not record or not side:
+    if not record:
+        return _err(404, "Game or player not found")
+    if player_id not in _allowed_players(record):
         return _err(404, "Game or player not found")
     try:
-        place_ships(game_id, side, ships)
+        place_ships(game_id, player_id, ships)
         return JsonResponse({"ok": True})
     except ValueError as e:
         return _err(400, str(e))
@@ -494,20 +514,24 @@ def fire_shot_route(request, game_id: str):
     if player_id is None or row is None or col is None:
         return _err(400, "playerId, row, col required")
     record = get_game_record(game_id)
-    player_side = _side_for_player(record, player_id)
-    if not record or not player_side:
+    if not record or not record.get("player2_id"):
+        return _err(404, "Game or player not found")
+    if player_id not in _allowed_players(record):
         return _err(404, "Game or player not found")
     try:
         game_state = get_game(game_id)
-        if game_state["current_turn"] != player_side:
+        if game_state["current_turn"] != player_id:
             return _err(400, "Not your turn")
         shot_result = fire_shot(game_id, row, col)
         record_shot(game_id, player_id, row, col, shot_result["result"])
         winner_player_id = None
         if shot_result["game_over"] and shot_result["winner"]:
-            winner_player_id = _side_to_player(record, shot_result["winner"])
-            loser_side = "p2" if shot_result["winner"] == "p1" else "p1"
-            loser_player_id = _side_to_player(record, loser_side)
+            winner_player_id = shot_result["winner"]
+            loser_player_id = (
+                record["player2_id"]
+                if winner_player_id == record["player1_id"]
+                else record["player1_id"]
+            )
             update_scores(winner_player_id, loser_player_id)
             mark_finished(game_id)
         return JsonResponse(
@@ -528,7 +552,7 @@ def get_game_route(request, game_id: str):
         return _err(404, "Game not found")
     try:
         game = get_game(game_id)
-        current_turn_player = _side_to_player(record, game["current_turn"])
+        current_turn_player = game.get("current_turn")
     except ValueError:
         return _err(404, "Game not found")
     return JsonResponse(

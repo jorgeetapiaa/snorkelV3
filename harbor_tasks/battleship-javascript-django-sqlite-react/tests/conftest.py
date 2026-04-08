@@ -1,6 +1,7 @@
 """Shared fixtures and helpers for Battleship milestone tests."""
 
 import os
+import sqlite3
 import subprocess
 import sys
 import time
@@ -16,6 +17,59 @@ CLI_FILE = Path("/app/game-cli.js")
 UI_APP = Path("/app/ui/src/App.tsx")
 UI_GRID_CELL = Path("/app/ui/src/components/GridCell.tsx")
 UI_DIST_INDEX = Path("/app/ui/dist/index.html")
+
+GAMES_DB = Path("/app/data/games.db")
+
+
+def _init_games_db_schema() -> None:
+    """Create /app/data/games.db and required tables if missing (matches task schema)."""
+    GAMES_DB.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(GAMES_DB))
+    try:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS players (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS games (
+                id TEXT PRIMARY KEY,
+                player1_id TEXT NOT NULL,
+                player2_id TEXT,
+                state TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS shots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                game_id TEXT NOT NULL,
+                shooter_id TEXT NOT NULL,
+                row INTEGER NOT NULL,
+                col INTEGER NOT NULL,
+                result TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS scores (
+                player_id TEXT PRIMARY KEY,
+                wins INTEGER NOT NULL DEFAULT 0,
+                total_games INTEGER NOT NULL DEFAULT 0
+            );
+        """)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _seed_engine_game(game_id: str, player1_id: str, player2_id: str, *, state: str = "active") -> None:
+    """Insert two registered players and a games row so place_ships can run per task rules."""
+    _init_games_db_schema()
+    conn = sqlite3.connect(str(GAMES_DB))
+    try:
+        conn.execute("INSERT OR REPLACE INTO players (id, name) VALUES (?, ?)", (player1_id, player1_id))
+        conn.execute("INSERT OR REPLACE INTO players (id, name) VALUES (?, ?)", (player2_id, player2_id))
+        conn.execute(
+            "INSERT OR REPLACE INTO games (id, player1_id, player2_id, state) VALUES (?, ?, ?, ?)",
+            (game_id, player1_id, player2_id, state),
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def _engine_path() -> Path:
