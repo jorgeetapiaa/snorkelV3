@@ -117,14 +117,21 @@ cat > /app/public/crossword-ui.js << 'JSUI'
     }
   }
 
+  function displayChar(ch) {
+    if (ch === " " || ch === "\t") return "-";
+    return ch || "";
+  }
+
   function setGrid(solutionRows) {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const idx = r * cols + c;
-        gridCells[idx].textContent = solutionRows[r][c] || "";
+        gridCells[idx].textContent = displayChar(solutionRows[r][c]);
       }
     }
-    solutionEl.textContent = solutionRows.join("\n");
+    solutionEl.textContent = solutionRows.map(function (line) {
+      return line.split("").map(displayChar).join("");
+    }).join("\n");
   }
 
   solveBtn.addEventListener("click", function () {

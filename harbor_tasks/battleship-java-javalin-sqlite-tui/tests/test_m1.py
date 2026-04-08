@@ -10,11 +10,13 @@ import httpx
 
 from conftest import (
     API_BASE,
+    ENGINE_JAR,
     SERVER_FILE,
     _fleet_p1,
     _fleet_p2,
     _register_player,
     _wait_for_server,
+    run_jshell,
 )
 
 
@@ -57,6 +59,86 @@ class TestMilestone1:
         if pom.exists() and "sqlite" in pom.read_text(encoding="utf-8", errors="ignore").lower():
             return
         raise AssertionError("No Java file or pom.xml references SQLite/JDBC")
+
+    def test_game_engine_java_file_exists(self) -> None:
+        """Game engine source exists at com/battleship/GameEngine.java."""
+        p = Path("/app/src/main/java/com/battleship/GameEngine.java")
+        assert p.exists(), f"Expected GameEngine at {p}"
+
+    def test_create_game_returns_id_key(self) -> None:
+        """createGame return map includes non-empty id (checked via jshell)."""
+        assert ENGINE_JAR.exists(), f"Packaged JAR required: {ENGINE_JAR}"
+        proc = run_jshell(
+            """
+            import com.battleship.GameEngine;
+            var g = GameEngine.createGame();
+            if (g == null || !g.containsKey("id") || g.get("id") == null
+                || String.valueOf(g.get("id")).isEmpty()) {
+                throw new RuntimeException("createGame must return a map with non-empty id");
+            }
+            System.out.print("OK");
+            """
+        )
+        assert proc.returncode == 0, f"jshell failed: {proc.stderr!r} {proc.stdout!r}"
+        assert "OK" in proc.stdout
+
+    def test_game_engine_static_methods_smoke(self) -> None:
+        """GameEngine createGame, placeShips, fireShot run a minimal in-memory flow."""
+        assert ENGINE_JAR.exists(), f"Packaged JAR required: {ENGINE_JAR}"
+        proc = run_jshell(
+            """
+            import com.battleship.GameEngine;
+            import java.util.*;
+            var g = GameEngine.createGame();
+            String id = String.valueOf(g.get("id"));
+            var p1 = List.of(
+                Map.of("row", 0, "col", 0, "length", 5, "orientation", "horizontal"),
+                Map.of("row", 2, "col", 0, "length", 4, "orientation", "horizontal"),
+                Map.of("row", 4, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 6, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 8, "col", 0, "length", 2, "orientation", "horizontal")
+            );
+            var p2 = List.of(
+                Map.of("row", 0, "col", 6, "length", 5, "orientation", "vertical"),
+                Map.of("row", 1, "col", 8, "length", 4, "orientation", "vertical"),
+                Map.of("row", 6, "col", 6, "length", 3, "orientation", "vertical"),
+                Map.of("row", 6, "col", 8, "length", 3, "orientation", "vertical"),
+                Map.of("row", 8, "col", 1, "length", 2, "orientation", "horizontal")
+            );
+            GameEngine.placeShips(id, "p1", p1);
+            GameEngine.placeShips(id, "p2", p2);
+            var shot = GameEngine.fireShot(id, 0, 0);
+            if (!List.of("hit", "miss", "sink").contains(shot.result())) {
+                throw new RuntimeException("unexpected shot result");
+            }
+            System.out.print("OK");
+            """
+        )
+        assert proc.returncode == 0, f"jshell failed: {proc.stderr!r} {proc.stdout!r}"
+        assert "OK" in proc.stdout
+
+    def test_server_listens_on_5000_when_port_env_unset(self) -> None:
+        """Server binds to default port 5000 when PORT is not set (matches instruction)."""
+        env = {k: v for k, v in os.environ.items() if k != "PORT"}
+        proc = subprocess.Popen(
+            [str(SERVER_FILE)],
+            cwd="/app",
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            assert _wait_for_server("http://127.0.0.1:5000"), (
+                "Server must accept HTTP on 5000 when PORT is unset "
+                f"(stderr: {proc.stderr.read() if proc.stderr else ''})"
+            )
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except Exception:
+                proc.kill()
 
     def test_data_directory_and_db_exist(self, server) -> None:
         """Database is persisted at /app/data/games.db."""
@@ -137,22 +219,44 @@ class TestMilestone1:
         assert dup.status_code == 400
 
     def test_api_enforces_fleet_lengths(self, server) -> None:
-        """API rejects incorrect fleet lengths."""
-        for bad_fleet in [
-            [_fleet_p1()[0], _fleet_p1()[1], _fleet_p1()[2], _fleet_p1()[3], {"row": 8, "col": 0, "length": 4, "orientation": "horizontal"}],
-            [{"row": 0, "col": 0, "length": 4, "orientation": "horizontal"}, {"row": 2, "col": 0, "length": 5, "orientation": "horizontal"}, *_fleet_p1()[2:]],
-        ]:
-            p1 = _register_player(API_BASE, "Fleet-A")
-            p2 = _register_player(API_BASE, "Fleet-B")
-            create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
-            game_id = create.json()["gameId"]
-            httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
-            r = httpx.post(
-                f"{API_BASE}/games/{game_id}/place",
-                json={"playerId": p1, "ships": bad_fleet},
-                timeout=4.0,
-            )
-            assert r.status_code == 400
+        """API rejects incorrect fleet lengths (wrong final ship length)."""
+        bad_fleet = [
+            _fleet_p1()[0],
+            _fleet_p1()[1],
+            _fleet_p1()[2],
+            _fleet_p1()[3],
+            {"row": 8, "col": 0, "length": 4, "orientation": "horizontal"},
+        ]
+        p1 = _register_player(API_BASE, "Fleet-A")
+        p2 = _register_player(API_BASE, "Fleet-B")
+        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        game_id = create.json()["gameId"]
+        httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
+        r = httpx.post(
+            f"{API_BASE}/games/{game_id}/place",
+            json={"playerId": p1, "ships": bad_fleet},
+            timeout=4.0,
+        )
+        assert r.status_code == 400
+
+    def test_api_enforces_fleet_order_in_list(self, server) -> None:
+        """API rejects fleet with correct lengths globally but wrong order (5,4,3,3,2 required in list order)."""
+        wrong_order = [
+            {"row": 0, "col": 0, "length": 4, "orientation": "horizontal"},
+            {"row": 2, "col": 0, "length": 5, "orientation": "horizontal"},
+            *_fleet_p1()[2:],
+        ]
+        p1 = _register_player(API_BASE, "FleetOrder-A")
+        p2 = _register_player(API_BASE, "FleetOrder-B")
+        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        game_id = create.json()["gameId"]
+        httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
+        r = httpx.post(
+            f"{API_BASE}/games/{game_id}/place",
+            json={"playerId": p1, "ships": wrong_order},
+            timeout=4.0,
+        )
+        assert r.status_code == 400
 
     def test_api_shots_before_placement_rejected(self, server) -> None:
         """Shots before both players place are rejected."""
@@ -268,6 +372,17 @@ class TestMilestone1:
             r = method(f"{API_BASE}{path}", timeout=4.0, **kwargs)
             assert r.status_code == 404
             assert "application/json" in r.headers.get("content-type", "").lower()
+
+    def test_shots_missing_game_returns_404(self, server) -> None:
+        """POST /games/:gameId/shots returns 404 JSON when the game does not exist."""
+        p1 = _register_player(API_BASE, "ShotMissingGame")
+        r = httpx.post(
+            f"{API_BASE}/games/does-not-exist-game-id/shots",
+            json={"playerId": p1, "row": 0, "col": 0},
+            timeout=4.0,
+        )
+        assert r.status_code == 404
+        assert "application/json" in r.headers.get("content-type", "").lower()
 
     def test_join_full_game_returns_400_or_404(self, server) -> None:
         """Joining a full game returns 400 or 404."""

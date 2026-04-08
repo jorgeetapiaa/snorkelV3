@@ -26,7 +26,7 @@ def test_server_exists_for_ui():
 
 
 def test_e2e_solution_in_ui():
-    """Verify Solve button populates grid with correct solution."""
+    """Verify Solve button populates the grid with the correct letters and hyphens for spaces."""
     result = _run_e2e("solve button populates grid with correct solution")
     assert result.returncode == 0, (
         f"E2E solution test failed. stdout: {result.stdout} stderr: {result.stderr}"

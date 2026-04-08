@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test";
 
 const EXPECTED_ROWS = [
   "REVENGE",
-  " HIS FO",
-  "UL AND ",
-  "MOST UN",
+  "-HIS-FO",
+  "UL-AND-",
+  "MOST-UN",
   "NATURAL",
-  " MURDER",
+  "-MURDER",
 ];
 
 test("renders crossword UI contract - 6x7 grid and required data-testids", async ({
@@ -64,8 +64,8 @@ test("solve button populates grid with correct solution", async ({ page }) => {
       let row = "";
       for (let c = 0; c < 7; c++) {
         const el = document.querySelector(`[data-testid="cell-${r}-${c}"]`);
-        const ch = el?.textContent?.trim() || "";
-        row += ch === "" || ch === "_" ? " " : ch;
+        const raw = (el?.textContent ?? "").trim();
+        row += raw.length > 0 ? raw[0] : "";
       }
       parts.push(row);
     }

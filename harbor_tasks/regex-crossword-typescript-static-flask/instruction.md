@@ -41,7 +41,7 @@ The rows value must be a list of exactly 6 strings, and each string must be exac
 Use full-string regex matching (equivalent to re.fullmatch()). The character set includes letters and space (regex \s).
 
 Milestone 4: Solution in UI
-On Solve (or equivalent action), run the solver and populate the grid in the UI with the solution. The solved grid must be visible in the DOM (in solution-display or in the grid cells).
+On Solve (or equivalent action), run the solver and populate the grid in the UI with the solution. The solved grid must be visible in the DOM (in solution-display or in the grid cells). In each grid cell, show a normal letter for letter positions and use a single ASCII hyphen for every space from the solver output (so blanks are not empty or another placeholder symbol).
 
 Constraints:
 - Do not modify /app/clues_api.py or any environment-provided files

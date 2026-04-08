@@ -1,4 +1,4 @@
-# Battleship with NestJS API and JavaScript Terminal UI
+# Battleship with NestJS API and Typescript Terminal UI
 
 Build a terminal Battleship game under /app — TypeScript backend with game engine, SQLite, and NestJS API, plus Node.js CLI and TUI clients. A tsconfig.json is already provided in the starter. Three milestones.
 

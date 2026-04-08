@@ -1,4 +1,4 @@
-"""Flask API serving regex crossword board clues (6x7 Hamlet puzzle)."""
+"""Flask API serving regex crossword board clues (6x7 grid)."""
 
 import os
 
@@ -6,7 +6,6 @@ from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 
-# 6x7 Hamlet puzzle: "Revenge his foul and most unnatural murder"
 ROW_PATTERNS = [
     r"[RA](A|E)[V\s]\1[NG]+\1",
     r"[SHI\s]+.{2}",

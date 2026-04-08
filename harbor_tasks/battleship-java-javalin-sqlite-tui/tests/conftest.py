@@ -12,6 +12,20 @@ API_BASE = "http://127.0.0.1:5000"
 SERVER_FILE = Path("/app/server")
 CLI_FILE = Path("/app/game-cli.js")
 TUI_FILE = Path("/app/game-tui.js")
+ENGINE_JAR = Path("/app/target/battleship-1.0.0.jar")
+
+
+def run_jshell(script: str) -> subprocess.CompletedProcess:
+    """Run a jshell batch with the packaged app on the class path (after mvn package)."""
+    body = script.rstrip() + "\n/exit\n"
+    return subprocess.run(
+        ["jshell", "--class-path", str(ENGINE_JAR)],
+        input=body,
+        text=True,
+        capture_output=True,
+        timeout=120,
+        cwd="/app",
+    )
 
 
 def _wait_for_server(base_url: str, timeout_sec: float = 15.0) -> bool:

@@ -13,17 +13,7 @@ PORT_UI = 3000
 API_BASE = f"http://127.0.0.1:{PORT_CLUES}"
 SERVER_JS = Path("/app/server.js")
 CLUES_API = Path("/app/clues_api.py")
-CLUES_API_SHA256 = "afb89c8d97b69e62b83e36ae1ba1d7dab5cc0be1416ced7dab42a3f710e755f2"
-
-# Expected 6x7 solution (Hamlet: "Revenge his foul and most unnatural murder")
-EXPECTED_ROWS = [
-    "REVENGE",
-    " HIS FO",  # space, HIS, space, FO
-    "UL AND ",
-    "MOST UN",
-    "NATURAL",
-    " MURDER",  # space, MURDER
-]
+CLUES_API_SHA256 = "cbc56ec47b4bd9c03ef56985d2b018592a6db14080b6e876989be7a079eca2ce"
 
 
 def _wait_for_server(url: str = API_BASE, max_attempts: int = 30, delay: float = 0.2) -> bool:
