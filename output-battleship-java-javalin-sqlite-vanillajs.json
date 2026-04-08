@@ -1,0 +1,46 @@
+{
+    "behavior_in_task_description": {
+        "explanation": "Instruction.md explicitly specifies all paths, API endpoints/status codes, DB schema (tables/columns, state values), engine rules (10x10, fleet order/lengths, overlap/diagonal/touching, turn order, duplicate shots), server binding/PORT, CLI commands/outputs, and UI requirements. Tests (e.g., paths for Engine.java/Db.java, endpoints like /register,/games,/shots, DB at /app/data/games.db, CLI outputs, UI data-testid) align with these specs.",
+        "outcome": "pass"
+    },
+    "behavior_in_tests": {
+        "explanation": "While most requirements are tested (API flows, DB init/idempotence, snake_case, turn/duplicate/invalid placements, join rules, scores/history, CLI commands and outputs, UI existence/board/new-game/servability), some specified behaviors are not covered: UI visual symbols for hidden '.', hits 'X', misses 'O' are untested; CLI ensuring /app/output directory creation is untested; default PORT behavior (without env) is not explicitly tested.",
+        "outcome": "fail"
+    },
+    "informative_test_structure": {
+        "explanation": "Tests are cleanly split by milestone (test_milestone_1/2/3.py) with descriptive class/method docstrings and helper functions in conftest.py, making intent clear and maintainable.",
+        "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+        "explanation": "No tests or solutions are exposed in the image. Tests exercise real HTTP server behavior, DB presence and schema, and CLI/UI interactions. No reliance on external mutable data or secrets. Although the 'uses_sqlite' check is string-based, other tests require actual DB file/tables, discouraging trivial bypass.",
+        "outcome": "pass"
+    },
+    "structured_data_schema": {
+        "explanation": "Instruction.md clearly defines endpoint behaviors and fields (e.g., GET /games returns gameId/status/player1Id/player2Id; scores schema; history schema) and DB schema with exact snake_case columns and allowed state values. JSON examples further clarify request/response shapes.",
+        "outcome": "pass"
+    },
+    "pinned_dependencies": {
+        "explanation": "Base image is pinned by digest (maven:3.9.9-eclipse-temurin-21@sha256:...). Test runner pins uv (0.9.5) and Python packages (pytest==8.4.1, httpx==0.27.2, pytest-json-ctrf==0.3.5). Apt packages in Dockerfile are unpinned, which is acceptable per guidance.",
+        "outcome": "pass"
+    },
+    "typos": {
+        "explanation": "Paths, filenames, endpoints, and variable names are consistent across instruction and tests (e.g., /app/server, /app/game-cli, /app/ui/index.html, Engine.java/Db.java, scores/history endpoints). No obvious typos found.",
+        "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+        "explanation": "Dockerfile copies only starter/ into /app. Tests/ and solution/ are not included in the image; tests are invoked later by the harness.",
+        "outcome": "pass"
+    },
+    "test_deps_in_image": {
+        "explanation": "Dockerfile installs python3 in the image, which is used by tests (http.server in UI test) rather than mandated by the task. Such test-only deps should be installed in test.sh instead.",
+        "outcome": "fail"
+    },
+    "hardcoded_solution": {
+        "explanation": "solution/solve.sh copies project files (pom.xml, Makefile, Java sources, scripts, UI) and builds via make/maven to produce executables. It does not print or hard-code final answers.",
+        "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+        "explanation": "Instruction.md explicitly lists required files/paths checked by tests: /app/server, /app/game-cli, Engine.java, Db.java, /app/data/games.db, /app/output/session.json, /app/output/game_summary.json, /app/ui/index.html, /app/Makefile.",
+        "outcome": "pass"
+    }
+}
