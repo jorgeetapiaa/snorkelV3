@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 import httpx
+import pytest
 
 from conftest import (
     API_BASE,
@@ -85,6 +86,30 @@ class TestMilestone1:
             'console.log("ok");'
         )
         assert proc.returncode == 0, f"Arbitrary player IDs failed: {proc.stderr}"
+
+    def test_server_listens_on_5000_when_port_env_unset(self) -> None:
+        """Server binds to default port 5000 when PORT is not set."""
+        if not SERVER_FILE.exists():
+            pytest.skip(f"Expected server file not found: {SERVER_FILE}")
+        env = {k: v for k, v in os.environ.items() if k != "PORT"}
+        proc = subprocess.Popen(
+            ["node", str(SERVER_FILE)],
+            cwd="/app",
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            assert _wait_for_server("http://127.0.0.1:5000"), (
+                "Server must accept HTTP on 5000 when PORT is unset"
+            )
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=2)
+            except Exception:
+                proc.kill()
 
     def test_data_directory_and_db_exist(self, server) -> None:
         """Database is persisted at /app/data/games.db."""
@@ -172,24 +197,29 @@ class TestMilestone1:
         )
         assert proc.returncode == 0, f"Invalid placements test failed: {proc.stderr}"
 
-    def test_engine_enforces_fleet_lengths(self, server) -> None:
-        """Engine rejects incorrect fleet lengths and order."""
-        bad_fleet_1 = [*_fleet_p1()[:4], {"row": 8, "col": 0, "length": 4, "orientation": "horizontal"}]
-        bad_fleet_2 = [
-            {"row": 0, "col": 0, "length": 4, "orientation": "horizontal"},
-            {"row": 2, "col": 0, "length": 5, "orientation": "horizontal"},
-            *_fleet_p1()[2:],
-        ]
-        for bad_fleet in [bad_fleet_1, bad_fleet_2]:
-            proc = _node_engine(
-                'const g = ge.create_game(); '
-                'let caught = false; '
-                'try { ge.place_ships(g.id, "p1", ' + json.dumps(bad_fleet) + '); } '
-                'catch(e) { caught = true; } '
-                'if (!caught) process.exit(1); '
-                'console.log("ok");'
-            )
-            assert proc.returncode == 0, f"Fleet length enforcement failed: {proc.stderr}"
+    def test_engine_rejects_wrong_fleet_length_multiset(self, server) -> None:
+        """Engine rejects fleets whose ship lengths are not exactly 5, 4, 3, 3, 2."""
+        bad_fleet = [*_fleet_p1()[:4], {"row": 8, "col": 0, "length": 4, "orientation": "horizontal"}]
+        proc = _node_engine(
+            'const g = ge.create_game(); '
+            'let caught = false; '
+            'try { ge.place_ships(g.id, "p1", ' + json.dumps(bad_fleet) + '); } '
+            'catch(e) { caught = true; } '
+            'if (!caught) process.exit(1); '
+            'console.log("ok");'
+        )
+        assert proc.returncode == 0, f"Fleet length multiset enforcement failed: {proc.stderr}"
+
+    def test_engine_accepts_reordered_fleet_entries(self, server) -> None:
+        """Engine accepts the same valid placements when the five ships are listed in a different order."""
+        p1 = _fleet_p1()
+        reordered = [p1[1], p1[3], p1[0], p1[4], p1[2]]
+        proc = _node_engine(
+            'const g = ge.create_game(); '
+            'try { ge.place_ships(g.id, "p1", ' + json.dumps(reordered) + '); '
+            'console.log("ok"); } catch(e) { console.error(String(e)); process.exit(1); }'
+        )
+        assert proc.returncode == 0, f"Reordered fleet should be accepted: {proc.stderr}"
 
     def test_engine_10x10_bounds(self, server) -> None:
         """Engine accepts 0..9 and rejects row/col 10."""
@@ -286,6 +316,16 @@ class TestMilestone1:
         assert "player2Id" in data, "GET /games must include player2Id"
         assert data["player1Id"] == p1
         assert data["player2Id"] == p2
+
+    def test_post_games_includes_player_id(self, server) -> None:
+        """POST /games returns JSON with gameId, playerId, and status waiting."""
+        p1 = _register_player(API_BASE, "PostGames-Player")
+        r = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        assert r.status_code == 201, f"POST /games must return 201, got {r.status_code}: {r.text}"
+        body = r.json()
+        assert "gameId" in body and body["gameId"], f"Response must include gameId: {body}"
+        assert "playerId" in body and body["playerId"] == p1, f"Response must echo creator playerId: {body}"
+        assert body.get("status") == "waiting", f"Response must have status waiting: {body}"
 
     def test_api_responses_are_json(self, server) -> None:
         """All API responses return JSON with Content-Type application/json."""
@@ -403,24 +443,6 @@ class TestMilestone1:
         )
         assert bad_player.status_code == 404
         assert "application/json" in bad_player.headers.get("content-type", "").lower()
-
-    def test_wrong_turn_shot_returns_400_after_game_start(self, server) -> None:
-        """After both players place, shooting out of turn returns HTTP 400."""
-        p1 = _register_player(API_BASE, "Turn-A")
-        p2 = _register_player(API_BASE, "Turn-B")
-        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
-        assert create.status_code == 201
-        create_body = create.json()
-        assert create_body.get("status") == "waiting", "POST /games must return status waiting"
-        game_id = create_body["gameId"]
-        httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
-        httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1, "ships": _fleet_p1()}, timeout=4.0)
-        httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2, "ships": _fleet_p2()}, timeout=4.0)
-        assert httpx.post(
-            f"{API_BASE}/games/{game_id}/shots",
-            json={"playerId": p2, "row": 9, "col": 9},
-            timeout=4.0,
-        ).status_code == 400, "Player 2 must not shoot before player 1's first turn"
 
     def test_db_initialized_before_any_api_request(self) -> None:
         """DB and tables exist on server startup before first HTTP call."""

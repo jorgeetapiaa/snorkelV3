@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instructions specify engine API, board rules (10x10, fleet 5/4/3/3/2, no diagonal touching), duplicate-shot behavior, SQLite path/schema, Express endpoints with status codes and JSON fields, server binding/port, CLI commands and outputs, TUI demo behavior and blessed usage, and pinned npm deps. Tests align with these details.",
+        "explanation": "Instruction.md clearly specifies engine API (file paths, exports, create_game id, duplicate-shot error), 10x10 board and fleet, diagonal/overlap rejection, SQLite path/schema, Express API endpoints/status codes/payload fields, JSON-only responses, 0.0.0.0 binding and PORT default, CLI commands/outputs and output file paths, TUI --demo and display. Only minor implicit point: engine rejecting pre-ready shots is not stated explicitly but is implied by shots only allowed after placements.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover engine exports and rules, DB path and tables (snake_case), better-sqlite3 import presence, Express usage, full API happy path and error cases, JSON content-type, scores/history, server bind/PORT override, CLI commands and file outputs, TUI blessed usage/demo output and env override, and npm pinning if package.json exists. Minor items like default port and TUI modular scaffolding are not enforced but core behaviors are exercised.",
+        "explanation": "Tests cover nearly all specified behavior: engine exports and flow, fleet validation and diagonal rules, 10x10 bounds, duplicate/pre-ready shot errors, SQLite file/tables on startup, better-sqlite3 usage, Express endpoints (status codes, JSON Content-Type, 404s), scores/history updates, 0.0.0.0 binding and PORT override, npm pinning, CLI commands and output files, TUI --demo output and API_BASE_URL. Some DB constraints (e.g., PK types) are not asserted, but core required behaviors are exercised.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are grouped by milestones with clear class names, docstrings explaining intent, and helper functions in conftest for readability.",
+        "explanation": "Tests are organized by milestones with descriptive docstrings and helper utilities (conftest.py). Individual tests have clear names explaining the checked behavior.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "No tests or solutions are exposed to the agent. Tests require end-to-end server behavior, DB initialization, and CLI/TUI interactions. Some checks (e.g., better-sqlite3 via string search, TUI could simulate without API) could be gamed, but the overall task still demands substantial functionality.",
+        "explanation": "No tests or solutions are exposed in the image. Tests use local APIs/SQLite and pinned tooling. No external mutable resources or embedded answers. While DB usage isn’t deeply enforced, passing still requires implementing server/engine/clients.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "instruction.md clearly defines DB tables/columns (snake_case), API endpoints with required JSON keys/status codes, and CLI/TUI I/O file names and content expectations.",
+        "explanation": "Instruction.md specifies exact DB tables/column names (snake_case), API endpoints with required fields/status codes, and CLI/TUI I/O file names and JSON keys.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Docker base image is pinned by digest; apt packages are pinned; test runner uses uv with pinned versions; instructions require npm exact versions and tests verify pinning when package.json is present.",
+        "explanation": "Docker base image is digest-pinned; apt packages are version-pinned; tests pin Python deps via uvx. Instruction mandates exact npm versions and tests enforce no ^ or ~.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "No apparent typos or mismatched names/paths. Filenames (server.js, game_engine.js, game-cli.js, game-tui.js) and DB/table/column names match tests.",
+        "explanation": "No obvious typos in filenames, paths, or variable names. Paths in tests match instruction (e.g., /app/server.js, /app/game-cli.js, /app/game-tui.js).",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile only copies starter/ into /app and installs npm deps. No tests/ or solution/ are copied into the image.",
+        "explanation": "Dockerfile copies only starter/ into /app. No tests/ or solution/ are added to the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test dependencies (pytest, httpx, uv) are installed in test.sh, not in the image build. The image adds runtime tools only.",
+        "explanation": "Test-only dependencies (pytest, httpx) are installed at test time via uvx in test.sh. Image build installs only runtime deps (node, python3, build-essential).",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "Not applicable; this is a multi-milestone implementation task, not a single-answer problem. The provided solution script simply orchestrates milestone scripts.",
+        "explanation": "Not applicable; this is a multi-file implementation task without a single final numeric/string answer. Provided solution script simply chains milestone solve scripts.",
         "outcome": "not_applicable"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly names output files (/app/output/session.json, /app/output/game_summary.json) and key source file paths (/app/server.js, /app/game_engine.js, /app/game-cli.js, /app/game-tui.js, /app/data/games.db).",
+        "explanation": "Instruction names all required files and outputs: /app/game_engine.js or /app/src/game_engine.js, /app/server.js, /app/game-cli.js, /app/game-tui.js, and /app/output/session.json and /app/output/game_summary.json.",
         "outcome": "pass"
     }
 }
