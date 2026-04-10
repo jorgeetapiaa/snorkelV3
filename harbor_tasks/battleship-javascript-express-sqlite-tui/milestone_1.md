@@ -4,7 +4,7 @@ Build a terminal Battleship game under /app — Node.js backend with game engine
 
 Milestone 1: Game Engine, Database, and API
 
-Write a game engine at /app/game_engine.js (or /app/src/game_engine.js) that's importable via require() and exports exactly create_game, place_ships, and fire_shot. create_game returns {"id": "..."}. place_ships(game_id, player_id, placements) takes any string as player_id with no pre-registration needed. fire_shot(game_id, row, col) returns result (hit/miss/sink), game_over (bool), and winner (string or null — must be null when game_over is false). Duplicate shots must throw an error without advancing the turn.
+Write a game engine at /app/game_engine.js (or /app/src/game_engine.js) that's importable via require() and exports exactly create_game, place_ships, and fire_shot. create_game returns {"id": "..."}. place_ships(game_id, player_id, placements) takes any string as player_id with no pre-registration needed. fire_shot(game_id, row, col) returns result (hit/miss/sink), game_over (bool), and winner (string or null — must be null when game_over is false). Duplicate shots must throw an error without advancing the turn. fire_shot must throw before both players have finished placing ships, and must throw when row or column is outside 0 through 9.
 
 10x10 board, standard fleet: exactly five ships with lengths 5, 4, 3, 3, and 2. place_ships must reject any other length set. Reject placements that overlap or touch diagonally. Game ends when one side has no ships left.
 

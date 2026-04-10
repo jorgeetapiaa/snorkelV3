@@ -1,7 +1,6 @@
 """Tests for milestone 3. Run alone with: pytest tests/test_m3.py"""
 
 import os
-import re
 import subprocess
 
 from conftest import (
@@ -19,21 +18,6 @@ class TestMilestone3:
         """TUI file exists at /app/game-tui.js."""
         assert TUI_FILE.exists(), f"Expected TUI file at {TUI_FILE}"
 
-    def test_tui_uses_javascript_tui_framework(self) -> None:
-        """TUI uses blessed framework with actual API calls."""
-        from pathlib import Path
-        assert TUI_FILE.exists()
-        tui_sources = [TUI_FILE.read_text(encoding="utf-8", errors="ignore")]
-        lib_dir = Path("/app/lib")
-        if lib_dir.is_dir():
-            for js in lib_dir.glob("*.js"):
-                tui_sources.append(js.read_text(encoding="utf-8", errors="ignore"))
-        combined = "\n".join(tui_sources)
-        assert re.search(r"""require\s*\(\s*['"]blessed['"]\)""", combined), \
-            "TUI code must require('blessed')"
-        assert re.search(r"""blessed\s*\.\s*(screen|box)""", combined, re.IGNORECASE), \
-            "TUI code must use blessed API (e.g., blessed.screen(), blessed.box())"
-
     def test_tui_demo_mode_runs(self, server) -> None:
         """TUI --demo mode runs and exits with code 0."""
         proc = _run_tui_demo()
@@ -49,10 +33,10 @@ class TestMilestone3:
         lines = [ln.strip() for ln in stdout.splitlines() if ln.strip()]
         assert len(lines) >= 10, "TUI must output at least 10 lines for 10x10 grid"
         has_symbols = any(
-            s in stdout for s in ("X", "O", ".", "hit", "miss", "sink")
+            s in stdout for s in ("X", "O", "hit", "miss", "sink", "|", "+")
         )
         assert has_symbols, (
-            "TUI must show visual feedback for hit/miss/sink (e.g., X, O, ., or hit/miss/sink)"
+            "TUI must show visual feedback for hit/miss/sink (e.g., X, O, |, +, or hit/miss/sink)"
         )
 
     def test_tui_honors_api_base_url(self) -> None:

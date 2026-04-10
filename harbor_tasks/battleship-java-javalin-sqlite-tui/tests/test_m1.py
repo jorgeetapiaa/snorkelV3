@@ -524,8 +524,11 @@ class TestMilestone1:
         pom = Path("/app/pom.xml")
         if pom.exists():
             content = pom.read_text(encoding="utf-8", errors="ignore")
-            assert "[" not in content or "SNAPSHOT" not in content.upper(), (
-                "pom.xml must use exact dependency versions (no ranges or SNAPSHOT)"
+            assert "[" not in content, (
+                "pom.xml must not use version ranges (e.g., [1.0,))"
+            )
+            assert "SNAPSHOT" not in content.upper(), (
+                "pom.xml must not use SNAPSHOT versions"
             )
 
     def test_server_respects_port_override(self) -> None:
