@@ -26,6 +26,7 @@ When creating a task in the tasks/ directory, the following guidelines can be us
   14. Rubric Phrasing: Always phrase criteria as positive sentences. Use negative point values for undesirable events. Never mix a positive weight with a negative sentence (e.g., don't write "Agent does not call X, +2"; instead write "Agent calls X, -2").
   15. No Canary Markers: Canary markers (or canary strings) must not be present in any task files—including `instruction.md`, solution scripts, environment files, tests, and any other files in the task directory. These are typically indicators from older task skeletons that get passed as part of the prompt; we do not want them represented in the data.
   16. No Time-Based Assertions: Do not use elapsed-time assertions in tests (for example asserting sleeps, retry delay windows, or total runtime thresholds) because pass/fail should not depend on hardware or environment timing variability. Prefer deterministic behavioral assertions instead.
+  17. Environment folder file count: The `environment/` folder must contain at least 20 files when Dockerfile is excluded from the count (Dockerfile does not count toward the 20).
 
 Finally, a Terminal-Bench task should be realistic, interesting, and non-adversarial. Please comment if that is not the case.
 
@@ -780,6 +781,8 @@ In Harbor 2.0:
 #### Creating Docker Environment
 
 The Dockerfile sets up the task environment. It must be placed in the `environment/` folder and be reproducible, lightweight, and run without privileged mode.
+
+The `environment/` directory must contain at least 20 files excluding `Dockerfile` (that is, `Dockerfile` does not count toward this minimum).
 
 #### Basic Dockerfile
 

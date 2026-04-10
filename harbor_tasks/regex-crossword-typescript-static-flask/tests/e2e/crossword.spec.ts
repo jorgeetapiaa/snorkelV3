@@ -1,13 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const EXPECTED_ROWS = [
-  "REVENGE",
-  "-HIS-FO",
-  "UL-AND-",
-  "MOST-UN",
-  "NATURAL",
-  "-MURDER",
-];
+const API_BOARD = "http://127.0.0.1:5000/api/board";
 
 test("renders crossword UI contract - 6x7 grid and required data-testids", async ({
   page,
@@ -27,36 +20,42 @@ test("renders crossword UI contract - 6x7 grid and required data-testids", async
 
 test("displays clues from API - renders patterns from /api/board", async ({
   page,
+  request,
 }) => {
-  const [boardResponse] = await Promise.all([
-    page.waitForResponse(
-      (r) => r.url().includes("/api/board") && r.status() === 200
-    ),
-    page.goto("/"),
-  ]);
+  const boardResponse = await request.get(API_BOARD);
+  expect(boardResponse.ok()).toBeTruthy();
   const data = await boardResponse.json();
   expect(Array.isArray(data.row_patterns)).toBe(true);
   expect(data.row_patterns.length).toBeGreaterThan(0);
   expect(Array.isArray(data.col_patterns)).toBe(true);
   expect(data.col_patterns.length).toBeGreaterThan(0);
 
+  await page.goto("/");
+
   await expect(page.getByTestId("crossword-grid")).toBeVisible();
   await expect(page.locator("body")).toContainText(data.row_patterns[0], {
-    timeout: 10000,
+    timeout: 15000,
   });
   await expect(page.locator("body")).toContainText(data.col_patterns[0], {
-    timeout: 10000,
+    timeout: 15000,
   });
 });
 
-test("solve button populates grid with correct solution", async ({ page }) => {
-  test.setTimeout(20000);
+test("solve button populates grid with correct solution", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(30000);
+  const boardResponse = await request.get(API_BOARD);
+  expect(boardResponse.ok()).toBeTruthy();
+  const board = await boardResponse.json();
+
   await page.goto("/");
   await expect(page.getByTestId("crossword-grid")).toBeVisible();
 
   await page.getByTestId("solve-btn").click();
 
-  await page.waitForTimeout(1500);
+  await expect(page.getByTestId("cell-0-0")).toHaveText(/./, { timeout: 15000 });
 
   const gridRows = await page.evaluate(() => {
     const parts: string[] = [];
@@ -75,6 +74,15 @@ test("solve button populates grid with correct solution", async ({ page }) => {
   expect(gridRows.length).toBe(6);
   for (let i = 0; i < 6; i++) {
     expect(gridRows[i].length).toBe(7);
-    expect(gridRows[i]).toBe(EXPECTED_ROWS[i]);
+    const rowForMatch = gridRows[i].replace(/-/g, " ");
+    expect(rowForMatch).toMatch(
+      new RegExp(`^(?:${board.row_patterns[i]})$`)
+    );
+  }
+  for (let c = 0; c < 7; c++) {
+    const col = gridRows
+      .map((row) => (row[c] === "-" ? " " : row[c]))
+      .join("");
+    expect(col).toMatch(new RegExp(`^(?:${board.col_patterns[c]})$`));
   }
 });

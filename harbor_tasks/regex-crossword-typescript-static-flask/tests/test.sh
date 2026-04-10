@@ -59,10 +59,9 @@ fi
 # Don't change anything below this line except for adding additional Python dependencies, e.g., pandas
 uvx \
   -p 3.13 \
-  -w pytest==8.4.1 \
-  -w pytest-json-ctrf==0.3.5 \
-  -w flask==3.0.0 \
-  pytest --ctrf /logs/verifier/ctrf.json "${TEST_FILES[@]}" -rA
+  --with pytest-json-ctrf==0.3.5 \
+  --with flask==3.0.0 \
+  pytest==8.4.1 --ctrf /logs/verifier/ctrf.json "${TEST_FILES[@]}" -rA
 
 if [ $? -eq 0 ]; then
   echo 1 > /logs/verifier/reward.txt
