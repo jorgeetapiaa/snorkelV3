@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+
+mkdir -p /app /app/src
+
+SOLUTION_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+cp "$SOLUTION_DIR/src/db.ts" "$SOLUTION_DIR/src/engine.ts" "$SOLUTION_DIR/src/server.ts" "$SOLUTION_DIR/src/types.ts" /app/src/
+
+cd /app
+npm run build:server
+
+echo "Solution complete (M2)"
