@@ -4,7 +4,7 @@ Build a terminal Battleship game under /app — TypeScript backend with game eng
 
 Milestone 1: Game Engine, Database, and API
 
-Write a game engine at /app/game_engine.ts (or /app/src/game_engine.ts) that exports exactly create_game, place_ships, and fire_shot. create_game returns {"id": "..."}. place_ships(game_id, player_id, placements) takes any string as player_id with no pre-registration needed. fire_shot(game_id, row, col) returns result (hit/miss/sink), game_over (bool), and winner (string or null — must be null when game_over is false). Duplicate shots must throw an error without advancing the turn. fire_shot must throw before both players have finished placing ships, and must throw when row or column is outside 0 through 9.
+Write a game engine at /app/game_engine.ts (or /app/src/game_engine.ts) that exports exactly create_game, place_ships, and fire_shot. create_game returns {"id": "..."}. place_ships(game_id, player_id, placements) takes any string as player_id with no pre-registration needed. fire_shot(game_id, row, col) returns result (hit/miss/sink), game_over (bool), and winner (string or null — must be null when game_over is false). Duplicate shots must throw an error without advancing the turn.
 
 10x10 board, standard fleet: exactly five ships with lengths 5, 4, 3, 3, and 2. place_ships must reject any other length set. Reject placements that overlap or touch diagonally. Game ends when one side has no ships left.
 
