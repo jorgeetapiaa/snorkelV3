@@ -54,8 +54,19 @@ def _wait_for_server(
     return False
 
 
+def _reset_etl_db_files() -> None:
+    """Remove SQLite artifacts so each program run matches expected global row counts."""
+    for path in (DB_PATH, Path(str(DB_PATH) + "-wal"), Path(str(DB_PATH) + "-shm")):
+        try:
+            if path.exists():
+                path.unlink()
+        except OSError:
+            pass
+
+
 def _run_typescript(env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     """Run the TypeScript program."""
+    _reset_etl_db_files()
     run_cmd = ["npx", "tsx", str(TS_FILE)]
     return subprocess.run(
         run_cmd,

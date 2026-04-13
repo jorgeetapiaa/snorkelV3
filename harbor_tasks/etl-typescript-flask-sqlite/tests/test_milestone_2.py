@@ -52,7 +52,7 @@ def test_retry_contract_is_satisfied_without_timing_assertions(run_export_progra
     total_count = stats.get("activities_request_count", 0)
 
     assert transient_count >= 1, (
-        "Expected at least one transient API failure to be injected by the verifier API."
+        "Expected at least one transient API failure to be injected by the test API server."
     )
     assert page_2_count >= 2, (
         "Client must retry page 2 after transient failure; "

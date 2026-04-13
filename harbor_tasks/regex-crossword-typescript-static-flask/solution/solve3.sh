@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 # Create Python solver.
 cat > /app/solver.py << 'PYEOF'

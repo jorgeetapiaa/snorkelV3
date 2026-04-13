@@ -2,9 +2,9 @@
 
 Create a TypeScript CLI program that interacts with a Flask API server to extract JSON data. The pipeline will: (1) set up the API connection, (2) retrieve and parse data, and (3) perform transformations before outputting results in a standardized CSV format.
 
-Create your TypeScript source file at /app/ExportActivityCsv.ts. The verifier will run it with: npx tsx /app/ExportActivityCsv.ts.
+Create your TypeScript source file at /app/ExportActivityCsv.ts. The program must be runnable as npx tsx /app/ExportActivityCsv.ts.
 
-A Flask API will be available at http://127.0.0.1:5000 when the verifier runs your program (or use the API_BASE_URL environment variable if set). The API is not accessible during your development session. Endpoint: GET /api/activities?page=N. The API returns paginated results. page is 1-based. You must fetch all pages before transforming.
+At runtime the Flask API is served at http://127.0.0.1:5000 unless API_BASE_URL is set to a different base URL. Your workstation might not be able to reach that server while you work; implement against the contract below. Endpoint: GET /api/activities?page=N. The API returns paginated results. page is 1-based. You must fetch all pages before transforming.
 
 Response schema:
 
@@ -38,4 +38,4 @@ Milestone 3: persist to SQLite and export a CSV file. Create /app/data if it doe
 
 CSV schema: The CSV must have exactly these columns in this order: user_id, user_name, login_count, page_view_count, download_count, logout_count. Include a header row with these exact names. Use proper CSV escaping for fields containing commas or quotes. Write CSV as UTF-8 encoded text. Output one row per active user. Numeric count columns must be plain base-10 integers (digits only, no spaces, no signs, no decimals). Sort rows by total activity (login_count + page_view_count + download_count + logout_count) descending. For ties on total activity, sort by user_name ascending. For ties on both total activity and user_name, sort by user_id ascending. If a user's name is missing or null, output an empty string in user_name. Do not add leading/trailing whitespace around header names, user_id, user_name, or numeric values. Use LF line endings in the CSV (do not use CRLF). The CSV must end with a single trailing newline after the last row (no extra blank line).
 
-The verifier will run your program multiple times and may delete /app/output between runs.
+The program must create /app/output if it does not already exist before writing the CSV.

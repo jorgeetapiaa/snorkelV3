@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 # Update server.js to proxy /api/* to clues API
 cat > /app/server.js << 'JSSRV'

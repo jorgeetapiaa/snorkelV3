@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
+"""Summarize legacy Terminal-Bench runs/ trees (aggregated results.json per batch).
+
+For Harbor / Terminus difficulty artifacts that use **jobs/github-action-*/trial/result.json**,
+use **harbor_summarize_runs.py** instead (``--runs-root path/to/jobs``).
+"""
 from collections import defaultdict
 import json
 from pathlib import Path
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 import numpy as np
 import os
 import glob
@@ -11,11 +16,16 @@ RUNS_ROOT = Path("runs").resolve()
 
 TIMEOUT_KEYS = {"timeout", "agent_timeout", "test_timeout", "timed_out", "deadline_exceeded"}
 
-def parse_batch_name(batch_dir: Path):
-    """Example: github-action-claude-code-4-5-sonnet_hello-world-test_1"""
-    agent_run = batch_dir.name.replace("github-action-", "")
-    agent, task, run = agent_run.split("_")
-    return agent, task, run
+
+def parse_batch_name(batch_dir: Path) -> Tuple[str, str, str]:
+    """Parse github-action-* batch directory name; see harbor_summarize_runs.parse_batch_name."""
+    agent_run = batch_dir.name.removeprefix("github-action-")
+    parts = agent_run.rsplit("_", 2)
+    if len(parts) == 3:
+        return parts[0], parts[1], parts[2]
+    if len(parts) == 2:
+        return parts[0], parts[1], "0"
+    return agent_run, "unknown", "0"
 
 def safe_read_json(p: Path) -> Optional[Dict[str, Any]]:
     try:
@@ -122,19 +132,30 @@ def main():
                     f.write(f"| {test_name} | {sum(1 for result in test_result if result == "passed")} / {len(test_result)} |\n")
                 f.write("</details>\n\n")
                 debug = safe_read_json(Path(f"debug-output-{task}.json"))
-                # Replace "pass" with "✅" and "fail" with "❌"
-                debug["outcome"] = debug["outcome"].replace("PASS", "✅ PASS").replace("FAIL", "❌ FAIL").replace("NOT_APPLICABLE", "➖ NOT_APPLICABLE")
                 f.write("### Analysis on Agent Failures\n")
                 f.write("| Check       | Outcome  | Explanation              |\n")
                 f.write("|-------------|----------|--------------------------|\n")
-                f.write(f"| Task Instruction Sufficiency | {debug['outcome']} | {debug['explanation']} |\n")
+                if debug and "outcome" in debug and "explanation" in debug:
+                    outcome = (
+                        debug["outcome"]
+                        .replace("PASS", "✅ PASS")
+                        .replace("FAIL", "❌ FAIL")
+                        .replace("NOT_APPLICABLE", "➖ NOT_APPLICABLE")
+                    )
+                    f.write(
+                        f"| Task Instruction Sufficiency | {outcome} | {debug['explanation']} |\n"
+                    )
+                else:
+                    f.write(
+                        "| Task Instruction Sufficiency | (skipped) | No debug JSON found for this task key. |\n"
+                    )
         f.write("<!-- test-summary-end -->")
-    # Send the difficulty of the last task to $GITHUB_OUTPUT
-    # Note: last task but it should be fine as a PR should only contain one task
-    with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-        f.write(f"difficulty=difficulty:{summary[task]['difficulty']}\n")
-    with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-        f.write(f"solvable={summary[task]['solvable']}\n")
+    gh_out = os.environ.get("GITHUB_OUTPUT")
+    if gh_out and summary:
+        last_task, last_summary = list(summary.items())[-1]
+        with open(gh_out, "a", encoding="utf-8") as f:
+            f.write(f"difficulty=difficulty:{last_summary['difficulty']}\n")
+            f.write(f"solvable={last_summary['solvable']}\n")
 
 if __name__ == "__main__":
     main()

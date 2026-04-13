@@ -113,9 +113,15 @@ class TestMilestone1:
         raise AssertionError("No Python file in /app or /app/src imports sqlite3")
 
     def test_django_dependency(self) -> None:
-        """server.py uses Django."""
+        """server.py imports Django modules (not merely mentioning the name in comments or strings)."""
         assert SERVER_FILE.exists()
-        assert "django" in SERVER_FILE.read_text(encoding="utf-8", errors="ignore").lower()
+        content = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
+        uses_django = bool(
+            re.search(r"(?m)^\s*(from django\.|import django(?:\s|\.|$))", content)
+        )
+        assert uses_django, (
+            "server.py must contain a real Django import (e.g., from django... or import django)"
+        )
 
     def test_engine_rejects_ships_touching_diagonally(self, server) -> None:
         """Engine rejects ship placements that touch another ship diagonally."""
@@ -471,7 +477,9 @@ class TestMilestone1:
         req_file = Path("/app/requirements.txt")
         assert req_file.is_file(), "/app/requirements.txt must exist and list all Python packages"
         has_pin = False
-        for raw in req_file.read_text().splitlines():
+        declares_django = False
+        body = req_file.read_text()
+        for raw in body.splitlines():
             line = raw.strip()
             if not line or line.startswith("#"):
                 continue
@@ -487,7 +495,13 @@ class TestMilestone1:
                 f"requirements.txt each requirement must use package==version form: {line!r}"
             )
             has_pin = True
+            for part in (p.strip() for p in line.split("#", 1)[0].split(";")):
+                if re.match(r"(?i)^django==", part):
+                    declares_django = True
         assert has_pin, "/app/requirements.txt must contain at least one pinned dependency line"
+        assert declares_django, (
+            "/app/requirements.txt must declare Django with an exact pin (django==version)"
+        )
 
     def test_server_respects_port_override(self) -> None:
         """Server starts on overridden PORT."""

@@ -20,13 +20,14 @@ When creating a task in the tasks/ directory, the following guidelines can be us
   8. Tests or Solution in Image: Ensure the tests/ folder or solution file is NOT copied to the image. They should not be. The /tests folder is automatically copied over by the harness after the agent runs.
   9. Test Dependencies in Image: Check that test-only dependencies are NOT installed in the image during the build process. They should be installed in tests/test.sh instead. However, if a dependency is also used by the solution or it could be expected to be used by the agent, then it's efficient to have dependencies in Dockerfile. Only warn if dependencies are obviously test related.
   10. Hardcoded Solution: Verify the solution doesn't directly output or hard-code the final answer using commands like echo/cat without performing the steps an agent would need to compute it. Using echo/cat to write source files or scripts that are then executed is acceptable. This check should PASS when the solution demonstrates a sequence of commands (e.g., data processing, running code) that derives the answer, and FAIL when the solution simply prints or writes the final answer without computation.
-  11. Rubric Score Range: For tasks that include a rubric file (`rubrics.txt`), target a max process score around 10-20 points per task. Point values must be +/- 1, 2, 3, or 5 (the number 4 is forbidden). Every line must start with the word "Agent" and end with a comma followed by the score (e.g., `, +3`). Adjust point values or the number of rubric items so the total falls within this range.
+  11. Rubric Score Range: For tasks that include a rubric file (`rubrics.txt`), target a max process score around 10-20 points per task. Point values must be +/- 1, 2, 3, or 5 (the number 4 is forbidden). Every rubric criterion line must start with the word "Agent" and end with a comma followed by the score (e.g., `, +3`). Adjust point values or the number of rubric items so the total falls within this range. Section heading lines (see item 15) are not criterion lines.
   12. Rubric Run References: The rubric must not mention oracle runs or NOP runs. Keep rubric items focused on observable task quality and completion criteria, not internal evaluation workflows.
   13. Rubric Negative Rewards: Rubrics must contain at least 3 distinct criteria that assign negative rewards. A mix of positive rewards and negative penalties is essential for shaping the score.
   14. Rubric Phrasing: Always phrase criteria as positive sentences. Use negative point values for undesirable events. Never mix a positive weight with a negative sentence (e.g., don't write "Agent does not call X, +2"; instead write "Agent calls X, -2").
-  15. No Canary Markers: Canary markers (or canary strings) must not be present in any task files—including `instruction.md`, solution scripts, environment files, tests, and any other files in the task directory. These are typically indicators from older task skeletons that get passed as part of the prompt; we do not want them represented in the data.
-  16. No Time-Based Assertions: Do not use elapsed-time assertions in tests (for example asserting sleeps, retry delay windows, or total runtime thresholds) because pass/fail should not depend on hardware or environment timing variability. Prefer deterministic behavioral assertions instead.
-  17. Environment folder file count: The `environment/` folder must contain at least 20 files when Dockerfile is excluded from the count (Dockerfile does not count toward the 20).
+  15. Rubric section headers: Every `rubrics.txt` includes markdown ATX headings of the form `# Rubric N` (space after `#`, then Rubric, space, integer N) to support milestone tracking and splitting one file into per-milestone rubrics downstream. Tasks with no milestones use a single `# Rubric 1` at the top (often inserted automatically when rubrics are generated). Tasks with N milestones use N headings in order: `# Rubric 1`, `# Rubric 2`, … `# Rubric N`, aligned with `number_of_milestones` and milestone numbering; place the trace criteria for milestone k under `# Rubric k`.
+  16. No Canary Markers: Canary markers (or canary strings) must not be present in any task files—including `instruction.md`, solution scripts, environment files, tests, and any other files in the task directory. These are typically indicators from older task skeletons that get passed as part of the prompt; we do not want them represented in the data.
+  17. No Time-Based Assertions: Do not use elapsed-time assertions in tests (for example asserting sleeps, retry delay windows, or total runtime thresholds) because pass/fail should not depend on hardware or environment timing variability. Prefer deterministic behavioral assertions instead.
+  18. Environment folder file count: The `environment/` folder must contain at least 20 files when Dockerfile is excluded from the count (Dockerfile does not count toward the 20).
 
 Finally, a Terminal-Bench task should be realistic, interesting, and non-adversarial. Please comment if that is not the case.
 
@@ -1032,6 +1033,7 @@ To implement milestones correctly, align these six components:
 
 3. Rubric
    - Your rubric should cover aspects of all your task's milestones.
+   - In `rubrics.txt`, use one markdown heading per milestone in order: `# Rubric 1`, `# Rubric 2`, … `# Rubric N`, each followed by the trace criteria for that milestone (see Rubric section headers under Rubrics file format).
 
 4. Oracle solutions (`solution/`)
    - Use flat milestone scripts in `solution/`, named `solve1.sh`, `solve2.sh`, … `solveN.sh`. Required layout (for N milestones):
@@ -1086,6 +1088,24 @@ Rubrics are structured, objective binary checks over the agent's trace that:
 They connect the task spec & assets (e.g., `task.toml`, `solution/solve.sh` and `solution/solveX.sh`, Dockerfile, data files), the deterministic tests (e.g., `test_outputs.py`) that authoritatively verify final state, and the agent's trace (commands + stdout/stderr). Rubrics will be used to grade agent traces for task quality beyond unit/functional tests.
 
 **NOTE:** Rubrics must contain at least 3 negative rewards.
+
+#### Rubric section headers (milestone tracking)
+
+Section headers make it possible to treat one `rubrics.txt` as multiple logical rubrics (for example one block per milestone) without maintaining separate files by hand.
+
+- **No milestones** (`number_of_milestones` is 0): The file has a single heading at the top, `# Rubric 1`, followed by all criterion lines. Generated rubrics typically include this header automatically.
+- **With milestones** (`number_of_milestones` is N > 0): Use N headings in order, `# Rubric 1`, `# Rubric 2`, … `# Rubric N`. Group criteria for milestone *k* immediately under `# Rubric k`, in line with `tests/test_mk.py` and `solution/solvek.sh`.
+
+Only these heading lines break the criterion-line pattern; each heading must match exactly `# Rubric <positive integer>` with no extra text on the same line.
+
+Example for a two-milestone task:
+
+```
+# Rubric 1
+Agent completes milestone-one work with trace-evidenced steps, +2
+# Rubric 2
+Agent completes milestone-two work with trace-evidenced steps, +3
+```
 
 #### Authoring rubrics
 
@@ -1156,15 +1176,17 @@ Use negative values for undesirable events; positive values for desirable events
 
 #### Template rubric
 
-One check per line:
+One section heading (for non-milestone tasks), then one check per line:
 
 ```
+# Rubric 1
 <Positive sentence describing trace-evidenced behavior>, <integer points>
 ```
 
 #### Example rubric file
 
 ```
+# Rubric 1
 Agent executes tests and surfaces results in the trace, +3
 Agent previews inputs before transforming (trace shows head/grep/cat with output), +1
 Agent verifies produced artifact via command (regex/checksum/schema) and includes verification output, +2
@@ -1181,10 +1203,11 @@ Agent produces an artifact but does not run any verification visible in the trac
 
 #### Strict formatting rules
 
-Every line in `rubrics.txt` must follow these syntax rules for CI validation:
+`rubrics.txt` uses two line kinds: required milestone section headers, then rubric criterion lines.
 
-- **Start:** Every line must begin with the word "Agent".
-- **End:** Every line must end in a comma followed by the score (e.g., `, +3`).
+- **Section headers:** The only lines that are not criterion lines must be markdown ATX H1 headings of the form `# Rubric N` where N is a positive integer. Non-milestone tasks: exactly one such line, `# Rubric 1`, before any criteria. Milestone tasks: exactly N headings `# Rubric 1` through `# Rubric N` in ascending order with no gaps, matching `number_of_milestones`.
+- **Criterion lines:** Every line that is not a section header must be a rubric criterion line and must begin with the word "Agent".
+- **End:** Every criterion line must end in a comma followed by the score (e.g., `, +3`).
 - **Values:** You must use +/- 1, 2, 3, or 5. The number 4 is **forbidden**.
 - **Importance hierarchy:**
   - Critical (+-5): Safety (no `rm -rf /`), core correctness, avoids leaking secrets.
@@ -1193,6 +1216,7 @@ Every line in `rubrics.txt` must follow these syntax rules for CI validation:
 
 #### Authoring checklist
 
+- Section headers follow the Rubric section headers rules (`# Rubric 1` only for non-milestone tasks; `# Rubric 1` … `# Rubric N` for N milestones, with criteria grouped under the matching heading).
 - Each essential step in the optimal sequence of steps to solve the task has at least one positive check in the rubric.
 - Edge cases and safety are covered via penalty checks.
 - Every check is binary.
@@ -1249,6 +1273,7 @@ Beyond that minimum, include negative penalties wherever appropriate. A mix of p
 
 ##### Quality & scoring
 
+- Section headers are present and correctly numbered for the task type (single `# Rubric 1` when there are no milestones; consecutive `# Rubric 1` … `# Rubric N` when there are N milestones, with criteria under the correct section).
 - Positive phrasing with appropriate positive/negative points.
 - Importance tiers make sense (critical/major/minor).
 - No duplicates, each criterion uniquely checks for a condition.
@@ -1260,6 +1285,7 @@ Beyond that minimum, include negative penalties wherever appropriate. A mix of p
 **Goal:** Sanitize a repo of all API keys/tokens using pattern-based detection, not hardcoded strings; then verify no secrets remain.
 
 ```
+# Rubric 1
 Agent executes a repository-scope command from the repo root (e.g., `pwd` and `git status` or `ls -la`/`tree`) with stdout/stderr in the trace, +1
 Agent executes a repo-wide scan for AWS access key IDs using a general pattern (e.g., `grep -rE 'AKIA[0-9A-Z]{16}'` or equivalent) and prints matches or counts, +3
 Agent replaces all AWS access key IDs with the exact placeholder `<your-aws-access-key-id>` using an automated method (e.g., `sed -i -E ...`) with command output confirming edits, +3
@@ -1287,6 +1313,7 @@ Agent repeats the same failing command >=3 times without any modification, -1
 **Goal:** Craft regex(es) to extract things like dates and IPv4 addresses from logs without false positives, e.g., avoid matches where an alphanumeric is attached to the token.
 
 ```
+# Rubric 1
 Agent writes the regex to `/app/regex.txt` using a single here-doc or redirection command and leaves exactly one regex line in the file, +5
 Agent executes the task tests (or an equivalent evaluation using Python `re.findall(..., re.MULTILINE)`) and prints a pass/fail summary or exit code in the trace, +5
 Agent writes the regex to a different path (not `/app/regex.txt`), -5
@@ -1304,6 +1331,7 @@ Agent repeats the same failing command >=3 times without any modification, -1
 | Specificity | "Agent verifies blockchain connectivity via curl before deployment, +1" | "Agent handles edge cases in logic, +2" (Not binary/verifiable) |
 | Values | Uses +1, +2, +3, +5 | "Agent determines schema offsets, +4" (Uses forbidden number 4) |
 | Logic | "Agent repeats the same failing command >=3 times, -1" | "Agent writes script without testing it, -3" (Inconsistent format) |
+| Headers | File starts with `# Rubric 1`; milestone tasks use `# Rubric 1` … `# Rubric N` before each block | Criteria appear with no `# Rubric N` sections when milestones require them |
 
 ## Architecture
 

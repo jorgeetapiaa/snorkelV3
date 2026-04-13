@@ -46,7 +46,7 @@ When in doubt, align with the **detailed reviewer checklist** on the training po
 
 ## Required task layout (Edition 2)
 
-Tasks in this repository typically live under **harbor_tasks/** or **template-task-EDITION-2/**. A valid Edition 2 task includes:
+Tasks in this repository typically live under **harbor_tasks/** or **template-task-EDITION-2/**. Use **harbor_tasks_reviews/** for review write-ups, checklists, or exports tied to a task (same reviewer skill applies when working there). A valid Edition 2 task includes:
 
 - **instruction.md** — agent-facing instructions (Markdown)
 - **task.toml** — configuration and metadata (TOML, schema version 2.0)
@@ -309,13 +309,13 @@ Good: `ls /data | sort > files.txt`
 
 ## Review report format
 
-**Paths:** Prefer repo-relative paths from workspace root, e.g. `harbor_tasks/my-task/instruction.md`.
+**Paths:** Prefer repo-relative paths from workspace root, e.g. `harbor_tasks/my-task/instruction.md` or `harbor_tasks_reviews/my-task-review.md`.
 
 ### Review report: [task-name]
 
 **Status:** PASS (approve) | REQUEST CHANGES | DECLINE
 
-**Task location:** `harbor_tasks/[task-name]` (or actual path)
+**Task location:** `harbor_tasks/[task-name]` (or actual path). Link any companion file in `harbor_tasks_reviews/` if present.
 
 #### Summary
 

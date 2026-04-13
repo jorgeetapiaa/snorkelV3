@@ -1,5 +1,7 @@
 """Tests for milestone 2. Run alone with: pytest tests/test_m2.py"""
 
+import random
+
 import httpx
 
 from conftest import API_BASE, _create_game
@@ -30,6 +32,88 @@ class TestMilestone2:
         assert r.status_code == 200
         data = r.json()
         assert "board" in data
+
+    def test_reveal_flow(self, server) -> None:
+        """POST /games/:gameId/reveal works and returns board, gameOver, won, lost."""
+        game_id = _create_game()
+        r = httpx.post(
+            f"{API_BASE}/games/{game_id}/reveal",
+            json={"row": 8, "col": 8},
+            timeout=4.0,
+        )
+        assert r.status_code == 200
+        data = r.json()
+        assert "board" in data
+        assert "gameOver" in data
+        assert "won" in data
+        assert "lost" in data
+        assert isinstance(data["gameOver"], bool)
+        assert data["board"][8][8] >= 0, "first reveal must always be safe"
+
+    def test_first_reveal_safety(self, server) -> None:
+        """First reveal is always safe and cannot immediately lose."""
+        for _ in range(20):
+            game_id = _create_game()
+            row = random.randint(0, 15)
+            col = random.randint(0, 15)
+            r = httpx.post(
+                f"{API_BASE}/games/{game_id}/reveal",
+                json={"row": row, "col": col},
+                timeout=4.0,
+            )
+            assert r.status_code == 200
+            data = r.json()
+            assert data["board"][row][col] >= 0
+            assert data["lost"] is False
+
+    def test_zero_cascade_reveal(self, server) -> None:
+        """Revealing a zero-adjacent cell cascades to more than one cell."""
+        found_zero_with_cascade = False
+        for _ in range(40):
+            game_id = _create_game()
+            row = random.randint(0, 15)
+            col = random.randint(0, 15)
+            r = httpx.post(
+                f"{API_BASE}/games/{game_id}/reveal",
+                json={"row": row, "col": col},
+                timeout=4.0,
+            )
+            assert r.status_code == 200
+            board = r.json()["board"]
+            if board[row][col] != 0:
+                continue
+            revealed_cells = sum(1 for board_row in board for value in board_row if value >= 0)
+            if revealed_cells > 1:
+                found_zero_with_cascade = True
+                break
+        assert found_zero_with_cascade, "Expected at least one zero reveal to trigger cascade expansion"
+
+    def test_api_win_loss_state_consistency(self, server) -> None:
+        """Game terminal state from reveal endpoint matches GET /games/:id state."""
+        game_id = _create_game()
+        board = httpx.get(f"{API_BASE}/games/{game_id}/board", timeout=4.0).json()["board"]
+        hidden_cells = [(r, c) for r in range(16) for c in range(16) if board[r][c] == -1]
+
+        final = None
+        for row, col in hidden_cells:
+            reveal = httpx.post(
+                f"{API_BASE}/games/{game_id}/reveal",
+                json={"row": row, "col": col},
+                timeout=4.0,
+            )
+            if reveal.status_code != 200:
+                continue
+            data = reveal.json()
+            if data.get("gameOver"):
+                final = data
+                break
+
+        assert final is not None, "Expected game to reach terminal state"
+        game_status = httpx.get(f"{API_BASE}/games/{game_id}", timeout=4.0)
+        assert game_status.status_code == 200
+        status_json = game_status.json()
+        expected_state = "won" if final["won"] else "lost"
+        assert status_json["state"] == expected_state
 
     def test_flag_toggle(self, server) -> None:
         """POST /games/:gameId/flag toggles hidden cell to flagged and back."""

@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 # solve4: Add /api/solve endpoint and wire Solve button to display solution
 # Server: add POST /api/solve that runs python3 /app/solver.py

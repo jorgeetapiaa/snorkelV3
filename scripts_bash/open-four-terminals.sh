@@ -13,9 +13,13 @@
 # Usage: ./scripts_bash/open-four-terminals.sh
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SESSION_NAME="tb-four"
 
-tmux kill-session -t "$SESSION_NAME" 2>/dev/null || true
+# Find next available session number so we don't clobber existing ones
+N=1
+while tmux has-session -t "tb-four-$N" 2>/dev/null; do
+  N=$((N + 1))
+done
+SESSION_NAME="tb-four-$N"
 
 if [[ -d "$REPO_ROOT/.venv" ]]; then
   VENV_ACTIVATE="source $REPO_ROOT/.venv/bin/activate"

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Script to review Terminal-Bench tasks using Claude Agent SDK with the task reviewer skill.
-The agent will automatically load the skill from .claude/skills/ and use tools to read files.
+Script to review Terminus / Terminal-Bench Edition 2 tasks using Claude Agent SDK
+with the task reviewer skill (.claude/skills/terminal_bench_task_reviewer).
+Resolves task directories under harbor_tasks/, tasks/ (legacy), or harbor_tasks_reviews/.
 """
 
 import argparse
@@ -18,31 +19,65 @@ from claude_agent_sdk import (
 )
 
 
-async def review_task_with_claude_agent(task_name: str, workspace_root: Path) -> str:
+def _repo_display_prefix(workspace_root: Path) -> str:
+    """Path prefix shown to the model (repo folder name / relative path)."""
+    return workspace_root.name
+
+
+def resolve_task_directory(workspace_root: Path, task_arg: str) -> tuple[Path, str]:
+    """
+    Return (absolute_task_dir, posix_path_for_prompt).
+
+    task_arg may be a short name (my-task) or a repo-relative path (harbor_tasks/my-task).
+    """
+    raw = task_arg.strip().strip("/")
+    # Explicit repo-relative path
+    candidate = (workspace_root / raw).resolve()
+    if "/" in raw or raw.startswith("harbor_tasks") or raw.startswith("tasks"):
+        if candidate.is_dir() and (candidate / "instruction.md").is_file():
+            rel = candidate.relative_to(workspace_root)
+            return candidate, rel.as_posix()
+        if candidate.is_dir() and (candidate / "task.toml").is_file():
+            rel = candidate.relative_to(workspace_root)
+            return candidate, rel.as_posix()
+
+    name_only = raw.removeprefix("tasks/").removeprefix("harbor_tasks/").removeprefix(
+        "harbor_tasks_reviews/"
+    )
+    search_bases = ("harbor_tasks", "tasks", "harbor_tasks_reviews")
+    for base in search_bases:
+        d = (workspace_root / base / name_only).resolve()
+        if d.is_dir():
+            return d, f"{base}/{name_only}"
+    raise FileNotFoundError(
+        f"No task directory with instruction.md/task.toml under harbor_tasks/, "
+        f"tasks/, or harbor_tasks_reviews/ for {task_arg!r} (resolved name {name_only!r})"
+    )
+
+
+async def review_task_with_claude_agent(display_path: str, workspace_root: Path) -> str:
     """
     Use Claude Agent SDK to review a task using the reviewer skill.
     
     Args:
-        task_name: Name of the task to review
-        workspace_root: Path to the workspace root
+        display_path: Repo-relative path to the task (e.g. harbor_tasks/my-task)
+        workspace_root: Path to the workspace root (repository root)
     
     Returns:
         The review output from Claude
     """
-    # Construct the review request
-    # The agent will automatically use the terminal-bench-task-reviewer skill
-    # and can read files from the task directory using tools
-    task_path = f"snorkel-tb-tasks/tasks/{task_name}"
-    
-    user_message = f"""Use the terminal-bench-task-reviewer skill to review the task located at {task_path}.
+    repo = _repo_display_prefix(workspace_root)
+    task_path = f"{repo}/{display_path}"
+
+    user_message = f"""Use the terminal-bench-task-reviewer skill to review the Terminus Edition 2 (Harbor) task at {task_path}.
 
 IMPORTANT FORMATTING REQUIREMENTS:
 1. Provide ONLY the final review report in your response
 2. Do NOT include: intermediate steps, tool outputs, file listings, or debugging info
 3. Use paths relative to workspace root that include the repository name
-   - Format: 'snorkel-tb-tasks/tasks/hello-world/task.yaml'
-   - NOT: '/home/runner/work/snorkel-tb-tasks/snorkel-tb-tasks/tasks/...'
-   - NOT: 'tasks/hello-world/task.yaml' (missing repo name)
+   - Format: '{repo}/harbor_tasks/hello-world/instruction.md' or '{repo}/harbor_tasks/hello-world/task.toml'
+   - NOT: '/home/runner/work/.../absolute paths'
+   - NOT: 'harbor_tasks/hello-world/...' without the leading repo folder name
 4. For ALL issues, warnings, and suggestions:
    - Show the exact file path and line numbers
    - Include "Current code:" with a code block showing the actual problematic code
@@ -59,7 +94,7 @@ The review must include these sections:
 
 Example format for issues:
 **Issue Title**
-- **File:** `snorkel-tb-tasks/tasks/task-name/file.ext` (lines X-Y)
+- **File:** `{repo}/harbor_tasks/task-name/file.ext` (lines X-Y)
 - **Problem:** Description
 
 **Current code:**
@@ -139,7 +174,8 @@ async def main_async():
     parser.add_argument(
         "task",
         type=str,
-        help="Task ID or path (e.g., 'my-task' or 'tasks/my-task')"
+        help="Task name or repo-relative path (e.g. 'my-task', 'harbor_tasks/my-task', "
+        "'harbor_tasks_reviews/pkg/review-notes' if that folder is a full task copy)",
     )
     parser.add_argument(
         "--output",
@@ -165,32 +201,29 @@ async def main_async():
     # Resolve paths
     workspace_root = Path(args.workspace_root).resolve()
     
-    # Normalize task path
-    task_name = args.task.replace("tasks/", "").strip()
-    task_path = workspace_root / "tasks" / task_name
-    
-    if not task_path.exists():
-        print(f"Error: Task directory not found at {task_path}", file=sys.stderr)
+    try:
+        task_path, display_path = resolve_task_directory(workspace_root, args.task)
+    except FileNotFoundError as e:
+        print(f"Error: {e}", file=sys.stderr)
         print(f"Workspace root: {workspace_root}", file=sys.stderr)
-        print(f"Task name: '{task_name}'", file=sys.stderr)
-        print(f"Looking for: {task_path}", file=sys.stderr)
-        print("\nAvailable tasks:", file=sys.stderr)
-        tasks_dir = workspace_root / "tasks"
-        if tasks_dir.exists():
-            for item in sorted(tasks_dir.iterdir()):
-                if item.is_dir():
-                    print(f"  - {item.name}", file=sys.stderr)
-        else:
-            print(f"  ERROR: tasks/ directory not found at {tasks_dir}", file=sys.stderr)
+        for base in ("harbor_tasks", "tasks", "harbor_tasks_reviews"):
+            d = workspace_root / base
+            if d.is_dir():
+                print(f"\nSome entries under {base}/:", file=sys.stderr)
+                for item in sorted(d.iterdir())[:25]:
+                    if item.is_dir():
+                        print(f"  - {item.name}", file=sys.stderr)
+                if sum(1 for _ in d.iterdir()) > 25:
+                    print("  ...", file=sys.stderr)
         sys.exit(1)
-    
-    print(f"Reviewing task: {task_name}")
+
+    print(f"Reviewing task path: {display_path}")
     print(f"Task path: {task_path}")
     print(f"Workspace root: {workspace_root}")
     print("Skills will be loaded automatically from .claude/skills/")
     
     try:
-        review_output = await review_task_with_claude_agent(task_name, workspace_root)
+        review_output = await review_task_with_claude_agent(display_path, workspace_root)
     except Exception as e:
         print(f"Error running Claude Agent: {e}", file=sys.stderr)
         import traceback
@@ -198,7 +231,8 @@ async def main_async():
         sys.exit(1)
     
     # Format for GitHub
-    formatted_review = format_for_github(review_output, task_name)
+    task_title = display_path.split("/")[-1]
+    formatted_review = format_for_github(review_output, task_title)
     
     # Write output
     output_path = Path(args.output)

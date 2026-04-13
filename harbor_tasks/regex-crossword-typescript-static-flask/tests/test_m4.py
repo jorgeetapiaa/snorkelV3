@@ -1,9 +1,11 @@
 """Tests for milestone 4: Solution in UI."""
 
+import json
 import subprocess
+import urllib.request
 from pathlib import Path
 
-from conftest import SERVER_JS
+from conftest import UI_BASE
 
 
 def _tests_dir() -> Path:
@@ -20,9 +22,16 @@ def _run_e2e(grep: str) -> subprocess.CompletedProcess:
     )
 
 
-def test_server_exists_for_ui():
-    """Verify server.js exists to serve the UI."""
-    assert SERVER_JS.exists(), "server.js must exist to serve the crossword UI"
+def test_api_solve_endpoint_reachable():
+    """Verify GET /api/solve returns JSON with exactly six 7-character row strings."""
+    with urllib.request.urlopen(f"{UI_BASE}/api/solve", timeout=30) as resp:
+        data = json.loads(resp.read().decode())
+    rows = data.get("rows")
+    assert isinstance(rows, list), "/api/solve must return a 'rows' list"
+    assert len(rows) == 6, f"/api/solve must return exactly 6 rows, got {len(rows)}"
+    assert all(isinstance(r, str) and len(r) == 7 for r in rows), (
+        "Each row from /api/solve must be a 7-character string"
+    )
 
 
 def test_e2e_solution_in_ui():

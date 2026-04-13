@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 from collections import defaultdict
+import argparse
 import json
 from pathlib import Path
 from pydantic import BaseModel
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 import numpy as np
 import os
 import glob
@@ -11,15 +12,27 @@ import glob
 from harbor.models.trial.result import TrialResult
 from terminal_bench.parsers.pytest_parser import PytestParser
 
-RUNS_ROOT = Path("jobs").resolve()
-
 TIMEOUT_KEYS = {"timeout", "agent_timeout", "test_timeout", "timed_out", "deadline_exceeded"}
 
-def parse_batch_name(batch_dir: Path):
-    """Example: github-action-claude-code-4-5-sonnet_hello-world-test_1"""
-    agent_run = batch_dir.name.replace("github-action-", "")
-    agent, task, run = agent_run.split("_")
-    return agent, task, run
+
+def parse_batch_name(batch_dir: Path) -> Tuple[str, str, str]:
+    """Parse github-action batch directory name into (agent, task, run_index).
+
+    Examples:
+    - github-action-claude-code-4-5-sonnet_hello-world-test_1
+    - github-action-terminus-gpt5-2_tbench-task_5
+
+    Agent names may contain underscores; task id and run are always the last two
+    underscore-separated segments (same convention as Terminus/Harbor CI).
+    """
+    agent_run = batch_dir.name.removeprefix("github-action-")
+    parts = agent_run.rsplit("_", 2)
+    if len(parts) == 3:
+        return parts[0], parts[1], parts[2]
+    # Very short legacy names
+    if len(parts) == 2:
+        return parts[0], parts[1], "0"
+    return agent_run, "unknown", "0"
 
 def safe_read_json(p: Path) -> Optional[Dict[str, Any]]:
     try:
@@ -101,15 +114,32 @@ def parse_pytest_result(test_log_path: str) -> Dict[str, Any]:
         results = {}
     return results
 
-def main():
-    if not RUNS_ROOT.exists():
-        print(f"No runs directory found at {RUNS_ROOT}")
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Summarize Harbor trial result.json trees (e.g. jobs/ or difficulty_check_artifact/jobs/)."
+    )
+    parser.add_argument(
+        "--runs-root",
+        type=Path,
+        default=Path("jobs"),
+        help="Directory containing github-action-* batch folders (default: ./jobs)",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("summary-of-runs-comment.md"),
+        help="Markdown summary output path",
+    )
+    args = parser.parse_args()
+    runs_root = args.runs_root.resolve()
+    if not runs_root.exists():
+        print(f"No runs directory found at {runs_root}")
         return
 
     summary: Dict[str, Dict[str, Any]] = defaultdict(dict)
 
-    # Parse result.json
-    result_json_files = glob.glob(f"{RUNS_ROOT}/github-action-*/*/result.json")
+    # Parse result.json (one file per trial under batch/trial_id/)
+    result_json_files = glob.glob(str(runs_root / "github-action-*" / "*" / "result.json"))
     all_results: Dict[str, Dict[str, List[TrialResult]]] = defaultdict(lambda: defaultdict(list))
     all_test_results: Dict[str, Dict[str, List[Dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
     for result_json_file in result_json_files:
@@ -145,7 +175,7 @@ def main():
             solvable=solvable,
         )
 
-    with open("summary-of-runs-comment.md", "w") as f:
+    with open(args.output, "w", encoding="utf-8") as f:
         for task, task_summary in summary.items():
             f.write(f"## Summary of Runs for \"{task}\"\n")
             if set(task_summary.agents) == {"nop", "oracle"}:
@@ -169,20 +199,35 @@ def main():
             for test_name, test_result in task_summary.tests_results.items():
                 f.write(f"| {test_name} | {sum(1 for result in test_result if result == "passed")} / {len(test_result)} |\n")
             f.write("</details>\n\n")
-            debug = safe_read_json(Path(f"debug-output-{task}.json"))
-            # Replace "pass" with "✅" and "fail" with "❌"
-            debug["outcome"] = debug["outcome"].replace("PASS", "✅ PASS").replace("FAIL", "❌ FAIL").replace("NOT_APPLICABLE", "➖ NOT_APPLICABLE")
+            debug_path = Path(f"debug-output-{task}.json")
+            if not debug_path.is_file():
+                debug_path = runs_root.parent / f"debug-output-{task}.json"
+            debug = safe_read_json(debug_path)
             f.write("### Analysis on Agent Failures\n")
             f.write("| Check       | Outcome  | Explanation              |\n")
             f.write("|-------------|----------|--------------------------|\n")
-            f.write(f"| Task Instruction Sufficiency | {debug['outcome']} | {debug['explanation']} |\n")
+            if debug and "outcome" in debug and "explanation" in debug:
+                outcome = (
+                    debug["outcome"]
+                    .replace("PASS", "✅ PASS")
+                    .replace("FAIL", "❌ FAIL")
+                    .replace("NOT_APPLICABLE", "➖ NOT_APPLICABLE")
+                )
+                f.write(
+                    f"| Task Instruction Sufficiency | {outcome} | {debug['explanation']} |\n"
+                )
+            else:
+                f.write(
+                    "| Task Instruction Sufficiency | (skipped) | No debug JSON found for this task key. |\n"
+                )
         f.write("<!-- test-summary-end -->")
-    # Send the difficulty of the last task to $GITHUB_OUTPUT
-    # Note: last task but it should be fine as a PR should only contain one task
-    with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-        f.write(f"difficulty=difficulty:{task_summary.difficulty}\n")
-    with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-        f.write(f"solvable={task_summary.solvable}\n")
+    # Send the difficulty of the last task to $GITHUB_OUTPUT (CI only)
+    gh_out = os.environ.get("GITHUB_OUTPUT")
+    if gh_out and summary:
+        _, last_summary = list(summary.items())[-1]
+        with open(gh_out, "a", encoding="utf-8") as f:
+            f.write(f"difficulty=difficulty:{last_summary.difficulty}\n")
+            f.write(f"solvable={last_summary.solvable}\n")
 
 if __name__ == "__main__":
     main()
