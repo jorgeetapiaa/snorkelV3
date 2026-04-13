@@ -16,3 +16,4 @@ COPY starter/package-lock.json /app/package-lock.json
 RUN cd /app && npm ci --omit=dev
 COPY starter/game-tui.js /app/game-tui.js
 COPY starter/lib /app/lib
+COPY starter/api-reference.md /app/api-reference.md

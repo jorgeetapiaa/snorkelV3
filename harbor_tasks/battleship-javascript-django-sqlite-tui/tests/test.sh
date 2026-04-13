@@ -1,4 +1,6 @@
 #!/bin/bash
+mkdir -p /logs/verifier
+echo 0 > /logs/verifier/reward.txt
 
 # Ensure reward.txt is created even on early exit/failure
 trap 'if [ ! -f /logs/verifier/reward.txt ]; then echo 0 > /logs/verifier/reward.txt; fi' EXIT

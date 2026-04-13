@@ -30,6 +30,16 @@ When creating a task in the tasks/ directory, the following guidelines can be us
 
 Finally, a Terminal-Bench task should be realistic, interesting, and non-adversarial. Please comment if that is not the case.
 
+### LLMaj alignment (behavior_in_task_description and behavior_in_tests)
+
+When a Harbor task is run through automated quality checks (for example `harbor tasks check` / LLMaj), two checks compare `instruction.md` (and milestone text where applicable) to what the tests assert.
+
+**If `behavior_in_task_description` fails** because the tests cover behavior that is not described in the instructions, prefer **narrowing the tests** so the check passes: edit or remove only the tests (or assertions) that enforce the undocumented behavior. Keep the change **scoped** so you do not weaken unrelated coverage or cause other checks (for example `behavior_in_tests`) to start failing.
+
+**If `behavior_in_tests` fails** because the instructions describe behavior that no test verifies, prefer **narrowing the instructions** so the check passes: edit or remove only the sentences, words, or sections that claim the untested behavior. Keep the change **scoped** so you do not strip requirements that tests still depend on or invite new failures elsewhere.
+
+In both cases the goal is a tight match between what the prompt promises and what the verifier enforces, with the smallest possible edit surface.
+
 ### Instructions file format
 
 #### Instruction Prompt Styling

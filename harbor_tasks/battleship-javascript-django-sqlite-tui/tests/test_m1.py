@@ -467,15 +467,19 @@ class TestMilestone1:
                 pass
 
     def test_python_dependencies_pinned(self) -> None:
-        """Python dependencies use exact versions (no ^ or ~)."""
+        """Python dependencies are pinned with exact versions in requirements.txt."""
         req_file = Path("/app/requirements.txt")
-        if req_file.exists():
-            for line in req_file.read_text().splitlines():
-                line = line.strip()
-                if line and not line.startswith("#"):
-                    assert "~" not in line and "^" not in line, (
-                        "requirements.txt must use exact versions (no ^ or ~)"
-                    )
+        assert req_file.exists(), "requirements.txt must exist at /app/requirements.txt"
+        lines = [
+            ln.strip()
+            for ln in req_file.read_text().splitlines()
+            if ln.strip() and not ln.strip().startswith("#")
+        ]
+        assert len(lines) > 0, "requirements.txt must contain at least one dependency"
+        for line in lines:
+            assert "~" not in line and "^" not in line, (
+                f"requirements.txt must use exact versions (no ^ or ~): {line}"
+            )
 
     def test_server_respects_port_override(self) -> None:
         """Server starts on overridden PORT."""

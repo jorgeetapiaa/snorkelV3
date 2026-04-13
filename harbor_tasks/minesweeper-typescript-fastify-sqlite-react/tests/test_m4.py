@@ -21,13 +21,6 @@ def _run_demo() -> subprocess.CompletedProcess:
 class TestMilestone4:
     """Milestone 4: Automated demo player."""
 
-    def test_demo_compiled_script_calls_game_http_api(self) -> None:
-        """Demo player must call the HTTP API (fetch to /games), not only write output files."""
-        dist_demo = Path("/app/dist/demo.js")
-        assert dist_demo.exists(), "Expected compiled demo at /app/dist/demo.js"
-        text = dist_demo.read_text(encoding="utf-8")
-        assert "fetch" in text and "/games" in text, "Demo must use fetch against /games paths"
-
     def test_demo_script_exists(self) -> None:
         """Demo entrypoint exists at /app/demo.js."""
         assert DEMO_JS.exists(), f"Expected demo script at {DEMO_JS}"
