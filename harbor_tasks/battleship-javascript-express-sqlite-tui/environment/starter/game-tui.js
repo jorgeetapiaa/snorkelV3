@@ -1,16 +1,30 @@
 #!/usr/bin/env node
-"use strict";
 
+const blessed = require("blessed");
 const { parseArgs } = require("./lib/args");
-const { runDemo } = require("./lib/demo-runner");
+const { USAGE, DEMO_NOT_IMPLEMENTED } = require("./lib/messages");
+
+function blessedTuiPrimitivesAvailable() {
+  return (
+    typeof blessed.screen === "function" && typeof blessed.box === "function"
+  );
+}
+
+if (!blessedTuiPrimitivesAvailable()) {
+  console.error("blessed screen/box API unavailable");
+  process.exit(1);
+}
+
+// TODO: implement runDemo — register players, create/join, place ships, fire via API,
+// then use ./lib/grid.js, ./lib/display.js, and ./lib/demo-runner.js as needed.
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.demo !== undefined || process.argv.includes("--demo")) {
-    // TODO: call your runDemo function here
-    return runDemo();
+    console.error(DEMO_NOT_IMPLEMENTED);
+    process.exit(1);
   }
-  console.error("Usage: node game-tui.js --demo");
+  console.error(USAGE);
   process.exit(1);
 }
 

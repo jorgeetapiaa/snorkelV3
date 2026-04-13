@@ -113,9 +113,15 @@ class TestMilestone1:
         raise AssertionError("No Python file in /app or /app/src imports sqlite3")
 
     def test_flask_dependency(self) -> None:
-        """server.py uses Flask."""
+        """server.py imports Flask modules (not merely mentioning the name in comments or strings)."""
         assert SERVER_FILE.exists()
-        assert "flask" in SERVER_FILE.read_text(encoding="utf-8", errors="ignore").lower()
+        content = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
+        uses_flask = bool(
+            re.search(r"(?m)^\s*(from flask\b|import flask(?:\s|\.|$))", content, re.IGNORECASE)
+        )
+        assert uses_flask, (
+            "server.py must contain a real Flask import (e.g., from flask import ... or import flask)"
+        )
 
     def test_engine_rejects_ships_touching_diagonally(self, server) -> None:
         """Engine rejects ship placements that touch another ship diagonally."""
@@ -269,7 +275,8 @@ class TestMilestone1:
         history = httpx.get(f"{API_BASE}/games/{game_id}/history", timeout=4.0)
         assert history.status_code == 200
         hist_json = history.json()
-        hist = hist_json if isinstance(hist_json, list) else hist_json.get("history", [])
+        assert "history" in hist_json, "GET /games/:id/history must return object with history key"
+        hist = hist_json["history"]
         assert len(hist) >= 1
         assert all(k in hist[0] for k in ("shooterId", "row", "col", "result"))
         scores = httpx.get(f"{API_BASE}/scores", timeout=4.0)
@@ -467,15 +474,35 @@ class TestMilestone1:
                 pass
 
     def test_python_dependencies_pinned(self) -> None:
-        """Python dependencies use exact versions (no ^ or ~)."""
+        """All Python dependencies are listed in /app/requirements.txt with exact PEP 440 pins."""
         req_file = Path("/app/requirements.txt")
-        if req_file.exists():
-            for line in req_file.read_text().splitlines():
-                line = line.strip()
-                if line and not line.startswith("#"):
-                    assert "~" not in line and "^" not in line, (
-                        "requirements.txt must use exact versions (no ^ or ~)"
-                    )
+        assert req_file.is_file(), "/app/requirements.txt must exist and list all Python packages"
+        has_pin = False
+        declares_flask = False
+        body = req_file.read_text()
+        for raw in body.splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            assert "^" not in line and "~" not in line, (
+                "requirements.txt must not use ^ or ~ version specifiers"
+            )
+            assert not any(tok in line for tok in (">=", "<=", "!=", "~=")), (
+                "requirements.txt must use exact == pins only (no range operators)"
+            )
+            if "@" in line:
+                continue
+            assert "==" in line, (
+                f"requirements.txt each requirement must use package==version form: {line!r}"
+            )
+            has_pin = True
+            for part in (p.strip() for p in line.split("#", 1)[0].split(";")):
+                if re.match(r"(?i)^flask==", part):
+                    declares_flask = True
+        assert has_pin, "/app/requirements.txt must contain at least one pinned dependency line"
+        assert declares_flask, (
+            "/app/requirements.txt must declare Flask with an exact pin (flask==version)"
+        )
 
     def test_server_respects_port_override(self) -> None:
         """Server starts on overridden PORT."""
@@ -497,13 +524,13 @@ class TestMilestone1:
                 proc.kill()
 
     def test_server_binds_to_0_0_0_0(self) -> None:
-        """server.py startup config binds Flask to host 0.0.0.0."""
+        """server.py startup config binds the HTTP server to 0.0.0.0."""
         assert SERVER_FILE.exists()
         content = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
-        has_host_config = bool(re.search(r"host\s*=", content)) or bool(
+        has_bind_address = "0.0.0.0" in content
+        flask_style_host = bool(re.search(r"host\s*=", content)) or bool(
             re.search(r"""['"]host['"]\s*:""", content)
         )
-        has_bind_address = "0.0.0.0" in content
-        assert has_host_config and has_bind_address, (
-            "Server must bind Flask to 0.0.0.0 (e.g., app.run(host='0.0.0.0', ...))"
+        assert has_bind_address and flask_style_host, (
+            "Server must bind to 0.0.0.0 (e.g., app.run(host='0.0.0.0', ...))"
         )

@@ -1,10 +1,25 @@
 """Tests for milestone 4. Run alone with: pytest tests/test_m4.py"""
 
 import json
+import sqlite3
 import subprocess
 from pathlib import Path
 
 from conftest import DEMO_JS
+
+GAMES_DB = Path("/app/data/games.db")
+
+
+def _assert_demo_game_id_persisted(game_id: str, expected_outcome: str) -> None:
+    """demo_result gameId must refer to a real row with matching terminal state (anti-cheat)."""
+    assert GAMES_DB.exists(), "Expected /app/data/games.db for persisted games"
+    conn = sqlite3.connect(str(GAMES_DB))
+    try:
+        row = conn.execute("SELECT state FROM games WHERE id = ?", (game_id,)).fetchone()
+        assert row is not None, "demo gameId must exist in SQLite games table"
+        assert row[0] == expected_outcome, f"games.state must match demo outcome; got {row[0]!r}"
+    finally:
+        conn.close()
 
 
 def _run_demo() -> subprocess.CompletedProcess:
@@ -49,6 +64,7 @@ class TestMilestone4:
         assert data["outcome"] in ("won", "lost"), f"outcome must be won or lost, got {data['outcome']}"
         assert isinstance(data["moves"], int), "moves must be integer"
         assert data["moves"] > 0, "moves must be positive"
+        _assert_demo_game_id_persisted(data["gameId"], data["outcome"])
 
     def test_demo_completes_game(self, server) -> None:
         """Demo runs a full game and writes valid outcome."""
@@ -62,3 +78,4 @@ class TestMilestone4:
         assert data["outcome"] in ("won", "lost")
         assert len(data["gameId"]) > 0
         assert data["moves"] >= 1
+        _assert_demo_game_id_persisted(data["gameId"], data["outcome"])

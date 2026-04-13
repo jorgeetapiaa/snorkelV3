@@ -3,28 +3,6 @@
 
 set -euo pipefail
 
-cat > /app/package.json << 'PKG'
-{
-  "name": "battleship-tui",
-  "version": "1.0.0",
-  "dependencies": {
-    "@nestjs/common": "10.4.15",
-    "@nestjs/core": "10.4.15",
-    "@nestjs/platform-express": "10.4.15",
-    "@types/better-sqlite3": "7.6.12",
-    "@types/node": "22.10.5",
-    "better-sqlite3": "11.7.0",
-    "blessed": "0.1.81",
-    "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.1",
-    "ts-node": "10.9.2",
-    "typescript": "5.7.3"
-  }
-}
-PKG
-
-cd /app && npm install --omit=dev
-
 mkdir -p /app/lib
 
 cat > /app/lib/env.js << 'ENVJS'

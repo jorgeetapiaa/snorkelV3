@@ -9,8 +9,12 @@ COPY --from=node-source /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
-RUN pip install --no-cache-dir flask==3.0.0
+COPY starter/requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
 
 COPY starter/package.json /app/package.json
+COPY starter/package-lock.json /app/package-lock.json
+RUN cd /app && npm ci --omit=dev
 COPY starter/game-tui.js /app/game-tui.js
-RUN cd /app && npm install --omit=dev
+COPY starter/api-reference.md /app/api-reference.md
+COPY starter/lib /app/lib

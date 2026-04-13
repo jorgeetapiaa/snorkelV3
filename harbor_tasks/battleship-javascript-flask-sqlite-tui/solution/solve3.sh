@@ -3,18 +3,6 @@
 
 set -euo pipefail
 
-cat > /app/package.json << 'PKG'
-{
-  "name": "battleship-tui",
-  "version": "1.0.0",
-  "dependencies": {
-    "blessed": "0.1.81"
-  }
-}
-PKG
-
-cd /app && npm install --omit=dev
-
 cat > /app/game-tui.js << 'TUI'
 #!/usr/bin/env node
 
