@@ -1,13 +1,15 @@
-Build a terminal Battleship game under /app — Python backend with a game engine, SQLite persistence, and a Django HTTP API, plus a Node.js CLI client and a blessed-based TUI. Three milestones.
+# Battleship with Django API and JavaScript Terminal UI
+
+Build a terminal Battleship game under /app — Python backend with game engine, SQLite, and Django HTTP API, plus Node.js CLI and TUI clients. Three milestones.
 
 Milestone 1: Game Engine, Database, and API
 
-Write a Python game engine at /app/game_engine.py (or /app/src/game_engine.py) that is importable and exports exactly three functions: create_game, place_ships, and fire_shot. create_game returns a dict with an "id" key. place_ships(game_id, player_id, placements) takes any string as player_id with no pre-registration needed. fire_shot(game_id, row, col) returns result (hit/miss/sink), game_over (bool), and winner (string or null — must be null when game_over is false). Duplicate shots must raise an error without advancing the turn.
+Write a Python game engine at /app/game_engine.py (or /app/src/game_engine.py) that is importable and exports exactly the names create_game, place_ships, and fire_shot. The create_game callable returns a mapping that includes an id string key. place_ships(game_id, player_id, placements) accepts any string player_id without pre-registration. fire_shot(game_id, row, col) returns result (hit, miss, or sink), game_over (boolean), and winner (string or null — winner must be null whenever game_over is false). Duplicate shots must raise an error without advancing the turn.
 
-The board is 10x10 with a standard fleet in order: 5, 4, 3, 3, 2. Reject placements that overlap or touch diagonally. Enforce turn alternation. The game ends when one side has no ships left.
+10x10 board, standard fleet in order: 5, 4, 3, 3, 2. Reject placements that overlap or touch diagonally. Enforce turn alternation. Game ends when one side has no ships left.
 
-Persist state to SQLite at /app/data/games.db using Python sqlite3. Create the data directory if needed and initialize all tables on server startup, idempotently. All column names snake_case. Tables: players (id TEXT PK, name TEXT), games (id TEXT PK, player1_id, player2_id, state — exactly "waiting"/"active"/"finished"), shots (game_id, shooter_id, row, col, result), scores (player_id TEXT PK, wins, total_games). When fire_shot returns game_over true, immediately update scores — winner's wins +1, both players' total_games +1.
+Persist to SQLite at /app/data/games.db using Python sqlite3. Create the data directory if needed and initialize all tables on server startup, idempotently. All column names snake_case. Tables: players (id TEXT PK, name TEXT), games (id TEXT PK, player1_id, player2_id, state — exactly "waiting"/"active"/"finished"), shots (game_id, shooter_id, row, col, result), scores (player_id TEXT PK, wins, total_games). When fire_shot reports game_over true, immediately update scores — winner wins +1, both players total_games +1.
 
-Stand up a Django HTTP API with entry point /app/server.py that starts the dev server bound to 0.0.0.0, reading the PORT env var (default 5000). All responses must be JSON. The full endpoint contract — paths, methods, request/response fields, and status codes — is in /app/api-reference.md.
+Django HTTP API with entry point /app/server.py that starts the dev server bound to 0.0.0.0 (PORT env var defaulting to 5000). All responses JSON. Routes, status codes, request and response field names, and error behavior are defined in /app/api-reference.md (read that file when implementing the HTTP layer).
 
-Pin all Python dependencies to exact versions in requirements.txt (no ^ or ~).
+List every Python package the backend uses in /app/requirements.txt using exact PEP 440 pins (package==version lines only, no ^, ~, or range operators).

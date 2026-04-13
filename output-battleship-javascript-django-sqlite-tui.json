@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instruction specifies server.py path, DB path, Django API, CLI and TUI files, and refers to /app/api-reference.md. However tests require details not stated: Python engine function names/signatures and location (/app/game_engine.py or /app/src/game_engine.py), server binding to 0.0.0.0 and PORT override, CLI/TUI honoring API_BASE_URL, and specific DB schema (tables/columns) and engine rules (diagonal-touch rejection, fleet lengths). These are not explicitly in instruction.md.",
-        "outcome": "fail"
-    },
-    "behavior_in_tests": {
-        "explanation": "Tests cover all milestone deliverables named in instruction: Python engine + SQLite + Django API (server.py, DB at /app/data/games.db), Node CLI with required commands and demo, blessed-based TUI with 10x10 grid and demo, and pinning of Python and npm dependencies.",
+        "explanation": "Instruction.md specifies engine API, board/fleet rules, duplicate shot errors, turn alternation, SQLite path and full schema, startup init, Django server binding/PORT, JSON-only responses, and defers HTTP route/fields/status/error details to /app/api-reference.md. It also details CLI/TUI commands, outputs, env vars, and exact file paths. This matches what tests verify.",
         "outcome": "pass"
     },
+    "behavior_in_tests": {
+        "explanation": "Most requirements are tested (engine rules, DB schema/init, JSON API behavior, CLI/TUI commands, ports). However, the instruction requires listing every backend Python package in /app/requirements.txt; tests only check formatting and that at least one pin exists, not that all used packages (e.g., Django) are listed. Also, Django usage is only weakly enforced via string search in server.py. These leave parts of the spec unverified.",
+        "outcome": "fail"
+    },
     "informative_test_structure": {
-        "explanation": "Tests are organized per milestone with clear class docstrings and per-test descriptions; shared helpers in conftest.py improve readability.",
+        "explanation": "Tests are organized by milestone with clear docstrings and helper utilities in conftest.py. Individual tests have descriptive names and comments clarifying expectations.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "No answers embedded; tests run functional checks via HTTP/CLI/TUI. Agent cannot see tests/solution. No reliance on mutable external data that would leak solutions.",
-        "outcome": "pass"
-    },
-    "structured_data_schema": {
-        "explanation": "API schema is referenced via /app/api-reference.md, but tests also enforce a specific SQLite schema (tables/columns, snake_case) that instruction.md does not document. Database schema is not explicitly specified.",
+        "explanation": "Possible to bypass the Django requirement by using another framework while inserting 'django' strings to satisfy regex checks. Tests run under uvx with django installed, which may mask missing pins in /app/requirements.txt. These gaps make cheating easier without strictly violating tests.",
         "outcome": "fail"
     },
+    "structured_data_schema": {
+        "explanation": "DB schema (tables, columns, states, snake_case) is explicit in instruction.md. HTTP schema is explicitly delegated to /app/api-reference.md. CLI/TUI output filenames and JSON fields are specified. Schema expectations are clearly documented.",
+        "outcome": "pass"
+    },
     "pinned_dependencies": {
-        "explanation": "Base images are pinned by digest; Django pinned in Dockerfile; instruction requires exact pins in requirements.txt and npm. Tests enforce exact pins for requirements.txt and package.json. Test-time deps installed via uv with pinned versions.",
+        "explanation": "Dockerfile pins base images by digest, pip installs from /app/requirements.txt (spec requires exact pins), npm uses package-lock.json with npm ci, and tests enforce no ^ or ~ in dependencies. Test.sh installs test deps via uvx with exact versions. Apt packages are unpinned as expected.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "No obvious typos or misnamed files/paths; paths used in tests match instruction (server.py, games.db, CLI/TUI files).",
+        "explanation": "No evident typos in filenames, paths, or variable names; paths referenced in tests match those in the Dockerfile and instructions (e.g., /app/server.py, /app/game-cli.js, /app/game-tui.js, /app/data/games.db).",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies starter assets only; no tests/ or solution/ copied into the image.",
+        "explanation": "Dockerfile copies only starter files (requirements.txt, package.json/lock, game-tui.js, api-reference.md, lib). No tests/ or solution/ are included in the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only deps (pytest, httpx) installed in test.sh via uv; image build installs only runtime deps (Django, npm packages).",
+        "explanation": "Test-only dependencies are installed in test.sh via uvx (pytest, httpx, django). The base image only installs app requirements and npm deps; no test deps are baked into the image.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "This is an implementation task with no single final answer; provided solution scripts do not echo fixed outputs.",
+        "explanation": "Not applicable; this is a multi-step implementation task (engine, API, CLI, TUI), not a single numeric/string answer that could be hardcoded.",
         "outcome": "not_applicable"
     },
     "file_reference_mentioned": {
-        "explanation": "Instruction mentions required files (server.py, game-cli.js, game-tui.js, games.db, requirements.txt). However tests also expect CLI to write /app/output/session.json and /app/output/game_summary.json, which are not mentioned in instruction.md.",
-        "outcome": "fail"
+        "explanation": "Instruction explicitly names files to produce/use: /app/game_engine.py or /app/src/game_engine.py, /app/server.py, /app/requirements.txt, and CLI outputs /app/output/session.json and /app/output/game_summary.json.",
+        "outcome": "pass"
     }
 }

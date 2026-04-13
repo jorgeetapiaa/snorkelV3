@@ -467,19 +467,27 @@ class TestMilestone1:
                 pass
 
     def test_python_dependencies_pinned(self) -> None:
-        """Python dependencies are pinned with exact versions in requirements.txt."""
+        """All Python dependencies are listed in /app/requirements.txt with exact PEP 440 pins."""
         req_file = Path("/app/requirements.txt")
-        assert req_file.exists(), "requirements.txt must exist at /app/requirements.txt"
-        lines = [
-            ln.strip()
-            for ln in req_file.read_text().splitlines()
-            if ln.strip() and not ln.strip().startswith("#")
-        ]
-        assert len(lines) > 0, "requirements.txt must contain at least one dependency"
-        for line in lines:
-            assert "~" not in line and "^" not in line, (
-                f"requirements.txt must use exact versions (no ^ or ~): {line}"
+        assert req_file.is_file(), "/app/requirements.txt must exist and list all Python packages"
+        has_pin = False
+        for raw in req_file.read_text().splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            assert "^" not in line and "~" not in line, (
+                "requirements.txt must not use ^ or ~ version specifiers"
             )
+            assert not any(tok in line for tok in (">=", "<=", "!=", "~=")), (
+                "requirements.txt must use exact == pins only (no range operators)"
+            )
+            if "@" in line:
+                continue
+            assert "==" in line, (
+                f"requirements.txt each requirement must use package==version form: {line!r}"
+            )
+            has_pin = True
+        assert has_pin, "/app/requirements.txt must contain at least one pinned dependency line"
 
     def test_server_respects_port_override(self) -> None:
         """Server starts on overridden PORT."""
