@@ -1,5 +1,3 @@
-# Battleship with Fastify API and JavaScript Terminal UI
-
 Build a terminal Battleship game under /app — Node.js backend with game engine, SQLite, and Fastify API, plus Node.js CLI and TUI clients. Three milestones.
 
 Milestone 1: Game Engine, Database, and API

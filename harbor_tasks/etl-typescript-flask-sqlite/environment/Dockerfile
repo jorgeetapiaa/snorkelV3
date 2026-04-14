@@ -9,6 +9,9 @@ COPY --from=node-source /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 COPY app/api_server.py /app/api_server.py
+COPY app/api_response_schema.json /app/api_response_schema.json
+COPY app/db_schema.sql /app/db_schema.sql
+COPY app/csv_schema.txt /app/csv_schema.txt
 
 # Install system dependencies
 RUN apt-get update \

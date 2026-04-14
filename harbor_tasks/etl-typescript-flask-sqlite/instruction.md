@@ -1,41 +1,13 @@
-# TypeScript ETL Flask API to CSV
+Write a TypeScript ETL program at /app/ExportActivityCsv.ts (runnable via npx tsx /app/ExportActivityCsv.ts) that pulls user activity data from a paginated Flask API, persists it into SQLite, and exports a summary CSV for active users.
 
-Create a TypeScript CLI program that interacts with a Flask API server to extract JSON data. The pipeline will: (1) set up the API connection, (2) retrieve and parse data, and (3) perform transformations before outputting results in a standardized CSV format.
+The API defaults to http://127.0.0.1:5000 but honors API_BASE_URL when set. The server may not be reachable while you work, so implement against the response schema in /app/api_response_schema.json. The endpoint is GET /api/activities?page=N.
 
-Create your TypeScript source file at /app/ExportActivityCsv.ts. The program must be runnable as npx tsx /app/ExportActivityCsv.ts.
+Users may appear across pages. Deduplicate by id and merge their activities. Skip malformed user records. Retry transient HTTP errors (429, 500, 502, 503, 504). Persist all deduplicated users to /app/data/etl.db following the schema in /app/db_schema.sql. Only persist activities whose type is login, page_view, download, or logout.
 
-At runtime the Flask API is served at http://127.0.0.1:5000 unless API_BASE_URL is set to a different base URL. Your workstation might not be able to reach that server while you work; implement against the contract below. Endpoint: GET /api/activities?page=N. The API returns paginated results. page is 1-based. You must fetch all pages before transforming.
+Write /app/output/user_activity.csv using the columns defined in /app/csv_schema.txt. One row per active user, counts aggregated from the persisted SQLite data. Sort by total activity descending, user_name ascending, user_id ascending for ties. Null or missing names become empty strings. Counts must be plain integers, use LF line endings, end the file with a single trailing newline, and do not add trailing whitespace to any line. Write the CSV as UTF-8. If the API returns malformed JSON, exit non-zero with stderr including "malformed JSON" or "invalid JSON". On persistent transient failures, exit non-zero with stderr containing an error word (error, failed, failure, or fail) plus HTTP context like the status code or "transient".
 
-Response schema:
+Milestone 1: Create /app/ExportActivityCsv.ts and establish a connection to the Flask API by making a successful request to the activities endpoint, honoring API_BASE_URL.
 
-```json
-{
-  "users": [
-    {
-      "id": "<string>",
-      "name": "<string|null>",
-      "active": <boolean>,
-      "activities": [
-        { "type": "<string>", "timestamp": "<string>" }
-      ]
-    }
-  ],
-  "page": <number>,
-  "total_pages": <number>
-}
-```
+Milestone 2: Retrieve and parse all paginated data. Handle transient error retries, skip malformed records, and deduplicate users by merging activities across pages.
 
-If the same user appears on multiple pages, deduplicate by id and merge activities from all occurrences.
-
-
-Milestone 1: Set Up API Connection. Create the TypeScript source file at /app/ExportActivityCsv.ts. Honor API_BASE_URL if present. Otherwise default to http://127.0.0.1:5000. Establish a connection to the Flask API by making at least one successful request to the activities endpoint (GET {API_BASE_URL}/api/activities?page=N).
-
-
-Milestone 2: Retrieve and Parse Data. Fetch all pages (1 through total_pages) and merge users before filtering. If the API returns transient errors (HTTP 429, 500, 502, 503, 504), retry that page request and continue processing when it succeeds. If a user record is malformed (for example missing id, wrong type for activities, or wrong object shape), skip that record instead of crashing. Deduplicate users across pages by id and merge activities from all occurrences.
-
-
-Milestone 3: persist to SQLite and export a CSV file. Create /app/data if it does not exist. Persist the deduplicated merged user data into SQLite at /app/data/etl.db. The users table must store all deduplicated users regardless of active status. Only persist activities whose activity_type is login, page_view, download, or logout; do not store other activity types (for example upload or share) in the activities table. Use exactly these SQLite tables and columns: users: user_id (TEXT PRIMARY KEY), user_name (TEXT NOT NULL), active (INTEGER NOT NULL); activities: id (INTEGER PRIMARY KEY AUTOINCREMENT), user_id (TEXT NOT NULL), activity_type (TEXT NOT NULL), timestamp (TEXT). For the CSV export, filter to users where active is true. Compute per-user counts so that they match aggregating the persisted SQLite data by activity_type into login_count, page_view_count, download_count, logout_count. Missing activity types must be 0. Activity types outside this schema must be excluded from both SQLite storage and CSV counts. Ensure /app/output exists. Write output CSV to /app/output/user_activity.csv. If the API returns malformed JSON for a page, exit with a non-zero code and print an error message to stderr that explicitly includes either "malformed JSON" or "invalid JSON". If a page request keeps failing with non-transient errors or repeated transient failures, exit with a non-zero code and print an error message to stderr that includes both an error word (for example "error", "failed", "failure", or "fail") and HTTP/transient context (for example "503", "http", "status", or "transient").
-
-CSV schema: The CSV must have exactly these columns in this order: user_id, user_name, login_count, page_view_count, download_count, logout_count. Include a header row with these exact names. Use proper CSV escaping for fields containing commas or quotes. Write CSV as UTF-8 encoded text. Output one row per active user. Numeric count columns must be plain base-10 integers (digits only, no spaces, no signs, no decimals). Sort rows by total activity (login_count + page_view_count + download_count + logout_count) descending. For ties on total activity, sort by user_name ascending. For ties on both total activity and user_name, sort by user_id ascending. If a user's name is missing or null, output an empty string in user_name. Do not add leading/trailing whitespace around header names, user_id, user_name, or numeric values. Use LF line endings in the CSV (do not use CRLF). The CSV must end with a single trailing newline after the last row (no extra blank line).
-
-The program must create /app/output if it does not already exist before writing the CSV.
+Milestone 3: Persist users and filtered activities into /app/data/etl.db, then export the summary CSV to /app/output/user_activity.csv. Handle malformed JSON and persistent API failures with clear error messages on stderr.

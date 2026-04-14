@@ -3,12 +3,36 @@
 import os
 import subprocess
 
+import pytest
+
 from conftest import (
+    CLI_FILE,
     SERVER_FILE,
     TUI_FILE,
+    _engine_path,
+    _run_cli,
     _run_tui_demo,
     _wait_for_server,
 )
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _require_milestone2(server):
+    """Milestone 3 requires milestone 2 artifacts (CLI) and milestone 1 (server)."""
+    assert _engine_path().exists(), (
+        "Milestone 1 prerequisite: game engine file must exist at "
+        "/app/game_engine.js or /app/src/game_engine.js"
+    )
+    assert SERVER_FILE.exists(), (
+        "Milestone 1 prerequisite: server file must exist at /app/server.js"
+    )
+    assert CLI_FILE.exists(), (
+        "Milestone 2 prerequisite: CLI file must exist at /app/game-cli.js"
+    )
+    reg = _run_cli(["register", "--name", "M3PreCheck"])
+    assert reg.returncode == 0, (
+        "Milestone 2 prerequisite: CLI register command must work"
+    )
 
 
 class TestMilestone3:

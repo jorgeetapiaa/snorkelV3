@@ -6,17 +6,31 @@ import subprocess
 from pathlib import Path
 
 import httpx
+import pytest
 
 from conftest import (
     API_BASE,
     CLI_FILE,
     SERVER_FILE,
+    _engine_path,
     _fleet_p1,
     _fleet_p2,
     _register_player,
     _run_cli,
     _wait_for_server,
 )
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _require_milestone1():
+    """Milestone 2 requires milestone 1 artifacts (game engine + server)."""
+    assert _engine_path().exists(), (
+        "Milestone 1 prerequisite: game engine file must exist at "
+        "/app/game_engine.js or /app/src/game_engine.js"
+    )
+    assert SERVER_FILE.exists(), (
+        "Milestone 1 prerequisite: server file must exist at /app/server.js"
+    )
 
 
 class TestMilestone2:

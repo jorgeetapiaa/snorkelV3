@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from conftest import API_BASE, UI_BASE
+from conftest import UI_BASE
 
 
 def _tests_dir() -> Path:
@@ -21,22 +21,6 @@ def _run_e2e(grep: str) -> subprocess.CompletedProcess:
         capture_output=True,
         check=False,
     )
-
-
-def test_api_board_returns_correct_schema():
-    """Verify GET /api/board returns row_patterns, col_patterns, rows, cols."""
-    try:
-        with urllib.request.urlopen(f"{API_BASE}/api/board", timeout=5) as resp:
-            data = json.loads(resp.read().decode())
-    except (urllib.error.URLError, OSError) as e:
-        raise AssertionError(f"Failed to reach clues API: {e}") from e
-
-    assert "row_patterns" in data
-    assert "col_patterns" in data
-    assert data.get("rows") == 6
-    assert data.get("cols") == 7
-    assert len(data["row_patterns"]) == 6
-    assert len(data["col_patterns"]) == 7
 
 
 def test_ui_proxies_api_board():

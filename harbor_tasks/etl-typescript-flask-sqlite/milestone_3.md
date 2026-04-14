@@ -1,0 +1,1 @@
+Milestone 3: Persist users and filtered activities into /app/data/etl.db, then export the summary CSV to /app/output/user_activity.csv. Handle malformed JSON and persistent API failures with clear error messages on stderr.
