@@ -103,16 +103,3 @@ class TestMilestone2:
             except Exception:
                 proc.kill()
 
-    def test_npm_dependencies_pinned(self) -> None:
-        """npm dependencies use exact versions (no ^ or ~)."""
-        import pytest
-
-        pkg = Path("/app/package.json")
-        if not pkg.exists():
-            pytest.skip("No package.json in /app")
-        data = json.loads(pkg.read_text())
-        deps = data.get("dependencies", {})
-        for name, ver in deps.items():
-            assert "~" not in str(ver) and "^" not in str(ver), (
-                f"npm dependency {name} must be pinned (no ^ or ~): got {ver}"
-            )

@@ -58,9 +58,8 @@ function placeShips(gameId, playerId, placements) {
   if (!Array.isArray(placements) || placements.length !== FLEET.length) {
     throw new Error("Invalid fleet");
   }
-  const expectedLens = [...FLEET].sort((a, b) => b - a);
-  const gotLens = placements.map((p) => p.length).sort((a, b) => b - a);
-  if (gotLens.length !== expectedLens.length || gotLens.some((v, i) => v !== expectedLens[i])) {
+  const gotLens = placements.map((p) => p.length);
+  if (gotLens.length !== FLEET.length || gotLens.some((v, i) => v !== FLEET[i])) {
     throw new Error("Invalid fleet lengths");
   }
   const board = Array.from({ length: SIZE }, () => new Array(SIZE).fill(0));

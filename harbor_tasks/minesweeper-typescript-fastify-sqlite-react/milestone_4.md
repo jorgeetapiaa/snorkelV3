@@ -1,9 +1,1 @@
-Milestone 4: Automated demo player. Implement /app/demo.js to create a game via API, make random or simple heuristic reveal/flag moves until win or loss, and write /app/output/demo_result.json when complete. The JSON must include:
-```json
-{
-  "gameId": "string",
-  "outcome": "won or lost",
-  "moves": 1
-}
-```
-Ensure /app/output exists before writing.
+Milestone 4: Automated demo player at /app/demo.js. Create a game via API, play moves until win or loss, and write /app/output/demo_result.json matching the schema in /app/demo_result_schema.json.

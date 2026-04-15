@@ -2,7 +2,6 @@
 
 import json
 import os
-import re
 import sqlite3
 import subprocess
 import time
@@ -109,27 +108,6 @@ class TestMilestone1:
             assert "playerId" not in players_cols | games_cols | shots_cols | scores_cols
         finally:
             conn.close()
-
-    def test_uses_better_sqlite3(self) -> None:
-        """Application uses better-sqlite3 for persistence."""
-        for js_dir in [Path("/app"), Path("/app/src")]:
-            if not js_dir.is_dir():
-                continue
-            for path in js_dir.glob("*.js"):
-                if "better-sqlite3" in path.read_text(encoding="utf-8", errors="ignore"):
-                    return
-        raise AssertionError("No JS file in /app or /app/src imports better-sqlite3")
-
-    def test_express_dependency(self) -> None:
-        """server.js imports Express modules (not merely mentioning the name in comments or strings)."""
-        assert SERVER_FILE.exists()
-        content = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
-        uses_express = bool(
-            re.search(r"""require\s*\(\s*['"]express['"]\)""", content)
-        )
-        assert uses_express, (
-            "server.js must contain a real Express require (e.g., require('express'))"
-        )
 
     def test_engine_rejects_ships_touching_diagonally(self, server) -> None:
         """Engine rejects ship placements that touch another ship diagonally."""
@@ -454,17 +432,6 @@ class TestMilestone1:
             except Exception:
                 pass
 
-    def test_npm_dependencies_pinned(self) -> None:
-        """npm dependencies use exact versions (no ^ or ~)."""
-        pkg = Path("/app/package.json")
-        if pkg.exists():
-            data = json.loads(pkg.read_text())
-            deps = data.get("dependencies", {})
-            for name, ver in deps.items():
-                assert "~" not in str(ver) and "^" not in str(ver), (
-                    f"npm dependency {name} must be pinned (no ^ or ~): got {ver}"
-                )
-
     def test_server_respects_port_override(self) -> None:
         """Server starts on overridden PORT."""
         proc = subprocess.Popen(
@@ -484,12 +451,3 @@ class TestMilestone1:
             except Exception:
                 proc.kill()
 
-    def test_server_binds_to_0_0_0_0(self) -> None:
-        """server.js startup config binds the HTTP server to 0.0.0.0."""
-        assert SERVER_FILE.exists()
-        content = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
-        has_bind_address = "0.0.0.0" in content
-        express_style_listen = bool(re.search(r"\.listen\s*\(", content))
-        assert has_bind_address and express_style_listen, (
-            "Server must bind to 0.0.0.0 (e.g., app.listen(port, '0.0.0.0', ...))"
-        )

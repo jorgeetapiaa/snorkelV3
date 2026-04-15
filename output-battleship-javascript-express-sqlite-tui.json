@@ -1,0 +1,46 @@
+{
+    "behavior_in_task_description": {
+        "explanation": "instruction.md defers detailed requirements to engine-contract.md, api-reference.md, and db-schema.sql and explicitly states CLI path (/app/game-cli.js), TUI path (/app/game-tui.js), TUI demo behavior and API_BASE_URL default, and CLI output files (/app/output/session.json, /app/output/game_summary.json). Tests assert behavior consistent with those specs (API endpoints, DB path, engine exports, CLI/TUI behaviors).",
+        "outcome": "pass"
+    },
+    "behavior_in_tests": {
+        "explanation": "Tests cover all milestones: M1 registers/creates/joins, places ships, plays a full match, validates JSON responses, game history, scores and DB tables/initialization and port override; M2 exercises CLI commands (register, create-game, join-game, place, fire, status, run-demo) and required output files; M3 ensures TUI exists, uses blessed, runs --demo, renders a 10x10 board with hit/miss/sink feedback, interacts with API, and honors API_BASE_URL.",
+        "outcome": "pass"
+    },
+    "informative_test_structure": {
+        "explanation": "Tests are organized per milestone (test_m1.py, test_m2.py, test_m3.py) with clear docstrings and helper utilities in conftest.py (server fixture, helpers for fleets, CLI/TUI runners). Each test has descriptive docstrings of the behavior checked.",
+        "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+        "explanation": "No tests or solution are in the image; tests require running an HTTP server and real interactions (DB state, API flows, CLI/TUI actions), making trivial hardcoding infeasible. No external mutable resources or leaked answers are used.",
+        "outcome": "pass"
+    },
+    "structured_data_schema": {
+        "explanation": "Schemas and interfaces are explicitly referenced via /app/api-reference.md, /app/db-schema.sql, and /app/engine-contract.md, which instruction.md identifies as normative sources for file locations, exports, API, and DB schema.",
+        "outcome": "pass"
+    },
+    "pinned_dependencies": {
+        "explanation": "Docker base image is pinned by digest; apt packages are pinned (python3=3.11.2-1+b1, build-essential=12.9); Node deps use npm ci with package-lock.json; test.sh pins pytest/httpx via uv and a specific uv version. This ensures reproducibility.",
+        "outcome": "pass"
+    },
+    "typos": {
+        "explanation": "File paths and names are consistent (server.js, game-cli.js, game-tui.js, output files). No obvious typos in scripts or tests.",
+        "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+        "explanation": "Dockerfile copies only starter sources/specs; it does not copy tests/ or solution/.",
+        "outcome": "pass"
+    },
+    "test_deps_in_image": {
+        "explanation": "Test-only Python deps (pytest, httpx) are installed in test.sh via uv, not in the Docker image. The image does not bake in test dependencies.",
+        "outcome": "pass"
+    },
+    "hardcoded_solution": {
+        "explanation": "No hardcoded final outputs; tests require dynamic server/CLI/TUI behavior and DB interactions. solution/ contains only orchestration scripts, not precomputed answers.",
+        "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+        "explanation": "instruction.md explicitly mentions required output files (/app/output/session.json and /app/output/game_summary.json) and component file locations (CLI at /app/game-cli.js, TUI at /app/game-tui.js).",
+        "outcome": "pass"
+    }
+}

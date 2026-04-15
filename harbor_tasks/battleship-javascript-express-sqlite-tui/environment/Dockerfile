@@ -9,4 +9,7 @@ COPY starter/package-lock.json /app/package-lock.json
 RUN cd /app && npm ci --omit=dev
 COPY starter/game-tui.js /app/game-tui.js
 COPY starter/api-reference.md /app/api-reference.md
+COPY starter/db-schema.sql /app/db-schema.sql
+COPY starter/engine-contract.md /app/engine-contract.md
+COPY starter/cli-reference.md /app/cli-reference.md
 COPY starter/lib /app/lib

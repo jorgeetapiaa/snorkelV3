@@ -4,7 +4,10 @@ import os
 import re
 import subprocess
 
+import httpx
+
 from conftest import (
+    API_BASE,
     SERVER_FILE,
     TUI_FILE,
     _run_tui_demo,
@@ -47,6 +50,23 @@ class TestMilestone3:
         )
         assert has_symbols, (
             "TUI must show visual feedback for hit/miss/sink (e.g., X, O, ., or hit/miss/sink)"
+        )
+
+    def test_tui_demo_interacts_with_api(self, server) -> None:
+        """TUI --demo must play a game through the API, producing at least one finished game with scores."""
+        scores_before = httpx.get(f"{API_BASE}/scores", timeout=4.0).json()
+        total_before = sum(
+            p.get("totalGames", 0) for p in scores_before.get("scores", [])
+        )
+        proc = _run_tui_demo()
+        assert proc.returncode == 0, f"TUI --demo failed: {proc.stderr!r}"
+        scores_after = httpx.get(f"{API_BASE}/scores", timeout=4.0).json()
+        total_after = sum(
+            p.get("totalGames", 0) for p in scores_after.get("scores", [])
+        )
+        assert total_after > total_before, (
+            "TUI --demo must play a game through the API. "
+            f"Total games before={total_before}, after={total_after}."
         )
 
     def test_tui_honors_api_base_url(self) -> None:

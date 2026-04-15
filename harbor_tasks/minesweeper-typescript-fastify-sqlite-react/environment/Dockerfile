@@ -16,6 +16,11 @@ RUN apt-get update \
 # Copy starter app for agent to edit.
 COPY starter/ /app/
 
+# Copy reference contracts and schemas.
+COPY app/api_contract.md /app/api_contract.md
+COPY app/engine_contract.md /app/engine_contract.md
+COPY app/demo_result_schema.json /app/demo_result_schema.json
+
 # Install pinned application dependencies from lockfiles.
 RUN npm ci \
     && npm --prefix /app/ui ci \

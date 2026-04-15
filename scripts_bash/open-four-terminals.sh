@@ -6,7 +6,7 @@
 #   |       3          |        4         |
 #   +------------------+------------------+
 #
-# Use for: 1-2 Oracle & LLMaJ, 3-4 Ruff & Zip
+# Use for: 1-2 Ruff & LLMaJ, 3-4 Oracle & Zip
 #
 # Switch panes: Ctrl+b, then arrow keys (or h/j/k/l)
 #
@@ -42,8 +42,8 @@ tmux select-layout -t "$SESSION_NAME" tiled
 
 # Set pane titles. Tmux creation order: 0=top-left, 1=top-right, 2=bottom-left, 3=bottom-right
 tmux select-pane -T "Oracle" -t "$SESSION_NAME:0.0"
-tmux select-pane -T "LLMaJ" -t "$SESSION_NAME:0.1"
-tmux select-pane -T "Ruff" -t "$SESSION_NAME:0.2"
+tmux select-pane -T "Ruff" -t "$SESSION_NAME:0.1"
+tmux select-pane -T "LLMaJ" -t "$SESSION_NAME:0.2"
 tmux select-pane -T "Zip" -t "$SESSION_NAME:0.3"
 
 tmux select-pane -t "$SESSION_NAME:0.0"
