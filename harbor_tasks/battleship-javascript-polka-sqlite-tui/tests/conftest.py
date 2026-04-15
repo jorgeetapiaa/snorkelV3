@@ -20,6 +20,18 @@ def _engine_path() -> Path:
     return p1 if p1.exists() else p2
 
 
+def _engine_game_id(stdout_json: str) -> str:
+    """create_game must return {\"id\": \"...\"} per task spec (not gameId only)."""
+    import json
+
+    data = json.loads(stdout_json)
+    assert isinstance(data, dict), "create_game must return a dict"
+    assert "id" in data and data["id"], (
+        'create_game must return {"id": "<non-empty string>"}'
+    )
+    return str(data["id"])
+
+
 def _wait_for_server(base_url: str, timeout_sec: float = 8.0) -> bool:
     deadline = time.time() + timeout_sec
     while time.time() < deadline:
@@ -35,7 +47,7 @@ def _wait_for_server(base_url: str, timeout_sec: float = 8.0) -> bool:
 
 @pytest.fixture(scope="module")
 def server():
-    """Start the Polka server for all tests."""
+    """Start the Express server for all tests."""
     if not SERVER_FILE.exists():
         pytest.fail(f"Expected server file not found: {SERVER_FILE}")
     env = os.environ.copy()

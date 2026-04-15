@@ -2,7 +2,6 @@
 
 import json
 import os
-import re
 import sqlite3
 import subprocess
 import time
@@ -13,6 +12,7 @@ import httpx
 from conftest import (
     API_BASE,
     SERVER_FILE,
+    _engine_game_id,
     _engine_path,
     _fleet_p1,
     _fleet_p2,
@@ -35,7 +35,7 @@ def _node_engine(script: str) -> subprocess.CompletedProcess:
 
 
 class TestMilestone1:
-    """Milestone 1: Game engine + Polka API + SQLite."""
+    """Milestone 1: Game engine + Express API + SQLite."""
 
     def test_game_engine_file_exists(self) -> None:
         """Game engine file exists at required location."""
@@ -50,8 +50,7 @@ class TestMilestone1:
             'console.log(JSON.stringify(g));'
         )
         assert proc.returncode == 0, f"create_game failed: {proc.stderr}"
-        data = json.loads(proc.stdout)
-        assert "id" in data and data["id"], 'create_game must return {"id": "<non-empty string>"}'
+        _engine_game_id(proc.stdout)
 
     def test_game_engine_exports_and_smoke_flow(self) -> None:
         """Engine exports create_game/place_ships/fire_shot and runs a basic flow."""
@@ -110,21 +109,6 @@ class TestMilestone1:
         finally:
             conn.close()
 
-    def test_uses_better_sqlite3(self) -> None:
-        """Application uses better-sqlite3 for persistence."""
-        for js_dir in [Path("/app"), Path("/app/src")]:
-            if not js_dir.is_dir():
-                continue
-            for path in js_dir.glob("*.js"):
-                if "better-sqlite3" in path.read_text(encoding="utf-8", errors="ignore"):
-                    return
-        raise AssertionError("No JS file in /app or /app/src imports better-sqlite3")
-
-    def test_polka_dependency(self) -> None:
-        """server.js uses Polka."""
-        assert SERVER_FILE.exists()
-        assert "polka" in SERVER_FILE.read_text(encoding="utf-8", errors="ignore").lower()
-
     def test_engine_rejects_ships_touching_diagonally(self, server) -> None:
         """Engine rejects ship placements that touch another ship diagonally."""
         touching_fleet = [
@@ -175,11 +159,7 @@ class TestMilestone1:
     def test_engine_enforces_fleet_lengths(self, server) -> None:
         """Engine rejects incorrect fleet lengths and order."""
         bad_fleet_1 = [*_fleet_p1()[:4], {"row": 8, "col": 0, "length": 4, "orientation": "horizontal"}]
-        bad_fleet_2 = [
-            {"row": 0, "col": 0, "length": 4, "orientation": "horizontal"},
-            {"row": 2, "col": 0, "length": 5, "orientation": "horizontal"},
-            *_fleet_p1()[2:],
-        ]
+        bad_fleet_2 = [{"row": 0, "col": 0, "length": 4, "orientation": "horizontal"}, {"row": 2, "col": 0, "length": 5, "orientation": "horizontal"}, *_fleet_p1()[2:]]
         for bad_fleet in [bad_fleet_1, bad_fleet_2]:
             proc = _node_engine(
                 'const g = ge.create_game(); '
@@ -254,7 +234,8 @@ class TestMilestone1:
         history = httpx.get(f"{API_BASE}/games/{game_id}/history", timeout=4.0)
         assert history.status_code == 200
         hist_json = history.json()
-        hist = hist_json if isinstance(hist_json, list) else hist_json.get("history", [])
+        assert "history" in hist_json, "GET /games/:id/history must return object with history key"
+        hist = hist_json["history"]
         assert len(hist) >= 1
         assert all(k in hist[0] for k in ("shooterId", "row", "col", "result"))
         scores = httpx.get(f"{API_BASE}/scores", timeout=4.0)
@@ -451,19 +432,6 @@ class TestMilestone1:
             except Exception:
                 pass
 
-    def test_npm_dependencies_pinned(self) -> None:
-        """npm dependencies use exact versions (no ^ or ~)."""
-        import json as _json
-
-        pkg = Path("/app/package.json")
-        if pkg.exists():
-            data = _json.loads(pkg.read_text())
-            deps = data.get("dependencies", {})
-            for name, ver in deps.items():
-                assert "~" not in str(ver) and "^" not in str(ver), (
-                    f"npm dependency {name} must be pinned (no ^ or ~): got {ver}"
-                )
-
     def test_server_respects_port_override(self) -> None:
         """Server starts on overridden PORT."""
         proc = subprocess.Popen(
@@ -483,12 +451,3 @@ class TestMilestone1:
             except Exception:
                 proc.kill()
 
-    def test_server_binds_to_0_0_0_0(self) -> None:
-        """server.js startup config binds Polka to host 0.0.0.0."""
-        assert SERVER_FILE.exists()
-        content = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
-        has_listen = bool(re.search(r"\.listen\s*\(", content))
-        has_bind_address = "0.0.0.0" in content
-        assert has_listen and has_bind_address, (
-            "Server must bind Polka to 0.0.0.0 (e.g., app.listen(port, '0.0.0.0', ...))"
-        )

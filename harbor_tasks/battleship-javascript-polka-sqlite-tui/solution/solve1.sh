@@ -58,10 +58,9 @@ function placeShips(gameId, playerId, placements) {
   if (!Array.isArray(placements) || placements.length !== FLEET.length) {
     throw new Error("Invalid fleet");
   }
-  for (let i = 0; i < FLEET.length; i++) {
-    if (placements[i].length !== FLEET[i]) {
-      throw new Error("Invalid fleet lengths");
-    }
+  const gotLens = placements.map((p) => p.length);
+  if (gotLens.length !== FLEET.length || gotLens.some((v, i) => v !== FLEET[i])) {
+    throw new Error("Invalid fleet lengths");
   }
   const board = Array.from({ length: SIZE }, () => new Array(SIZE).fill(0));
   const ships = [];
@@ -307,16 +306,29 @@ cat > /app/server.js << 'SERVER'
 "use strict";
 
 const polka = require("polka");
-const jsonBody = require("body-parser").json();
 const { createGame, placeShips, fireShot, getGame } = require("./game_engine");
 const db = require("./db");
 
 db.initDb();
 
-function sendJson(res, status, payload) {
-  res.statusCode = status;
-  res.setHeader("Content-Type", "application/json");
-  res.end(JSON.stringify(payload));
+function parseBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = "";
+    req.on("data", (chunk) => (data += chunk));
+    req.on("end", () => {
+      try {
+        resolve(data ? JSON.parse(data) : {});
+      } catch (e) {
+        reject(e);
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function sendJson(res, status, obj) {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(obj));
 }
 
 function _randomPlayerId() {
@@ -334,26 +346,23 @@ function sideToPlayer(record, side) {
   return side === "p1" ? record.player1_id : record.player2_id;
 }
 
-const app = polka({
-  onNoMatch(req, res) {
-    sendJson(res, 404, { error: "Not found" });
-  },
-});
-app.use(jsonBody);
+const app = polka();
 
 app.get("/health", (_req, res) => {
   sendJson(res, 200, { status: "ok" });
 });
 
-app.post("/register", (req, res) => {
-  const name = (req.body && req.body.name) || "Player";
+app.post("/register", async (req, res) => {
+  const body = await parseBody(req);
+  const name = body.name || "Player";
   const playerId = _randomPlayerId();
   db.insertPlayer(playerId, name);
   sendJson(res, 201, { playerId, name });
 });
 
-app.post("/games", (req, res) => {
-  const playerId = req.body && req.body.playerId;
+app.post("/games", async (req, res) => {
+  const body = await parseBody(req);
+  const playerId = body.playerId;
   if (!playerId) return sendJson(res, 400, { error: "playerId required" });
   db.insertPlayer(playerId, playerId);
   const game = createGame();
@@ -362,9 +371,10 @@ app.post("/games", (req, res) => {
   sendJson(res, 201, { gameId, playerId, status: "waiting" });
 });
 
-app.post("/games/:gameId/join", (req, res) => {
+app.post("/games/:gameId/join", async (req, res) => {
   const { gameId } = req.params;
-  const playerId = req.body && req.body.playerId;
+  const body = await parseBody(req);
+  const playerId = body.playerId;
   if (!playerId) return sendJson(res, 400, { error: "playerId required" });
   const record = db.getGameRecord(gameId);
   if (!record) return sendJson(res, 404, { error: "Game not found" });
@@ -374,10 +384,11 @@ app.post("/games/:gameId/join", (req, res) => {
   sendJson(res, 200, { gameId, status: "active" });
 });
 
-app.post("/games/:gameId/place", (req, res) => {
+app.post("/games/:gameId/place", async (req, res) => {
   const { gameId } = req.params;
-  const playerId = req.body && req.body.playerId;
-  const ships = req.body && req.body.ships;
+  const body = await parseBody(req);
+  const playerId = body.playerId;
+  const ships = body.ships;
   if (!playerId || !ships) return sendJson(res, 400, { error: "playerId and ships required" });
   const record = db.getGameRecord(gameId);
   const side = sideForPlayer(record, playerId);
@@ -390,11 +401,12 @@ app.post("/games/:gameId/place", (req, res) => {
   }
 });
 
-app.post("/games/:gameId/shots", (req, res) => {
+app.post("/games/:gameId/shots", async (req, res) => {
   const { gameId } = req.params;
-  const playerId = req.body && req.body.playerId;
-  const row = req.body && req.body.row;
-  const col = req.body && req.body.col;
+  const body = await parseBody(req);
+  const playerId = body.playerId;
+  const row = body.row;
+  const col = body.col;
   if (playerId == null || row == null || col == null) {
     return sendJson(res, 400, { error: "playerId, row, col required" });
   }

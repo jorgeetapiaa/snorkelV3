@@ -4,7 +4,7 @@ function registerPath() {
   return "/register";
 }
 
-function gamesPath() {
+function gamesCollectionPath() {
   return "/games";
 }
 
@@ -38,7 +38,7 @@ function healthPath() {
 
 module.exports = {
   registerPath,
-  gamesPath,
+  gamesCollectionPath,
   gameDetailPath,
   gameJoinPath,
   gamePlacePath,
