@@ -21,6 +21,17 @@ class TestMilestone2:
         assert r.status_code == 400
         assert "application/json" in r.headers.get("content-type", "").lower()
 
+    def test_flag_invalid_bounds(self, server) -> None:
+        """POST /games/:gameId/flag returns 400 for out-of-bounds."""
+        game_id = _create_game()
+        r = httpx.post(
+            f"{API_BASE}/games/{game_id}/flag",
+            json={"row": 16, "col": 0},
+            timeout=4.0,
+        )
+        assert r.status_code == 400
+        assert "application/json" in r.headers.get("content-type", "").lower()
+
     def test_reveal_accepts_valid(self, server) -> None:
         """POST /games/:gameId/reveal accepts row/col 0-15."""
         game_id = _create_game()
@@ -119,25 +130,29 @@ class TestMilestone2:
         """POST /games/:gameId/flag toggles hidden cell to flagged and back."""
         game_id = _create_game()
         httpx.post(f"{API_BASE}/games/{game_id}/reveal", json={"row": 8, "col": 8}, timeout=4.0)
+        board = httpx.get(f"{API_BASE}/games/{game_id}/board", timeout=4.0).json()["board"]
+        hidden = next(
+            (r, c) for r in range(16) for c in range(16) if board[r][c] == -1
+        )
         first = httpx.post(
             f"{API_BASE}/games/{game_id}/flag",
-            json={"row": 0, "col": 0},
+            json={"row": hidden[0], "col": hidden[1]},
             timeout=4.0,
         )
         assert first.status_code == 200
         first_data = first.json()
         assert "board" in first_data
-        assert first_data["board"][0][0] == -2
+        assert first_data["board"][hidden[0]][hidden[1]] == -2
 
         second = httpx.post(
             f"{API_BASE}/games/{game_id}/flag",
-            json={"row": 0, "col": 0},
+            json={"row": hidden[0], "col": hidden[1]},
             timeout=4.0,
         )
         assert second.status_code == 200
         second_data = second.json()
         assert "board" in second_data
-        assert second_data["board"][0][0] == -1
+        assert second_data["board"][hidden[0]][hidden[1]] == -1
 
     def test_reveal_already_revealed_returns_400(self, server) -> None:
         """POST /games/:gameId/reveal returns 400 for already revealed cell."""

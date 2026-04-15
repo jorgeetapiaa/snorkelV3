@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instructions specify all tested behaviors: server at /app/server.js, serving /app/public/index.html, UI data-testids and 6x7 grid visible on load (Milestone 1); GET /api/board from same origin and display clues (Milestone 2); /app/solver.py prints JSON per solver_output_schema with full-string regex and letters/space (Milestone 3); GET /api/solve returns six 7-char rows and UI writes letters/hyphens (Milestone 4). Also states not to modify /app/clues_api.py, which tests verify via SHA.",
+        "explanation": "Instruction explicitly specifies server.js path, serving /app/public/index.html, 6x7 grid, use of clues API, display of clues, solver at /app/solver.py, Solve action behavior with hyphens, and references normative specs (/app/board_schema.json, /app/ui-contract.md, /app/solver-contract.md). Tests align with these (including the do-not-modify /app/clues_api.py).",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover all milestones: presence of /app/server.js and /app/public files and E2E UI contract; proxy /api/board and display clues; run python3 /app/solver.py and validate 6x7 rows against API regex with fullmatch; GET /api/solve returns rows and E2E solves with hyphens for spaces; and verify clues_api.py unmodified. Minor: they don’t validate full solver_output_schema.json file, but core requirements are exercised.",
+        "explanation": "Tests cover all milestones: presence of server.js and index.html, UI contract E2E, proxying /api/board and displaying clues, solver.py producing valid grid against API patterns, and UI Solve populating grid. Also checks API immutability via SHA256.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are split per milestone (test_m1–m4) with clear docstrings and helper functions; conftest fixtures start the API and Node server; assertions have informative error messages.",
+        "explanation": "Tests are split by milestones with clear docstrings and helper functions. conftest.py isolates server startup. E2E tests use descriptive greps. Readable and maintainable.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "No answers embedded in the image; the clues API provides only regex, not solutions; SHA check prevents altering API; all services run locally (127.0.0.1) and tests are not visible to the agent.",
+        "explanation": "No external mutable resources; answers not embedded. Clues API content enforced by hash. UI endpoints validated. The agent cannot see tests/solution at runtime. Setup discourages trivial leakage.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "Instruction references exact schema files (/app/board_schema.json and /app/solver_output_schema.json) and endpoints must return specific shapes (e.g., top-level rows list of six 7-char strings).",
+        "explanation": "Instruction references explicit schemas/contracts: board_schema.json and solver-output via solver-contract.md/solver_output_schema.json. Tests validate solver output shape and board schema fields.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Base images pinned by digest; Flask pinned to 3.0.0 in Dockerfile; test-time Python deps pinned via uvx; apt packages need not be pinned per guidance.",
+        "explanation": "Base images pinned by digest; Flask pinned to 3.0.0. Test-time Python packages pinned via uvx; Playwright installed in test.sh. Apt packages appropriately unpinned.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "File paths and names (e.g., /app/server.js, /app/public/index.html, /app/solver.py) are consistent; no evident typos in variables or commands.",
+        "explanation": "No evident typos in filenames/paths or variable names. Paths like /app/server.js, /app/public/index.html, /app/solver.py match tests.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies only environment-owned files (clues_api.py and schemas); it does not copy tests/ or solution/ into the image.",
+        "explanation": "Dockerfile copies only app assets (clues_api.py, schemas, contracts). No tests/ or solution/ are included in the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Playwright, npm deps, and pytest packages are installed in test.sh at runtime; Dockerfile installs only runtime Flask for the clues API.",
+        "explanation": "Test-only deps (pytest, Playwright, uv) installed in test.sh. Image only installs runtime Flask and system basics.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "Solution internals (solve1–4.sh) are not provided; solve.sh only chains scripts, so it’s not possible to assess whether the final answer is hardcoded.",
-        "outcome": "not_applicable"
+        "explanation": "Provided solution script chains multiple steps (solve1.sh–solve4.sh); no evidence of directly echoing a final answer without computation.",
+        "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "Instruction explicitly names required files and endpoints: /app/server.js, /app/public/index.html, a public script for UI logic, /app/solver.py, GET /api/board and /api/solve, and specific data-testids.",
+        "explanation": "Instruction explicitly names required files: /app/server.js, /app/public/index.html, and /app/solver.py, and points to contract/spec files for endpoints and DOM attributes.",
         "outcome": "pass"
     }
 }

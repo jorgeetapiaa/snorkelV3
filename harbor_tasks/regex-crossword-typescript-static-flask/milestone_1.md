@@ -1,5 +1,5 @@
-Build a web app that presents a 6x7 regex crossword, fetches clues from a provided API, solves the puzzle, and displays the solution in the UI. Do not modify /app/clues_api.py.
+Build a web app that presents a 6x7 regex crossword puzzle, fetches clues from a provided API, solves it, and shows the solution. Do not modify /app/clues_api.py.
 
-A clues API is available at http://127.0.0.1:5000 and returns row and column regex patterns for the puzzle. The board response schema is in /app/board_schema.json. The expected solver output schema is in /app/solver_output_schema.json.
+A clues API at http://127.0.0.1:5000 provides regex patterns for the puzzle. The board schema is in /app/board_schema.json. The UI contract (file locations, required DOM attributes, and API endpoints) is in /app/ui-contract.md. The solver contract is in /app/solver-contract.md.
 
-Milestone 1: Create a web app served by Node at /app/server.js. Serve / with /app/public/index.html and keep UI logic in a public script. The UI must render a 6x7 grid with empty cells initially. Use data-testid attributes: crossword-grid, cell-{row}-{col}, solve-btn, solution-display. All elements must be visible in the DOM on initial page load.
+Milestone 1: The web app at /app/server.js should serve /app/public/index.html and render a 6x7 grid visible on page load, following the UI contract.

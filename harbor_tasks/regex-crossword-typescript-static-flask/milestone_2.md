@@ -1,1 +1,1 @@
-Milestone 2: Integrate with the clues API. The browser page must load the board JSON from the same origin as the UI via GET /api/board. Fetch patterns on page load and display row and column regex clues in the UI.
+Milestone 2: The app loads board data from the clues API and displays the regex clues alongside the grid.

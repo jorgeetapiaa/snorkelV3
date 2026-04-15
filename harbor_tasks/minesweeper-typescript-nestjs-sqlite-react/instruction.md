@@ -1,41 +1,13 @@
-# Minesweeper with TypeScript, NestJS, SQLite, and React UI
+Build a Minesweeper game with a TypeScript NestJS API, SQLite persistence, a React UI, and an automated demo player. The runtime entrypoints are /app/server.js, /app/ui/dist/index.html, and /app/demo.js. Game data persists to /app/data/games.db.
 
-Build a Minesweeper game backed by a TypeScript API implemented with NestJS and SQLite, with a React UI and an automated demo run. Implement in four milestones. All code and data live under /app.
+The engine module contract is in /app/engine_contract.md. The API endpoints are defined in /app/api_contract.md. The UI contract (data-testid attributes, rendering markers, flag mode) is in /app/ui_contract.md.
 
-Create the required runtime entrypoints at these exact paths: /app/server.js, /app/ui/dist/index.html, and /app/demo.js. Persist game data to /app/data/games.db.
+The server should use NestJS, compile TypeScript to /app/dist/ (compiled server at /app/dist/server.js, engine at /app/dist/engine.js), initialize the database with a games table (at least id and state columns, snake_case names) on startup idempotently, and bind to 0.0.0.0 with PORT defaulting to 5000. All API responses, including errors, must be JSON. POST /games returns 201.
 
-Milestone 1: Game engine and SQLite backend in TypeScript. Use a 16x16 board with 40 mines. Implement first-reveal safety (if a mine would be hit on first reveal, regenerate the board). Cascade reveal when a cell shows 0 adjacent mines. Win when all non-mine cells are revealed; lose when a mine is revealed. Reject invalid moves (out of bounds, reveal already revealed or flagged cell, flag revealed cell). Create /app/data if needed, initialize /app/data/games.db and all required tables on server startup before handling any API request, and make startup initialization idempotent. Use snake_case column names. The database must include a games table with at least id and state columns. Bind the server to 0.0.0.0 and use PORT (default 5000). Implement GET /health returning 200 JSON. Implement POST /games returning 201 JSON with gameId. Implement GET /games/:gameId returning 200 JSON with gameId and state, where state is one of "active", "won", or "lost", and 404 JSON if missing. Implement GET /games/:gameId/board returning 200 JSON with the 2D board (each cell: -1 hidden, -2 flagged, 0-8 revealed count) and 404 JSON if missing.
+Milestone 1: Game engine, SQLite backend, and the read-only API endpoints (health, create game, get game, get board). Use a 16x16 board with 40 mines, first-reveal safety, cascade reveal on zero-adjacent cells, and standard win/loss rules.
 
-Milestone 1 engine module contract: compile the TypeScript sources to /app/dist/. The compiled server must be at /app/dist/server.js and bind to 0.0.0.0. The engine module at /app/dist/engine.js must export createGame() and revealCell(game, row, col). The engine game object must include board (a 2D array of cells), gameOver, won, lost, and firstRevealDone. Each cell in board must include mine, adjacent, revealed, and flagged so the module supports mine-count and win/loss behavior checks.
+Milestone 2: Add the reveal and flag endpoints as described in /app/api_contract.md. Both return 400 for invalid input, wrong cell state, or moves after game over, and 404 for missing games.
 
-Milestone 2: Full API. Implement POST /games/:gameId/reveal with JSON body:
-```json
-{ "row": 0, "col": 0 }
-```
-Return 200 with updated board, gameOver, won, lost. Return 400 for invalid input, wrong cell state (including already revealed cells), or invalid game state; 404 for missing game. Implement POST /games/:gameId/flag with JSON body:
-```json
-{ "row": 0, "col": 0 }
-```
-to toggle flag; return 200 with updated board; return 400 for revealed cells, invalid input, or invalid game state (including after game over); 404 for missing game. All API responses, including errors, must be JSON with Content-Type application/json.
+Milestone 3: Complete the React UI following /app/ui_contract.md. The starter code is at /app/ui/src/App.tsx. Use API_BASE_URL when set, otherwise default to http://127.0.0.1:5000.
 
-Milestone 3: Edit the existing React UI at /app/ui/src/App.tsx. The starter UI is provided in the task. Use API_BASE_URL when set, otherwise default to http://127.0.0.1:5000. Render a playable 16x16 board with visual feedback for hidden, flagged, and revealed cells using these markers: hidden ".", flagged "F", and revealed "0" through "8". Support creating a new game, revealing cells, and toggling flags through the API. Build the frontend output to /app/ui/dist/.
-
-UI test contract for milestone 3:
-- New game button: data-testid="new-game"
-- Board container: data-testid="board"
-- Board cells: data-testid="cell-{row}-{col}" (example: cell-0-0)
-- Flag mode toggle: data-testid="toggle-flag-mode"
-- While flag mode is active, clicking a cell must toggle its flag state instead of revealing it.
-- Hidden cells must render as "."
-- Flagged cells must render as "F"
-
-Milestone 4: Automated demo player. Implement /app/demo.js to create a game via API, make random or simple heuristic reveal/flag moves until win or loss, and write /app/output/demo_result.json when complete. The JSON must include:
-```json
-{
-  "gameId": "string",
-  "outcome": "won or lost",
-  "moves": 1
-}
-```
-Ensure /app/output exists before writing.
-
+Milestone 4: Automated demo player at /app/demo.js. Create a game via API, play moves until win or loss, and write /app/output/demo_result.json with gameId (string), outcome (won or lost), and moves (positive integer).

@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "instruction.md defers detailed requirements to engine-contract.md, api-reference.md, and db-schema.sql and explicitly states CLI path (/app/game-cli.js), TUI path (/app/game-tui.js), TUI demo behavior and API_BASE_URL default, and CLI output files (/app/output/session.json, /app/output/game_summary.json). Tests assert behavior consistent with those specs (API endpoints, DB path, engine exports, CLI/TUI behaviors).",
+        "explanation": "instruction.md explicitly references normative specs for all behaviors: engine-contract.md (engine rules, file locations, server/persistence), api-reference.md (HTTP API), db-schema.sql (DB schema). It names required files/paths (/app/server.js, /app/game-cli.js, /app/game-tui.js) and output files (/app/output/session.json, /app/output/game_summary.json), DB path (/app/data/games.db), and TUI API_BASE_URL usage.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover all milestones: M1 registers/creates/joins, places ships, plays a full match, validates JSON responses, game history, scores and DB tables/initialization and port override; M2 exercises CLI commands (register, create-game, join-game, place, fire, status, run-demo) and required output files; M3 ensures TUI exists, uses blessed, runs --demo, renders a 10x10 board with hit/miss/sink feedback, interacts with API, and honors API_BASE_URL.",
+        "explanation": "Tests cover engine exports and game rules (placements, bounds, diagonal touching), DB schema and initialization, full API flow including history/scores, JSON/content-type/404 behavior, PORT env override, CLI commands and outputs, CLI/TUI API_BASE_URL, and TUI blessed usage and demo gameplay. They exercise all milestones and outputs specified.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are organized per milestone (test_m1.py, test_m2.py, test_m3.py) with clear docstrings and helper utilities in conftest.py (server fixture, helpers for fleets, CLI/TUI runners). Each test has descriptive docstrings of the behavior checked.",
+        "explanation": "Tests are split by milestone (test_m1.py, test_m2.py, test_m3.py) with clear docstrings for each test and helper functions in conftest.py, making intent and coverage readable.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "No tests or solution are in the image; tests require running an HTTP server and real interactions (DB state, API flows, CLI/TUI actions), making trivial hardcoding infeasible. No external mutable resources or leaked answers are used.",
+        "explanation": "No answers or solutions embedded in image; relies on runtime API interactions and actual game logic. No external network dependencies or leaked ground truth. The agent cannot see tests/solution at runtime.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "Schemas and interfaces are explicitly referenced via /app/api-reference.md, /app/db-schema.sql, and /app/engine-contract.md, which instruction.md identifies as normative sources for file locations, exports, API, and DB schema.",
+        "explanation": "Schemas/interfaces are referenced to exact spec files: api-reference.md for API JSON fields, db-schema.sql for tables/columns, and engine-contract.md for engine exports and server requirements. Tests assert fields consistent with these specs.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Docker base image is pinned by digest; apt packages are pinned (python3=3.11.2-1+b1, build-essential=12.9); Node deps use npm ci with package-lock.json; test.sh pins pytest/httpx via uv and a specific uv version. This ensures reproducibility.",
+        "explanation": "Dockerfile pins base image by digest and apt packages (python3=3.11.2-1+b1, build-essential=12.9). Node deps are locked via package-lock.json with npm ci. test.sh pins uv and Python test packages (pytest, httpx, pytest-json-ctrf). Apt curl in test.sh is unpinned, which is acceptable per guidance.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "File paths and names are consistent (server.js, game-cli.js, game-tui.js, output files). No obvious typos in scripts or tests.",
+        "explanation": "Filenames and paths are consistent across instruction and tests (/app/server.js, /app/game-cli.js, /app/game-tui.js, /app/data/games.db, /app/output/*.json). No obvious misspellings or mismatched casing.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies only starter sources/specs; it does not copy tests/ or solution/.",
+        "explanation": "Dockerfile only copies starter files into /app; tests/ and solution/ are not copied into the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only Python deps (pytest, httpx) are installed in test.sh via uv, not in the Docker image. The image does not bake in test dependencies.",
+        "explanation": "Test dependencies (pytest/httpx/ctrf) are installed via uv in test.sh, not baked into the image. Dockerfile includes build tools likely needed for Node modules, not test-only deps.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "No hardcoded final outputs; tests require dynamic server/CLI/TUI behavior and DB interactions. solution/ contains only orchestration scripts, not precomputed answers.",
+        "explanation": "No solution content is embedded; provided solution scripts just orchestrate milestone scripts without hardcoding outputs or answers.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly mentions required output files (/app/output/session.json and /app/output/game_summary.json) and component file locations (CLI at /app/game-cli.js, TUI at /app/game-tui.js).",
+        "explanation": "instruction.md explicitly names required output files (/app/output/session.json, /app/output/game_summary.json), server file (/app/server.js), CLI (/app/game-cli.js), TUI (/app/game-tui.js), and database path (/app/data/games.db).",
         "outcome": "pass"
     }
 }

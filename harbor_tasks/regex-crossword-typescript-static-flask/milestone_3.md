@@ -1,1 +1,1 @@
-Milestone 3: Implement /app/solver.py as a constraint-satisfaction solver. Running python3 /app/solver.py must print JSON to stdout matching the schema in /app/solver_output_schema.json. Use full-string regex matching. The character set includes letters and space.
+Milestone 3: A standalone solver at /app/solver.py produces a valid grid satisfying all regex patterns, as described in the solver contract.

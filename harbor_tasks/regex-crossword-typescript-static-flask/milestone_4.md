@@ -1,1 +1,1 @@
-Milestone 4: Expose GET /api/solve on the Node server at the same origin as the UI, returning JSON with a top-level rows key containing exactly six strings of seven characters each. The Solve action should fetch /api/solve and write the solved grid into the cell elements, using a normal letter for letter positions and a single ASCII hyphen for every space.
+Milestone 4: The Solve action in the UI fetches the solution and fills the grid with the solved letters, using hyphens for spaces.

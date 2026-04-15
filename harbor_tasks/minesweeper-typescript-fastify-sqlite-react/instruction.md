@@ -6,4 +6,4 @@ Milestone 2: Full API. Add reveal and flag endpoints as described in /app/api_co
 
 Milestone 3: Edit the existing React UI at /app/ui/src/App.tsx. Use API_BASE_URL when set, otherwise default to http://127.0.0.1:5000. Render a playable 16x16 board. Hidden cells render as ".", flagged as "F", revealed as "0" through "8". Use data-testid attributes: new-game, board, cell-{row}-{col}, toggle-flag-mode. While flag mode is active, clicking a cell toggles its flag instead of revealing. Build the frontend to /app/ui/dist/.
 
-Milestone 4: Automated demo player at /app/demo.js. Create a game via API, play moves until win or loss, and write /app/output/demo_result.json matching the schema in /app/demo_result_schema.json.
+Milestone 4: Automated demo player at /app/demo.js. Create a game via API, play moves until win or loss, and write /app/output/demo_result.json with gameId (string), outcome (won or lost), and moves (positive integer).

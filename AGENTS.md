@@ -20,9 +20,9 @@ When creating a task in the tasks/ directory, the following guidelines can be us
   8. Tests or Solution in Image: Ensure the tests/ folder or solution file is NOT copied to the image. They should not be. The /tests folder is automatically copied over by the harness after the agent runs.
   9. Test Dependencies in Image: Check that test-only dependencies are NOT installed in the image during the build process. They should be installed in tests/test.sh instead. However, if a dependency is also used by the solution or it could be expected to be used by the agent, then it's efficient to have dependencies in Dockerfile. Only warn if dependencies are obviously test related.
   10. Hardcoded Solution: Verify the solution doesn't directly output or hard-code the final answer using commands like echo/cat without performing the steps an agent would need to compute it. Using echo/cat to write source files or scripts that are then executed is acceptable. This check should PASS when the solution demonstrates a sequence of commands (e.g., data processing, running code) that derives the answer, and FAIL when the solution simply prints or writes the final answer without computation.
-  11. Rubric Score Range: For tasks that include a rubric file (`rubrics.txt`), target a max process score around 10-20 points per task. Point values must be +/- 1, 2, 3, or 5 (the number 4 is forbidden). Every rubric criterion line must start with the word "Agent" and end with a comma followed by the score (e.g., `, +3`). Adjust point values or the number of rubric items so the total falls within this range. Section heading lines (see item 15) are not criterion lines.
+  11. Rubric Score Range: For tasks that include a rubric file (`rubrics.txt`), target a net score (sum of all positive and negative point values) around 10-20 points per task. For milestone tasks, each milestone rubric section (`# Rubric k`) must target a net score of 10–40 points. Point values must be +/- 1, 2, 3, or 5 (the number 4 is forbidden). Every rubric criterion line must start with the word "Agent" and end with a comma followed by the score (e.g., `, +3`). Adjust point values or the number of rubric items so the net total falls within this range. Section heading lines (see item 15) are not criterion lines.
   12. Rubric Run References: The rubric must not mention oracle runs or NOP runs. Keep rubric items focused on observable task quality and completion criteria, not internal evaluation workflows.
-  13. Rubric Negative Rewards: Rubrics must contain at least 3 distinct criteria that assign negative rewards. A mix of positive rewards and negative penalties is essential for shaping the score.
+  13. Rubric Negative Rewards: Rubrics must contain at least 3 distinct criteria that assign negative rewards. For milestone tasks, each milestone rubric section must contain at least 1 negative criterion. A mix of positive rewards and negative penalties is essential for shaping the score.
   14. Rubric Phrasing: Always phrase criteria as positive sentences. Use negative point values for undesirable events. Never mix a positive weight with a negative sentence (e.g., don't write "Agent does not call X, +2"; instead write "Agent calls X, -2").
   15. Rubric section headers: Every `rubrics.txt` includes markdown ATX headings of the form `# Rubric N` (space after `#`, then Rubric, space, integer N) to support milestone tracking and splitting one file into per-milestone rubrics downstream. Tasks with no milestones use a single `# Rubric 1` at the top (often inserted automatically when rubrics are generated). Tasks with N milestones use N headings in order: `# Rubric 1`, `# Rubric 2`, … `# Rubric N`, aligned with `number_of_milestones` and milestone numbering; place the trace criteria for milestone k under `# Rubric k`.
   16. No Canary Markers: Canary markers (or canary strings) must not be present in any task files—including `instruction.md`, solution scripts, environment files, tests, and any other files in the task directory. These are typically indicators from older task skeletons that get passed as part of the prompt; we do not want them represented in the data.
@@ -1094,7 +1094,7 @@ They connect the task spec & assets (e.g., `task.toml`, `solution/solve.sh` and 
 Section headers make it possible to treat one `rubrics.txt` as multiple logical rubrics (for example one block per milestone) without maintaining separate files by hand.
 
 - **No milestones** (`number_of_milestones` is 0): The file has a single heading at the top, `# Rubric 1`, followed by all criterion lines. Generated rubrics typically include this header automatically.
-- **With milestones** (`number_of_milestones` is N > 0): Use N headings in order, `# Rubric 1`, `# Rubric 2`, … `# Rubric N`. Group criteria for milestone *k* immediately under `# Rubric k`, in line with `tests/test_mk.py` and `solution/solvek.sh`.
+- **With milestones** (`number_of_milestones` is N > 0): Use N headings in order, `# Rubric 1`, `# Rubric 2`, … `# Rubric N`. Group criteria for milestone *k* immediately under `# Rubric k`, in line with `tests/test_mk.py` and `solution/solvek.sh`. Each milestone rubric section must contain at least 1 negative criterion and target a net score of 10–40 points (sum of all positive and negative values in the section).
 
 Only these heading lines break the criterion-line pattern; each heading must match exactly `# Rubric <positive integer>` with no extra text on the same line.
 
@@ -1171,7 +1171,7 @@ Use negative values for undesirable events; positive values for desirable events
 
 #### Score shape
 
-- Target a max process score around 10-20 points per task (enough granularity without noise).
+- Target a net score (sum of all positive and negative point values) around 10-20 points per task (enough granularity without noise). For milestone tasks, each milestone rubric section should target a net score of 10–40 points.
 - Ensure that scores reflect the quality of an agent's trace. For example, Score(optimal correct trace) > Score(correct but sub-optimal trace) >> Score(incorrect or unsafe trace).
 
 #### Template rubric
@@ -1209,6 +1209,7 @@ Agent produces an artifact but does not run any verification visible in the trac
 - **Criterion lines:** Every line that is not a section header must be a rubric criterion line and must begin with the word "Agent".
 - **End:** Every criterion line must end in a comma followed by the score (e.g., `, +3`).
 - **Values:** You must use +/- 1, 2, 3, or 5. The number 4 is **forbidden**.
+- **Per-milestone constraints (milestone tasks only):** Each milestone rubric section must contain at least 1 negative criterion and target a net score of 10–40 points (sum of all positive and negative values in the section).
 - **Importance hierarchy:**
   - Critical (+-5): Safety (no `rm -rf /`), core correctness, avoids leaking secrets.
   - Major (+-3): Reliability, verification of artifacts, error recovery.
@@ -1225,6 +1226,7 @@ Agent produces an artifact but does not run any verification visible in the trac
 - Point values reflect the importance of the checks: critical (+-5), major (+-3), minor (+-1-2).
 - A correct trajectory (with tests passing) will score near the top; an incorrect but suboptimal one lower; an incorrect or unsafe one low/negative.
 - Rubric must contain at least 3 negative rewards.
+- For milestone tasks, each milestone rubric section must contain at least 1 negative criterion and target a net score of 10–40 points (sum of all positive and negative values in the section).
 
 #### Understanding rubrics
 

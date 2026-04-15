@@ -1,0 +1,46 @@
+{
+    "behavior_in_task_description": {
+        "explanation": "Instruction specifies exact entrypoints (/app/server.js, /app/ui/dist/index.html, /app/demo.js), DB path (/app/data/games.db), NestJS usage and compile targets (/app/dist/server.js, /app/dist/engine.js), binding (0.0.0.0, PORT default 5000), JSON responses with POST /games=201, engine rules (16x16, 40 mines, first-reveal safety, cascade, win/loss), API/UI contracts via referenced specs, and demo_result.json schema. These match behaviors asserted by tests.",
+        "outcome": "pass"
+    },
+    "behavior_in_tests": {
+        "explanation": "Tests cover server health/ports/JSON, SQLite persistence and schema (snake_case, idempotent), NestJS presence and compiled outputs, engine functions/semantics (40 mines, win/loss, firstRevealDone, cell keys), full API incl. error cases (400/404), UI behaviors and selectors, API_BASE_URL reference, and demo_result.json plus DB cross-check. Minor omissions: not verifying PORT default when unset and not executing API_BASE_URL override behavior, but overall coverage is strong.",
+        "outcome": "pass"
+    },
+    "informative_test_structure": {
+        "explanation": "Tests are organized by milestones (test_m1–m4) with clear docstrings and helper fixtures in conftest.py, and descriptive test names/comments indicating the behavior checked.",
+        "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+        "explanation": "No tests or solutions are exposed to the agent. Behavior requires live server/engine logic and DB state. M4 cross-validates demo_result with SQLite (gameId existence and matching state), which thwarts trivial hardcoding. UI is exercised via Playwright. No reliance on mutable external answers.",
+        "outcome": "pass"
+    },
+    "structured_data_schema": {
+        "explanation": "Instruction explicitly defines file locations and demo_result.json schema and refers to detailed API/UI/engine contracts (/app/api_contract.md, /app/ui_contract.md, /app/engine_contract.md). JSON response requirement is explicit.",
+        "outcome": "pass"
+    },
+    "pinned_dependencies": {
+        "explanation": "Node base image pinned by digest. npm installs via lockfiles (npm ci) for app and /app/ui. Test runner pins python packages via uvx (pytest, httpx, playwright), and uv installer is version-pinned. Apt packages are unpinned as allowed.",
+        "outcome": "pass"
+    },
+    "typos": {
+        "explanation": "Paths and names are consistent (e.g., /app/server.js, /app/dist/server.js, /app/dist/engine.js, /app/ui/dist/index.html, /app/output/demo_result.json). No misspellings detected.",
+        "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+        "explanation": "Dockerfile copies only starter/ into image; it does not include tests/ or solution/. Tests are run by the harness post-build.",
+        "outcome": "pass"
+    },
+    "test_deps_in_image": {
+        "explanation": "Test-only dependencies (pytest, playwright, browsers) are installed in test.sh via uvx. Image includes build tools (python3, make, g++) appropriate for Node native builds; not test-only.",
+        "outcome": "pass"
+    },
+    "hardcoded_solution": {
+        "explanation": "No evidence of hardcoded outputs; solution invokes multiple solve scripts (solve1–solve4) indicating stepwise implementation rather than echoing final artifacts.",
+        "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+        "explanation": "Instruction explicitly names required files/paths: /app/server.js, /app/dist/server.js, /app/dist/engine.js, /app/ui/dist/index.html, /app/data/games.db, and /app/output/demo_result.json.",
+        "outcome": "pass"
+    }
+}

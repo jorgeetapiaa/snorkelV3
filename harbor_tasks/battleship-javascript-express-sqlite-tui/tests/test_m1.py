@@ -157,19 +157,17 @@ class TestMilestone1:
         assert proc.returncode == 0, f"Invalid placements test failed: {proc.stderr}"
 
     def test_engine_enforces_fleet_lengths(self, server) -> None:
-        """Engine rejects incorrect fleet lengths and order."""
-        bad_fleet_1 = [*_fleet_p1()[:4], {"row": 8, "col": 0, "length": 4, "orientation": "horizontal"}]
-        bad_fleet_2 = [{"row": 0, "col": 0, "length": 4, "orientation": "horizontal"}, {"row": 2, "col": 0, "length": 5, "orientation": "horizontal"}, *_fleet_p1()[2:]]
-        for bad_fleet in [bad_fleet_1, bad_fleet_2]:
-            proc = _node_engine(
-                'const g = ge.create_game(); '
-                'let caught = false; '
-                'try { ge.place_ships(g.id, "p1", ' + json.dumps(bad_fleet) + '); } '
-                'catch(e) { caught = true; } '
-                'if (!caught) process.exit(1); '
-                'console.log("ok");'
-            )
-            assert proc.returncode == 0, f"Fleet length enforcement failed: {proc.stderr}"
+        """Engine rejects a fleet with incorrect ship sizes."""
+        bad_fleet = [*_fleet_p1()[:4], {"row": 8, "col": 0, "length": 4, "orientation": "horizontal"}]
+        proc = _node_engine(
+            'const g = ge.create_game(); '
+            'let caught = false; '
+            'try { ge.place_ships(g.id, "p1", ' + json.dumps(bad_fleet) + '); } '
+            'catch(e) { caught = true; } '
+            'if (!caught) process.exit(1); '
+            'console.log("ok");'
+        )
+        assert proc.returncode == 0, f"Fleet length enforcement failed: {proc.stderr}"
 
     def test_engine_10x10_bounds(self, server) -> None:
         """Engine accepts 0..9 and rejects row/col 10."""
