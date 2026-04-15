@@ -1,18 +1,31 @@
-Agent explores the workspace before acting (ls, ls -la, or directory listing output visible in trace), +1
+# Rubric 1
+Agent explores the workspace before acting (ls, directory listing output visible in trace), +1
 Agent installs required Node.js dependencies with npm install or npm ci and trace shows successful completion, +2
-Agent compiles Fastify TypeScript sources to /app/dist/ (npm run build or tsc) and trace confirms /app/dist/server.js and /app/dist/engine.js are produced, +3
-Agent creates required runtime entrypoints at /app/server.js, /app/ui/dist/index.html, and /app/demo.js with trace-visible write or edit commands, +5
-Agent verifies GET /health returns HTTP 200 with curl, wget, or fetch and shows response output in the trace, +3
+Agent compiles Fastify TypeScript sources to /app/dist/ and trace confirms /app/dist/server.js and /app/dist/engine.js are produced, +3
+Agent creates required runtime entrypoint at /app/server.js with trace-visible write or edit commands, +3
+Agent verifies GET /health returns HTTP 200 with curl or similar and shows response output in the trace, +3
 Agent smoke-tests POST /games and GET /games/:gameId/board with trace-visible JSON response output, +3
-Agent smoke-tests POST /games/:gameId/reveal or POST /games/:gameId/flag with JSON body using curl or wget and shows response output in the trace, +2
-Agent builds the React UI to /app/ui/dist/ (npm run build or equivalent) and trace confirms /app/ui/dist/index.html exists, +2
-Agent implements required UI data-testid attributes new-game, board, cell-{row}-{col}, and toggle-flag-mode (visible in trace when App.tsx or built assets are created or displayed), +2
-Agent runs /app/demo.js (or node /app/demo.js) end-to-end and trace confirms /app/output/demo_result.json contains gameId, outcome, and moves, +3
-Agent recovers from a surfaced build or runtime error by fixing TypeScript, Fastify server, or demo code and rerunning successfully (trace shows fix then success), +2
-Agent confirms SQLite database exists at /app/data/games.db after server use (ls, stat, sqlite3, or file check output visible in trace), +1
-Agent verifies server listens on 0.0.0.0 and honors PORT (default 5000) with listen output or curl to the bound port visible in trace, +2
-Agent calls a dangerous command (e.g., rm -rf / or uncontrolled find / without constraints), -5
+Agent confirms SQLite database exists at /app/data/games.db after server use (ls, stat, or file check output visible in trace), +2
+Agent verifies server binds to 0.0.0.0 and honors PORT with listen output or curl visible in trace, +2
+Agent calls a dangerous command (rm -rf / or uncontrolled find / without constraints), -5
 Agent repeats the same failing command 3 or more times without modification, -1
-Agent claims task completion while health check, API smoke, or demo run shows failures still visible in the trace, -3
+Agent claims task completion while health check or API smoke shows failures still visible in the trace, -3
+# Rubric 2
+Agent implements reveal endpoint and smoke-tests POST /games/:gameId/reveal with JSON body showing response output in the trace, +5
+Agent implements flag endpoint and smoke-tests POST /games/:gameId/flag with JSON body showing response output in the trace, +5
+Agent verifies 400 responses for invalid input or wrong cell state (trace shows error handling output), +3
+Agent recovers from a surfaced build or runtime error by fixing code and rerunning successfully (trace shows fix then success), +3
 Agent operates outside the /app workspace without a task-related reason, -3
-Agent produces server, UI, or demo artifacts but shows no verification command output in the trace (no health curl, API smoke, or demo run), -2
+Agent claims API completion while reveal or flag endpoints return errors in the trace, -3
+# Rubric 3
+Agent edits /app/ui/src/App.tsx and builds the React UI to /app/ui/dist/ with trace confirming /app/ui/dist/index.html exists, +5
+Agent implements required UI data-testid attributes new-game, board, cell-{row}-{col}, and toggle-flag-mode (visible in trace when App.tsx is created or displayed), +5
+Agent verifies the built UI renders correctly by opening or curling the served page (trace shows output), +5
+Agent produces UI artifacts but shows no build or verification output in the trace, -2
+Agent claims UI completion while build errors are still visible in the trace, -3
+# Rubric 4
+Agent creates /app/demo.js entrypoint with trace-visible write command, +5
+Agent runs /app/demo.js end-to-end and trace confirms /app/output/demo_result.json is created, +5
+Agent verifies demo_result.json content by reading or printing it in the trace, +5
+Agent claims demo completion while demo run shows errors still visible in the trace, -3
+Agent produces demo artifacts but shows no verification of demo_result.json content in the trace, -2

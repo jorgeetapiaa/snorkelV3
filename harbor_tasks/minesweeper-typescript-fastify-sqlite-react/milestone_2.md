@@ -1,1 +1,1 @@
-Milestone 2: Full API. Add reveal and flag endpoints as described in /app/api_contract.md. Reveal accepts JSON with row and col, returns the updated board and game state. Flag toggles a hidden cell. Both return 400 for invalid input, wrong cell state, or moves after game over, and 404 for missing games. All responses must be JSON.
+Milestone 2: Add the reveal and flag endpoints as described in /app/api_contract.md. Both return 400 for invalid input, wrong cell state, or moves after game over, and 404 for missing games.

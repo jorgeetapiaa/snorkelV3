@@ -50,6 +50,8 @@ class TestMilestone3:
 
     def test_ui_supports_reveal_and_flag_actions(self, server, ui_server) -> None:
         """React UI supports reveal and flag actions with visible state change."""
+        from playwright.sync_api import expect
+
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page()
@@ -57,14 +59,13 @@ class TestMilestone3:
             page.click('[data-testid="new-game"]')
             page.wait_for_selector('[data-testid="cell-0-0"]', timeout=7000)
 
-            # Reveal a cell and verify it's no longer hidden.
-            page.click('[data-testid="cell-0-0"]')
-            page.wait_for_timeout(200)
-            first_value = page.locator('[data-testid="cell-0-0"]').inner_text().strip()
+            cell_loc = page.locator('[data-testid="cell-0-0"]')
+            cell_loc.click()
+            expect(cell_loc).not_to_have_text(".", timeout=5000)
+            first_value = cell_loc.inner_text().strip()
             assert first_value in ("0","1","2","3","4","5","6","7","8"), \
                 f"Revealed cell must render '0'-'8', got '{first_value}'"
 
-            # Toggle flag mode, find a still-hidden cell, and flag it.
             page.click('[data-testid="toggle-flag-mode"]')
             all_cells = page.locator('[data-testid^="cell-"]')
             total = all_cells.count()
@@ -74,10 +75,9 @@ class TestMilestone3:
                 value = cell.inner_text().strip()
                 if value == ".":
                     cell.click()
-                    page.wait_for_timeout(200)
+                    expect(cell).not_to_have_text(".", timeout=5000)
                     flagged_value = cell.inner_text().strip()
                     break
-            page.wait_for_timeout(200)
             browser.close()
         assert flagged_value != "", "Could not find a hidden cell to flag"
         assert flagged_value == "F", "Flag action should display F"

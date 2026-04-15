@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instructions enumerate runtime entrypoints (/app/server.js, /app/ui/dist/index.html, /app/demo.js), DB path (/app/data/games.db), engine rules (16x16, 40 mines, first-reveal safety, cascade), API endpoints via /app/api_contract.md, engine contract via /app/engine_contract.md, UI requirements with data-testids, and demo_result schema (keys and allowed values). Tests align with these specs.",
+        "explanation": "Instruction.md specifies all key behaviors that tests verify: entrypoints (/app/server.js, /app/ui/dist/index.html, /app/demo.js), DB path (/app/data/games.db), Fastify usage and binding to 0.0.0.0 with PORT default 5000, JSON responses and 201 for POST /games, milestones and endpoints, 16x16 with 40 mines, first-reveal safety, cascade reveal, win/loss rules, UI contract file, API_BASE_URL default, and demo_result.json schema. References to engine/api/UI contracts are given. Minor note: /app/ui_contract.md is referenced but not copied in Dockerfile, though behavior is still described.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests comprehensively cover server health and JSON content-types, create/get/board endpoints, SQLite schema/idempotency, Fastify usage, engine behavior (40 mines, win/loss, object shape), reveal/flag endpoints with 400/404s and first-reveal safety/cascade, UI rendering/interaction and data-testids, and demo_result structure with DB cross-check. Minor gaps: default PORT fallback and actual API_BASE_URL switching not explicitly exercised.",
+        "explanation": "Tests cover nearly all specified behaviors: server/health, create/get/board, JSON responses incl. errors and 404s, 201 on create, Fastify in package.json and compiled server, TypeScript outputs at /app/dist, DB init/idempotent and snake_case, persistence on create, engine: 40 mines and win/loss, reveal/flag endpoints incl. 400/404 and state checks, first-reveal safety and cascade, UI rendering/markers and API_BASE_URL reference, and demo_result.json with schema and anti-cheat DB verification. Small gaps: default PORT behavior and dynamic use of API_BASE_URL env not explicitly executed, but core requirements are well tested.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are split by milestones with clear docstrings and helper fixtures; assertions are labeled and organized for each behavior.",
+        "explanation": "Tests are organized by milestone (test_m1–m4.py), use descriptive docstrings per test, and shared fixtures/helpers in conftest.py. Clear, maintainable structure.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "No tests or solutions in image; demo anti-cheat verifies gameId/outcome against SQLite; engine behavior validated; no embedded answers or external mutable data sources.",
+        "explanation": "No tests/solution copied into image. Demo anti-cheat checks that demo_result gameId exists in SQLite and matches terminal state. Tests run local services; no reliance on external mutable data. Hard to shortcut without implementing functionality.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "API and engine schemas are referenced via explicit spec files (/app/api_contract.md, /app/engine_contract.md). demo_result.json schema is explicitly defined in instruction.md (keys, types, allowed values).",
+        "explanation": "APIs and engine behaviors are defined via referenced contracts (api_contract.md, engine_contract.md). Demo output file and schema are explicitly named and demo_result_schema.json is provided. DB schema (games with id/state, snake_case, states active/won/lost) is specified.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Base image pinned by digest; npm installs via lockfiles (npm ci); test.sh pins pytest/httpx/playwright/uv versions. Apt packages are unpinned as expected.",
+        "explanation": "Node base image pinned by tag+digest. npm installs via npm ci (lockfiles imply pinned versions) for app and UI. Test-time Python deps pinned via uvx (pytest, httpx, playwright versions). Apt packages are unpinned as permitted.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "File paths, environment variables, and names are consistent across Dockerfile, instructions, and tests; no typos detected.",
+        "explanation": "Paths and names in tests and instructions are consistent. Minor mismatch: instruction references /app/ui_contract.md but Dockerfile does not COPY it; however tests do not require it. No obvious typos otherwise.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile does not copy tests/ or solution/ into the image; only starter app and contract/schema files are copied.",
+        "explanation": "Dockerfile copies starter app and specific contract/schema files only; no tests/ or solution/ directories are copied into the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only Python packages and Playwright are installed in test.sh via uv. Image installs minimal build tools (including python3) appropriate for Node builds; no pytest/playwright baked into image.",
+        "explanation": "Test-only tools (pytest, httpx, playwright and browser install) are installed in test.sh via uvx. The image build installs only generic build tools (python3, make, g++), not test deps.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "Solution orchestrates multi-step scripts (solve1–4.sh). Tests require functional API/UI/DB/engine; no evidence of hardcoded outputs.",
+        "explanation": "Provided solution runner just chains solve scripts; no evidence of echoing final outputs or hardcoding answers. Tests require live server behavior and DB state, preventing trivial hardcoding.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly names required files and locations: /app/server.js, /app/ui/dist/index.html, /app/demo.js, /app/data/games.db, and /app/output/demo_result.json.",
+        "explanation": "Instruction explicitly names required files/paths to be produced or used: /app/server.js, /app/ui/dist/index.html, /app/demo.js, /app/data/games.db, and /app/output/demo_result.json.",
         "outcome": "pass"
     }
 }
