@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "instruction.md explicitly references normative specs for all behaviors: engine-contract.md (engine rules, file locations, server/persistence), api-reference.md (HTTP API), db-schema.sql (DB schema). It names required files/paths (/app/server.js, /app/game-cli.js, /app/game-tui.js) and output files (/app/output/session.json, /app/output/game_summary.json), DB path (/app/data/games.db), and TUI API_BASE_URL usage.",
+        "explanation": "Instruction.md specifies components, file locations, server binding/PORT defaults, SQLite persistence path/init/snake_case, and pinning. It normatively defers detailed rules and API schema to /app/engine-contract.md, /app/api-reference.md, and /app/db-schema.sql, which cover behaviors tested (e.g., endpoints, game rules, fields like player1Id/player2Id, health route, JSON content). CLI/TUI paths and required output files are explicitly named.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover engine exports and game rules (placements, bounds, diagonal touching), DB schema and initialization, full API flow including history/scores, JSON/content-type/404 behavior, PORT env override, CLI commands and outputs, CLI/TUI API_BASE_URL, and TUI blessed usage and demo gameplay. They exercise all milestones and outputs specified.",
+        "explanation": "Tests cover nearly all stated requirements: engine exports and rules (placements, 10x10, diagonal/overlap checks), Express server presence, port/bind rules, better-sqlite3 usage and DB init/tables, API flows and error codes, JSON Content-Type, scores/history, CLI/TUI existence and behavior, API_BASE_URL usage, and npm pinning. Milestone outputs (session.json, game_summary.json) are verified.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are split by milestone (test_m1.py, test_m2.py, test_m3.py) with clear docstrings for each test and helper functions in conftest.py, making intent and coverage readable.",
+        "explanation": "Tests are split per milestone (test_m1.py, test_m2.py, test_m3.py) with clear docstrings and helper functions in conftest.py. Individual tests have descriptive names and comments.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "No answers or solutions embedded in image; relies on runtime API interactions and actual game logic. No external network dependencies or leaked ground truth. The agent cannot see tests/solution at runtime.",
+        "explanation": "No answers embedded; agent cannot see tests. Tests require interactive API behavior, DB state, and gameplay logic, which discourages trivial hardcoding. No external network dependencies that would leak solutions.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "Schemas/interfaces are referenced to exact spec files: api-reference.md for API JSON fields, db-schema.sql for tables/columns, and engine-contract.md for engine exports and server requirements. Tests assert fields consistent with these specs.",
+        "explanation": "Instruction references authoritative specs for engine, API, and DB schema (/app/engine-contract.md, /app/api-reference.md, /app/db-schema.sql). Tests validate fields and snake_case columns consistent with those specs.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Dockerfile pins base image by digest and apt packages (python3=3.11.2-1+b1, build-essential=12.9). Node deps are locked via package-lock.json with npm ci. test.sh pins uv and Python test packages (pytest, httpx, pytest-json-ctrf). Apt curl in test.sh is unpinned, which is acceptable per guidance.",
+        "explanation": "Docker base image pinned by digest; apt packages in Dockerfile are version-pinned; test.sh pins Python packages via uv (-w exact versions) and uv version in URL. Apt curl in test.sh is unpinned but apt packages need not be pinned per guidance.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "Filenames and paths are consistent across instruction and tests (/app/server.js, /app/game-cli.js, /app/game-tui.js, /app/data/games.db, /app/output/*.json). No obvious misspellings or mismatched casing.",
+        "explanation": "File paths and names are consistent across instruction and tests (/app/server.js, /app/game-cli.js, /app/game-tui.js, /app/data/games.db, output files). No obvious typos detected.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile only copies starter files into /app; tests/ and solution/ are not copied into the image.",
+        "explanation": "Dockerfile copies only starter/ into /app; tests/ and solution/ are not added to the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test dependencies (pytest/httpx/ctrf) are installed via uv in test.sh, not baked into the image. Dockerfile includes build tools likely needed for Node modules, not test-only deps.",
+        "explanation": "Test-only Python deps are installed via uv in test.sh, not in the image. Dockerfile installs build tools likely needed for app (node-gyp) rather than tests.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "No solution content is embedded; provided solution scripts just orchestrate milestone scripts without hardcoding outputs or answers.",
+        "explanation": "No static final answer; solution/ contains only wrapper scripts to run milestone solutions. The task requires implementing functional components rather than echoing outputs.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly names required output files (/app/output/session.json, /app/output/game_summary.json), server file (/app/server.js), CLI (/app/game-cli.js), TUI (/app/game-tui.js), and database path (/app/data/games.db).",
+        "explanation": "Instruction explicitly names required file paths: /app/server.js, /app/game-cli.js, /app/game-tui.js, /app/data/games.db, and output files /app/output/session.json and /app/output/game_summary.json. Engine file locations are covered by the referenced engine contract.",
         "outcome": "pass"
     }
 }
