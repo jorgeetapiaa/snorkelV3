@@ -1,8 +1,11 @@
 "use strict";
 
 /**
- * Minimal --key value parser for the CLI.
- * @param {string[]} argv
+ * Parse command-line arguments into a key-value object.
+ * Supports --key value pairs.
+ *
+ * @param {string[]} argv - The argument list (e.g. process.argv.slice(2)).
+ * @returns {Object<string, string>}
  */
 function parseArgs(argv) {
   const out = {};

@@ -13,26 +13,20 @@ SERVER_FILE = Path("/app/server.js")
 CLI_FILE = Path("/app/game-cli.js")
 TUI_FILE = Path("/app/game-tui.js")
 
+SERVER_CMD = ["node", str(SERVER_FILE)]
+
 
 def _engine_path() -> Path:
-    p1 = Path("/app/game_engine.js")
-    p2 = Path("/app/src/game_engine.js")
-    return p1 if p1.exists() else p2
+    for p in [
+        Path("/app/game_engine.js"),
+        Path("/app/src/game_engine.js"),
+    ]:
+        if p.exists():
+            return p
+    return Path("/app/game_engine.js")
 
 
-def _engine_game_id(stdout_json: str) -> str:
-    """create_game must return {\"id\": \"...\"} per task spec (not gameId only)."""
-    import json
-
-    data = json.loads(stdout_json)
-    assert isinstance(data, dict), "create_game must return a dict"
-    assert "id" in data and data["id"], (
-        'create_game must return {"id": "<non-empty string>"}'
-    )
-    return str(data["id"])
-
-
-def _wait_for_server(base_url: str, timeout_sec: float = 8.0) -> bool:
+def _wait_for_server(base_url: str, timeout_sec: float = 15.0) -> bool:
     deadline = time.time() + timeout_sec
     while time.time() < deadline:
         try:
@@ -41,19 +35,19 @@ def _wait_for_server(base_url: str, timeout_sec: float = 8.0) -> bool:
                 return True
         except Exception:
             pass
-        time.sleep(0.2)
+        time.sleep(0.3)
     return False
 
 
 @pytest.fixture(scope="module")
 def server():
-    """Start the Express server for all tests."""
+    """Start the Polka server for all tests."""
     if not SERVER_FILE.exists():
         pytest.fail(f"Expected server file not found: {SERVER_FILE}")
     env = os.environ.copy()
     env["PORT"] = "5000"
     proc = subprocess.Popen(
-        ["node", str(SERVER_FILE)],
+        SERVER_CMD,
         cwd="/app",
         env=env,
         stdout=subprocess.DEVNULL,

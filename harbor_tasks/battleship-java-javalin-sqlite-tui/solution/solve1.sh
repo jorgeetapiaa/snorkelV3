@@ -99,11 +99,15 @@ public class GameEngine {
         if (placements == null || placements.size() != FLEET.length) {
             throw new IllegalArgumentException("Invalid fleet");
         }
-        for (int i = 0; i < FLEET.length; i++) {
-            Types.Placement p = Types.placementFromMap(placements.get(i));
-            if (p.length() != FLEET[i]) {
-                throw new IllegalArgumentException("Invalid fleet lengths");
-            }
+        int[] expectedLens = FLEET.clone();
+        int[] gotLens = new int[placements.size()];
+        for (int i = 0; i < placements.size(); i++) {
+            gotLens[i] = Types.placementFromMap(placements.get(i)).length();
+        }
+        java.util.Arrays.sort(expectedLens);
+        java.util.Arrays.sort(gotLens);
+        if (!java.util.Arrays.equals(expectedLens, gotLens)) {
+            throw new IllegalArgumentException("Invalid fleet lengths");
         }
 
         int[] board = new int[SIZE * SIZE];

@@ -44,9 +44,9 @@ done
 # Run milestone tests
 TEST_FILES=()
 if [[ "$MILESTONE" == "all" ]]; then
-  TEST_FILES=(/tests/test_milestone_*.py)
+  TEST_FILES=(/tests/test_m*.py)
 else
-  TEST_FILES=(/tests/test_milestone_${MILESTONE}.py)
+  TEST_FILES=(/tests/test_m${MILESTONE}.py)
 fi
 
 uvx \

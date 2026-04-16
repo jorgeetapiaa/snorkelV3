@@ -14,6 +14,8 @@ CLI_FILE = Path("/app/game-cli.js")
 TUI_FILE = Path("/app/game-tui.js")
 ENGINE_JAR = Path("/app/target/battleship-1.0.0.jar")
 
+SERVER_CMD = [str(SERVER_FILE)]
+
 
 def run_jshell(script: str) -> subprocess.CompletedProcess:
     """Run a jshell batch with the packaged app on the class path (after mvn package)."""
@@ -49,7 +51,7 @@ def server():
     env = os.environ.copy()
     env["PORT"] = "5000"
     proc = subprocess.Popen(
-        [str(SERVER_FILE)],
+        SERVER_CMD,
         cwd="/app",
         env=env,
         stdout=subprocess.DEVNULL,

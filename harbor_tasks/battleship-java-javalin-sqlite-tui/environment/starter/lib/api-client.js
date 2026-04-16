@@ -2,37 +2,34 @@
 
 const { getApiBaseUrl } = require("./env");
 
-function joinUrl(base, path) {
-  const b = base.replace(/\/$/, "");
-  const p = path.startsWith("/") ? path : `/${path}`;
-  return `${b}${p}`;
-}
-
 /**
- * Fetch JSON from the API base URL + path.
- * @param {string} path
- * @param {RequestInit} [options]
+ * Call the Battleship API. Returns the parsed JSON response body.
+ * Throws on non-2xx responses.
+ *
+ * @param {string} path   - API path (e.g. "/register").
+ * @param {string} method - HTTP method (default "GET").
+ * @param {*}      body   - Request body (will be JSON-stringified).
+ * @returns {Promise<object>}
  */
-async function fetchJson(path, options = {}) {
-  const url = joinUrl(getApiBaseUrl(), path);
-  const headers = {
-    Accept: "application/json",
-    ...options.headers,
-  };
-  if (options.body !== undefined) {
-    headers["Content-Type"] = "application/json";
+async function callApi(path, method = "GET", body = undefined) {
+  const options = { method, headers: {} };
+  if (body !== undefined) {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
   }
-  const res = await fetch(url, { ...options, headers });
+  const res = await fetch(`${getApiBaseUrl()}${path}`, options);
   const text = await res.text();
-  let data = {};
-  if (text) {
-    try {
-      data = JSON.parse(text);
-    } catch {
-      data = { raw: text };
-    }
+  let data;
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = { raw: text };
   }
-  return { ok: res.ok, status: res.status, data };
+  if (!res.ok) {
+    console.error(JSON.stringify(data));
+    process.exit(1);
+  }
+  return data;
 }
 
-module.exports = { fetchJson, joinUrl };
+module.exports = { callApi };

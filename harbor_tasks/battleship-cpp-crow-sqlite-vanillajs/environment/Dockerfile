@@ -22,3 +22,4 @@ RUN git clone --depth 1 --branch v1.2.1.2 https://github.com/CrowCpp/Crow.git /t
     && rm -rf /tmp/crow
 
 COPY starter/ /app/
+RUN cd /app && npm install --omit=dev

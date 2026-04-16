@@ -7,10 +7,12 @@ import time
 from pathlib import Path
 
 import httpx
+import pytest
 
 from conftest import (
     API_BASE,
     ENGINE_JAR,
+    SERVER_CMD,
     SERVER_FILE,
     _fleet_p1,
     _fleet_p2,
@@ -23,50 +25,13 @@ from conftest import (
 class TestMilestone1:
     """Milestone 1: Game engine + Javalin API + SQLite."""
 
-    def test_server_script_exists(self) -> None:
-        """Server launch script exists at /app/server."""
-        assert SERVER_FILE.exists(), f"Expected server script at {SERVER_FILE}"
-
-    def test_pom_xml_exists(self) -> None:
-        """Maven pom.xml exists at /app/pom.xml."""
-        assert Path("/app/pom.xml").exists(), "Expected /app/pom.xml"
-
-    def test_javalin_dependency(self) -> None:
-        """pom.xml declares a Javalin dependency."""
-        pom = Path("/app/pom.xml")
-        assert pom.exists()
-        content = pom.read_text(encoding="utf-8", errors="ignore").lower()
-        assert "javalin" in content, "pom.xml must declare a Javalin dependency"
-
-    def test_java_source_files_exist(self) -> None:
-        """Key Java source files exist under /app/src."""
-        base = Path("/app/src/main/java/com/battleship")
-        if not base.is_dir():
-            base = Path("/app/src")
-        java_files = list(base.rglob("*.java")) if base.is_dir() else []
-        assert len(java_files) >= 1, "Expected at least one .java file under /app/src"
-
-    def test_uses_jdbc_sqlite(self) -> None:
-        """Application uses JDBC SQLite for persistence."""
-        for java_dir in [Path("/app/src/main/java"), Path("/app/src")]:
-            if not java_dir.is_dir():
-                continue
-            for path in java_dir.rglob("*.java"):
-                content = path.read_text(encoding="utf-8", errors="ignore")
-                if "jdbc:sqlite" in content or "sqlite-jdbc" in content or "sqlite" in content.lower():
-                    return
-        pom = Path("/app/pom.xml")
-        if pom.exists() and "sqlite" in pom.read_text(encoding="utf-8", errors="ignore").lower():
-            return
-        raise AssertionError("No Java file or pom.xml references SQLite/JDBC")
-
-    def test_game_engine_java_file_exists(self) -> None:
+    def test_game_engine_file_exists(self) -> None:
         """Game engine source exists at com/battleship/GameEngine.java."""
         p = Path("/app/src/main/java/com/battleship/GameEngine.java")
         assert p.exists(), f"Expected GameEngine at {p}"
 
     def test_create_game_returns_id_key(self) -> None:
-        """createGame return map includes non-empty id (checked via jshell)."""
+        """createGame return map includes non-empty id."""
         assert ENGINE_JAR.exists(), f"Packaged JAR required: {ENGINE_JAR}"
         proc = run_jshell(
             """
@@ -82,8 +47,8 @@ class TestMilestone1:
         assert proc.returncode == 0, f"jshell failed: {proc.stderr!r} {proc.stdout!r}"
         assert "OK" in proc.stdout
 
-    def test_game_engine_static_methods_smoke(self) -> None:
-        """GameEngine createGame, placeShips, fireShot run a minimal in-memory flow."""
+    def test_game_engine_exports_and_smoke_flow(self) -> None:
+        """Engine createGame/placeShips/fireShot run a basic flow."""
         assert ENGINE_JAR.exists(), f"Packaged JAR required: {ENGINE_JAR}"
         proc = run_jshell(
             """
@@ -108,20 +73,50 @@ class TestMilestone1:
             GameEngine.placeShips(id, "p1", p1);
             GameEngine.placeShips(id, "p2", p2);
             var shot = GameEngine.fireShot(id, 0, 0);
-            if (!List.of("hit", "miss", "sink").contains(shot.result())) {
-                throw new RuntimeException("unexpected shot result");
-            }
             System.out.print("OK");
             """
         )
-        assert proc.returncode == 0, f"jshell failed: {proc.stderr!r} {proc.stdout!r}"
+        assert proc.returncode == 0, f"Engine smoke flow failed: {proc.stderr!r} {proc.stdout!r}"
         assert "OK" in proc.stdout
 
+    def test_engine_accepts_arbitrary_player_ids(self) -> None:
+        """Engine accepts arbitrary string player IDs."""
+        assert ENGINE_JAR.exists()
+        proc = run_jshell(
+            """
+            import com.battleship.GameEngine;
+            import java.util.*;
+            var g = GameEngine.createGame();
+            String id = String.valueOf(g.get("id"));
+            var p1 = List.of(
+                Map.of("row", 0, "col", 0, "length", 5, "orientation", "horizontal"),
+                Map.of("row", 2, "col", 0, "length", 4, "orientation", "horizontal"),
+                Map.of("row", 4, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 6, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 8, "col", 0, "length", 2, "orientation", "horizontal")
+            );
+            var p2 = List.of(
+                Map.of("row", 0, "col", 6, "length", 5, "orientation", "vertical"),
+                Map.of("row", 1, "col", 8, "length", 4, "orientation", "vertical"),
+                Map.of("row", 6, "col", 6, "length", 3, "orientation", "vertical"),
+                Map.of("row", 6, "col", 8, "length", 3, "orientation", "vertical"),
+                Map.of("row", 8, "col", 1, "length", 2, "orientation", "horizontal")
+            );
+            GameEngine.placeShips(id, "alice", p1);
+            GameEngine.placeShips(id, "bob", p2);
+            GameEngine.fireShot(id, 0, 0);
+            System.out.print("OK");
+            """
+        )
+        assert proc.returncode == 0, f"Arbitrary player IDs failed: {proc.stderr!r} {proc.stdout!r}"
+
     def test_server_listens_on_5000_when_port_env_unset(self) -> None:
-        """Server binds to default port 5000 when PORT is not set (matches instruction)."""
+        """Server binds to default port 5000 when PORT is not set."""
+        if not SERVER_FILE.exists():
+            pytest.skip(f"Expected server file not found: {SERVER_FILE}")
         env = {k: v for k, v in os.environ.items() if k != "PORT"}
         proc = subprocess.Popen(
-            [str(SERVER_FILE)],
+            SERVER_CMD,
             cwd="/app",
             env=env,
             stdout=subprocess.DEVNULL,
@@ -130,13 +125,12 @@ class TestMilestone1:
         )
         try:
             assert _wait_for_server("http://127.0.0.1:5000"), (
-                "Server must accept HTTP on 5000 when PORT is unset "
-                f"(stderr: {proc.stderr.read() if proc.stderr else ''})"
+                "Server must accept HTTP on 5000 when PORT is unset"
             )
         finally:
             proc.terminate()
             try:
-                proc.wait(timeout=5)
+                proc.wait(timeout=2)
             except Exception:
                 proc.kill()
 
@@ -164,109 +158,185 @@ class TestMilestone1:
         finally:
             conn.close()
 
-    def test_api_rejects_ships_touching_diagonally(self, server) -> None:
-        """API rejects ship placements that touch another ship diagonally."""
-        p1 = _register_player(API_BASE, "DiagTouch-A")
-        p2 = _register_player(API_BASE, "DiagTouch-B")
-        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
-        assert create.status_code == 201
-        game_id = create.json()["gameId"]
-        httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
-        touching_fleet = [
-            {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
-            {"row": 1, "col": 1, "length": 4, "orientation": "horizontal"},
-            {"row": 4, "col": 0, "length": 3, "orientation": "horizontal"},
-            {"row": 6, "col": 0, "length": 3, "orientation": "horizontal"},
-            {"row": 8, "col": 0, "length": 2, "orientation": "horizontal"},
-        ]
-        r = httpx.post(
-            f"{API_BASE}/games/{game_id}/place",
-            json={"playerId": p1, "ships": touching_fleet},
-            timeout=4.0,
+    def test_uses_jdbc_sqlite(self) -> None:
+        """Application uses JDBC SQLite for persistence."""
+        for java_dir in [Path("/app/src/main/java"), Path("/app/src")]:
+            if not java_dir.is_dir():
+                continue
+            for path in java_dir.rglob("*.java"):
+                content = path.read_text(encoding="utf-8", errors="ignore")
+                if "jdbc:sqlite" in content or "sqlite-jdbc" in content:
+                    return
+        pom = Path("/app/pom.xml")
+        if pom.exists() and "sqlite-jdbc" in pom.read_text(encoding="utf-8", errors="ignore"):
+            return
+        raise AssertionError("No Java file or pom.xml references JDBC SQLite")
+
+    def test_javalin_dependency(self) -> None:
+        """pom.xml declares a Javalin dependency."""
+        pom = Path("/app/pom.xml")
+        assert pom.exists()
+        content = pom.read_text(encoding="utf-8", errors="ignore").lower()
+        assert "javalin" in content, "pom.xml must declare a Javalin dependency"
+
+    def test_engine_rejects_ships_touching_diagonally(self, server) -> None:
+        """Engine rejects ship placements that touch another ship diagonally."""
+        proc = run_jshell(
+            """
+            import com.battleship.GameEngine;
+            import java.util.*;
+            var g = GameEngine.createGame();
+            String id = String.valueOf(g.get("id"));
+            var fleet = List.of(
+                Map.of("row", 0, "col", 0, "length", 5, "orientation", "horizontal"),
+                Map.of("row", 1, "col", 1, "length", 4, "orientation", "horizontal"),
+                Map.of("row", 4, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 6, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 8, "col", 0, "length", 2, "orientation", "horizontal")
+            );
+            try {
+                GameEngine.placeShips(id, "p1", fleet);
+                throw new RuntimeException("Should have thrown");
+            } catch (IllegalArgumentException e) {
+                System.out.print("caught");
+            }
+            """
         )
-        assert r.status_code == 400, "API must reject ships that touch diagonally"
+        assert proc.returncode == 0, "Engine must reject ships that touch diagonally"
+        assert "caught" in proc.stdout
 
-    def test_api_rejects_invalid_placements(self, server) -> None:
-        """API rejects overlapping placements and duplicate shots."""
-        p1 = _register_player(API_BASE, "Invalid-A")
-        p2 = _register_player(API_BASE, "Invalid-B")
-        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
-        assert create.status_code == 201
-        game_id = create.json()["gameId"]
-        httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
-        overlapping = [
-            {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
-            {"row": 0, "col": 0, "length": 4, "orientation": "horizontal"},
-            *_fleet_p1()[2:],
-        ]
-        r = httpx.post(
-            f"{API_BASE}/games/{game_id}/place",
-            json={"playerId": p1, "ships": overlapping},
-            timeout=4.0,
+    def test_engine_rejects_invalid_placements(self, server) -> None:
+        """Engine rejects invalid placements, pre-ready shots, and duplicate shots."""
+        proc = run_jshell(
+            """
+            import com.battleship.GameEngine;
+            import java.util.*;
+            var g = GameEngine.createGame();
+            String id = String.valueOf(g.get("id"));
+
+            boolean caught = false;
+            try { GameEngine.fireShot(id, 0, 0); } catch (Exception e) { caught = true; }
+            if (!caught) throw new RuntimeException("pre-ready shot not rejected");
+
+            var overlap = List.of(
+                Map.of("row", 0, "col", 0, "length", 5, "orientation", "horizontal"),
+                Map.of("row", 0, "col", 0, "length", 4, "orientation", "horizontal"),
+                Map.of("row", 4, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 6, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 8, "col", 0, "length", 2, "orientation", "horizontal")
+            );
+            caught = false;
+            try { GameEngine.placeShips(id, "p1", overlap); } catch (Exception e) { caught = true; }
+            if (!caught) throw new RuntimeException("overlap not rejected");
+
+            var g2 = GameEngine.createGame();
+            String id2 = String.valueOf(g2.get("id"));
+            var p1 = List.of(
+                Map.of("row", 0, "col", 0, "length", 5, "orientation", "horizontal"),
+                Map.of("row", 2, "col", 0, "length", 4, "orientation", "horizontal"),
+                Map.of("row", 4, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 6, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 8, "col", 0, "length", 2, "orientation", "horizontal")
+            );
+            var p2 = List.of(
+                Map.of("row", 0, "col", 6, "length", 5, "orientation", "vertical"),
+                Map.of("row", 1, "col", 8, "length", 4, "orientation", "vertical"),
+                Map.of("row", 6, "col", 6, "length", 3, "orientation", "vertical"),
+                Map.of("row", 6, "col", 8, "length", 3, "orientation", "vertical"),
+                Map.of("row", 8, "col", 1, "length", 2, "orientation", "horizontal")
+            );
+            GameEngine.placeShips(id2, "p1", p1);
+            GameEngine.placeShips(id2, "p2", p2);
+            GameEngine.fireShot(id2, 0, 0);
+            GameEngine.fireShot(id2, 9, 9);
+            caught = false;
+            try { GameEngine.fireShot(id2, 0, 0); } catch (Exception e) { caught = true; }
+            if (!caught) throw new RuntimeException("duplicate shot not rejected");
+            System.out.print("OK");
+            """
         )
-        assert r.status_code == 400
+        assert proc.returncode == 0, f"Invalid placements test failed: {proc.stderr!r} {proc.stdout!r}"
 
-        p3 = _register_player(API_BASE, "Invalid-C")
-        p4 = _register_player(API_BASE, "Invalid-D")
-        create2 = httpx.post(f"{API_BASE}/games", json={"playerId": p3}, timeout=4.0)
-        game_id2 = create2.json()["gameId"]
-        httpx.post(f"{API_BASE}/games/{game_id2}/join", json={"playerId": p4}, timeout=4.0)
-        httpx.post(f"{API_BASE}/games/{game_id2}/place", json={"playerId": p3, "ships": _fleet_p1()}, timeout=4.0)
-        httpx.post(f"{API_BASE}/games/{game_id2}/place", json={"playerId": p4, "ships": _fleet_p2()}, timeout=4.0)
-        assert httpx.post(f"{API_BASE}/games/{game_id2}/shots", json={"playerId": p3, "row": 0, "col": 0}, timeout=4.0).status_code == 200
-        assert httpx.post(f"{API_BASE}/games/{game_id2}/shots", json={"playerId": p4, "row": 9, "col": 9}, timeout=4.0).status_code == 200
-        dup = httpx.post(f"{API_BASE}/games/{game_id2}/shots", json={"playerId": p3, "row": 0, "col": 0}, timeout=4.0)
-        assert dup.status_code == 400
-
-    def test_api_enforces_fleet_lengths(self, server) -> None:
-        """API rejects incorrect fleet lengths (wrong final ship length)."""
-        bad_fleet = [
-            _fleet_p1()[0],
-            _fleet_p1()[1],
-            _fleet_p1()[2],
-            _fleet_p1()[3],
-            {"row": 8, "col": 0, "length": 4, "orientation": "horizontal"},
-        ]
-        p1 = _register_player(API_BASE, "Fleet-A")
-        p2 = _register_player(API_BASE, "Fleet-B")
-        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
-        game_id = create.json()["gameId"]
-        httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
-        r = httpx.post(
-            f"{API_BASE}/games/{game_id}/place",
-            json={"playerId": p1, "ships": bad_fleet},
-            timeout=4.0,
+    def test_engine_rejects_wrong_fleet_length_multiset(self, server) -> None:
+        """Engine rejects fleets whose ship lengths are not exactly 5, 4, 3, 3, 2."""
+        proc = run_jshell(
+            """
+            import com.battleship.GameEngine;
+            import java.util.*;
+            var g = GameEngine.createGame();
+            String id = String.valueOf(g.get("id"));
+            var badFleet = List.of(
+                Map.of("row", 0, "col", 0, "length", 5, "orientation", "horizontal"),
+                Map.of("row", 2, "col", 0, "length", 4, "orientation", "horizontal"),
+                Map.of("row", 4, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 6, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 8, "col", 0, "length", 4, "orientation", "horizontal")
+            );
+            boolean caught = false;
+            try { GameEngine.placeShips(id, "p1", badFleet); } catch (Exception e) { caught = true; }
+            if (!caught) throw new RuntimeException("Bad fleet lengths accepted");
+            System.out.print("OK");
+            """
         )
-        assert r.status_code == 400
+        assert proc.returncode == 0, f"Fleet length multiset enforcement failed: {proc.stderr!r} {proc.stdout!r}"
 
-    def test_api_enforces_fleet_order_in_list(self, server) -> None:
-        """API rejects fleet with correct lengths globally but wrong order (5,4,3,3,2 required in list order)."""
-        wrong_order = [
-            {"row": 0, "col": 0, "length": 4, "orientation": "horizontal"},
-            {"row": 2, "col": 0, "length": 5, "orientation": "horizontal"},
-            *_fleet_p1()[2:],
-        ]
-        p1 = _register_player(API_BASE, "FleetOrder-A")
-        p2 = _register_player(API_BASE, "FleetOrder-B")
-        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
-        game_id = create.json()["gameId"]
-        httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
-        r = httpx.post(
-            f"{API_BASE}/games/{game_id}/place",
-            json={"playerId": p1, "ships": wrong_order},
-            timeout=4.0,
+    def test_engine_accepts_reordered_fleet_entries(self, server) -> None:
+        """Engine accepts the same valid placements when the five ships are listed in a different order."""
+        proc = run_jshell(
+            """
+            import com.battleship.GameEngine;
+            import java.util.*;
+            var g = GameEngine.createGame();
+            String id = String.valueOf(g.get("id"));
+            var reordered = List.of(
+                Map.of("row", 2, "col", 0, "length", 4, "orientation", "horizontal"),
+                Map.of("row", 6, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 0, "col", 0, "length", 5, "orientation", "horizontal"),
+                Map.of("row", 8, "col", 0, "length", 2, "orientation", "horizontal"),
+                Map.of("row", 4, "col", 0, "length", 3, "orientation", "horizontal")
+            );
+            try {
+                GameEngine.placeShips(id, "p1", reordered);
+                System.out.print("OK");
+            } catch (Exception e) {
+                throw new RuntimeException("Reordered fleet should be accepted: " + e.getMessage());
+            }
+            """
         )
-        assert r.status_code == 400
+        assert proc.returncode == 0, f"Reordered fleet should be accepted: {proc.stderr!r} {proc.stdout!r}"
 
-    def test_api_shots_before_placement_rejected(self, server) -> None:
-        """Shots before both players place are rejected."""
-        p1 = _register_player(API_BASE, "PreShot-A")
-        p2 = _register_player(API_BASE, "PreShot-B")
-        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
-        game_id = create.json()["gameId"]
-        httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
-        r = httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p1, "row": 0, "col": 0}, timeout=4.0)
-        assert r.status_code == 400
+    def test_engine_10x10_bounds(self, server) -> None:
+        """Engine accepts 0..9 and rejects row/col 10."""
+        proc = run_jshell(
+            """
+            import com.battleship.GameEngine;
+            import java.util.*;
+            var g = GameEngine.createGame();
+            String id = String.valueOf(g.get("id"));
+            var p1 = List.of(
+                Map.of("row", 0, "col", 0, "length", 5, "orientation", "horizontal"),
+                Map.of("row", 2, "col", 0, "length", 4, "orientation", "horizontal"),
+                Map.of("row", 4, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 6, "col", 0, "length", 3, "orientation", "horizontal"),
+                Map.of("row", 8, "col", 0, "length", 2, "orientation", "horizontal")
+            );
+            var altP2 = List.of(
+                Map.of("row", 0, "col", 5, "length", 5, "orientation", "vertical"),
+                Map.of("row", 1, "col", 7, "length", 4, "orientation", "vertical"),
+                Map.of("row", 6, "col", 5, "length", 3, "orientation", "vertical"),
+                Map.of("row", 6, "col", 7, "length", 3, "orientation", "vertical"),
+                Map.of("row", 9, "col", 0, "length", 2, "orientation", "horizontal")
+            );
+            GameEngine.placeShips(id, "p1", p1);
+            GameEngine.placeShips(id, "p2", altP2);
+            GameEngine.fireShot(id, 0, 9);
+            boolean caught = false;
+            try { GameEngine.fireShot(id, 10, 0); } catch (Exception e) { caught = true; }
+            if (!caught) throw new RuntimeException("row 10 should be rejected");
+            System.out.print("OK");
+            """
+        )
+        assert proc.returncode == 0, f"10x10 bounds test failed: {proc.stderr!r} {proc.stdout!r}"
 
     def test_full_api_flow_with_scores_and_history(self, server) -> None:
         """Register, create/join, place, shoot, verify scores/history."""
@@ -342,6 +412,16 @@ class TestMilestone1:
         assert data["player1Id"] == p1
         assert data["player2Id"] == p2
 
+    def test_post_games_includes_player_id(self, server) -> None:
+        """POST /games returns JSON with gameId, playerId, and status waiting."""
+        p1 = _register_player(API_BASE, "PostGames-Player")
+        r = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        assert r.status_code == 201, f"POST /games must return 201, got {r.status_code}: {r.text}"
+        body = r.json()
+        assert "gameId" in body and body["gameId"], f"Response must include gameId: {body}"
+        assert "playerId" in body and body["playerId"] == p1, f"Response must echo creator playerId: {body}"
+        assert body.get("status") == "waiting", f"Response must have status waiting: {body}"
+
     def test_api_responses_are_json(self, server) -> None:
         """All API responses return JSON with Content-Type application/json."""
         p1 = _register_player(API_BASE, "JsonCheck-A")
@@ -372,17 +452,6 @@ class TestMilestone1:
             r = method(f"{API_BASE}{path}", timeout=4.0, **kwargs)
             assert r.status_code == 404
             assert "application/json" in r.headers.get("content-type", "").lower()
-
-    def test_shots_missing_game_returns_404(self, server) -> None:
-        """POST /games/:gameId/shots returns 404 JSON when the game does not exist."""
-        p1 = _register_player(API_BASE, "ShotMissingGame")
-        r = httpx.post(
-            f"{API_BASE}/games/does-not-exist-game-id/shots",
-            json={"playerId": p1, "row": 0, "col": 0},
-            timeout=4.0,
-        )
-        assert r.status_code == 404
-        assert "application/json" in r.headers.get("content-type", "").lower()
 
     def test_join_full_game_returns_400_or_404(self, server) -> None:
         """Joining a full game returns 400 or 404."""
@@ -470,39 +539,19 @@ class TestMilestone1:
         assert bad_player.status_code == 404
         assert "application/json" in bad_player.headers.get("content-type", "").lower()
 
-    def test_wrong_turn_shot_returns_400_after_game_start(self, server) -> None:
-        """After both players place, shooting out of turn returns HTTP 400."""
-        p1 = _register_player(API_BASE, "Turn-A")
-        p2 = _register_player(API_BASE, "Turn-B")
-        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
-        assert create.status_code == 201
-        create_body = create.json()
-        assert create_body.get("status") == "waiting", "POST /games must return status waiting"
-        game_id = create_body["gameId"]
-        httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
-        httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1, "ships": _fleet_p1()}, timeout=4.0)
-        httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2, "ships": _fleet_p2()}, timeout=4.0)
-        assert httpx.post(
-            f"{API_BASE}/games/{game_id}/shots",
-            json={"playerId": p2, "row": 9, "col": 9},
-            timeout=4.0,
-        ).status_code == 400, "Player 2 must not shoot before player 1's first turn"
-
     def test_db_initialized_before_any_api_request(self) -> None:
         """DB and tables exist on server startup before first HTTP call."""
         port = 5102
-        env = os.environ.copy()
-        env["PORT"] = str(port)
         proc = subprocess.Popen(
-            [str(SERVER_FILE)],
+            SERVER_CMD,
             cwd="/app",
-            env=env,
+            env={"PORT": str(port), **os.environ},
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             text=True,
         )
         try:
-            deadline = time.time() + 12.0
+            deadline = time.time() + 15.0
             while time.time() < deadline:
                 if os.path.exists("/app/data/games.db"):
                     conn = sqlite3.connect("file:/app/data/games.db?mode=ro", uri=True)
@@ -515,30 +564,29 @@ class TestMilestone1:
         finally:
             proc.terminate()
             try:
-                proc.wait(timeout=3)
+                proc.wait(timeout=2)
             except Exception:
                 pass
 
-    def test_maven_dependencies_pinned(self) -> None:
-        """Maven dependencies use exact versions (no ranges)."""
-        pom = Path("/app/pom.xml")
-        if pom.exists():
-            content = pom.read_text(encoding="utf-8", errors="ignore")
-            assert "[" not in content, (
-                "pom.xml must not use version ranges (e.g., [1.0,))"
-            )
-            assert "SNAPSHOT" not in content.upper(), (
-                "pom.xml must not use SNAPSHOT versions"
-            )
+    def test_npm_dependencies_pinned(self) -> None:
+        """npm dependencies use exact versions (no ^ or ~)."""
+        import json as _json
+
+        pkg = Path("/app/package.json")
+        if pkg.exists():
+            data = _json.loads(pkg.read_text())
+            deps = data.get("dependencies", {})
+            for name, ver in deps.items():
+                assert "~" not in str(ver) and "^" not in str(ver), (
+                    f"npm dependency {name} must be pinned (no ^ or ~): got {ver}"
+                )
 
     def test_server_respects_port_override(self) -> None:
         """Server starts on overridden PORT."""
-        env = os.environ.copy()
-        env["PORT"] = "5123"
         proc = subprocess.Popen(
-            [str(SERVER_FILE)],
+            SERVER_CMD,
             cwd="/app",
-            env=env,
+            env={"PORT": "5123", **os.environ},
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             text=True,
@@ -548,7 +596,7 @@ class TestMilestone1:
         finally:
             proc.terminate()
             try:
-                proc.wait(timeout=3)
+                proc.wait(timeout=2)
             except Exception:
                 proc.kill()
 

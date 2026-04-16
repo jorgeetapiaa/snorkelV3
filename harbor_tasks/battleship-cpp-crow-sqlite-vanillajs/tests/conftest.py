@@ -10,16 +10,17 @@ import pytest
 
 API_BASE = "http://127.0.0.1:5000"
 SERVER_BIN = Path("/app/server")
-CLI_BIN = Path("/app/game-cli")
-UI_INDEX = Path("/app/ui/index.html")
+CLI_FILE = Path("/app/game-cli.js")
+TUI_FILE = Path("/app/game-tui.js")
+
+SERVER_CMD = [str(SERVER_BIN)]
 
 
 def _engine_paths() -> tuple[Path, Path]:
-    """Return expected paths for the C++ game engine header and source."""
     return Path("/app/src/engine.hpp"), Path("/app/src/engine.cpp")
 
 
-def _wait_for_server(base_url: str, timeout_sec: float = 8.0) -> bool:
+def _wait_for_server(base_url: str, timeout_sec: float = 15.0) -> bool:
     deadline = time.time() + timeout_sec
     while time.time() < deadline:
         try:
@@ -28,19 +29,19 @@ def _wait_for_server(base_url: str, timeout_sec: float = 8.0) -> bool:
                 return True
         except Exception:
             pass
-        time.sleep(0.2)
+        time.sleep(0.3)
     return False
 
 
 @pytest.fixture(scope="module")
 def server():
-    """Start the C++ HTTP server for all tests."""
+    """Start the Crow HTTP server for all tests."""
     if not SERVER_BIN.exists():
         pytest.fail(f"Expected server binary not found: {SERVER_BIN}")
     env = os.environ.copy()
     env["PORT"] = "5000"
     proc = subprocess.Popen(
-        [str(SERVER_BIN)],
+        SERVER_CMD,
         cwd="/app",
         env=env,
         stdout=subprocess.DEVNULL,
@@ -99,10 +100,25 @@ def _run_cli(args: list[str], env: dict | None = None) -> subprocess.CompletedPr
     if env:
         merged.update(env)
     return subprocess.run(
-        [str(CLI_BIN), *args],
+        ["node", str(CLI_FILE), *args],
         cwd="/app",
         env=merged,
         text=True,
         capture_output=True,
         timeout=60,
+    )
+
+
+def _run_tui_demo(env: dict | None = None) -> subprocess.CompletedProcess:
+    """Run game-tui.js --demo and return the result."""
+    merged = os.environ.copy()
+    if env:
+        merged.update(env)
+    return subprocess.run(
+        ["node", str(TUI_FILE), "--demo"],
+        cwd="/app",
+        env=merged,
+        text=True,
+        capture_output=True,
+        timeout=90,
     )

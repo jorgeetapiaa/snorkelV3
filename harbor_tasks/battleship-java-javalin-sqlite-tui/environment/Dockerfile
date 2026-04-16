@@ -9,16 +9,6 @@ COPY --from=node-source /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
-COPY starter/pom.xml /app/pom.xml
-COPY starter/src /app/src
-RUN mvn dependency:go-offline -q
-
-COPY starter/scripts /app/scripts
-RUN chmod +x /app/scripts/*
-RUN ln -sf /app/scripts/server /app/server
-
-COPY starter/package.json /app/package.json
-COPY starter/package-lock.json /app/package-lock.json
-RUN cd /app && npm ci --omit=dev
-COPY starter/game-tui.js /app/game-tui.js
-COPY starter/lib /app/lib
+COPY starter/ /app/
+RUN cd /app && mvn dependency:go-offline -q
+RUN cd /app && npm install --omit=dev

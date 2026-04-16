@@ -18,7 +18,7 @@ fire_shot(game_id, row, col) returns { result, game_over, winner }
 # Board rules
 
 - 10x10 grid, coordinates 0-9
-- Fleet sizes in order: 5, 4, 3, 3, 2
+- Fleet sizes: 5, 4, 3, 3, 2 (exactly these five ships)
 - Ships must not overlap or touch diagonally
 - Turns alternate between players
 - Game ends when all of one player's ships are sunk

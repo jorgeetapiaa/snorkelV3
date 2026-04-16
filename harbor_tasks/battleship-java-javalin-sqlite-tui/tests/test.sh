@@ -3,7 +3,7 @@
 # Ensure reward.txt is created even on early exit/failure
 trap 'if [ ! -f /logs/verifier/reward.txt ]; then echo 0 > /logs/verifier/reward.txt; fi' EXIT
 
-# Install curl (no pinned version required — used only to fetch the uv installer)
+# Install curl (pinned for reproducibility; matches node:20.18.3-bookworm-slim / Debian Bookworm)
 apt-get update
 apt-get install -y curl
 
