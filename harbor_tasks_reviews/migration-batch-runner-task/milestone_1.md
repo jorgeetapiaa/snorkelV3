@@ -1,0 +1,1 @@
+Milestone 1 fixes validation and deterministic ordering. Reject boolean numeric inputs, reject empty text, and reject positions or base versions that fall outside the current run state. Rejected submissions must not change content, history, or next sequence allocation. Concurrent inserts that begin from the same position and version must resolve in one stable order every time.
