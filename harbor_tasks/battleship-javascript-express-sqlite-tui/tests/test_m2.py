@@ -10,7 +10,7 @@ import httpx
 from conftest import (
     API_BASE,
     CLI_FILE,
-    SERVER_FILE,
+    SERVER_CMD,
     _fleet_p1,
     _fleet_p2,
     _register_player,
@@ -84,7 +84,7 @@ class TestMilestone2:
         """CLI honors API_BASE_URL environment variable."""
         env = {"PORT": "5001", **os.environ}
         proc = subprocess.Popen(
-            ["node", str(SERVER_FILE)],
+            SERVER_CMD,
             cwd="/app",
             env=env,
             stdout=subprocess.DEVNULL,
@@ -103,3 +103,16 @@ class TestMilestone2:
             except Exception:
                 proc.kill()
 
+    def test_npm_dependencies_pinned(self) -> None:
+        """npm dependencies use exact versions (no ^ or ~)."""
+        import pytest
+
+        pkg = Path("/app/package.json")
+        if not pkg.exists():
+            pytest.skip("No package.json in /app")
+        data = json.loads(pkg.read_text())
+        deps = data.get("dependencies", {})
+        for name, ver in deps.items():
+            assert "~" not in str(ver) and "^" not in str(ver), (
+                f"npm dependency {name} must be pinned (no ^ or ~): got {ver}"
+            )

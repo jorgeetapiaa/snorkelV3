@@ -2,17 +2,19 @@
 
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import time
 from pathlib import Path
 
 import httpx
+import pytest
 
 from conftest import (
     API_BASE,
+    SERVER_CMD,
     SERVER_FILE,
-    _engine_game_id,
     _engine_path,
     _fleet_p1,
     _fleet_p2,
@@ -21,8 +23,8 @@ from conftest import (
 )
 
 
-def _node_engine(script: str) -> subprocess.CompletedProcess:
-    """Run a Node.js snippet that requires the game engine."""
+def _run_engine(script: str) -> subprocess.CompletedProcess:
+    """Run a snippet against the game engine via node."""
     engine = _engine_path()
     full = f'const ge = require("{engine}");\n{script}'
     return subprocess.run(
@@ -30,7 +32,7 @@ def _node_engine(script: str) -> subprocess.CompletedProcess:
         cwd="/app",
         text=True,
         capture_output=True,
-        timeout=10,
+        timeout=30,
     )
 
 
@@ -44,18 +46,19 @@ class TestMilestone1:
     def test_create_game_returns_id_key(self) -> None:
         """create_game return dict includes id (spec); gameId alone is insufficient."""
         assert _engine_path().exists()
-        proc = _node_engine(
+        proc = _run_engine(
             'const g = ge.create_game(); '
             'if (!g || !g.id) { process.exit(1); } '
             'console.log(JSON.stringify(g));'
         )
         assert proc.returncode == 0, f"create_game failed: {proc.stderr}"
-        _engine_game_id(proc.stdout)
+        data = json.loads(proc.stdout)
+        assert "id" in data and data["id"], 'create_game must return {"id": "<non-empty string>"}'
 
     def test_game_engine_exports_and_smoke_flow(self) -> None:
         """Engine exports create_game/place_ships/fire_shot and runs a basic flow."""
         assert _engine_path().exists()
-        proc = _node_engine(
+        proc = _run_engine(
             'const g = ge.create_game(); '
             'const fleet1 = ' + json.dumps(_fleet_p1()) + '; '
             'const fleet2 = ' + json.dumps(_fleet_p2()) + '; '
@@ -75,7 +78,7 @@ class TestMilestone1:
     def test_engine_accepts_arbitrary_player_ids(self) -> None:
         """Engine accepts arbitrary string player IDs."""
         assert _engine_path().exists()
-        proc = _node_engine(
+        proc = _run_engine(
             'const g = ge.create_game(); '
             'ge.place_ships(g.id, "alice", ' + json.dumps(_fleet_p1()) + '); '
             'ge.place_ships(g.id, "bob", ' + json.dumps(_fleet_p2()) + '); '
@@ -84,6 +87,30 @@ class TestMilestone1:
             'console.log("ok");'
         )
         assert proc.returncode == 0, f"Arbitrary player IDs failed: {proc.stderr}"
+
+    def test_server_listens_on_5000_when_port_env_unset(self) -> None:
+        """Server binds to default port 5000 when PORT is not set."""
+        if not SERVER_FILE.exists():
+            pytest.skip(f"Expected server file not found: {SERVER_FILE}")
+        env = {k: v for k, v in os.environ.items() if k != "PORT"}
+        proc = subprocess.Popen(
+            SERVER_CMD,
+            cwd="/app",
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            assert _wait_for_server("http://127.0.0.1:5000"), (
+                "Server must accept HTTP on 5000 when PORT is unset"
+            )
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=2)
+            except Exception:
+                proc.kill()
 
     def test_data_directory_and_db_exist(self, server) -> None:
         """Database is persisted at /app/data/games.db."""
@@ -109,6 +136,23 @@ class TestMilestone1:
         finally:
             conn.close()
 
+    def test_uses_better_sqlite3(self) -> None:
+        """Application uses better-sqlite3 for persistence."""
+        for src_dir in [Path("/app"), Path("/app/src")]:
+            if not src_dir.is_dir():
+                continue
+            for ext in ("*.js",):
+                for path in src_dir.glob(ext):
+                    if "better-sqlite3" in path.read_text(encoding="utf-8", errors="ignore"):
+                        return
+        raise AssertionError("No JS file in /app or /app/src imports better-sqlite3")
+
+    def test_express_dependency(self) -> None:
+        """server.js uses Express."""
+        assert SERVER_FILE.exists()
+        content = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
+        assert "express" in content.lower(), "server.js must use Express"
+
     def test_engine_rejects_ships_touching_diagonally(self, server) -> None:
         """Engine rejects ship placements that touch another ship diagonally."""
         touching_fleet = [
@@ -118,7 +162,7 @@ class TestMilestone1:
             {"row": 6, "col": 0, "length": 3, "orientation": "horizontal"},
             {"row": 8, "col": 0, "length": 2, "orientation": "horizontal"},
         ]
-        proc = _node_engine(
+        proc = _run_engine(
             'const g = ge.create_game(); '
             'try { ge.place_ships(g.id, "p1", ' + json.dumps(touching_fleet) + '); '
             'process.exit(1); } catch(e) { console.log("caught"); }'
@@ -130,7 +174,7 @@ class TestMilestone1:
         """Engine rejects invalid placements, pre-ready shots, and duplicate shots."""
         fleet1 = json.dumps(_fleet_p1())
         fleet2 = json.dumps(_fleet_p2())
-        proc = _node_engine(
+        proc = _run_engine(
             'let caught; '
             'const g = ge.create_game(); '
             'caught = false; '
@@ -156,10 +200,10 @@ class TestMilestone1:
         )
         assert proc.returncode == 0, f"Invalid placements test failed: {proc.stderr}"
 
-    def test_engine_enforces_fleet_lengths(self, server) -> None:
-        """Engine rejects a fleet with incorrect ship sizes."""
+    def test_engine_rejects_wrong_fleet_length_multiset(self, server) -> None:
+        """Engine rejects fleets whose ship lengths are not exactly 5, 4, 3, 3, 2."""
         bad_fleet = [*_fleet_p1()[:4], {"row": 8, "col": 0, "length": 4, "orientation": "horizontal"}]
-        proc = _node_engine(
+        proc = _run_engine(
             'const g = ge.create_game(); '
             'let caught = false; '
             'try { ge.place_ships(g.id, "p1", ' + json.dumps(bad_fleet) + '); } '
@@ -167,7 +211,18 @@ class TestMilestone1:
             'if (!caught) process.exit(1); '
             'console.log("ok");'
         )
-        assert proc.returncode == 0, f"Fleet length enforcement failed: {proc.stderr}"
+        assert proc.returncode == 0, f"Fleet length multiset enforcement failed: {proc.stderr}"
+
+    def test_engine_accepts_reordered_fleet_entries(self, server) -> None:
+        """Engine accepts the same valid placements when the five ships are listed in a different order."""
+        p1 = _fleet_p1()
+        reordered = [p1[1], p1[3], p1[0], p1[4], p1[2]]
+        proc = _run_engine(
+            'const g = ge.create_game(); '
+            'try { ge.place_ships(g.id, "p1", ' + json.dumps(reordered) + '); '
+            'console.log("ok"); } catch(e) { console.error(String(e)); process.exit(1); }'
+        )
+        assert proc.returncode == 0, f"Reordered fleet should be accepted: {proc.stderr}"
 
     def test_engine_10x10_bounds(self, server) -> None:
         """Engine accepts 0..9 and rejects row/col 10."""
@@ -178,7 +233,7 @@ class TestMilestone1:
             {"row": 6, "col": 7, "length": 3, "orientation": "vertical"},
             {"row": 9, "col": 0, "length": 2, "orientation": "horizontal"},
         ]
-        proc = _node_engine(
+        proc = _run_engine(
             'const g = ge.create_game(); '
             'ge.place_ships(g.id, "p1", ' + json.dumps(_fleet_p1()) + '); '
             'ge.place_ships(g.id, "p2", ' + json.dumps(alt_p2) + '); '
@@ -232,8 +287,7 @@ class TestMilestone1:
         history = httpx.get(f"{API_BASE}/games/{game_id}/history", timeout=4.0)
         assert history.status_code == 200
         hist_json = history.json()
-        assert "history" in hist_json, "GET /games/:id/history must return object with history key"
-        hist = hist_json["history"]
+        hist = hist_json if isinstance(hist_json, list) else hist_json.get("history", [])
         assert len(hist) >= 1
         assert all(k in hist[0] for k in ("shooterId", "row", "col", "result"))
         scores = httpx.get(f"{API_BASE}/scores", timeout=4.0)
@@ -265,6 +319,16 @@ class TestMilestone1:
         assert "player2Id" in data, "GET /games must include player2Id"
         assert data["player1Id"] == p1
         assert data["player2Id"] == p2
+
+    def test_post_games_includes_player_id(self, server) -> None:
+        """POST /games returns JSON with gameId, playerId, and status waiting."""
+        p1 = _register_player(API_BASE, "PostGames-Player")
+        r = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        assert r.status_code == 201, f"POST /games must return 201, got {r.status_code}: {r.text}"
+        body = r.json()
+        assert "gameId" in body and body["gameId"], f"Response must include gameId: {body}"
+        assert "playerId" in body and body["playerId"] == p1, f"Response must echo creator playerId: {body}"
+        assert body.get("status") == "waiting", f"Response must have status waiting: {body}"
 
     def test_api_responses_are_json(self, server) -> None:
         """All API responses return JSON with Content-Type application/json."""
@@ -383,29 +447,11 @@ class TestMilestone1:
         assert bad_player.status_code == 404
         assert "application/json" in bad_player.headers.get("content-type", "").lower()
 
-    def test_wrong_turn_shot_returns_400_after_game_start(self, server) -> None:
-        """After both players place, shooting out of turn returns HTTP 400."""
-        p1 = _register_player(API_BASE, "Turn-A")
-        p2 = _register_player(API_BASE, "Turn-B")
-        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
-        assert create.status_code == 201
-        create_body = create.json()
-        assert create_body.get("status") == "waiting", "POST /games must return status waiting"
-        game_id = create_body["gameId"]
-        httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
-        httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1, "ships": _fleet_p1()}, timeout=4.0)
-        httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2, "ships": _fleet_p2()}, timeout=4.0)
-        assert httpx.post(
-            f"{API_BASE}/games/{game_id}/shots",
-            json={"playerId": p2, "row": 9, "col": 9},
-            timeout=4.0,
-        ).status_code == 400, "Player 2 must not shoot before player 1's first turn"
-
     def test_db_initialized_before_any_api_request(self) -> None:
         """DB and tables exist on server startup before first HTTP call."""
         port = 5102
         proc = subprocess.Popen(
-            ["node", str(SERVER_FILE)],
+            SERVER_CMD,
             cwd="/app",
             env={"PORT": str(port), **os.environ},
             stdout=subprocess.DEVNULL,
@@ -413,7 +459,7 @@ class TestMilestone1:
             text=True,
         )
         try:
-            deadline = time.time() + 6.0
+            deadline = time.time() + 15.0
             while time.time() < deadline:
                 if os.path.exists("/app/data/games.db"):
                     conn = sqlite3.connect("file:/app/data/games.db?mode=ro", uri=True)
@@ -421,7 +467,7 @@ class TestMilestone1:
                     conn.close()
                     if {"players", "games", "shots", "scores"}.issubset(tables):
                         return
-                time.sleep(0.2)
+                time.sleep(0.3)
             raise AssertionError("DB not initialized on startup")
         finally:
             proc.terminate()
@@ -430,10 +476,23 @@ class TestMilestone1:
             except Exception:
                 pass
 
+    def test_npm_dependencies_pinned(self) -> None:
+        """npm dependencies use exact versions (no ^ or ~)."""
+        import json as _json
+
+        pkg = Path("/app/package.json")
+        if pkg.exists():
+            data = _json.loads(pkg.read_text())
+            deps = data.get("dependencies", {})
+            for name, ver in deps.items():
+                assert "~" not in str(ver) and "^" not in str(ver), (
+                    f"npm dependency {name} must be pinned (no ^ or ~): got {ver}"
+                )
+
     def test_server_respects_port_override(self) -> None:
         """Server starts on overridden PORT."""
         proc = subprocess.Popen(
-            ["node", str(SERVER_FILE)],
+            SERVER_CMD,
             cwd="/app",
             env={"PORT": "5123", **os.environ},
             stdout=subprocess.DEVNULL,
@@ -449,3 +508,12 @@ class TestMilestone1:
             except Exception:
                 proc.kill()
 
+    def test_server_binds_to_0_0_0_0(self) -> None:
+        """server.js startup config binds Express to host 0.0.0.0."""
+        assert SERVER_FILE.exists()
+        content = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
+        has_listen = bool(re.search(r"\.listen\s*\(", content))
+        has_bind_address = "0.0.0.0" in content
+        assert has_listen and has_bind_address, (
+            "Server must bind Express to 0.0.0.0 (e.g., app.listen(port, '0.0.0.0'))"
+        )

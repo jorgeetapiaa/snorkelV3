@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 import httpx
+import pytest
 
 from conftest import (
     API_BASE,
@@ -102,3 +103,15 @@ class TestMilestone2:
                 proc.wait(timeout=2)
             except Exception:
                 proc.kill()
+
+    def test_npm_dependencies_pinned(self) -> None:
+        """npm dependencies use exact versions (no ^ or ~)."""
+        pkg = Path("/app/package.json")
+        if not pkg.exists():
+            pytest.skip("No package.json in /app")
+        data = json.loads(pkg.read_text())
+        deps = data.get("dependencies", {})
+        for name, ver in deps.items():
+            assert "~" not in str(ver) and "^" not in str(ver), (
+                f"npm dependency {name} must be pinned (no ^ or ~): got {ver}"
+            )

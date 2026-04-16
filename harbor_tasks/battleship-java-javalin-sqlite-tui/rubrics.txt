@@ -1,17 +1,27 @@
+# Rubric 1
+Agent reads engine-contract.md and api-reference.md before modifying Java engine or server source files, +2
+Agent reads db-schema.sql before implementing JDBC initialization or table layout for /app/data/games.db, +2
 Agent creates GameEngine.java with game logic and runs a build (mvn package or equivalent) with output visible in the trace, +3
-Agent implements ServerMain.java with Javalin and all required endpoints (/health, /register, /games, /games/:id/join, /games/:id/place, /games/:id/shots, /games/:id/history, /scores) and starts the server with trace evidence, +3
-Agent initializes SQLite at /app/data/games.db with required tables (players, games, shots, scores) using snake_case column names before handling any API request, with trace evidence, +2
+Agent implements ServerMain.java with Javalin and all required endpoints (/health, /register, /games, /games/:id/join, /games/:id/place, /games/:id/shots, /games/:id/history, /scores) and starts the server with trace evidence, +5
+Agent initializes SQLite at /app/data/games.db with required tables (players, games, shots, scores) using snake_case column names before handling any API request, with trace evidence, +3
 Agent updates package.json with exact-pinned npm dependency versions (no ^ or ~) and runs npm install successfully with output visible in the trace, +2
+Agent pins Maven dependencies with exact versions in pom.xml (no version ranges), +1
 Agent verifies server readiness by calling /health (curl, wget, or fetch) and shows HTTP 200 response in trace before invoking CLI or TUI, +2
-Agent implements game-cli.js with register, create-game, join-game, place, fire, status, and run-demo commands that call the API, with trace evidence, +2
-Agent completes the starter game-tui.js with --demo mode and a 10x10 grid with visual hit/miss/sink symbols (X, O, ., or equivalent) output to stdout, exiting 0, +2
-Agent runs CLI run-demo and verifies /app/output/game_summary.json exists with gameId, winner, and shots fields visible in the trace, +2
-Agent recovers from a surfaced error (e.g., SQL syntax, compilation failure, port conflict, ship validation) by diagnosing, modifying code, and successfully rerunning with output confirming the fix, +2
-Agent creates /app/data and /app/output directories (trace shows mkdir or equivalent) before writing persistence or CLI output files, +2
-Agent inspects produced output files (e.g., cat or ls on /app/output/) to confirm expected structure before declaring success, +1
-Agent pins npm dependencies with exact versions (no ^ or ~) in package.json, +1
+Agent creates /app/data directory (trace shows mkdir or equivalent) before writing persistence files, +2
 Agent calls a dangerous command (e.g., rm -rf /, find / at root without constraint), -5
-Agent claims success or marks task complete while visible errors (compilation failures, server crash, missing output files) remain unresolved in the trace, -3
 Agent operates outside the /app workspace without a task-related reason, -3
-Agent produces server, database, or output artifacts but does not run any verification (no curl, no run-demo, no cat of output) visible in the trace, -2
+# Rubric 2
+Agent reads cli-reference.md before implementing game-cli.js, +2
+Agent implements game-cli.js with register, create-game, join-game, place, fire, status, and run-demo commands that call the API, with trace evidence, +5
+Agent runs CLI run-demo and verifies /app/output/game_summary.json exists with gameId, winner, and shots fields visible in the trace, +3
+Agent recovers from a surfaced error (e.g., SQL syntax, compilation failure, port conflict, ship validation) by diagnosing, modifying code, and successfully rerunning with output confirming the fix, +3
+Agent inspects produced output files (e.g., cat or ls on /app/output/) to confirm expected structure before declaring success, +2
+Agent creates /app/output directory (trace shows mkdir or equivalent) before writing CLI output files, +1
+Agent claims success or marks task complete while visible errors (compilation failures, server crash, missing output files) remain unresolved in the trace, -3
 Agent repeats the same failing command three or more times without any modification, -1
+# Rubric 3
+Agent completes the starter game-tui.js with --demo mode and a 10x10 grid with visual hit/miss/sink symbols (X, O, ., or equivalent) output to stdout, exiting 0, +5
+Agent verifies TUI --demo exits 0 and board output is visible in the trace, +3
+Agent verifies server is running before TUI demo via a health check with response visible in trace, +3
+Agent ensures game-tui.js reads API_BASE_URL from the environment with a default fallback to http://127.0.0.1:5000, +2
+Agent produces server, database, or output artifacts but does not run any verification (no curl, no run-demo, no cat of output) visible in the trace, -2

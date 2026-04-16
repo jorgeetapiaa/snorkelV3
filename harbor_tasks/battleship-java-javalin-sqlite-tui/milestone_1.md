@@ -1,23 +1,7 @@
-# Battleship with Javalin API and Java Terminal UI
+Build a terminal Battleship game under /app with three components: a Java game engine with a Javalin HTTP API backed by SQLite, a CLI client, and a TUI client.
 
-Build a terminal Battleship game under /app — Java backend with game engine, SQLite, and Javalin API, plus Node.js CLI and TUI clients. A pom.xml is already provided in the starter. Three milestones.
+The engine contract (file locations, exports, game rules, server and persistence requirements) is in /app/engine-contract.md. The HTTP API spec is in /app/api-reference.md. The database schema is in /app/db-schema.sql.
 
-Milestone 1: Game Engine, Database, and API
+Across milestones, persistence must use JDBC SQLite at /app/data/games.db; create /app/data when needed, initialize tables idempotently on server startup, and use snake_case column names as in /app/db-schema.sql. The Javalin server launched by /app/server must bind to 0.0.0.0, honor the PORT environment variable, and use port 5000 when PORT is not set. Build via Maven — a starter pom.xml is provided. Pin every npm dependency in /app/package.json to an exact version (no ^ or ~).
 
-Write a Java game engine class at /app/src/main/java/com/battleship/GameEngine.java with static methods createGame, placeShips, and fireShot. createGame returns map data that includes a non-empty string id for the new game. placeShips(gameId, playerId, placements) takes any string as playerId with no pre-registration needed. fireShot(gameId, row, col) returns result (hit/miss/sink), gameOver (bool), and winner (string or null — must be null when gameOver is false). Duplicate shots must throw an exception without advancing the turn.
-
-10x10 board, standard fleet: exactly five ships with lengths 5, 4, 3, 3, and 2. placeShips must reject any other length set. Reject placements that overlap or touch diagonally. Game ends when one side has no ships left.
-
-Persist to SQLite at /app/data/games.db using JDBC. Create the data directory if needed and initialize all tables on server startup, idempotently. All column names snake_case. Tables: players (id TEXT PK, name TEXT), games (id TEXT PK, player1_id, player2_id, state — exactly "waiting"/"active"/"finished"), shots (game_id, shooter_id, row, col, result), scores (player_id TEXT PK, wins, total_games). When fireShot returns gameOver true, immediately update scores — winner's wins +1, both players' total_games +1.
-
-Javalin HTTP API with a starter entry point at /app/server (a shell script that runs the compiled JAR). The app must bind to 0.0.0.0 on the port from the PORT env var, defaulting to 5000. All responses JSON. Build via Maven — a starter pom.xml is provided. Endpoints:
-
-- POST /register (name) → 201 with playerId, name
-- POST /games (playerId) → 201 with gameId, playerId, status "waiting"
-- POST /games/:gameId/join (playerId) → 200 with gameId, status "active". 404 if game missing, 400 or 404 if full
-- POST /games/:gameId/place (playerId, ships array of {row, col, length, orientation "horizontal"/"vertical"}) → 200 on success, 400 on invalid placement. Both players must place before shots are allowed
-- POST /games/:gameId/shots (playerId, row, col) → 200 with result, gameOver, winner. Always include gameOver and winner keys; winner null when gameOver false. Duplicate shot → 400 without advancing turn. Bad state → 400, bad game/player → 404
-- GET /games/:gameId → 200 with gameId, status, player1Id, player2Id. 404 if not found
-- GET /scores → 200 with scores array containing playerId, name, wins, totalGames
-- GET /games/:gameId/history → 200 with shot entries (shooterId, row, col, result). 404 if not found
-- GET /health → 200
+Milestone 1: Get the game engine, database, and HTTP API working together. The server at /app/server should let players register, create and join games, place ships, and play through a full match via the API, with scores tracked in /app/data/games.db.

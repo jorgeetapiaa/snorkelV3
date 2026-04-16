@@ -194,12 +194,10 @@ class TestMilestone1:
                 Map.of("row", 6, "col", 0, "length", 3, "orientation", "horizontal"),
                 Map.of("row", 8, "col", 0, "length", 2, "orientation", "horizontal")
             );
-            try {
-                GameEngine.placeShips(id, "p1", fleet);
-                throw new RuntimeException("Should have thrown");
-            } catch (IllegalArgumentException e) {
-                System.out.print("caught");
-            }
+            boolean caught = false;
+            try { GameEngine.placeShips(id, "p1", fleet); } catch (IllegalArgumentException e) { caught = true; }
+            if (!caught) throw new RuntimeException("diagonal touching ships must be rejected");
+            System.out.print("caught");
             """
         )
         assert proc.returncode == 0, "Engine must reject ships that touch diagonally"

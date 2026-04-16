@@ -1,5 +1,6 @@
 """Tests for milestone 1. Run alone with: pytest tests/test_m1.py"""
 
+import json
 import os
 import sqlite3
 import subprocess
@@ -434,6 +435,18 @@ class TestMilestone1:
                 proc.wait(timeout=2)
             except Exception:
                 proc.kill()
+
+    def test_npm_dependencies_pinned(self) -> None:
+        """npm dependencies use exact versions (no ^ or ~)."""
+        pkg = Path("/app/package.json")
+        if not pkg.exists():
+            pytest.skip("No package.json in /app")
+        data = json.loads(pkg.read_text())
+        deps = data.get("dependencies", {})
+        for name, ver in deps.items():
+            assert "~" not in str(ver) and "^" not in str(ver), (
+                f"npm dependency {name} must be pinned (no ^ or ~): got {ver}"
+            )
 
     def test_server_binds_to_all_interfaces(self) -> None:
         """Server listens on 0.0.0.0 for the configured PORT."""

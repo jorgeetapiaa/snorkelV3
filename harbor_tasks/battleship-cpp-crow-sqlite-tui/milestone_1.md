@@ -1,0 +1,7 @@
+Build a terminal Battleship game under /app with three components: a C++ game engine with a Crow HTTP API backed by SQLite, a CLI client, and a TUI client.
+
+The engine contract (file locations, game rules, server build, and persistence requirements) is in /app/engine-contract.md. The HTTP API spec is in /app/api-reference.md. The database schema is in /app/db-schema.sql.
+
+Across milestones, persistence must use SQLite at /app/data/games.db via the libsqlite3 C API; create /app/data when needed, initialize tables idempotently on server startup, and use snake_case column names as in /app/db-schema.sql. Build the Crow server as the binary /app/server using /app/Makefile; it must bind to 0.0.0.0, honor the PORT environment variable, and use port 5000 when PORT is not set. Pin every npm dependency in /app/package.json to an exact version (no ^ or ~).
+
+Milestone 1: Get the game engine, database, and HTTP API working together. The /app/server binary should let players register, create and join games, place ships, and play through a full match via the API, with scores tracked in /app/data/games.db.

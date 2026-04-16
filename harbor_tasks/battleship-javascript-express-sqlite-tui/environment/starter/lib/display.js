@@ -1,21 +1,28 @@
 "use strict";
 
 const blessed = require("blessed");
-const { buildTuiBoxOptions } = require("./tui-theme");
-const { isInteractiveStdout } = require("./terminal");
 
 /**
- * Display content using a blessed terminal box, or fall back to plain stdout.
+ * Display content using a blessed terminal box, or fall back to plain stdout
+ * when not running in a TTY.
  */
 function displayBoard(content) {
-  if (isInteractiveStdout()) {
+  if (process.stdout.isTTY) {
     const screen = blessed.screen({ smartCSR: true });
-    const box = blessed.box(buildTuiBoxOptions(content));
+    const box = blessed.box({
+      content,
+      top: "center",
+      left: "center",
+      width: "shrink",
+      height: "shrink",
+      border: { type: "line" },
+      style: { border: { fg: "cyan" } },
+    });
     screen.append(box);
     screen.render();
     screen.destroy();
   } else {
-    process.stdout.write(`${content}\n`);
+    process.stdout.write(content + "\n");
   }
 }
 
