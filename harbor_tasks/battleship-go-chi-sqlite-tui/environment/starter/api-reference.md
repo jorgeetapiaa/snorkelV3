@@ -1,6 +1,6 @@
 # HTTP API reference
 
-Normative routes and JSON shapes for the chi server built from /app/cmd/server (binary at /app/server). Trailing slashes optional if every path below works without one.
+Normative routes and JSON shapes for the chi server built from /app/cmd/server (binary at /app/server). Trailing slashes optional if every path below works without one. Every response (success or error) must set Content-Type application/json and return a JSON body — including /health.
 
 - POST /register with body name → 201 JSON with playerId, name
 - POST /games with body playerId → 201 JSON with gameId, playerId, status waiting
@@ -10,4 +10,4 @@ Normative routes and JSON shapes for the chi server built from /app/cmd/server (
 - GET /games/:gameId → 200 JSON with gameId, status, player1Id, player2Id. 404 if not found
 - GET /scores → 200 JSON object with a scores key whose value is an array of objects with playerId, name, wins, totalGames
 - GET /games/:gameId/history → 200 JSON object with gameId and a history key whose value is an array of objects with shooterId, row, col, result. 404 if not found
-- GET /health → 200
+- GET /health → 200 JSON with a status key (e.g., status ok). Content-Type must be application/json (not text/plain).
