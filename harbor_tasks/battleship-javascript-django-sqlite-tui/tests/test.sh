@@ -1,12 +1,9 @@
 #!/bin/bash
 
-mkdir -p /logs/verifier
-echo 0 > /logs/verifier/reward.txt
-
 # Ensure reward.txt is created even on early exit/failure
 trap 'if [ ! -f /logs/verifier/reward.txt ]; then echo 0 > /logs/verifier/reward.txt; fi' EXIT
 
-# Install curl (pinned for reproducibility; matches python:3.13.2-slim-bookworm / Debian Bookworm)
+# Install curl (pinned for reproducibility; matches node:20.18.3-bookworm-slim / Debian Bookworm)
 apt-get update
 apt-get install -y curl
 
@@ -57,7 +54,6 @@ uvx \
   -w pytest==8.4.1 \
   -w pytest-json-ctrf==0.3.5 \
   -w httpx==0.27.2 \
-  -w django==5.1.6 \
   pytest --ctrf /logs/verifier/ctrf.json "${TEST_FILES[@]}" -rA
 
 # Produce reward file (REQUIRED)

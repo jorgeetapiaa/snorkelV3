@@ -85,7 +85,7 @@ def start_clues_api():
             proc.wait()
 
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest.fixture(scope="session")
 def start_node_server(start_clues_api):
     """Start the Node UI server for pytest checks that hit port 3000; reuse by Playwright."""
     _ = start_clues_api

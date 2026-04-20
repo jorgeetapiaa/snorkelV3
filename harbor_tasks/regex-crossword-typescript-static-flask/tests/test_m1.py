@@ -49,7 +49,7 @@ def test_clues_api_unmodified():
     )
 
 
-def test_e2e_ui_contract():
+def test_e2e_ui_contract(start_node_server):
     """Verify UI renders 6x7 grid with required data-testids visible on initial page load."""
     result = _run_e2e("renders crossword UI contract")
     assert result.returncode == 0, (

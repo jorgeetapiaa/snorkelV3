@@ -33,10 +33,10 @@ class TestMilestone3:
         lines = [ln.strip() for ln in stdout.splitlines() if ln.strip()]
         assert len(lines) >= 10, "TUI must output at least 10 lines for 10x10 grid"
         has_symbols = any(
-            s in stdout for s in ("X", "O", "hit", "miss", "sink", "|", "+")
+            s in stdout for s in ("X", "O", "hit", "miss", "sink")
         )
         assert has_symbols, (
-            "TUI must show visual feedback for hit/miss/sink (e.g., X, O, |, +, or hit/miss/sink)"
+            "TUI must show visual feedback for hit/miss/sink (e.g., X, O, or hit/miss/sink text)"
         )
 
     def test_tui_honors_api_base_url(self) -> None:

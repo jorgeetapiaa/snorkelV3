@@ -8,7 +8,7 @@ Implement the rules below and link this engine into the Crow HTTP server so ever
 
 - 10x10 grid, row and col in 0..9 inclusive; row or col 10 must be rejected for shots (and invalid for ship cells).
 - Standard fleet: exactly five ships with lengths 5, 4, 3, 3, and 2. Reject any placement whose multiset of lengths is not exactly those five values. The order of ships in the request array must not matter when the placements are otherwise valid.
-- Ships must not overlap. Ships must not touch diagonally (orthogonal adjacency is allowed).
+- Ships must not overlap or touch diagonally
 - Turns alternate between the two players in the game. Shots before both players have placed must return HTTP 400 without changing state.
 
 # Shots and game end
@@ -26,7 +26,7 @@ Implement the rules below and link this engine into the Crow HTTP server so ever
 
 # Persistence
 
-- SQLite at /app/data/games.db using the libsqlite3 C API (references to sqlite3 in /app/src or Makefile satisfy the harness).
+- SQLite at /app/data/games.db using the libsqlite3 C API
 - Create /app/data when needed. Initialize all tables on server startup idempotently.
 - Column names snake_case as in /app/db-schema.sql. games.state values are exactly waiting, active, or finished.
 - When a game finishes, update scores immediately: winner wins plus one, both players total_games plus one.

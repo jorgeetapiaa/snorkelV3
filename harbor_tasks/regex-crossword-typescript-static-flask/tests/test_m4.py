@@ -22,7 +22,7 @@ def _run_e2e(grep: str) -> subprocess.CompletedProcess:
     )
 
 
-def test_api_solve_endpoint_reachable():
+def test_api_solve_endpoint_reachable(start_node_server):
     """Verify GET /api/solve returns JSON with exactly six 7-character row strings."""
     with urllib.request.urlopen(f"{UI_BASE}/api/solve", timeout=30) as resp:
         data = json.loads(resp.read().decode())
@@ -34,7 +34,7 @@ def test_api_solve_endpoint_reachable():
     )
 
 
-def test_e2e_solution_in_ui():
+def test_e2e_solution_in_ui(start_node_server):
     """Verify Solve button populates the grid with the correct letters and hyphens for spaces."""
     result = _run_e2e("solve button populates grid with correct solution")
     assert result.returncode == 0, (

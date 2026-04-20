@@ -8,6 +8,6 @@ Normative routes and JSON shapes for the Django server started from /app/server.
 - POST /games/:gameId/place with body playerId and ships array of objects row, col, length, orientation horizontal or vertical → 200 on success, 400 on invalid placement. Both players must place before shots are allowed
 - POST /games/:gameId/shots with body playerId, row, col → 200 JSON with result, gameOver, winner. Always include gameOver and winner keys; winner null when gameOver is false. Duplicate shot → 400 without advancing turn. Wrong turn or bad state → 400, bad game or player → 404
 - GET /games/:gameId → 200 JSON with gameId, status, player1Id, player2Id. 404 if not found
-- GET /scores → 200 JSON with scores array of playerId, name, wins, totalGames
-- GET /games/:gameId/history → 200 JSON with shot entries shooterId, row, col, result. 404 if not found
+- GET /scores → 200 JSON object with a scores key whose value is an array of objects with playerId, name, wins, totalGames
+- GET /games/:gameId/history → 200 JSON object with gameId and a history key whose value is an array of objects with shooterId, row, col, result. 404 if not found
 - GET /health → 200

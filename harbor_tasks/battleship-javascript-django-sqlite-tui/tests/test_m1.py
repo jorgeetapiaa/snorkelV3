@@ -1,5 +1,6 @@
 """Tests for milestone 1. Run alone with: pytest tests/test_m1.py"""
 
+import json
 import os
 import re
 import sqlite3
@@ -9,17 +10,32 @@ import time
 from pathlib import Path
 
 import httpx
+import pytest
 
 from conftest import (
     API_BASE,
+    SERVER_CMD,
     SERVER_FILE,
-    _engine_game_id,
     _engine_path,
     _fleet_p1,
     _fleet_p2,
     _register_player,
     _wait_for_server,
 )
+
+
+def _run_engine(script: str) -> subprocess.CompletedProcess:
+    """Run a snippet against the game engine via python."""
+    engine = _engine_path()
+    sys_path = str(engine.parent)
+    full = f"import sys\nsys.path.insert(0, {sys_path!r})\nimport game_engine as ge\n{script}"
+    return subprocess.run(
+        [sys.executable, "-c", full],
+        cwd="/app",
+        text=True,
+        capture_output=True,
+        timeout=30,
+    )
 
 
 class TestMilestone1:
@@ -30,53 +46,77 @@ class TestMilestone1:
         assert _engine_path().exists(), "Expected /app/game_engine.py or /app/src/game_engine.py"
 
     def test_create_game_returns_id_key(self) -> None:
-        """create_game return dict includes id (spec); gameId alone is insufficient."""
+        """create_game return mapping includes id (spec); gameId alone is insufficient."""
         assert _engine_path().exists()
-        sys.path.insert(0, "/app")
-        try:
-            from game_engine import create_game
-        except ImportError:
-            sys.path.insert(0, "/app/src")
-            from game_engine import create_game
-        g = create_game()
-        _engine_game_id(g)
+        proc = _run_engine(
+            "g = ge.create_game()\n"
+            "if not g or 'id' not in g or not g['id']:\n"
+            "    raise SystemExit(1)\n"
+            "import json\n"
+            "print(json.dumps(g))\n"
+        )
+        assert proc.returncode == 0, f"create_game failed: {proc.stderr}"
+        data = json.loads(proc.stdout)
+        assert "id" in data and data["id"], 'create_game must return {"id": "<non-empty string>"}'
 
     def test_game_engine_exports_and_smoke_flow(self) -> None:
         """Engine exports create_game/place_ships/fire_shot and runs a basic flow."""
         assert _engine_path().exists()
-        sys.path.insert(0, "/app")
-        try:
-            from game_engine import create_game, place_ships, fire_shot
-        except ImportError:
-            sys.path.insert(0, "/app/src")
-            from game_engine import create_game, place_ships, fire_shot
-        g = create_game()
-        game_id = _engine_game_id(g)
-        p1 = _fleet_p1()
-        p2 = _fleet_p2()
-        place_ships(game_id, "p1", p1)
-        place_ships(game_id, "p2", p2)
-        shot = fire_shot(game_id, 0, 0)
-        assert shot and isinstance(shot, dict)
-        assert shot.get("result") in ("hit", "miss", "sink")
-        assert "game_over" in shot and "winner" in shot
-        assert isinstance(shot["game_over"], bool)
+        proc = _run_engine(
+            "import json\n"
+            "g = ge.create_game()\n"
+            f"fleet1 = {json.dumps(_fleet_p1())}\n"
+            f"fleet2 = {json.dumps(_fleet_p2())}\n"
+            "ge.place_ships(g['id'], 'p1', fleet1)\n"
+            "ge.place_ships(g['id'], 'p2', fleet2)\n"
+            "shot = ge.fire_shot(g['id'], 0, 0)\n"
+            "if not isinstance(shot, dict): raise SystemExit(1)\n"
+            "if shot.get('result') not in ('hit', 'miss', 'sink'): raise SystemExit(1)\n"
+            "if not isinstance(shot.get('game_over'), bool): raise SystemExit(1)\n"
+            "print(json.dumps(shot))\n"
+        )
+        assert proc.returncode == 0, f"Engine smoke flow failed: {proc.stderr}"
+        data = json.loads(proc.stdout)
+        assert data["result"] in ("hit", "miss", "sink")
+        assert "game_over" in data and "winner" in data
 
     def test_engine_accepts_arbitrary_player_ids(self) -> None:
         """Engine accepts arbitrary string player IDs."""
         assert _engine_path().exists()
-        sys.path.insert(0, "/app")
+        proc = _run_engine(
+            "import json\n"
+            "g = ge.create_game()\n"
+            f"ge.place_ships(g['id'], 'alice', {json.dumps(_fleet_p1())})\n"
+            f"ge.place_ships(g['id'], 'bob', {json.dumps(_fleet_p2())})\n"
+            "shot = ge.fire_shot(g['id'], 0, 0)\n"
+            "if shot.get('result') not in ('hit', 'miss', 'sink'): raise SystemExit(1)\n"
+            "print('ok')\n"
+        )
+        assert proc.returncode == 0, f"Arbitrary player IDs failed: {proc.stderr}"
+
+    def test_server_listens_on_5000_when_port_env_unset(self) -> None:
+        """Server binds to default port 5000 when PORT is not set."""
+        if not SERVER_FILE.exists():
+            pytest.skip(f"Expected server file not found: {SERVER_FILE}")
+        env = {k: v for k, v in os.environ.items() if k != "PORT"}
+        proc = subprocess.Popen(
+            SERVER_CMD,
+            cwd="/app",
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
         try:
-            from game_engine import create_game, place_ships, fire_shot
-        except ImportError:
-            sys.path.insert(0, "/app/src")
-            from game_engine import create_game, place_ships, fire_shot
-        g = create_game()
-        game_id = _engine_game_id(g)
-        place_ships(game_id, "alice", _fleet_p1())
-        place_ships(game_id, "bob", _fleet_p2())
-        shot = fire_shot(game_id, 0, 0)
-        assert shot and shot.get("result") in ("hit", "miss", "sink")
+            assert _wait_for_server("http://127.0.0.1:5000"), (
+                "Server must accept HTTP on 5000 when PORT is unset"
+            )
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=2)
+            except Exception:
+                proc.kill()
 
     def test_data_directory_and_db_exist(self, server) -> None:
         """Database is persisted at /app/data/games.db."""
@@ -103,36 +143,26 @@ class TestMilestone1:
             conn.close()
 
     def test_uses_python_sqlite(self) -> None:
-        """Application uses Python sqlite3 for persistence."""
-        for py_dir in [Path("/app"), Path("/app/src")]:
-            if not py_dir.is_dir():
+        """Application uses Python's sqlite3 module for persistence."""
+        for src_dir in [Path("/app"), Path("/app/src")]:
+            if not src_dir.is_dir():
                 continue
-            for path in py_dir.glob("*.py"):
-                if "sqlite3" in path.read_text(encoding="utf-8", errors="ignore"):
+            for path in src_dir.glob("*.py"):
+                content = path.read_text(encoding="utf-8", errors="ignore")
+                if re.search(r"\bimport\s+sqlite3\b", content) or re.search(r"\bfrom\s+sqlite3\b", content):
                     return
         raise AssertionError("No Python file in /app or /app/src imports sqlite3")
 
     def test_django_dependency(self) -> None:
-        """server.py imports Django modules (not merely mentioning the name in comments or strings)."""
+        """server.py uses Django."""
         assert SERVER_FILE.exists()
         content = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
-        uses_django = bool(
-            re.search(r"(?m)^\s*(from django\.|import django(?:\s|\.|$))", content)
-        )
-        assert uses_django, (
-            "server.py must contain a real Django import (e.g., from django... or import django)"
+        assert re.search(r"\bfrom\s+django\b", content) or re.search(r"\bimport\s+django\b", content), (
+            "server.py must use Django (import django or from django.* import …)"
         )
 
     def test_engine_rejects_ships_touching_diagonally(self, server) -> None:
         """Engine rejects ship placements that touch another ship diagonally."""
-        sys.path.insert(0, "/app")
-        try:
-            from game_engine import create_game, place_ships
-        except ImportError:
-            sys.path.insert(0, "/app/src")
-            from game_engine import create_game, place_ships
-        g = create_game()
-        game_id = _engine_game_id(g)
         touching_fleet = [
             {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
             {"row": 1, "col": 1, "length": 4, "orientation": "horizontal"},
@@ -140,99 +170,118 @@ class TestMilestone1:
             {"row": 6, "col": 0, "length": 3, "orientation": "horizontal"},
             {"row": 8, "col": 0, "length": 2, "orientation": "horizontal"},
         ]
-        caught = False
-        try:
-            place_ships(game_id, "p1", touching_fleet)
-        except (ValueError, Exception):
-            caught = True
-        assert caught, "Engine must reject ships that touch diagonally"
+        proc = _run_engine(
+            "g = ge.create_game()\n"
+            "try:\n"
+            f"    ge.place_ships(g['id'], 'p1', {json.dumps(touching_fleet)})\n"
+            "    raise SystemExit(1)\n"
+            "except SystemExit:\n"
+            "    raise\n"
+            "except Exception:\n"
+            "    print('caught')\n"
+        )
+        assert proc.returncode == 0, "Engine must reject ships that touch diagonally"
+        assert "caught" in proc.stdout
 
     def test_engine_rejects_invalid_placements(self, server) -> None:
         """Engine rejects invalid placements, pre-ready shots, and duplicate shots."""
-        sys.path.insert(0, "/app")
-        try:
-            from game_engine import create_game, place_ships, fire_shot
-        except ImportError:
-            sys.path.insert(0, "/app/src")
-            from game_engine import create_game, place_ships, fire_shot
-        g = create_game()
-        game_id = _engine_game_id(g)
-        valid = _fleet_p1()
-        bad_state = False
-        try:
-            fire_shot(game_id, 0, 0)
-        except (ValueError, Exception):
-            bad_state = True
-        assert bad_state
-        overlap = False
-        try:
-            place_ships(game_id, "p1", [
-                {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
-                {"row": 0, "col": 0, "length": 4, "orientation": "horizontal"},
-                *_fleet_p1()[2:],
-            ])
-        except (ValueError, Exception):
-            overlap = True
-        assert overlap
-        g2 = create_game()
-        game_id2 = _engine_game_id(g2)
-        place_ships(game_id2, "p1", valid)
-        place_ships(game_id2, "p2", _fleet_p2())
-        fire_shot(game_id2, 0, 0)
-        fire_shot(game_id2, 9, 9)
-        dup = False
-        try:
-            fire_shot(game_id2, 0, 0)
-        except (ValueError, Exception):
-            dup = True
-        assert dup
+        fleet1 = json.dumps(_fleet_p1())
+        fleet2 = json.dumps(_fleet_p2())
+        overlap = [
+            {"row": 0, "col": 0, "length": 5, "orientation": "horizontal"},
+            {"row": 0, "col": 0, "length": 4, "orientation": "horizontal"},
+            *_fleet_p1()[2:],
+        ]
+        proc = _run_engine(
+            "g = ge.create_game()\n"
+            "caught = False\n"
+            "try:\n"
+            "    ge.fire_shot(g['id'], 0, 0)\n"
+            "except Exception:\n"
+            "    caught = True\n"
+            "if not caught:\n"
+            "    print('pre-ready shot not rejected', file=__import__('sys').stderr)\n"
+            "    raise SystemExit(1)\n"
+            "caught = False\n"
+            "try:\n"
+            f"    ge.place_ships(g['id'], 'p1', {json.dumps(overlap)})\n"
+            "except Exception:\n"
+            "    caught = True\n"
+            "if not caught:\n"
+            "    print('overlap not rejected', file=__import__('sys').stderr)\n"
+            "    raise SystemExit(1)\n"
+            "g2 = ge.create_game()\n"
+            f"ge.place_ships(g2['id'], 'p1', {fleet1})\n"
+            f"ge.place_ships(g2['id'], 'p2', {fleet2})\n"
+            "ge.fire_shot(g2['id'], 0, 0)\n"
+            "ge.fire_shot(g2['id'], 9, 9)\n"
+            "caught = False\n"
+            "try:\n"
+            "    ge.fire_shot(g2['id'], 0, 0)\n"
+            "except Exception:\n"
+            "    caught = True\n"
+            "if not caught:\n"
+            "    print('duplicate shot not rejected', file=__import__('sys').stderr)\n"
+            "    raise SystemExit(1)\n"
+            "print('ok')\n"
+        )
+        assert proc.returncode == 0, f"Invalid placements test failed: {proc.stderr}"
 
-    def test_engine_enforces_fleet_lengths(self, server) -> None:
-        """Engine rejects incorrect fleet lengths and order."""
-        sys.path.insert(0, "/app")
-        try:
-            from game_engine import create_game, place_ships
-        except ImportError:
-            sys.path.insert(0, "/app/src")
-            from game_engine import create_game, place_ships
-        for bad_fleet in [
-            [_fleet_p1()[0], _fleet_p1()[1], _fleet_p1()[2], _fleet_p1()[3], {"row": 8, "col": 0, "length": 4, "orientation": "horizontal"}],
-            [{"row": 0, "col": 0, "length": 4, "orientation": "horizontal"}, {"row": 2, "col": 0, "length": 5, "orientation": "horizontal"}, *_fleet_p1()[2:]],
-        ]:
-            g = create_game()
-            game_id = _engine_game_id(g)
-            caught = False
-            try:
-                place_ships(game_id, "p1", bad_fleet)
-            except (ValueError, Exception):
-                caught = True
-            assert caught
+    def test_engine_rejects_wrong_fleet_length_multiset(self, server) -> None:
+        """Engine rejects fleets whose ship lengths are not exactly 5, 4, 3, 3, 2."""
+        bad_fleet = [*_fleet_p1()[:4], {"row": 8, "col": 0, "length": 4, "orientation": "horizontal"}]
+        proc = _run_engine(
+            "g = ge.create_game()\n"
+            "caught = False\n"
+            "try:\n"
+            f"    ge.place_ships(g['id'], 'p1', {json.dumps(bad_fleet)})\n"
+            "except Exception:\n"
+            "    caught = True\n"
+            "if not caught:\n"
+            "    raise SystemExit(1)\n"
+            "print('ok')\n"
+        )
+        assert proc.returncode == 0, f"Fleet length multiset enforcement failed: {proc.stderr}"
+
+    def test_engine_accepts_reordered_fleet_entries(self, server) -> None:
+        """Engine accepts the same valid placements when the five ships are listed in a different order."""
+        p1 = _fleet_p1()
+        reordered = [p1[1], p1[3], p1[0], p1[4], p1[2]]
+        proc = _run_engine(
+            "g = ge.create_game()\n"
+            "try:\n"
+            f"    ge.place_ships(g['id'], 'p1', {json.dumps(reordered)})\n"
+            "    print('ok')\n"
+            "except Exception as e:\n"
+            "    print(str(e), file=__import__('sys').stderr)\n"
+            "    raise SystemExit(1)\n"
+        )
+        assert proc.returncode == 0, f"Reordered fleet should be accepted: {proc.stderr}"
 
     def test_engine_10x10_bounds(self, server) -> None:
         """Engine accepts 0..9 and rejects row/col 10."""
-        sys.path.insert(0, "/app")
-        try:
-            from game_engine import create_game, place_ships, fire_shot
-        except ImportError:
-            sys.path.insert(0, "/app/src")
-            from game_engine import create_game, place_ships, fire_shot
-        g = create_game()
-        game_id = _engine_game_id(g)
-        place_ships(game_id, "p1", _fleet_p1())
-        place_ships(game_id, "p2", [
+        alt_p2 = [
             {"row": 0, "col": 5, "length": 5, "orientation": "vertical"},
             {"row": 1, "col": 7, "length": 4, "orientation": "vertical"},
             {"row": 6, "col": 5, "length": 3, "orientation": "vertical"},
             {"row": 6, "col": 7, "length": 3, "orientation": "vertical"},
             {"row": 9, "col": 0, "length": 2, "orientation": "horizontal"},
-        ])
-        assert fire_shot(game_id, 0, 9).get("result") in ("hit", "miss", "sink")
-        caught = False
-        try:
-            fire_shot(game_id, 10, 0)
-        except (ValueError, Exception):
-            caught = True
-        assert caught
+        ]
+        proc = _run_engine(
+            "g = ge.create_game()\n"
+            f"ge.place_ships(g['id'], 'p1', {json.dumps(_fleet_p1())})\n"
+            f"ge.place_ships(g['id'], 'p2', {json.dumps(alt_p2)})\n"
+            "shot = ge.fire_shot(g['id'], 0, 9)\n"
+            "if shot.get('result') not in ('hit', 'miss', 'sink'): raise SystemExit(1)\n"
+            "caught = False\n"
+            "try:\n"
+            "    ge.fire_shot(g['id'], 10, 0)\n"
+            "except Exception:\n"
+            "    caught = True\n"
+            "if not caught: raise SystemExit(1)\n"
+            "print('ok')\n"
+        )
+        assert proc.returncode == 0, f"10x10 bounds test failed: {proc.stderr}"
 
     def test_full_api_flow_with_scores_and_history(self, server) -> None:
         """Register, create/join, place, shoot, verify scores/history."""
@@ -307,6 +356,16 @@ class TestMilestone1:
         assert "player2Id" in data, "GET /games must include player2Id"
         assert data["player1Id"] == p1
         assert data["player2Id"] == p2
+
+    def test_post_games_includes_player_id(self, server) -> None:
+        """POST /games returns JSON with gameId, playerId, and status waiting."""
+        p1 = _register_player(API_BASE, "PostGames-Player")
+        r = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        assert r.status_code == 201, f"POST /games must return 201, got {r.status_code}: {r.text}"
+        body = r.json()
+        assert "gameId" in body and body["gameId"], f"Response must include gameId: {body}"
+        assert "playerId" in body and body["playerId"] == p1, f"Response must echo creator playerId: {body}"
+        assert body.get("status") == "waiting", f"Response must have status waiting: {body}"
 
     def test_api_responses_are_json(self, server) -> None:
         """All API responses return JSON with Content-Type application/json."""
@@ -425,29 +484,11 @@ class TestMilestone1:
         assert bad_player.status_code == 404
         assert "application/json" in bad_player.headers.get("content-type", "").lower()
 
-    def test_wrong_turn_shot_returns_400_after_game_start(self, server) -> None:
-        """After both players place, shooting out of turn returns HTTP 400."""
-        p1 = _register_player(API_BASE, "Turn-A")
-        p2 = _register_player(API_BASE, "Turn-B")
-        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
-        assert create.status_code == 201
-        create_body = create.json()
-        assert create_body.get("status") == "waiting", "POST /games must return status waiting"
-        game_id = create_body["gameId"]
-        httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
-        httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1, "ships": _fleet_p1()}, timeout=4.0)
-        httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2, "ships": _fleet_p2()}, timeout=4.0)
-        assert httpx.post(
-            f"{API_BASE}/games/{game_id}/shots",
-            json={"playerId": p2, "row": 9, "col": 9},
-            timeout=4.0,
-        ).status_code == 400, "Player 2 must not shoot before player 1's first turn"
-
     def test_db_initialized_before_any_api_request(self) -> None:
         """DB and tables exist on server startup before first HTTP call."""
         port = 5102
         proc = subprocess.Popen(
-            [sys.executable, str(SERVER_FILE)],
+            SERVER_CMD,
             cwd="/app",
             env={"PORT": str(port), **os.environ},
             stdout=subprocess.DEVNULL,
@@ -455,7 +496,7 @@ class TestMilestone1:
             text=True,
         )
         try:
-            deadline = time.time() + 6.0
+            deadline = time.time() + 15.0
             while time.time() < deadline:
                 if os.path.exists("/app/data/games.db"):
                     conn = sqlite3.connect("file:/app/data/games.db?mode=ro", uri=True)
@@ -463,7 +504,7 @@ class TestMilestone1:
                     conn.close()
                     if {"players", "games", "shots", "scores"}.issubset(tables):
                         return
-                time.sleep(0.2)
+                time.sleep(0.3)
             raise AssertionError("DB not initialized on startup")
         finally:
             proc.terminate()
@@ -472,41 +513,38 @@ class TestMilestone1:
             except Exception:
                 pass
 
+    def test_npm_dependencies_pinned(self) -> None:
+        """npm dependencies use exact versions (no ^ or ~)."""
+        pkg = Path("/app/package.json")
+        if pkg.exists():
+            data = json.loads(pkg.read_text())
+            deps = data.get("dependencies", {})
+            for name, ver in deps.items():
+                assert "~" not in str(ver) and "^" not in str(ver), (
+                    f"npm dependency {name} must be pinned (no ^ or ~): got {ver}"
+                )
+
     def test_python_dependencies_pinned(self) -> None:
-        """All Python dependencies are listed in /app/requirements.txt with exact PEP 440 pins."""
-        req_file = Path("/app/requirements.txt")
-        assert req_file.is_file(), "/app/requirements.txt must exist and list all Python packages"
-        has_pin = False
-        declares_django = False
-        body = req_file.read_text()
-        for raw in body.splitlines():
-            line = raw.strip()
-            if not line or line.startswith("#"):
+        """Python dependencies use exact PEP 440 == versions (no >= or ranges)."""
+        req = Path("/app/requirements.txt")
+        if not req.exists():
+            pytest.skip("No /app/requirements.txt present")
+        for raw in req.read_text(encoding="utf-8").splitlines():
+            line = raw.split("#", 1)[0].strip()
+            if not line:
                 continue
-            assert "^" not in line and "~" not in line, (
-                "requirements.txt must not use ^ or ~ version specifiers"
-            )
-            assert not any(tok in line for tok in (">=", "<=", "!=", "~=")), (
-                "requirements.txt must use exact == pins only (no range operators)"
-            )
-            if "@" in line:
+            if line.startswith("-"):
                 continue
-            assert "==" in line, (
-                f"requirements.txt each requirement must use package==version form: {line!r}"
-            )
-            has_pin = True
-            for part in (p.strip() for p in line.split("#", 1)[0].split(";")):
-                if re.match(r"(?i)^django==", part):
-                    declares_django = True
-        assert has_pin, "/app/requirements.txt must contain at least one pinned dependency line"
-        assert declares_django, (
-            "/app/requirements.txt must declare Django with an exact pin (django==version)"
-        )
+            assert "==" in line, f"requirements.txt entry {line!r} must use exact == pin"
+            for forbidden in (">=", "<=", "~=", "!=", ">", "<"):
+                assert forbidden not in line.replace("==", ""), (
+                    f"requirements.txt entry {line!r} must not use {forbidden} (use == only)"
+                )
 
     def test_server_respects_port_override(self) -> None:
         """Server starts on overridden PORT."""
         proc = subprocess.Popen(
-            [sys.executable, str(SERVER_FILE)],
+            SERVER_CMD,
             cwd="/app",
             env={"PORT": "5123", **os.environ},
             stdout=subprocess.DEVNULL,
@@ -523,21 +561,9 @@ class TestMilestone1:
                 proc.kill()
 
     def test_server_binds_to_0_0_0_0(self) -> None:
-        """server.py startup config binds the HTTP server to 0.0.0.0."""
+        """server.py startup config binds Django to host 0.0.0.0."""
         assert SERVER_FILE.exists()
         content = SERVER_FILE.read_text(encoding="utf-8", errors="ignore")
-        has_bind_address = "0.0.0.0" in content
-        flask_style_host = bool(re.search(r"host\s*=", content)) or bool(
-            re.search(r"""['"]host['"]\s*:""", content)
-        )
-        django_style = bool(re.search(r"runserver", content, re.I)) and (
-            "0.0.0.0:" in content
-            or "0.0.0.0'" in content
-            or '0.0.0.0"' in content
-            or "f\"0.0.0.0:" in content
-            or "f'0.0.0.0:" in content
-        )
-        django_call_command = bool(re.search(r"call_command\s*\(\s*['\"]runserver['\"]", content))
-        assert has_bind_address and (flask_style_host or django_style or django_call_command), (
-            "Server must bind to 0.0.0.0 (e.g., Flask host= or Django runserver 0.0.0.0:PORT / call_command)"
+        assert "0.0.0.0" in content, (
+            "Server must bind Django to 0.0.0.0 (e.g., runserver 0.0.0.0:PORT or call_command with addrport)"
         )

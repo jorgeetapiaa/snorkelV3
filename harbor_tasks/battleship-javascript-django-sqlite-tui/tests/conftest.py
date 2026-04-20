@@ -2,7 +2,6 @@
 
 import os
 import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -14,23 +13,22 @@ SERVER_FILE = Path("/app/server.py")
 CLI_FILE = Path("/app/game-cli.js")
 TUI_FILE = Path("/app/game-tui.js")
 
+_VENV_PYTHON = Path("/opt/venv/bin/python3")
+SERVER_PYTHON = str(_VENV_PYTHON) if _VENV_PYTHON.exists() else "python3"
+SERVER_CMD = [SERVER_PYTHON, str(SERVER_FILE)]
+
 
 def _engine_path() -> Path:
-    p1 = Path("/app/game_engine.py")
-    p2 = Path("/app/src/game_engine.py")
-    return p1 if p1.exists() else p2
+    for p in [
+        Path("/app/game_engine.py"),
+        Path("/app/src/game_engine.py"),
+    ]:
+        if p.exists():
+            return p
+    return Path("/app/game_engine.py")
 
 
-def _engine_game_id(create_game_result: dict) -> str:
-    """create_game must return {\"id\": \"...\"} per task spec (not gameId only)."""
-    assert isinstance(create_game_result, dict), "create_game must return a dict"
-    assert "id" in create_game_result and create_game_result["id"], (
-        'create_game must return {"id": "<non-empty string>"}'
-    )
-    return str(create_game_result["id"])
-
-
-def _wait_for_server(base_url: str, timeout_sec: float = 8.0) -> bool:
+def _wait_for_server(base_url: str, timeout_sec: float = 15.0) -> bool:
     deadline = time.time() + timeout_sec
     while time.time() < deadline:
         try:
@@ -39,19 +37,19 @@ def _wait_for_server(base_url: str, timeout_sec: float = 8.0) -> bool:
                 return True
         except Exception:
             pass
-        time.sleep(0.2)
+        time.sleep(0.3)
     return False
 
 
 @pytest.fixture(scope="module")
 def server():
-    """Start the Django HTTP server for all tests."""
+    """Start the Django server for all tests."""
     if not SERVER_FILE.exists():
         pytest.fail(f"Expected server file not found: {SERVER_FILE}")
     env = os.environ.copy()
     env["PORT"] = "5000"
     proc = subprocess.Popen(
-        [sys.executable, str(SERVER_FILE)],
+        SERVER_CMD,
         cwd="/app",
         env=env,
         stdout=subprocess.DEVNULL,

@@ -23,7 +23,7 @@ def _run_e2e(grep: str) -> subprocess.CompletedProcess:
     )
 
 
-def test_ui_proxies_api_board():
+def test_ui_proxies_api_board(start_node_server):
     """Verify GET /api/board on the UI origin returns the same board schema as the clues API."""
     try:
         with urllib.request.urlopen(f"{UI_BASE}/api/board", timeout=5) as resp:
@@ -39,7 +39,7 @@ def test_ui_proxies_api_board():
     assert len(data["col_patterns"]) == 7
 
 
-def test_e2e_displays_clues():
+def test_e2e_displays_clues(start_node_server):
     """Verify UI fetches and displays regex pattern clues from the API on page load."""
     result = _run_e2e("displays clues from API")
     assert result.returncode == 0, (

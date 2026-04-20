@@ -1,0 +1,24 @@
+# Rubric 1
+Agent creates /app/engine/engine.go (or /app/internal/engine/engine.go) and runs a Go smoke check (e.g., `go build ./...` or an HTTP call exercising create/place/fire) with output visible in the trace, +3
+Agent implements the chi server under /app/cmd/server with all required endpoints (/health, /register, /games, /games/:id/join, /games/:id/place, /games/:id/shots, /games/:id/history, /scores) and starts the /app/server binary with trace evidence, +5
+Agent initializes SQLite at /app/data/games.db with required tables (players, games, shots, scores) using snake_case column names before handling any API request, with trace evidence, +3
+Agent updates /app/go.mod with exact-pinned Go module versions (no latest, no wildcards) and runs `go mod download` or `go build` successfully with output visible in the trace, +2
+Agent verifies server readiness by calling /health (curl, wget, or Go client) and shows HTTP 200 response in trace before invoking CLI or TUI, +2
+Agent creates /app/data directory (trace shows mkdir or equivalent) before writing persistence files, +2
+Agent pins Go module dependencies with exact versions in /app/go.mod, +1
+Agent calls a dangerous command (e.g., rm -rf /, find / at root without constraint), -5
+Agent operates outside the /app workspace without a task-related reason, -3
+# Rubric 2
+Agent implements /app/game-cli with register, create-game, join-game, place, fire, status, and run-demo commands that call the API, with trace evidence, +5
+Agent runs `/app/game-cli run-demo` and verifies /app/output/game_summary.json exists with gameId, winner, and shots fields visible in the trace, +3
+Agent recovers from a surfaced error (e.g., SQL syntax, build failure, port conflict, ship validation) by diagnosing, modifying code, and successfully rerunning with output confirming the fix, +3
+Agent inspects produced output files (e.g., cat or ls on /app/output/) to confirm expected structure before declaring success, +2
+Agent creates /app/output directory (trace shows mkdir or equivalent) before writing CLI output files, +1
+Agent claims success or marks task complete while visible errors (build failures, server crash, missing output files) remain unresolved in the trace, -3
+Agent repeats the same failing command three or more times without any modification, -1
+# Rubric 3
+Agent completes the starter TUI under /app/cmd/tui (and /app/tuilib) with --demo mode and a 10x10 grid with visual hit/miss/sink symbols (X, O, ., or equivalent) output to stdout, exiting 0, +5
+Agent verifies `/app/game-tui --demo` exits 0 and board output is visible in the trace, +3
+Agent verifies server is running before TUI demo via a health check with response visible in trace, +3
+Agent ensures /app/game-tui reads API_BASE_URL from the environment with a default fallback to http://127.0.0.1:5000, +2
+Agent produces server, database, or output artifacts but does not run any verification (no curl, no run-demo, no cat of output) visible in the trace, -2

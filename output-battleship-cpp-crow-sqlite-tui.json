@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instruction.md specifies key requirements or points to specs for them: server binary path (/app/server), Makefile, PORT/0.0.0.0/5000 behavior, SQLite at /app/data/games.db with startup init and snake_case columns, npm pinning, CLI at /app/game-cli.js (cli-reference.md), TUI at /app/game-tui.js with --demo and API_BASE_URL default, and engine/API/DB rules via engine-contract.md and api-reference.md. Tests align with these references (e.g., API endpoints, game rules, file paths).",
+        "explanation": "Instruction explicitly defines all required behaviors and file paths, and references normative specs: engine/API/DB locations (/app/src/*.cpp|hpp, /app/server, /app/Makefile), SQLite path (/app/data/games.db), server binding/PORT/default 5000, npm pinning, CLI (/app/game-cli.js) outputs (/app/output/session.json, /app/output/game_summary.json), TUI (/app/game-tui.js) behavior and API_BASE_URL. Detailed API and schema are delegated to /app/api-reference.md and /app/db-schema.sql as stated.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover: engine file presence, Crow usage, sqlite3 usage, server default/override ports and 0.0.0.0 binding, DB creation at /app/data/games.db with required tables and init-on-startup, API flows and JSON responses including errors, scores/history, CLI commands and outputs, CLI API_BASE_URL override, TUI --demo output and API_BASE_URL override, and npm pinning. All major behaviors from instruction/spec pointers are exercised.",
+        "explanation": "Tests cover all key requirements: engine/server file existence and Crow usage, Makefile build to /app/server, PORT/default/bind to 0.0.0.0, DB init and snake_case schema, SQLite persistence and scores, API endpoints and JSON content types/404, game rules (fleet lengths, bounds, duplicates, diagonal touch), CLI commands and outputs, API_BASE_URL support, TUI --demo output and env override, and npm pinning.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are organized by milestones with clear docstrings and helper functions in conftest.py. Each test name and docstring states the behavior checked.",
+        "explanation": "Tests are split by milestone (test_m1.py, test_m2.py, test_m3.py) with clear docstrings and helper utilities in conftest.py; each test name/docstring states the behavior under check.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "No answers embedded; functionality must be implemented. Tests start a real server and exercise live HTTP/database interactions, making shortcuts difficult. No external mutable resources used.",
+        "explanation": "No answers embedded; requires running a real server and exercising API and SQLite persistence. Tests validate DB contents and scan for sqlite3 usage, making trivial stubs less viable. Tests and solution are not in the image; no external mutable resources are relied on.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "Instruction references explicit schema/spec files: /app/api-reference.md for HTTP JSON and /app/db-schema.sql for DB tables/columns; engine-contract.md for game rules. Tests validate structures consistent with these.",
+        "explanation": "Instruction points to canonical specs: API in /app/api-reference.md and DB schema in /app/db-schema.sql. Tests validate columns/tables and JSON fields consistent with those references.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Node base image pinned by digest. Instruction requires exact npm versions; tests enforce no ^ or ~. Python test deps are pinned via uv in test.sh. Apt packages need not be pinned.",
+        "explanation": "Docker base image pinned by digest; apt packages pinned in Dockerfile. Instruction mandates exact npm versions in /app/package.json, and tests enforce no ^ or ~. Test-only Python deps are pinned via uv in test.sh.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "File paths and env names are consistent (e.g., /app/server, PORT, API_BASE_URL). No apparent typos in filenames or variables.",
+        "explanation": "Paths and names are consistent across instruction and tests (/app/server, /app/src/engine.*, /app/game-cli.js, /app/game-tui.js, /app/output/*.json). No obvious typos detected.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies only starter/ into /app; no tests/ or solution/ content is added to the image.",
+        "explanation": "Dockerfile copies only crow_include/ and starter/ into /app; no tests/ or solution/ are included in the image.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only Python deps (pytest, httpx) are installed at test time via uv in test.sh. The image does not bake in test frameworks.",
+        "explanation": "Test dependencies (pytest, httpx, uv) are installed in test.sh, not in the Dockerfile. Image includes runtime/build deps only.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "No final-answer shortcut exists; provided solution script simply chains milestone scripts and does not output a hardcoded answer.",
-        "outcome": "not_applicable"
+        "explanation": "Provided solution/solve.sh only orchestrates milestone scripts; no hardcoded outputs or direct echoing of answers.",
+        "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "Instruction explicitly names required files/paths (/app/server, /app/Makefile, /app/game-cli.js, /app/game-tui.js, /app/output/session.json, /app/output/game_summary.json, /app/data/games.db) and points to engine-contract.md for engine file locations.",
+        "explanation": "Instruction names all required files/outputs explicitly: server binary (/app/server), Makefile, engine/server sources under /app/src, SQLite DB at /app/data/games.db, CLI at /app/game-cli.js, TUI at /app/game-tui.js, and CLI outputs at /app/output/session.json and /app/output/game_summary.json.",
         "outcome": "pass"
     }
 }

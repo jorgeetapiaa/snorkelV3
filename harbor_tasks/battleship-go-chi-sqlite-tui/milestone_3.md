@@ -1,0 +1,1 @@
+Milestone 3: A starter TUI exists at /app/cmd/tui/main.go with tview and grid scaffolding already in place under /app/tuilib. Complete it so /app/game-tui --demo plays an automated game via the API, renders the board with visual hit/miss/sink feedback to stdout, and exits 0. Uses API_BASE_URL (default http://127.0.0.1:5000).

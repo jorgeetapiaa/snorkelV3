@@ -3,36 +3,120 @@
 
 set -euo pipefail
 
-cat > /app/package.json << 'PKG'
-{
-  "name": "battleship-tui",
-  "version": "1.0.0",
-  "dependencies": {
-    "blessed": "0.1.81"
+mkdir -p /app/lib
+
+cat > /app/lib/env.js << 'ENVJS'
+"use strict";
+
+function getApiBaseUrl() {
+  return process.env.API_BASE_URL || "http://127.0.0.1:5000";
+}
+
+module.exports = { getApiBaseUrl };
+ENVJS
+
+cat > /app/lib/constants.js << 'CONSTANTS'
+"use strict";
+
+const BOARD_SIZE = 10;
+const WATER_SYMBOL = ".";
+const HIT_SYMBOL = "X";
+const MISS_SYMBOL = "O";
+const SINK_SYMBOL = "X";
+
+module.exports = {
+  BOARD_SIZE,
+  WATER_SYMBOL,
+  HIT_SYMBOL,
+  MISS_SYMBOL,
+  SINK_SYMBOL,
+};
+CONSTANTS
+
+cat > /app/lib/symbols.js << 'SYMBOLS'
+"use strict";
+
+const { WATER_SYMBOL, HIT_SYMBOL, MISS_SYMBOL, SINK_SYMBOL } = require("./constants");
+
+function symbolForResult(result) {
+  switch (result) {
+    case "hit":  return HIT_SYMBOL;
+    case "sink": return SINK_SYMBOL;
+    case "miss": return MISS_SYMBOL;
+    default:     return WATER_SYMBOL;
   }
 }
-PKG
 
-cd /app && npm install --omit=dev
+module.exports = { symbolForResult };
+SYMBOLS
 
-cat > /app/game-tui.js << 'TUI'
-#!/usr/bin/env node
+cat > /app/lib/grid.js << 'GRID'
+"use strict";
 
-const blessed = require("blessed");
-const API_BASE_URL = process.env.API_BASE_URL || "http://127.0.0.1:5000";
+const { BOARD_SIZE, WATER_SYMBOL } = require("./constants");
+const { symbolForResult } = require("./symbols");
 
-function parseArgs(argv) {
-  const out = {};
-  for (let i = 0; i < argv.length; i++) {
-    const token = argv[i];
-    if (token.startsWith("--")) {
-      const key = token.slice(2);
-      out[key] = argv[i + 1];
-      i += 1;
+function createEmptyGrid() {
+  return Array(BOARD_SIZE)
+    .fill(null)
+    .map(() => Array(BOARD_SIZE).fill(WATER_SYMBOL));
+}
+
+function formatGrid(title, grid) {
+  const header =
+    "   " + Array.from({ length: BOARD_SIZE }, (_, i) => i).join(" ");
+  const rows = grid.map((row, i) => `${i}  ${row.join(" ")}`);
+  return [title, "", header, ...rows].join("\n");
+}
+
+function updateGridWithShots(grid, shots) {
+  for (const shot of shots) {
+    if (
+      shot.row >= 0 &&
+      shot.row < BOARD_SIZE &&
+      shot.col >= 0 &&
+      shot.col < BOARD_SIZE
+    ) {
+      grid[shot.row][shot.col] = symbolForResult(shot.result);
     }
   }
-  return out;
 }
+
+module.exports = { createEmptyGrid, formatGrid, updateGridWithShots };
+GRID
+
+cat > /app/lib/display.js << 'DISPLAY'
+"use strict";
+
+const blessed = require("blessed");
+
+function displayBoard(content) {
+  if (process.stdout.isTTY) {
+    const screen = blessed.screen({ smartCSR: true });
+    const box = blessed.box({
+      content,
+      top: "center",
+      left: "center",
+      width: "shrink",
+      height: "shrink",
+      border: { type: "line" },
+      style: { border: { fg: "cyan" } },
+    });
+    screen.append(box);
+    screen.render();
+    screen.destroy();
+  } else {
+    process.stdout.write(content + "\n");
+  }
+}
+
+module.exports = { displayBoard };
+DISPLAY
+
+cat > /app/lib/api-client.js << 'APICLIENT'
+"use strict";
+
+const { getApiBaseUrl } = require("./env");
 
 async function callApi(path, method = "GET", body = undefined) {
   const options = { method, headers: {} };
@@ -40,7 +124,7 @@ async function callApi(path, method = "GET", body = undefined) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
   }
-  const res = await fetch(`${API_BASE_URL}${path}`, options);
+  const res = await fetch(`${getApiBaseUrl()}${path}`, options);
   const text = await res.text();
   let data;
   try {
@@ -55,6 +139,31 @@ async function callApi(path, method = "GET", body = undefined) {
   return data;
 }
 
+module.exports = { callApi };
+APICLIENT
+
+cat > /app/lib/args.js << 'ARGS'
+"use strict";
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    const token = argv[i];
+    if (token.startsWith("--")) {
+      const key = token.slice(2);
+      out[key] = argv[i + 1];
+      i += 1;
+    }
+  }
+  return out;
+}
+
+module.exports = { parseArgs };
+ARGS
+
+cat > /app/lib/fleet-data.js << 'FLEETDATA'
+"use strict";
+
 const FLEET_P1 = [
   { row: 0, col: 0, length: 5, orientation: "horizontal" },
   { row: 2, col: 0, length: 4, orientation: "horizontal" },
@@ -62,6 +171,7 @@ const FLEET_P1 = [
   { row: 6, col: 0, length: 3, orientation: "horizontal" },
   { row: 8, col: 0, length: 2, orientation: "horizontal" },
 ];
+
 const FLEET_P2 = [
   { row: 0, col: 6, length: 5, orientation: "vertical" },
   { row: 1, col: 8, length: 4, orientation: "vertical" },
@@ -70,19 +180,16 @@ const FLEET_P2 = [
   { row: 8, col: 1, length: 2, orientation: "horizontal" },
 ];
 
-function renderBoard(shots) {
-  const grid = Array(10).fill(null).map(() => Array(10).fill("."));
-  for (const s of shots) {
-    const r = s.row;
-    const c = s.col;
-    if (r >= 0 && r < 10 && c >= 0 && c < 10) {
-      grid[r][c] = s.result === "hit" || s.result === "sink" ? "X" : "O";
-    }
-  }
-  const header = "   " + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].join(" ");
-  const rows = grid.map((row, i) => `${i}  ${row.join(" ")}`);
-  return ["Battleship - Target Board", "", header, ...rows].join("\n");
-}
+module.exports = { FLEET_P1, FLEET_P2 };
+FLEETDATA
+
+cat > /app/lib/demo-runner.js << 'DEMORUNNER'
+"use strict";
+
+const { callApi } = require("./api-client");
+const { FLEET_P1, FLEET_P2 } = require("./fleet-data");
+const { createEmptyGrid, formatGrid, updateGridWithShots } = require("./grid");
+const { displayBoard } = require("./display");
 
 async function runDemo() {
   const p1 = await callApi("/register", "POST", { name: "TUI_1" });
@@ -128,29 +235,23 @@ async function runDemo() {
     if (gameOver) break;
   }
 
-  const boardText = renderBoard(p1Shots);
+  const grid = createEmptyGrid();
+  updateGridWithShots(grid, p1Shots);
+  const boardText = formatGrid("Battleship - Target Board", grid);
   const footer = `\nWinner: ${winner || "N/A"}\n(. = water, O = miss, X = hit/sink)`;
-  const fullContent = boardText + footer;
-
-  if (process.stdout.isTTY) {
-    const screen = blessed.screen({ smartCSR: true });
-    const box = blessed.box({
-      content: fullContent,
-      top: "center",
-      left: "center",
-      width: "shrink",
-      height: "shrink",
-      border: { type: "line" },
-      style: { border: { fg: "cyan" } },
-    });
-    screen.append(box);
-    screen.render();
-    screen.destroy();
-  } else {
-    process.stdout.write(fullContent + "\n");
-  }
+  displayBoard(boardText + footer);
   process.exit(0);
 }
+
+module.exports = { runDemo };
+DEMORUNNER
+
+cat > /app/game-tui.js << 'TUI'
+#!/usr/bin/env node
+"use strict";
+
+const { parseArgs } = require("./lib/args");
+const { runDemo } = require("./lib/demo-runner");
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));

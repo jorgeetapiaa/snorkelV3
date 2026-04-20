@@ -12,14 +12,23 @@ export default defineConfig({
     trace: "off",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    command: "node /app/server.js",
-    url: "http://127.0.0.1:3000",
-    reuseExistingServer: true,
-    timeout: 15000,
-    env: {
-      PORT: "3000",
-      API_BASE_URL: "http://127.0.0.1:5000",
+  webServer: [
+    {
+      command: "python3 /app/clues_api.py",
+      url: "http://127.0.0.1:5000/health",
+      reuseExistingServer: true,
+      timeout: 10000,
+      env: { PORT: "5000" },
     },
-  },
+    {
+      command: "node /app/server.js",
+      url: "http://127.0.0.1:3000",
+      reuseExistingServer: true,
+      timeout: 15000,
+      env: {
+        PORT: "3000",
+        API_BASE_URL: "http://127.0.0.1:5000",
+      },
+    },
+  ],
 });

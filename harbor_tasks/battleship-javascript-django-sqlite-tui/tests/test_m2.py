@@ -3,7 +3,6 @@
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
 
 import httpx
@@ -11,7 +10,7 @@ import httpx
 from conftest import (
     API_BASE,
     CLI_FILE,
-    SERVER_FILE,
+    SERVER_CMD,
     _fleet_p1,
     _fleet_p2,
     _register_player,
@@ -85,7 +84,7 @@ class TestMilestone2:
         """CLI honors API_BASE_URL environment variable."""
         env = {"PORT": "5001", **os.environ}
         proc = subprocess.Popen(
-            [sys.executable, str(SERVER_FILE)],
+            SERVER_CMD,
             cwd="/app",
             env=env,
             stdout=subprocess.DEVNULL,

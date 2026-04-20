@@ -4,22 +4,19 @@ WORKDIR /app
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        ca-certificates \
-        curl \
-        g++ \
-        git \
-        libasio-dev \
-        libcurl4-openssl-dev \
-        libsqlite3-dev \
-        make \
-        python3 \
+        ca-certificates=20230311+deb12u1 \
+        curl=7.88.1-10+deb12u14 \
+        g++=4:12.2.0-3 \
+        libasio-dev=1:1.22.1-1 \
+        libcurl4-openssl-dev=7.88.1-10+deb12u14 \
+        libsqlite3-dev=3.40.1-2+deb12u2 \
+        make=4.3-4.1 \
+        python3=3.11.2-1+b1 \
     && rm -rf /var/lib/apt/lists/*
 
-RUN git clone --depth 1 --branch v1.2.1.2 https://github.com/CrowCpp/Crow.git /tmp/crow \
-    && cd /tmp/crow \
-    && git checkout 2f224d4622381ef02d47fc03d1fcbe0190f079d5 \
-    && cp -r include/* /usr/local/include/ \
-    && rm -rf /tmp/crow
+# Crow header-only library is vendored at environment/crow_include/
+# (Crow v1.2.1.2 commit 2f224d4622381ef02d47fc03d1fcbe0190f079d5).
+COPY crow_include/ /usr/local/include/
 
 COPY starter/ /app/
 RUN cd /app && npm install --omit=dev

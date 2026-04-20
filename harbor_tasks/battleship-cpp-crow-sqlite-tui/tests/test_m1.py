@@ -89,13 +89,14 @@ class TestMilestone1:
 
     def test_uses_sqlite3(self) -> None:
         """Application uses sqlite3 for persistence."""
-        for path in [Path("/app/src/db.cpp"), Path("/app/src/db.hpp"),
-                     Path("/app/src/server.cpp"), Path("/app/Makefile")]:
-            if path.exists():
-                content = path.read_text(encoding="utf-8", errors="ignore")
-                if "sqlite3" in content.lower():
-                    return
-        raise AssertionError("No C++ source or Makefile with sqlite3 reference found")
+        for src_dir in [Path("/app"), Path("/app/src")]:
+            if not src_dir.is_dir():
+                continue
+            for ext in ("*.cpp", "*.hpp", "*.h", "*.cc", "*.cxx"):
+                for path in src_dir.glob(ext):
+                    if "sqlite3" in path.read_text(encoding="utf-8", errors="ignore").lower():
+                        return
+        raise AssertionError("No C++ source file in /app or /app/src references sqlite3")
 
     def test_crow_dependency(self) -> None:
         """Server uses Crow HTTP framework."""
@@ -447,6 +448,86 @@ class TestMilestone1:
             assert "~" not in str(ver) and "^" not in str(ver), (
                 f"npm dependency {name} must be pinned (no ^ or ~): got {ver}"
             )
+
+    def test_gameplay_persisted_to_sqlite(self, server) -> None:
+        """Played games, shots, and score updates are written to /app/data/games.db (not just kept in memory)."""
+        p1_id = _register_player(API_BASE, "PersistCheck-A")
+        p2_id = _register_player(API_BASE, "PersistCheck-B")
+        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1_id}, timeout=4.0)
+        assert create.status_code == 201
+        game_id = create.json()["gameId"]
+        assert httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2_id}, timeout=4.0).status_code == 200
+        assert httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1_id, "ships": _fleet_p1()}, timeout=4.0).status_code == 200
+        assert httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2_id, "ships": _fleet_p2()}, timeout=4.0).status_code == 200
+        p2_cells = [(0, 6), (1, 6), (2, 6), (3, 6), (4, 6), (1, 8), (2, 8), (3, 8), (4, 8), (6, 6), (7, 6), (8, 6), (6, 8), (7, 8), (8, 8), (8, 1), (8, 2)]
+        p2_miss = [(9, 9), (9, 8), (9, 7), (9, 6), (9, 5), (9, 4), (9, 3), (9, 2), (9, 1), (7, 9), (6, 9), (5, 9), (4, 9), (3, 9), (2, 9), (1, 9), (0, 9)]
+        p1_won = False
+        for idx, (row, col) in enumerate(p2_cells):
+            shot = httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p1_id, "row": row, "col": col}, timeout=4.0)
+            assert shot.status_code == 200
+            data = shot.json()
+            if data.get("gameOver"):
+                p1_won = data.get("winner") == p1_id
+                break
+            mr, mc = p2_miss[idx]
+            assert httpx.post(f"{API_BASE}/games/{game_id}/shots", json={"playerId": p2_id, "row": mr, "col": mc}, timeout=4.0).status_code == 200
+        assert p1_won, "demo game must end with player 1 winning"
+
+        conn = sqlite3.connect("file:/app/data/games.db?mode=ro", uri=True)
+        try:
+            game_row = conn.execute(
+                "SELECT player1_id, player2_id, state FROM games WHERE id = ?",
+                (game_id,),
+            ).fetchone()
+            assert game_row is not None, "games table must contain the played game (state must be persisted to SQLite, not memory)"
+            assert game_row[0] == p1_id, f"games.player1_id must equal {p1_id}, got {game_row[0]!r}"
+            assert game_row[1] == p2_id, f"games.player2_id must equal {p2_id}, got {game_row[1]!r}"
+            assert game_row[2] == "finished", f"games.state must be 'finished' after winning shot, got {game_row[2]!r}"
+
+            shot_count = conn.execute(
+                "SELECT COUNT(*) FROM shots WHERE game_id = ?",
+                (game_id,),
+            ).fetchone()[0]
+            assert shot_count >= 17, (
+                f"shots table must record every shot fired during the API game, got {shot_count} rows for game_id {game_id}"
+            )
+            distinct_shooters = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT DISTINCT shooter_id FROM shots WHERE game_id = ?",
+                    (game_id,),
+                ).fetchall()
+            }
+            assert {p1_id, p2_id}.issubset(distinct_shooters), (
+                f"shots table must record both players as shooters, got {distinct_shooters!r}"
+            )
+            allowed_results = {"hit", "miss", "sink"}
+            shot_results = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT DISTINCT result FROM shots WHERE game_id = ?",
+                    (game_id,),
+                ).fetchall()
+            }
+            assert shot_results.issubset(allowed_results), (
+                f"shots.result values must be hit/miss/sink, got {shot_results!r}"
+            )
+
+            winner_score = conn.execute(
+                "SELECT wins, total_games FROM scores WHERE player_id = ?",
+                (p1_id,),
+            ).fetchone()
+            loser_score = conn.execute(
+                "SELECT wins, total_games FROM scores WHERE player_id = ?",
+                (p2_id,),
+            ).fetchone()
+            assert winner_score is not None, "scores row for the winner must be persisted in SQLite"
+            assert loser_score is not None, "scores row for the loser must be persisted in SQLite"
+            assert winner_score[0] >= 1, f"winner wins column must be >=1, got {winner_score[0]}"
+            assert winner_score[1] >= 1, f"winner total_games column must be >=1, got {winner_score[1]}"
+            assert loser_score[1] >= 1, f"loser total_games column must be >=1, got {loser_score[1]}"
+        finally:
+            conn.close()
 
     def test_server_binds_to_all_interfaces(self) -> None:
         """Server listens on 0.0.0.0 for the configured PORT."""

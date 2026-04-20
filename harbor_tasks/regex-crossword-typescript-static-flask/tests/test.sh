@@ -41,11 +41,11 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# Install Node test deps and Playwright (test-only, per AGENTS)
+# Install Node test deps and Playwright
 cd /tests
-npm ci
+npm ci || { echo "ERROR: npm ci failed" >&2; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
-npx playwright install-deps chromium
+npx playwright install-deps chromium || true
 npx playwright install chromium
 
 # Run milestone tests
