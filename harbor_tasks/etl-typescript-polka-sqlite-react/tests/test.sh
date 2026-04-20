@@ -44,8 +44,10 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# Mock API server (Polka) is test-only; install here instead of the task image Dockerfile.
-cd /app && npm install polka@0.5.2
+# Mock API server (Polka) is test-only; install here instead of the task image
+# Dockerfile, with --no-save so the image-shipped /app/package-lock.json is not
+# rewritten during verification (the dep is pinned to an exact version inline).
+cd /app && npm install --no-save polka@0.5.2
 
 # Install Chromium browser runtime for Playwright (used by milestone 4 UI tests).
 uvx -p 3.13 -w playwright==1.49.1 playwright install --with-deps chromium

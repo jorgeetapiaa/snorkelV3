@@ -1,5 +1,7 @@
 """Tests for milestone 4: React UI renders the exported CSV via Polka."""
 
+import re
+
 import requests
 from playwright.sync_api import expect, sync_playwright
 
@@ -19,14 +21,20 @@ def test_ui_source_and_build_present():
 
 
 def test_csv_url_constant_was_set():
-    """Agent must replace the CSV_URL TODO placeholder in src/config.ts."""
+    """Agent must wire CSV_URL to an absolute API URL per /app/ui-contract.md."""
     content = UI_CONFIG_FILE.read_text(encoding="utf-8")
     assert "TODO" not in content, (
         "src/config.ts still contains the TODO placeholder. "
-        "Set CSV_URL to the Polka endpoint that serves user_activity.csv."
+        "Set CSV_URL to the absolute Polka endpoint that serves "
+        "/api/user-activity.csv (see /app/ui-contract.md)."
     )
-    assert "user-activity.csv" in content, (
-        "CSV_URL should point at /api/user-activity.csv on the Polka server."
+    assert "/api/user-activity.csv" in content, (
+        "CSV_URL must reference the /api/user-activity.csv endpoint."
+    )
+    assert re.search(r"https?://[^\s\"']+/api/user-activity\.csv", content), (
+        "CSV_URL must be an absolute URL with scheme, host, and port pointing "
+        "at the API origin (see /app/ui-contract.md). Path-only or relative "
+        "values resolve against the dashboard's static origin and fail."
     )
 
 

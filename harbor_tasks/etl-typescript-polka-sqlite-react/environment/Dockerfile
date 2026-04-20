@@ -12,7 +12,7 @@ RUN apt-get update \
         g++ \
     && rm -rf /var/lib/apt/lists/*
 
-RUN npm install \
+RUN npm ci \
     && npm install -g tsx@4.19.0 \
     && npm --prefix /app/ui ci \
     && npm --prefix /app/ui run build
