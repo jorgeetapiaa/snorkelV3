@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import time
@@ -38,6 +39,34 @@ class TestMilestone1:
     def test_makefile_exists(self) -> None:
         """Makefile exists at /app/Makefile for building C++ binaries."""
         assert Path("/app/Makefile").exists(), "Expected Makefile at /app/Makefile"
+
+    def test_makefile_actually_builds_server(self, tmp_path) -> None:
+        """`make` from /app rebuilds /app/server from src/server.cpp."""
+        if not Path("/app/Makefile").exists():
+            pytest.skip("No Makefile at /app/Makefile")
+
+        backup = tmp_path / "server.bak"
+        if SERVER_BIN.exists():
+            shutil.copy2(SERVER_BIN, backup)
+            SERVER_BIN.unlink()
+
+        try:
+            result = subprocess.run(
+                ["make", "-C", "/app", "server"],
+                capture_output=True,
+                text=True,
+                timeout=180,
+            )
+            assert result.returncode == 0, (
+                f"`make -C /app server` failed (exit {result.returncode}).\n"
+                f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+            )
+            assert SERVER_BIN.exists(), "Makefile did not produce /app/server"
+            assert os.access(SERVER_BIN, os.X_OK), "/app/server is not executable"
+        finally:
+            if not SERVER_BIN.exists() and backup.exists():
+                shutil.copy2(backup, SERVER_BIN)
+                os.chmod(SERVER_BIN, 0o755)
 
     def test_server_listens_on_5000_when_port_env_unset(self) -> None:
         """Server binds to default port 5000 when PORT is not set."""
@@ -87,23 +116,53 @@ class TestMilestone1:
         finally:
             conn.close()
 
-    def test_uses_sqlite3(self) -> None:
-        """Application uses sqlite3 for persistence."""
-        for src_dir in [Path("/app"), Path("/app/src")]:
-            if not src_dir.is_dir():
-                continue
-            for ext in ("*.cpp", "*.hpp", "*.h", "*.cc", "*.cxx"):
-                for path in src_dir.glob(ext):
-                    if "sqlite3" in path.read_text(encoding="utf-8", errors="ignore").lower():
-                        return
-        raise AssertionError("No C++ source file in /app or /app/src references sqlite3")
-
     def test_crow_dependency(self) -> None:
         """Server uses Crow HTTP framework."""
         src = Path("/app/src/server.cpp")
         assert src.exists(), "Expected server source at /app/src/server.cpp"
         content = src.read_text(encoding="utf-8", errors="ignore")
         assert "crow" in content.lower(), "server.cpp must use Crow (include crow.h or similar)"
+
+    def test_server_links_libsqlite3(self) -> None:
+        """/app/server depends on the sqlite3 C library at the binary level."""
+        if not SERVER_BIN.exists():
+            pytest.fail(f"Expected server binary not found: {SERVER_BIN}")
+
+        ldd = subprocess.run(
+            ["ldd", str(SERVER_BIN)],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        ldd_output = (ldd.stdout or "") + (ldd.stderr or "")
+
+        if "libsqlite3" in ldd_output:
+            return
+
+        if "not a dynamic executable" in ldd_output or ldd.returncode != 0:
+            nm = subprocess.run(
+                ["nm", "-D", "--defined-only", str(SERVER_BIN)],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            symbols = (nm.stdout or "") + (nm.stderr or "")
+            if not symbols.strip() or "no symbols" in symbols.lower():
+                nm = subprocess.run(
+                    ["nm", str(SERVER_BIN)],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                )
+                symbols = (nm.stdout or "") + (nm.stderr or "")
+            if "sqlite3_" in symbols:
+                return
+
+        raise AssertionError(
+            "/app/server does not depend on libsqlite3. The server must rely on the "
+            "libsqlite3 C API for persistence (per /app/engine-contract.md). "
+            f"ldd output:\n{ldd_output}"
+        )
 
     def test_engine_rejects_ships_touching_diagonally(self, server) -> None:
         """Engine rejects ship placements that touch another ship diagonally."""

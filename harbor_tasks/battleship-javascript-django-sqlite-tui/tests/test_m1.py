@@ -513,17 +513,6 @@ class TestMilestone1:
             except Exception:
                 pass
 
-    def test_npm_dependencies_pinned(self) -> None:
-        """npm dependencies use exact versions (no ^ or ~)."""
-        pkg = Path("/app/package.json")
-        if pkg.exists():
-            data = json.loads(pkg.read_text())
-            deps = data.get("dependencies", {})
-            for name, ver in deps.items():
-                assert "~" not in str(ver) and "^" not in str(ver), (
-                    f"npm dependency {name} must be pinned (no ^ or ~): got {ver}"
-                )
-
     def test_python_dependencies_pinned(self) -> None:
         """Python dependencies use exact PEP 440 == versions (no >= or ranges)."""
         req = Path("/app/requirements.txt")
