@@ -1,0 +1,32 @@
+# Rubric 1
+Agent creates /app/ExportActivityCsv.ts using a visible write or edit command in the trace, +3
+Agent installs npm dependencies including better-sqlite3 before running the exporter (trace shows npm install), +3
+Agent runs npx tsx /app/ExportActivityCsv.ts and trace shows program output, +3
+Agent issues a successful HTTP request to the activities API honoring API_BASE_URL or the default base URL, +3
+Agent creates /app/output and /app/data when needed (trace shows mkdir or equivalent), +2
+Agent inspects or opens /app/api_response_schema.json while implementing (trace shows cat, less, or editor), +2
+Agent recovers from a TypeScript compile or runtime error by editing the file and re-running until npx tsx succeeds, +2
+Agent claims success while compile or runtime errors remain visible in the trace, -3
+Agent finishes the session without having run npx tsx or an equivalent runner in the trace, -3
+Agent repeats the identical failing shell command three or more times without changing arguments or scripts, -2
+
+# Rubric 2
+Agent requests paginated activities using page numbers guided by total_pages from API responses, +3
+Agent retries GET requests after HTTP 429 or 5xx responses on page fetches until retry succeeds or limits are reached, +3
+Agent merges activities for the same user id across multiple pages into one logical user record, +3
+Agent skips malformed user payloads that fail structural validation instead of crashing the exporter, +3
+Agent uses backoff or sleep between retries for transient HTTP failures (trace shows delay), +2
+Agent produces enough distinct successful page fetches to cover the seeded dataset rather than guessing one page, +2
+Agent finalizes CSV output before the activities request count in server stats reflects enough paginated fetches for the seeded multi-page dataset, -3
+Agent proceeds after a single 503 on a required page without issuing further retry requests for that page, -2
+
+# Rubric 3
+Agent persists users and activities into /app/data/etl.db using the required schema (trace shows successful run or inspection output), +3
+Agent writes /app/output/user_activity.csv with required columns sorted for active users using counts aligned to SQLite aggregates, +3
+Agent exits non-zero with stderr containing malformed JSON or invalid JSON when the API returns a non-JSON body, +3
+Agent exits non-zero with stderr containing a failure word plus HTTP or transient context when page fetches never succeed, +3
+Agent ensures /app/data exists before sqlite writes (trace shows mkdir or equivalent), +2
+Agent runs a short post-write check on the CSV or database such as head, wc, or sqlite3 with visible output in the trace, +2
+Agent filters persisted activities to allowed activity types before exporting aggregated counts, +2
+Agent runs a destructive command such as rm -rf / or filesystem-wide find without narrowing paths, -5
+Agent changes working directory to paths outside /app for routine commands without task justification shown in trace, -3
