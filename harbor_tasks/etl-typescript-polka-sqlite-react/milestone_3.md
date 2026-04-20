@@ -1,0 +1,1 @@
+Milestone 3: The exporter produces /app/data/etl.db and /app/output/user_activity.csv exactly as described in /app/etl-contract.md, and exits non-zero with the specified stderr context on persistent API failures and on malformed JSON responses.

@@ -3,9 +3,12 @@
 # Ensure reward.txt is created even on early exit/failure
 trap 'if [ ! -f /logs/verifier/reward.txt ]; then echo 0 > /logs/verifier/reward.txt; fi' EXIT
 
-# Install curl (pinned for reproducibility; matches node:20.18.3-bookworm-slim / Debian Bookworm)
+# System packages for the verifier only (not baked into the task image).
+# curl: uv installer. python3: static UI server for Playwright (python3 -m http.server).
 apt-get update
-apt-get install -y curl=7.88.1-10+deb12u14
+apt-get install -y --no-install-recommends \
+  curl=7.88.1-10+deb12u14 \
+  python3
 
 # Install uv
 curl -LsSf https://astral.sh/uv/0.9.5/install.sh | sh

@@ -1,1 +1,0 @@
-Milestone 3: The exporter persists users and the allowed activity types into /app/data/etl.db using the schema in /app/db_schema.sql, and writes /app/output/user_activity.csv with the columns, sort order, and formatting defined in the task. Persistent API failures and malformed JSON responses each cause a non-zero exit with the specified stderr context.

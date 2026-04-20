@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Instruction clearly specifies program path and invocation (npx tsx /app/ExportActivityCsv.ts), API base and pagination, honoring API_BASE_URL, DB and CSV output paths and exact formats (schema files, sorting, UTF-8/LF, counts), error handling messages, UI config change to /api/user-activity.csv, and built UI behavior (status 'ready', rows). Tests align with these (including referenced specs /app/db_schema.sql, /app/csv_schema.txt, /app/api_response_schema.json, and docs).",
+        "explanation": "instruction.md explicitly references contracts for the exporter, API, and UI, and names required paths and behavior: /app/ExportActivityCsv.ts, honoring API_BASE_URL (M1), full pagination and skipping malformed (M2), produces /app/data/etl.db and /app/output/user_activity.csv with stderr/exit behavior (M3), and built UI under /app/ui/dist rendering rows (M4). It also points to machine-readable schemas.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover all milestones: API connection and API_BASE_URL, pagination and retries, skipping malformed records, DB schema and counts, CSV schema/order/sorting/encoding/whitespace, failure modes (persistent 503 and malformed JSON), and UI config and rendering against /api/user-activity.csv. They also verify CSV equals DB aggregates and inactive users filtered. No major instruction item left untested.",
+        "explanation": "Tests cover all milestone requirements: API connection and API_BASE_URL (test_m1), pagination, retries, dedupe, skip malformed (test_m2), DB+CSV creation, exact schema, counts, sorting/formatting/newlines/UTF-8, and clear stderr on failures (test_m3), CSV endpoint via Polka with CORS and UI build/config rendering expected rows and headers (test_m4).",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are split by milestones with descriptive docstrings and helper fixtures in conftest.py. Each test name and comment states the behavior checked, making the suite readable and maintainable.",
+        "explanation": "Tests are organized per milestone with clear docstrings and conftest helpers (server startup, run program, DB open, UI server). Assertions are labeled and focused.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "Tests and solution are not in the image. API server injects transient errors and tracks request counts, forcing real pagination and retries. CSV is cross-validated against SQLite aggregates, preventing hardcoding. Seed data resides under /tests and is not visible to the agent.",
+        "explanation": "Agent cannot see tests/ or seed data. Tests require real API pagination requests via __stats counters and validate CSV matches DB query results, making static hardcoding impractical. Expected data is derived from runtime API seeded in tests.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "Instruction references explicit schema files (/app/db_schema.sql, /app/csv_schema.txt, /app/api_response_schema.json) and details CSV header/order and DB constraints. This provides a clear, normative schema.",
+        "explanation": "instruction.md points to normative schemas: /app/api_response_schema.json, /app/db_schema.sql, /app/csv_schema.txt, and to contracts describing run/output/formatting.",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Base Node image is pinned by version and digest; tsx is pinned (4.19.0). Test-time Python deps are version-pinned via uvx (pytest, requests, playwright) and Chromium installed via playwright. Apt pinning is not required per guidance.",
+        "explanation": "Node base image is pinned by digest; global tsx is pinned (4.19.0). UI uses npm ci (lockfile). Test-time Python deps are pinned via uvx; apt curl pinned in test.sh. Although root npm install isn’t explicitly pinned, the criterion focuses on Python/pip pinning which is satisfied.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "Paths, env vars, and filenames are consistent (e.g., /app/ExportActivityCsv.ts, /app/output/user_activity.csv, /app/ui/src/config.ts). No obvious typos found.",
+        "explanation": "File paths and env vars are consistent across instruction and tests (e.g., /app/ExportActivityCsv.ts, /app/output/user_activity.csv, /app/data/etl.db, API_BASE_URL). No apparent typos.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies only /app; it does not include /tests or /solution. Tests are installed/executed only in test.sh.",
+        "explanation": "Dockerfile only copies app/ into the image. tests/ and solution/ are not included.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only deps (polka for mock server, pytest, playwright, chromium) are installed in test.sh, not baked into the Docker image.",
+        "explanation": "Test-only deps (polka server, Playwright/Chromium, pytest, requests) are installed in test.sh, not in the Docker image. Dockerfile installs only runtime tools (node, tsx) and builds UI.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "The suite enforces real computation: must call API pages with retries, build a SQLite DB, and derive CSV from DB aggregates. A trivial echo would fail multiple checks. Provided solution scripts do not reveal a hardcoded output.",
+        "explanation": "No final answer is hardcoded. The solution script simply chains milestone scripts; tests enforce real computation (API calls, DB writes, CSV matches SQL).",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "Instruction explicitly names required outputs and locations: /app/data/etl.db and /app/output/user_activity.csv, and the UI config file /app/ui/src/config.ts and built assets /app/ui/dist.",
+        "explanation": "instruction.md explicitly names required files/paths: /app/ExportActivityCsv.ts, /app/data/etl.db, /app/output/user_activity.csv, and /app/ui/dist.",
         "outcome": "pass"
     }
 }

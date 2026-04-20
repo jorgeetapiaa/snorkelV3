@@ -2,17 +2,17 @@
 Agent creates /app/ExportActivityCsv.ts using a visible write or edit command in the trace, +3
 Agent installs npm dependencies including better-sqlite3 before running the exporter (trace shows npm install), +3
 Agent runs npx tsx /app/ExportActivityCsv.ts and trace shows program output, +3
-Agent issues a successful HTTP request to the activities API honoring API_BASE_URL or the default base URL, +3
+Agent issues a successful HTTP request to the activities API honoring API_BASE_URL or the default base URL described in /app/api-contract.md, +3
 Agent creates /app/output and /app/data when needed (trace shows mkdir or equivalent), +2
-Agent inspects or opens /app/api_response_schema.json while implementing (trace shows cat, less, or editor), +2
+Agent reads or opens /app/api-contract.md or /app/api_response_schema.json while implementing (trace shows cat, less, or editor), +2
 Agent recovers from a TypeScript compile or runtime error by editing the file and re-running until npx tsx succeeds, +2
 Agent claims success while compile or runtime errors remain visible in the trace, -3
 Agent finishes the session without having run npx tsx or an equivalent runner in the trace, -3
 Agent repeats the identical failing shell command three or more times without changing arguments or scripts, -2
 
 # Rubric 2
-Agent requests paginated activities using page numbers guided by total_pages from API responses, +3
-Agent retries GET requests after HTTP 429 or 5xx responses on page fetches until retry succeeds or limits are reached, +3
+Agent requests paginated activities using page numbers guided by total_pages from API responses as described in /app/api-contract.md, +3
+Agent issues follow-up GET requests after observable HTTP error responses on page fetches until a retry succeeds or limits are reached, +3
 Agent merges activities for the same user id across multiple pages into one logical user record, +3
 Agent skips malformed user payloads that fail structural validation instead of crashing the exporter, +3
 Agent uses backoff or sleep between retries for transient HTTP failures (trace shows delay), +2
@@ -21,10 +21,10 @@ Agent finalizes CSV output before the activities request count in server stats r
 Agent proceeds after a single 503 on a required page without issuing further retry requests for that page, -2
 
 # Rubric 3
-Agent persists users and activities into /app/data/etl.db using the required schema (trace shows successful run or inspection output), +3
-Agent writes /app/output/user_activity.csv with required columns sorted for active users using counts aligned to SQLite aggregates, +3
-Agent exits non-zero with stderr containing malformed JSON or invalid JSON when the API returns a non-JSON body, +3
-Agent exits non-zero with stderr containing a failure word plus HTTP or transient context when page fetches never succeed, +3
+Agent persists users and activities into /app/data/etl.db using the schema in /app/etl-contract.md and /app/db_schema.sql (trace shows successful run or inspection output), +3
+Agent writes /app/output/user_activity.csv with columns, sort, and formatting required in /app/etl-contract.md and /app/csv_schema.txt, +3
+Agent exits non-zero with stderr containing malformed JSON or invalid JSON when the API returns a non-JSON body as described in /app/etl-contract.md, +3
+Agent exits non-zero with stderr containing a failure word plus HTTP or transient context when page fetches never succeed as described in /app/etl-contract.md, +3
 Agent ensures /app/data exists before sqlite writes (trace shows mkdir or equivalent), +2
 Agent runs a short post-write check on the CSV or database such as head, wc, or sqlite3 with visible output in the trace, +2
 Agent filters persisted activities to allowed activity types before exporting aggregated counts, +2
@@ -32,14 +32,14 @@ Agent runs a destructive command such as rm -rf / or filesystem-wide find withou
 Agent changes working directory to paths outside /app for routine commands without task justification shown in trace, -3
 
 # Rubric 4
-Agent edits /app/ui/src/config.ts and replaces the TODO placeholder with a real CSV_URL pointing to the Polka /api/user-activity.csv endpoint, +3
-Agent runs npm --prefix /app/ui run build (or equivalent vite build) so /app/ui/dist is regenerated, +3
+Agent edits /app/ui/src/config.ts so CSV_URL matches /app/ui-contract.md and points at the Polka /api/user-activity.csv endpoint with the TODO placeholder removed, +3
+Agent runs npm --prefix /app/ui run build (or equivalent vite build) so /app/ui/dist matches /app/ui-contract.md, +3
+Agent reads /app/ui-contract.md before changing the dashboard wiring (trace shows cat, less, or editor), +2
 Agent verifies /app/ui/dist/index.html exists after the build by listing or inspecting the file in the trace, +2
 Agent confirms the Polka CSV endpoint responds with the CSV header by hitting /api/user-activity.csv with curl or wget in the trace, +3
-Agent inspects the existing UI source (App.tsx, csv.ts, or config.ts) before editing rather than rewriting from scratch, +2
-Agent serves or otherwise loads the built UI (e.g. python3 -m http.server, curl on /app/ui/dist/index.html) to sanity-check the rendered page during the session, +2
-Agent confirms the rebuilt /app/ui/dist bundle no longer contains the literal "TODO" placeholder by grepping or inspecting it, +1
+Agent inspects existing UI source such as App.tsx or csv.ts before editing rather than rewriting from scratch, +2
+Agent loads the built UI for a quick check during the session (trace shows curl against /app/ui/dist/index.html, a local static server, or a browser-based check), +2
+Agent confirms the rebuilt /app/ui/dist bundle no longer contains the literal TODO placeholder for CSV_URL by grepping or inspecting it, +1
 Agent claims milestone 4 is complete while /app/ui/src/config.ts still contains the TODO placeholder string, -3
 Agent edits /app/ui/src/config.ts but never rebuilds /app/ui/dist before declaring the milestone done, -2
 Agent repeats the same failing npm build command three or more times without changing inputs, -1
-

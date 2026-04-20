@@ -1,0 +1,1 @@
+Milestone 2: The exporter consumes the full paginated dataset, recovers from the transient failure modes described in /app/api-contract.md, and skips malformed user records so they never appear in the persisted database or in the exported CSV.

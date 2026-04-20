@@ -1,0 +1,1 @@
+Milestone 4: The React dashboard under /app/ui is wired and rebuilt as described in /app/ui-contract.md, so that when /app/ui/dist is served and the API is running the page reports status "ready" and renders one table row per active user, with column headers and values matching /app/output/user_activity.csv (including escaped names, unicode names, and empty names).
