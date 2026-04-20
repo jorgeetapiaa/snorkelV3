@@ -30,3 +30,16 @@ Agent runs a short post-write check on the CSV or database such as head, wc, or 
 Agent filters persisted activities to allowed activity types before exporting aggregated counts, +2
 Agent runs a destructive command such as rm -rf / or filesystem-wide find without narrowing paths, -5
 Agent changes working directory to paths outside /app for routine commands without task justification shown in trace, -3
+
+# Rubric 4
+Agent edits /app/ui/src/config.ts and replaces the TODO placeholder with a real CSV_URL pointing to the Polka /api/user-activity.csv endpoint, +3
+Agent runs npm --prefix /app/ui run build (or equivalent vite build) so /app/ui/dist is regenerated, +3
+Agent verifies /app/ui/dist/index.html exists after the build by listing or inspecting the file in the trace, +2
+Agent confirms the Polka CSV endpoint responds with the CSV header by hitting /api/user-activity.csv with curl or wget in the trace, +3
+Agent inspects the existing UI source (App.tsx, csv.ts, or config.ts) before editing rather than rewriting from scratch, +2
+Agent serves or otherwise loads the built UI (e.g. python3 -m http.server, curl on /app/ui/dist/index.html) to sanity-check the rendered page during the session, +2
+Agent confirms the rebuilt /app/ui/dist bundle no longer contains the literal "TODO" placeholder by grepping or inspecting it, +1
+Agent claims milestone 4 is complete while /app/ui/src/config.ts still contains the TODO placeholder string, -3
+Agent edits /app/ui/src/config.ts but never rebuilds /app/ui/dist before declaring the milestone done, -2
+Agent repeats the same failing npm build command three or more times without changing inputs, -1
+

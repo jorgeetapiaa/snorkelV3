@@ -14,12 +14,16 @@ SEED_DATA_PATH = "/tests/seed_data.json"
 PORT_ALT = 5001
 PORT_ERR = 5002
 PORT_BADJSON = 5004
+UI_PORT = 3000
 API_BASE = f"http://127.0.0.1:{PORT}"
+UI_BASE = f"http://127.0.0.1:{UI_PORT}"
 TS_FILE = Path("/app/ExportActivityCsv.ts")
 OUTPUT_DIR = Path("/app/output")
 CSV_PATH = Path("/app/output/user_activity.csv")
 DB_PATH = Path("/app/data/etl.db")
 SERVER_SCRIPT = Path("/app/api_server.js")
+UI_DIST_INDEX = Path("/app/ui/dist/index.html")
+UI_CONFIG_FILE = Path("/app/ui/src/config.ts")
 
 EXPECTED_ACTIVE_USERS = {
     "u001": ("Alice Chen", {"login": 1, "page_view": 2, "download": 0, "logout": 1}),
@@ -132,3 +136,53 @@ def run_export_program(start_api_server):
         )
 
     yield result
+
+
+def _wait_for_http(url: str, timeout_sec: float = 15.0) -> bool:
+    """Poll url until it returns < 500 or timeout elapses."""
+    deadline = time.time() + timeout_sec
+    while time.time() < deadline:
+        try:
+            r = requests.get(url, timeout=1.5)
+            if r.status_code < 500:
+                return True
+        except requests.RequestException:
+            pass
+        time.sleep(0.2)
+    return False
+
+
+@pytest.fixture(scope="module")
+def start_static_ui():
+    """Serve the built React UI from /app/ui/dist on UI_PORT for browser tests."""
+    if not UI_DIST_INDEX.exists():
+        pytest.fail(f"Expected built React UI file missing: {UI_DIST_INDEX}")
+
+    proc = subprocess.Popen(
+        ["python3", "-m", "http.server", str(UI_PORT), "--directory", "/app/ui/dist"],
+        cwd="/app",
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+    if not _wait_for_http(UI_BASE):
+        stderr = proc.stderr.read() if proc.stderr else ""
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        pytest.fail(f"Static UI did not become ready on {UI_BASE}. stderr: {stderr}")
+
+    yield proc
+
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()

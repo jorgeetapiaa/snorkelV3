@@ -1,1 +1,1 @@
-Milestone 2: Retrieve and parse all paginated data. Handle transient error retries, skip malformed records, and deduplicate users by merging activities across pages.
+Milestone 2: The exporter consumes the full paginated dataset, recovers from transient API failures, and skips malformed user records so that they never appear in the persisted database or in the exported CSV.
