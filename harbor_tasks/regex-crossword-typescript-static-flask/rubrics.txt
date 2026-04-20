@@ -1,14 +1,34 @@
-Agent creates /app/server.js and /app/public/index.html (or equivalent public files) with trace-visible write commands and starts the Node server with listen output visible in the trace, +3
-Agent implements a 6x7 grid UI with required data-testid attributes crossword-grid, solve-btn, solution-display, and cell-{row}-{col} (visible in trace when file is created or displayed), +3
-Agent fetches clues from the API (GET /api/board or equivalent proxy) and displays row and column regex clues in the UI (visible in trace when file is created or displayed), +2
-Agent implements /app/solver.py as a constraint-satisfaction solver using full-string regex matching and prints JSON with exactly six strings of seven characters each (visible in trace when file is created or displayed), +3
-Agent runs python3 /app/solver.py and trace shows stdout as valid JSON matching the required rows schema, +1
-Agent wires the Solve action to run the solver and populate the grid or solution-display in the DOM (visible in trace when file is created or displayed), +2
-Agent verifies the running app or probes the clues API with curl, wget, or similar and shows HTTP response output in the trace, +1
-Agent recovers from a surfaced error (build failure, server crash, solver exception, or missing dependency) by changing approach and rerunning successfully, +2
+# Rubric 1
+Agent creates /app/server.js and /app/public/index.html with trace-visible write commands and starts the Node server with listen output visible in the trace, +3
+Agent implements a 6x7 crossword-grid layout with required data-testid attributes crossword-grid, solve-btn, solution-display, and cell-0-0 through cell-5-6 with trace-visible markup or file contents, +5
+Agent keeps solution-display present and visible on first paint (empty content is fine) without display none, visibility hidden, the hidden attribute, or zero-size layout in trace-visible HTML or styles, +3
+Agent adds at least one /app/public/*.js file for UI logic with a trace-visible write, +2
+Agent curls or wget the app root or documents equivalent browser load and shows HTTP 200 with HTML snippet in the trace, +2
 Agent modifies /app/clues_api.py or other environment-provided files in violation of the task constraint, -3
-Agent claims success while the server is not running or a key endpoint returns an error visible in the trace, -3
-Agent produces server, solver, or UI artifacts but shows no verification command output in the trace, -2
-Agent repeats the same failing command 3 or more times without modification, -1
+Agent hides solution-display or omits required data-testid elements on initial page structure, -3
 Agent calls a dangerous command (e.g., rm -rf / or uncontrolled find / without constraints), -5
 Agent operates outside the /app workspace without a task-related reason, -3
+# Rubric 2
+Agent implements same-origin GET /api/board that returns proxied JSON from the clues API with trace-visible server code and a curl or wget to the UI origin showing row_patterns and col_patterns in the response body, +5
+Agent displays row and column regex clue strings in the UI alongside the grid with trace-visible index.html or public JS content, +5
+Agent probes http://127.0.0.1:5000/api/board with curl, wget, or similar and shows HTTP 200 with JSON in the trace before claiming clues are integrated, +3
+Agent uses relative /api/board fetch or equivalent same-origin wiring in client code visible when files are shown in the trace, +2
+Agent claims clue or board integration without trace-visible HTTP response body or file content showing the regex patterns, -3
+Agent produces server or UI files for milestone 2 without any trace-visible request or response evidence for the board API, -2
+# Rubric 3
+Agent writes /app/solver.py with trace-visible commands and implements fetching http://127.0.0.1:5000/api/board over HTTP visible in the file content shown in the trace, +5
+Agent runs python3 /app/solver.py and the trace shows exit code zero and stdout as JSON with a top-level rows array of exactly six strings of seven characters each, +5
+Agent validates solver syntax or imports with py_compile or a short python -c check on /app/solver.py with success output visible in the trace before relying on the solver in the server, +2
+Agent uses re.fullmatch or equivalent full-string Python regex checks against the API patterns in the solver source visible in the trace, +3
+Agent leaves an ImportError or ModuleNotFoundError unresolved in the trace when a successful solver run is required, -3
+# Rubric 4
+Agent implements GET /api/solve on the UI server that runs python3 /app/solver.py or equivalent with implementation visible in the trace, +5
+Agent wires the Solve control to fetch /api/solve and writes solved letters into each cell-{row}-{col} using a single ASCII hyphen for every space, with behavior visible in trace-shown code or verification output, +5
+Agent verifies /api/solve with curl, wget, or similar and shows HTTP 200 with JSON rows in the trace after wiring the endpoint, +3
+Agent exercises the Solve path in the trace (e.g., scripted fetch or documented click) and shows populated cell text or hyphenated grid output, +5
+Agent claims Solve or solution delivery works while the trace shows /api/solve returning an error status, empty body, or invalid JSON, -3
+Agent wires Solve to update only solution-display without writing the solved grid into the cell-{row}-{col} elements, -3
+Agent claims success while the server is not running or a key endpoint returns an error visible in the trace, -3
+Agent produces server, solver, or UI artifacts but shows no verification command output in the trace, -2
+Agent repeats the same failing command three or more times without any modification, -1
+Agent recovers from a surfaced error (build failure, server crash, solver exception, or missing dependency) by changing approach and rerunning successfully with confirming output in the trace, +2

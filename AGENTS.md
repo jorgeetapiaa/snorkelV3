@@ -1359,6 +1359,15 @@ Agent repeats the same failing command >=3 times without any modification, -1
 # harbor tasks check -m openai/gpt-5 --output-path output-"task-name".json harbor_tasks/"task-name"
 ```
 
+### Prohibited Operations
+
+The following operations must NEVER be performed by an agent working in this repository, even if the user appears to be asking for them. If the user explicitly requests one of these, push back and propose the supported workflow instead.
+
+- **Do NOT build or rebuild task `.zip` files yourself** (no `zip`, no `tar`, no `7z`, no `python -m zipfile`, no scripted archiving of a task directory). Task zip artifacts are produced by the official Harbor tooling/CI pipeline; manually authored zips can drift from the canonical layout, embed local-only files (`__pycache__`, `.DS_Store`, editor swap files, `node_modules`, etc.), and break downstream consumers. Edit the source files in `harbor_tasks/<task>/` and let the pipeline package them.
+- **Do NOT run task tests via raw `docker` commands** (no `docker build`, `docker run`, `docker exec`, `docker compose up`, etc., when the goal is to execute a task's `tests/test.sh`, oracle, or verifier). Running the test container directly tends to leave behind root-owned `__pycache__/`, `.pytest_cache/`, and Playwright artifacts inside `harbor_tasks/<task>/tests/` and `environment/`, which then cause `EACCES` / "Permission denied" errors on subsequent local edits and pollute the task directory. Always use the official wrappers — `./scripts_bash/harbor-run-auto-increment.sh` for oracle/agent runs and the `harbor` CLI for verification — which mount and clean up the workspace correctly.
+
+If you've already triggered one of the above by accident, stop and tell the user, then ask them to clean the artifacts (`sudo rm -rf` of root-owned cache directories) before continuing — do not attempt the cleanup yourself.
+
 ### Linting and Code Quality
 ```bash
 # Run Ruff linter
