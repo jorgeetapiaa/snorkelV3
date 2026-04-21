@@ -14,7 +14,9 @@ SEED_DATA_PATH = "/tests/seed_data.json"
 PORT_ALT = 5001
 PORT_ERR = 5002
 PORT_BADJSON = 5004
+PORT_PRE_EXPORT = 5005
 UI_PORT = 3000
+UI_PORT_PLACEHOLDER = 3001
 API_BASE = f"http://127.0.0.1:{PORT}"
 UI_BASE = f"http://127.0.0.1:{UI_PORT}"
 TS_FILE = Path("/app/ExportActivityCsv.ts")
@@ -22,8 +24,17 @@ OUTPUT_DIR = Path("/app/output")
 CSV_PATH = Path("/app/output/user_activity.csv")
 DB_PATH = Path("/app/data/etl.db")
 SERVER_SCRIPT = Path("/app/api_server.js")
-UI_DIST_INDEX = Path("/app/ui/dist/index.html")
+UI_DIR = Path("/app/ui")
+UI_DIST_DIR = Path("/app/ui/dist")
+UI_DIST_INDEX = UI_DIST_DIR / "index.html"
 UI_CONFIG_FILE = Path("/app/ui/src/config.ts")
+
+# Readiness budgets are deliberately generous and overridable so slower CI
+# runners do not flake on subprocess startup. Override with env vars when
+# debugging local tight-loop reruns.
+API_READY_TIMEOUT_SEC = float(os.environ.get("TB_API_READY_TIMEOUT", "30"))
+UI_READY_TIMEOUT_SEC = float(os.environ.get("TB_UI_READY_TIMEOUT", "30"))
+READY_POLL_INTERVAL_SEC = float(os.environ.get("TB_READY_POLL_INTERVAL", "0.2"))
 
 EXPECTED_ACTIVE_USERS = {
     "u001": ("Alice Chen", {"login": 1, "page_view": 2, "download": 0, "logout": 1}),
@@ -43,10 +54,24 @@ EXPECTED_DB_ACTIVITY_COUNT = 27
 
 
 def _wait_for_server(
-    base: str = API_BASE, max_attempts: int = 30, delay: float = 0.2
+    base: str = API_BASE,
+    timeout_sec: float | None = None,
+    delay: float = READY_POLL_INTERVAL_SEC,
+    proc: subprocess.Popen | None = None,
 ) -> bool:
-    """Wait for the Polka HTTP server to become ready."""
-    for _ in range(max_attempts):
+    """Wait for the Polka HTTP server to become ready.
+
+    Polls /health until a 200 is observed or the deadline elapses. The total
+    budget is deadline-based (not a fixed iteration count) so it is robust to
+    slow runners; override with the TB_API_READY_TIMEOUT env var. Aborts early
+    if the supplied subprocess has already exited.
+    """
+    if timeout_sec is None:
+        timeout_sec = API_READY_TIMEOUT_SEC
+    deadline = time.time() + timeout_sec
+    while time.time() < deadline:
+        if proc is not None and proc.poll() is not None:
+            return False
         try:
             r = requests.get(f"{base}/health", timeout=1)
             if r.status_code == 200:
@@ -104,7 +129,7 @@ def start_api_server():
         env=env,
     )
 
-    if not _wait_for_server():
+    if not _wait_for_server(proc=proc):
         if proc.poll() is None:
             proc.terminate()
             proc.wait(timeout=5)
@@ -138,17 +163,30 @@ def run_export_program(start_api_server):
     yield result
 
 
-def _wait_for_http(url: str, timeout_sec: float = 15.0) -> bool:
-    """Poll url until it returns < 500 or timeout elapses."""
+def _wait_for_http(
+    url: str,
+    timeout_sec: float | None = None,
+    proc: subprocess.Popen | None = None,
+) -> bool:
+    """Poll url until it returns < 500 or the deadline elapses.
+
+    Default budget comes from TB_UI_READY_TIMEOUT and is generous so static
+    server cold start never trips on slow CI. Aborts early if the supplied
+    subprocess has exited.
+    """
+    if timeout_sec is None:
+        timeout_sec = UI_READY_TIMEOUT_SEC
     deadline = time.time() + timeout_sec
     while time.time() < deadline:
+        if proc is not None and proc.poll() is not None:
+            return False
         try:
             r = requests.get(url, timeout=1.5)
             if r.status_code < 500:
                 return True
         except requests.RequestException:
             pass
-        time.sleep(0.2)
+        time.sleep(READY_POLL_INTERVAL_SEC)
     return False
 
 
@@ -166,7 +204,7 @@ def start_static_ui():
         text=True,
     )
 
-    if not _wait_for_http(UI_BASE):
+    if not _wait_for_http(UI_BASE, proc=proc):
         stderr = proc.stderr.read() if proc.stderr else ""
         if proc.poll() is None:
             proc.terminate()

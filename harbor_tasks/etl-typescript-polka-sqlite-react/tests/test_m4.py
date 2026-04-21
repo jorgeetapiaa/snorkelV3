@@ -1,16 +1,31 @@
 """Tests for milestone 4: React UI renders the exported CSV via Polka."""
 
+import os
 import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
 
+import pytest
 import requests
 from playwright.sync_api import expect, sync_playwright
 
 from conftest import (
     API_BASE,
+    CSV_PATH,
     EXPECTED_ACTIVE_USERS,
+    PORT_PRE_EXPORT,
+    SEED_DATA_PATH,
+    SERVER_SCRIPT,
     UI_BASE,
     UI_CONFIG_FILE,
+    UI_DIR,
+    UI_DIST_DIR,
     UI_DIST_INDEX,
+    UI_PORT_PLACEHOLDER,
+    _wait_for_http,
+    _wait_for_server,
 )
 
 
@@ -123,5 +138,189 @@ def test_ui_table_headers_match_csv(run_export_program, start_static_ui):
                 expect(page.locator(f'[data-testid="header-{column}"]')).to_have_text(
                     column, timeout=5000
                 )
+        finally:
+            browser.close()
+
+
+def test_csv_endpoint_returns_404_before_export_produces_file(start_api_server):
+    """GET /api/user-activity.csv must return 404 until exporter writes the file.
+
+    Verifies the documented behavior in /app/api-contract.md by temporarily
+    moving the produced CSV aside, hitting the endpoint on a fresh server
+    instance bound to a clean output directory state, and restoring the file.
+    """
+    backup = CSV_PATH.with_name(CSV_PATH.name + ".test_pre_export_backup")
+    moved = False
+    proc = None
+    try:
+        if CSV_PATH.exists():
+            CSV_PATH.rename(backup)
+            moved = True
+        assert not CSV_PATH.exists(), (
+            "Test setup failed: CSV file must be absent before this assertion."
+        )
+
+        env = os.environ.copy()
+        env["PORT"] = str(PORT_PRE_EXPORT)
+        env["API_SEED_PATH"] = SEED_DATA_PATH
+        proc = subprocess.Popen(
+            ["node", str(SERVER_SCRIPT)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            cwd="/app",
+            env=env,
+        )
+        pre_export_base = f"http://127.0.0.1:{PORT_PRE_EXPORT}"
+        if not _wait_for_server(base=pre_export_base, proc=proc):
+            stderr = proc.stderr.read() if proc.stderr else ""
+            pytest.fail(f"Pre-export server failed to start: {stderr}")
+
+        r = requests.get(f"{pre_export_base}/api/user-activity.csv", timeout=4)
+        assert r.status_code == 404, (
+            "Per /app/api-contract.md GET /api/user-activity.csv must return "
+            f"404 until the exporter has produced the file; got {r.status_code}: "
+            f"{r.text!r}"
+        )
+    finally:
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        if moved and backup.exists():
+            backup.rename(CSV_PATH)
+
+
+def test_built_bundle_reflects_current_csv_url_value():
+    """Rebuild must propagate /app/ui/src/config.ts edits into /app/ui/dist.
+
+    Reads the absolute CSV URL from src/config.ts and asserts the same string
+    is present somewhere under /app/ui/dist. If the agent edited the source
+    but did not run a build, the dist bundle still contains the original
+    placeholder and this assertion fails, surfacing the missing rebuild.
+    """
+    src_text = UI_CONFIG_FILE.read_text(encoding="utf-8")
+    match = re.search(r"https?://[^\s\"']+/api/user-activity\.csv", src_text)
+    assert match, (
+        "src/config.ts must contain an absolute CSV URL before this check; "
+        "see /app/ui-contract.md."
+    )
+    expected_url = match.group(0)
+
+    assert UI_DIST_DIR.exists(), f"Expected built UI directory at {UI_DIST_DIR}"
+    found_in: Path | None = None
+    for path in UI_DIST_DIR.rglob("*"):
+        if not path.is_file():
+            continue
+        if path.suffix.lower() not in {".js", ".html", ".mjs", ".cjs"}:
+            continue
+        try:
+            content = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        if expected_url in content:
+            found_in = path
+            break
+
+    assert found_in is not None, (
+        f"Absolute CSV URL {expected_url!r} from /app/ui/src/config.ts was "
+        "not found in any /app/ui/dist asset. Per /app/ui-contract.md the "
+        "agent must rebuild /app/ui/dist after editing src/config.ts so the "
+        "served bundle reflects the new value."
+    )
+
+
+@pytest.fixture(scope="module")
+def placeholder_ui_dist():
+    """Build a parallel dist with CSV_URL='TODO' and serve it on UI_PORT_PLACEHOLDER.
+
+    Used to verify the documented non-ready behavior in /app/ui-contract.md
+    without disturbing the agent's production /app/ui/dist build.
+    """
+    if not UI_CONFIG_FILE.exists():
+        pytest.fail(f"Expected UI config at {UI_CONFIG_FILE}")
+
+    original_config = UI_CONFIG_FILE.read_text(encoding="utf-8")
+    tmp_root = Path(tempfile.mkdtemp(prefix="tb_ui_dist_todo_"))
+    proc = None
+    try:
+        UI_CONFIG_FILE.write_text(
+            'export const CSV_URL = "TODO";\n', encoding="utf-8"
+        )
+        build = subprocess.run(
+            [
+                "npm",
+                "--prefix",
+                str(UI_DIR),
+                "run",
+                "build",
+                "--",
+                "--outDir",
+                str(tmp_root),
+                "--emptyOutDir",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        if build.returncode != 0:
+            pytest.fail(
+                "Failed to build placeholder UI bundle. "
+                f"stdout: {build.stdout}\nstderr: {build.stderr}"
+            )
+    finally:
+        UI_CONFIG_FILE.write_text(original_config, encoding="utf-8")
+
+    try:
+        proc = subprocess.Popen(
+            [
+                "python3",
+                "-m",
+                "http.server",
+                str(UI_PORT_PLACEHOLDER),
+                "--directory",
+                str(tmp_root),
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        base = f"http://127.0.0.1:{UI_PORT_PLACEHOLDER}"
+        if not _wait_for_http(base, proc=proc):
+            stderr = proc.stderr.read() if proc.stderr else ""
+            pytest.fail(f"Placeholder UI server failed to start: {stderr}")
+        yield base
+    finally:
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        shutil.rmtree(tmp_root, ignore_errors=True)
+
+
+def test_ui_reports_non_ready_when_csv_url_is_placeholder(placeholder_ui_dist):
+    """When CSV_URL is the 'TODO' placeholder the page must not report 'ready'.
+
+    Per /app/ui-contract.md, while CSV_URL still contains the placeholder or
+    any non-absolute value the dashboard reports a non-ready status and does
+    not render the table. Verifies via a parallel build so the agent's
+    production /app/ui/dist is left untouched.
+    """
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        try:
+            page.goto(placeholder_ui_dist, wait_until="networkidle")
+            status_locator = page.locator('[data-testid="status"]')
+            expect(status_locator).not_to_have_text("ready", timeout=10000)
+            expect(page.locator('[data-testid="activity-table"]')).to_have_count(
+                0, timeout=5000
+            )
         finally:
             browser.close()
