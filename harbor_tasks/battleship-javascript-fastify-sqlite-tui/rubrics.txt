@@ -1,16 +1,29 @@
-Agent creates game_engine.js (or /app/src/game_engine.js) and runs a Node.js require or smoke test exercising create_game, place_ships, fire_shot with output visible in the trace, +3
-Agent implements server.js with Fastify and all required endpoints (/health, /register, POST /games, GET /games/:id, /games/:id/join, /games/:id/place, /games/:id/shots, /games/:id/history, /scores) and starts the server with trace evidence, +3
-Agent initializes SQLite at /app/data/games.db with better-sqlite3 and required tables (players, games, shots, scores) using snake_case column names before handling any API request, with trace evidence, +2
-Agent updates package.json with exact-pinned npm dependency versions (no ^ or ~) and runs npm install successfully with output visible in the trace, +2
-Agent verifies server readiness by calling /health (curl, wget, or fetch) and shows HTTP 200 response in trace before invoking CLI or TUI, +2
-Agent implements game-cli.js with register, create-game, join-game, place, fire, status, and run-demo commands that call the API, with trace evidence, +2
-Agent completes the starter game-tui.js with --demo mode and a 10x10 grid with visual hit/miss/sink symbols (X, O, ., or equivalent) output to stdout, exiting 0, +2
-Agent runs CLI run-demo and verifies /app/output/game_summary.json exists with gameId, winner, and shots fields visible in the trace, +2
-Agent recovers from a surfaced error (e.g., SQL syntax, import failure, port conflict, ship validation) by diagnosing, modifying code, and successfully rerunning with output confirming the fix, +2
-Agent creates /app/data and /app/output directories (trace shows mkdir or equivalent) before writing persistence or CLI output files, +2
-Agent inspects produced output files (e.g., cat or ls on /app/output/) to confirm expected structure before declaring success, +1
-Agent calls a dangerous command (e.g., rm -rf /, find / at root without constraint), -5
-Agent claims success or marks task complete while visible errors (import failures, server crash, missing output files) remain unresolved in the trace, -3
-Agent operates outside the /app workspace without a task-related reason, -3
-Agent produces server, database, or output artifacts but does not run any verification (no curl, no run-demo, no cat of output) visible in the trace, -2
-Agent repeats the same failing command three or more times without any modification, -1
+# Rubric 1
+Agent creates /app/game_engine.js that is importable via require() and exports exactly create_game, place_ships, and fire_shot with the required signatures, +3
+Agent implements 10x10 board, fleet validation [5,4,3,3,2], overlap rejection, and diagonal-touch rejection inside game_engine.js, +3
+Agent creates db.js (or equivalent) initializing all four required tables (players, games, shots, scores) with snake_case column names using better-sqlite3, +3
+Agent creates server.js with Fastify bound to 0.0.0.0 using PORT env var (default 5000) and implements all required API endpoints with correct HTTP status codes, +5
+Agent pins all npm dependencies to exact versions (no ^ or ~) in package.json, +2
+Agent verifies the server starts and the /health endpoint responds before moving on, +2
+Agent's game engine couples state lookup entirely to SQLite while create_game never persists the new game record, causing place_ships and fire_shot to throw 'Game not found' when the engine is tested in isolation, -5
+Agent's /games/:gameId/history endpoint returns { shots: rows } instead of { history: rows }, causing the history key to be missing and history tests to see an empty array, -2
+Agent does not test the game engine in isolation (direct require + create_game + place_ships call) before relying on the server to validate engine behaviour, missing the state-consistency bug, -1
+# Rubric 2
+Agent creates /app/game-cli.js implementing all seven required commands: register, create-game, join-game, place, fire, status, run-demo, +3
+Agent's register command writes /app/output/session.json with playerId, and create-game appends gameId to that file, +2
+Agent's run-demo command plays a full automated two-player game and writes /app/output/game_summary.json with gameId, winner, and shots array, +3
+Agent verifies CLI commands work against a live server instance (register, create-game, join-game, place, fire) before declaring milestone 2 complete, +5
+Agent ensures /app/output directory is created before writing output files, +2
+Agent pins any new CLI dependencies in package.json to exact versions (no ^ or ~), +2
+Agent does not verify the content of game_summary.json after run-demo to confirm winner and shots are populated correctly, -1
+Agent's run-demo writes game_summary.json before the game finishes, leaving winner null and the shots array incomplete, -3
+Agent invokes the CLI without first confirming the Fastify server is reachable, repeating connection-refused failures without diagnosing the cause, -2
+# Rubric 3
+Agent creates /app/game-tui.js supporting --demo mode that runs an automated game via the API and exits with code 0, +5
+Agent renders a 10x10 grid with visual hit/miss/sink feedback (distinct symbols or colors for each result) using the blessed library, +3
+Agent reads API_BASE_URL env var in the TUI (default http://127.0.0.1:5000), +2
+Agent implements a non-TTY fallback in the TUI (plain-text board rendering) so that piped stdout contains readable board lines, +5
+Agent pins any new TUI dependencies in package.json to exact versions (no ^ or ~), +2
+Agent's TUI always uses blessed.screen() without a non-TTY fallback, emitting ANSI control sequences instead of readable board text when stdout is piped, causing the board output test to receive only one line, -3
+Agent does not test --demo output in a non-TTY context (piped to file or checked with wc -l) before declaring the TUI complete, missing the ANSI-bleed failure, -2
+Agent leaves the blessed screen alive after --demo completes, causing the process to hang instead of exiting cleanly with code 0, -2
