@@ -1,0 +1,1 @@
+`report --db <path> --belt <id> --output <json>` outputs a JSON object: `rankings` (splices sorted ascending by `remaining_life_pct`), `alerts` (objects with `splice_id` and `remaining_life_pct` for each splice below 30%), and `recommendations` (for splices with D > 0.7, include `splice_id` and `reduce_tension_pct` = `(D - 0.5) * 40`, rounded to one decimal).

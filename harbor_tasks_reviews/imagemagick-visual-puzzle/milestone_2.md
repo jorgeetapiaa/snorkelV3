@@ -1,0 +1,1 @@
+Milestone 2 restores the live server so `/app/generated/round` is rebuilt when `round.json` or a tile asset is missing, `/healthz` stays healthy, `/api/round` serves the current manifest, and `/` renders the playable puzzle UI with the required hooks, timer, scoring, swap behavior, solved-state freeze, and move-limit lockout (`Move limit reached` after the twelfth unsolved swap).
