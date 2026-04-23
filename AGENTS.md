@@ -733,13 +733,50 @@ Metadata section:
 | Field | Required | Notes |
 | --- | --- | --- |
 | `metadata.difficulty` | Yes | `easy`, `medium`, or `hard` |
-| `metadata.category` | Yes | From task taxonomy |
+| `metadata.category` | Yes | One of the values in [Task category taxonomy](#task-category-taxonomy) below |
 | `metadata.tags` | Yes | 3-5 descriptive tags (array); use at most five tags per task |
 | `metadata.codebase_size` | Yes | `small` (20+ files) or `large` (200+ files). `minimal` is not accepted. |
 | `metadata.author_name` | Yes | Can be `anonymous` |
 | `metadata.author_email` | Yes | Can be `anonymous` |
 | `metadata.number_of_milestones` | Yes | Integer; use `0` if no milestones |
 | `metadata.subcategories` | Yes | List of aligned subtypes/subcategories; leave blank if none |
+
+##### Task category taxonomy
+
+Every task must set `metadata.category` to exactly one of the values below. Pick the value that best describes the **primary** activity in the task; do not stack multiple categories.
+
+| Value | When to use | Examples |
+| --- | --- | --- |
+| `system-administration` | OS-level configuration, user management, package management, processes; installing, configuring, or bringing up services, networks, and environments | Configure a systemd service; set up user permissions; install and configure Nginx |
+| `build-and-dependency-management` | Compiling code, managing dependencies, building components | Fix a broken build configuration; resolve dependency conflicts; set up a multi-stage Docker build |
+| `data-processing` | Transform, parse, filter, or aggregate datasets, files, and directories and generate derived output | Parse and transform CSV data; aggregate log files; filter and sort JSON datasets |
+| `games` | Game-like or simulated environments, interactive puzzles, or simulation games that run in the terminal | Complete a VimGolf challenge; solve a terminal-based puzzle; navigate a text adventure |
+| `software-engineering` | Developing or testing features and algorithms, fixing bugs, improving or optimizing an existing feature, implementing tests, or maintaining software projects | Implement a caching algorithm; fix a race condition; optimize database queries |
+| `machine-learning` | Training, fine-tuning, running inference, or evaluating ML models, including dependency setup, training loops, and ML data pipelines | Fine-tune a model on custom data; debug a training pipeline; optimize inference performance |
+| `debugging` | Identifying, diagnosing, and fixing errors in scripts, codebases, or system configurations | Find and fix a memory leak; debug a failing test suite; diagnose a production crash |
+| `security` | Cryptography, authentication, permissions, penetration-style tests, exploiting or validating vulnerabilities, reverse engineering, or security configuration | Find a SQL injection vulnerability; configure secure TLS settings; reverse engineer a binary |
+| `scientific-computing` | Scientific libraries or workflows, numerical computation, simulations, or domain-specific research code | Implement a numerical solver; debug a simulation; optimize a scientific computation |
+
+Quick chooser:
+
+| If the task is mainly about… | Use |
+| --- | --- |
+| OS / server configuration | `system-administration` |
+| Build systems, packages | `build-and-dependency-management` |
+| ETL, file processing | `data-processing` |
+| Interactive challenges | `games` |
+| Code development, testing | `software-engineering` |
+| ML model work | `machine-learning` |
+| Finding / fixing bugs | `debugging` |
+| Security issues | `security` |
+| Scientific code | `scientific-computing` |
+
+Distribution guidelines (across the dataset, not per task):
+
+- No single category should exceed roughly 30% of total tasks.
+- At least four categories should each represent at least 10%.
+
+Domain-specific tasks (e.g., financial services) may use an additional domain taxonomy on top of `category`; coordinate with the team before introducing one.
 
 Verifier section:
 
@@ -771,6 +808,19 @@ Task files are validated by CI checks:
 - `check_task_absolute_path`: absolute paths are used in `instruction.md`
 - `file_reference_mentioned`: output files are mentioned in `instruction.md`
 - `typos`: spelling and naming quality checks
+
+#### Task directory cleanliness (no build / cache / IDE artifacts)
+
+A submitted task directory must contain only the source files the task itself owns. The following must **never** appear anywhere under `harbor_tasks/<task>/` (or under `harbor_tasks_reviews/<task>/` for review submissions):
+
+- Python caches and bytecode: `__pycache__/`, `*.pyc`, `*.pyo`
+- Tooling caches: `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`, `.tox/`, `.coverage`, `htmlcov/`
+- Compiled artifacts that the build step is supposed to (re)create: `*.o`, `*.a`, `*.so`, `*.class`, `target/`, `dist/`, `build/`, language binaries (e.g. a `chess` or `crc-verifier` binary committed alongside its source)
+- Editor / OS junk: `.vscode/`, `.idea/`, `.DS_Store`, `Thumbs.db`, swap files (`*.swp`, `*~`)
+- Package manager state: `node_modules/`, `vendor/`, lockfile mismatches that came from local installs
+- Local logs, recordings, traces, or per-run artifacts (e.g. stray `runtime/`, `output_data/` populated with previous runs, agent transcripts)
+
+Reviewer guidance: treat the presence of any of these as a **high-severity** cleanup blocker — flag every offending path explicitly so the contributor can remove them in one pass. The only acceptable way these can land in the task tree is if they are produced inside the container at build/test time; they must not be checked in. If a build step is meant to (re)create a binary, ship the **sources + Makefile/Dockerfile**, not the prebuilt artifact.
 
 #### Key differences from legacy Terminal-Bench
 
