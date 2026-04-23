@@ -1,0 +1,10 @@
+export const HOST = process.env.HOST || "0.0.0.0";
+export const PORT = Number.parseInt(process.env.PORT || "8780", 10);
+export const MAPLE_SAP_LEVEL = Number.parseInt(process.env.MAPLE_SAP_LEVEL || "1", 10);
+export const BODY_LIMIT = 128 * 1024;
+export const RUNTIME_DIR = process.env.RUNTIME_DIR || "/app/runtime";
+export const ACCESS_LOG_PATH = process.env.ACCESS_LOG_PATH || `${RUNTIME_DIR}/access.jsonl`;
+export const EVENT_LOG_PATH = process.env.EVENT_LOG_PATH || `${RUNTIME_DIR}/events.jsonl`;
+export const TRACE_LOG_PATH = process.env.TRACE_LOG_PATH || `${RUNTIME_DIR}/trace.jsonl`;
+export const TRACE_LIMIT = 120;
+export const SERVER_VERSION = "maple-sap-1";
