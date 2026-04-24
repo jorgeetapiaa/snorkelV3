@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fab contamination policy",
+  "type": "object",
+  "required": ["format", "max_sample_age_sec", "products", "recipes", "chambers"],
+  "properties": {
+    "format": {"const": 1},
+    "max_sample_age_sec": {"type": "integer", "minimum": 1},
+    "chambers": {
+      "type": "array",
+      "items": {"type": "string"},
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "products": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["warn_ppc", "hard_ppc", "max_warn_events", "allowed_unpaired_wafers"],
+        "properties": {
+          "warn_ppc": {"type": "number"},
+          "hard_ppc": {"type": "number"},
+          "max_warn_events": {"type": "integer", "minimum": 0},
+          "allowed_unpaired_wafers": {"type": "integer", "minimum": 0}
+        },
+        "additionalProperties": false
+      }
+    },
+    "recipes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["particle_multiplier"],
+        "properties": {
+          "particle_multiplier": {"type": "number", "exclusiveMinimum": 0}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,9 @@
+The configuration path currently executes untrusted settings text, uses weak validation, and performs legacy migration in a way that can hide malformed data.
+Your patch must secure the entire load -> migrate -> policy -> env override flow while preserving backward compatibility for legacy key aliases.
+The final config shape is strict and deterministic:
+- theme: "light" or "dark"
+- refreshIntervalSec: integer in [1, 3600]
+- telemetry.enabled: boolean
+- telemetry.sampleRate: number in [0, 1]
+Unknown keys and type/range violations must be rejected with deterministic errors.
+

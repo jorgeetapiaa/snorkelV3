@@ -1,0 +1,2 @@
+-- Placeholder. The admin account is seeded by api-admin bootstrap-admin,
+-- which generates a fresh salt + PBKDF2 hash and inserts it into users.
