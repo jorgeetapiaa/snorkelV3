@@ -1,3 +1,0 @@
-The prototype in `/app` drifted. I need the `Aurora Archive` tile-swap puzzle working again, and I need the generated art deterministic enough that I can diff runs.
-
-Milestone 1 restores `npm run build:round -- --output-dir <absolute-path>` so it uses ImageMagick to generate the preview image, all nine tile PNGs, and the exact `round.json` manifest described in the main prompt. The preview output must be a stripped `360x360` PNG. Each tile PNG must be a stripped `128x128` file built from the solved `120x120` crop, padded with a `4` pixel `#f6eedb` border and centered on a `#10131a` background. Reruns with the same source art and layout should reproduce the same image bytes.

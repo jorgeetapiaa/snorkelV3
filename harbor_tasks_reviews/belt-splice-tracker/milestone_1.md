@@ -1,3 +1,0 @@
-Overland conveyor belts use vulcanized, mechanical, and cold-bond splices that wear out under cyclic tension. Build `/app/bin/splice-tracker` in C, linking the provided Sled wrapper (`/app/lib/libsplice_store.so`, header `/app/include/splice_store.h`) and cJSON (`pkg-config`). A skeleton `main.c` and `Makefile` are already in `/app/`.
-
-`store --db <path> --belt-config <json> --splices <csv> --tension <csv> --temperature <csv>` persists all records into Sled. `query --db <path> --splice <id>` prints the stored splice as single-line JSON: `splice_id`, `belt_id`, `position_m`, `type`, `tensile_strength_mpa`.

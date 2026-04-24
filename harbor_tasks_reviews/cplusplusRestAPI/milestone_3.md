@@ -1,1 +1,0 @@
-Milestone 3: Add Unit Tests for API. Write a standalone C++ test program at /app/tests/test_books.cpp that tests book data logic in isolation, compiles to /app/tests/run_tests, exits 0, and prints a summary line of the form "X tests passed" covering at least 8 test cases.
