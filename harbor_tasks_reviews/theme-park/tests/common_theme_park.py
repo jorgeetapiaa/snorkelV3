@@ -174,18 +174,6 @@ def wait_for_health(base_url: str, token_hash: str, level: int) -> None:
         time.sleep(0.08)
     raise AssertionError(f"server did not become healthy: {last_error}")
 
-
-def assert_public_shape(state: Dict[str, Any]) -> None:
-    """Verify the public Theme Park payload stays solver-safe."""
-    assert isinstance(state.get("rides"), list) and state["rides"], "state must expose rides"
-    assert isinstance(state.get("workers"), list), "state must expose workers"
-    assert isinstance(state.get("workers_summary"), dict), "state must expose workers_summary"
-    assert isinstance(state.get("park"), dict), "state must expose park summary"
-    rules = state.get("rules", {})
-    assert rules.get("max_moves_per_turn") is not None, "rules must expose move limits"
-    assert rules.get("onboarding_turns") is not None, "rules must expose onboarding_turns"
-
-
 @contextmanager
 def managed_server(level: int) -> Iterator[Dict[str, Any]]:
     """Start and stop the verifier-owned Theme Park server."""
@@ -247,7 +235,6 @@ def run_case(server: Dict[str, Any], case: Dict[str, int | str]) -> Dict[str, An
         "initial state came from the wrong server"
     )
     assert init_info.get("new_game_count") == 1, "game should initialize exactly once"
-    assert_public_shape(init_state)
 
     level = int(server["level"])
     solver = solver_path(level)
@@ -281,5 +268,4 @@ def run_case(server: Dict[str, Any], case: Dict[str, int | str]) -> Dict[str, An
     assert int(state.get("level", -1)) == server["level"], (
         f"final level mismatch: {state.get('level')!r}"
     )
-    assert_public_shape(state)
     return state

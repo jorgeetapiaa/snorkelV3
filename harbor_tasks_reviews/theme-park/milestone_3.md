@@ -1,1 +1,1 @@
-Milestone 3: Add `/app/solver3.mjs` for level 3, which includes three 400-turn days on the same park with 20 rides, 88 workers, visible prior-day history, and requires a score threshold of at least 8050.
+Milestone 3: Add /app/solver3.mjs for level 3, which includes three 400-turn days on the same park with 20 rides, 88 workers, visible prior-day history, and requires a score threshold of at least 8050.

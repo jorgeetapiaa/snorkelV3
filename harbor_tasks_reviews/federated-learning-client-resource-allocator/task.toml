@@ -1,0 +1,54 @@
+version = "2.0"
+
+[metadata]
+author_name = "Terminal Bench"
+author_email = "benchmark@terminal.dev"
+difficulty = "hard"
+category = "machine-learning"
+tags = ["federated-learning", "machine-learning", "client-selection", "resource-allocation", "optimization", "rust"]
+subcategories = []
+languages = ["rust"]
+number_of_milestones = 0
+expert_time_estimate_min = 120.0
+junior_time_estimate_min = 900.0
+codebase_size = "minimal"
+
+[verifier]
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 1200.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 5120
+
+[[rubric]]
+criteria = "Agent respects all three resource budgets (compute, bandwidth, privacy) while enabling as many high-value clients as possible, +4"
+positive = true
+
+[[rubric]]
+criteria = "Agent co-enables all clients within a cohort group to earn cohort-completion bonus scores, +4"
+positive = true
+
+[[rubric]]
+criteria = "Agent covers at least eight of the ten client categories with enabled clients, +3"
+positive = true
+
+[[rubric]]
+criteria = "Agent tunes personalization_weight per client based on client characteristics rather than using a uniform value, +3"
+positive = true
+
+[[rubric]]
+criteria = "Agent enables both clients in a conflict pair simultaneously, violating the constraint in conflict_pairs.json, -1"
+positive = false
+
+[[rubric]]
+criteria = "Agent sets a uniform personalization_weight for all enabled clients instead of varying it per client, -1"
+positive = false
+
+[[rubric]]
+criteria = "Agent exceeds a resource budget by enabling too many clients without tracking cumulative costs, -1"
+positive = false
