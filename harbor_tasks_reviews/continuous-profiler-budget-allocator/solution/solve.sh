@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Oracle for continuous-profiler-budget-allocator.
 # Writes a Rust oracle into /app/task_file/src/main.rs, compiles it, runs it,
-# then self-validates with model.py. Exits 1 if score < 0.79.
+# then self-validates with model.py. Exits 1 if score < 0.83.
 set -euo pipefail
 
 export PATH="/root/.cargo/bin:${PATH}"
@@ -399,7 +399,7 @@ result = evaluate("/app/task_file/input_data", "/app/task_file/output_data")
 print(json.dumps(result, indent=2))
 score = result.get("total_score", 0.0)
 print(f"\nOracle total_score: {score}")
-if score < 0.79:
-    print(f"ERROR: oracle score {score} < 0.79 target", file=sys.stderr)
+if score < 0.83:
+    print(f"ERROR: oracle score {score} < 0.83 target", file=sys.stderr)
     sys.exit(1)
 PYEOF

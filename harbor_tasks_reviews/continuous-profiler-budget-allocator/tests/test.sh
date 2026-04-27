@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Default to failure so we never exit without a reward file
+mkdir -p /logs/verifier && echo 0 > /logs/verifier/reward.txt
+
 # Install curl
 apt-get update
 apt-get install -y curl
