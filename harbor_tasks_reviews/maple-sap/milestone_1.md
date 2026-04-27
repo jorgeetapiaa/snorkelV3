@@ -1,5 +1,5 @@
-Implement solvers for the codebase in `/app/src`. One game is already initialized before the solver is called with `node /app/<solver_file> <base_url>`. You can use `GET /state` and `POST /act`. Do not modify `/app/src` or `/app/package.json`.
+Implement solver files in /app for the code in /app/src. A game is already initialized before the call to node /app/<solver_file> <base_url>. You can use GET /state and POST /act. Avoid modifying /app/src or /app/package.json.
 
-Important public state fields include `camp`, `map_rows`, `workers`, `trees`, `score_summary`, `last_turn`, `rules`, and `action_schema`; you can review `/app/src/game/public`, `/app/src/game/actions`, and `/app/src/game` for the full public state, action formats, mechanics, and scoring. Passing runs end with `status == "complete"` and `end_reason == "horizon"`.
+Important public state fields include camp, map_rows, workers, trees, score_summary, last_turn, rules, and action_schema; you can review /app/src/game/public, /app/src/game/actions, and /app/src/game for the full public state, action formats, mechanics, and scoring. Passing runs end with status == "complete" and end_reason == "horizon".
 
-Milestone 1: Implement `/app/solver.mjs` for level 1, which includes 72 turns, an 11x11 forest, 2 workers, 30 trees, and requires a score of at least 22000.
+Milestone 1: Implement /app/solver.mjs for level 1, which includes 72 turns, an 11x11 forest, 2 workers, 30 trees, and requires a score of at least 22000.
