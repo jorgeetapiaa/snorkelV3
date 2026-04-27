@@ -1,4 +1,4 @@
-"""Shared fixtures and helpers for Minesweeper TypeScript NestJS milestone tests."""
+"""Shared fixtures and helpers for Minesweeper TypeScript milestone tests."""
 
 import os
 import subprocess
@@ -31,11 +31,11 @@ def _wait_for_http(url: str, timeout_sec: float = 15.0) -> bool:
 
 @pytest.fixture(scope="module")
 def server():
-    """Start the NestJS HTTP server for all tests."""
+    """Start the HTTP server for all tests with PORT unset to exercise the default 5000 path."""
     if not SERVER_JS.exists():
         pytest.fail(f"Expected Node server entrypoint not found: {SERVER_JS}")
     env = os.environ.copy()
-    env["PORT"] = "5000"
+    env.pop("PORT", None)
     proc = subprocess.Popen(
         ["node", str(SERVER_JS)],
         cwd="/app",

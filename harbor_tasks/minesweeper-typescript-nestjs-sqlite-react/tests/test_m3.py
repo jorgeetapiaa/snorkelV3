@@ -1,7 +1,5 @@
 """Tests for milestone 3. Run alone with: pytest tests/test_m3.py"""
 
-from pathlib import Path
-
 from playwright.sync_api import sync_playwright
 
 from conftest import UI_APP, UI_BASE, UI_DIST_INDEX
@@ -82,8 +80,27 @@ class TestMilestone3:
         assert flagged_value != "", "Could not find a hidden cell to flag"
         assert flagged_value == "F", "Flag action should display F"
 
-    def test_ui_references_api_base_url_contract(self) -> None:
-        """App.tsx references API_BASE_URL contract and default local API URL."""
-        content = Path("/app/ui/src/App.tsx").read_text(encoding="utf-8")
-        assert "API_BASE_URL" in content
-        assert "http://127.0.0.1:5000" in content
+    def test_ui_uses_default_api_base_url_at_runtime(self, server, ui_server) -> None:
+        """Built UI issues API requests to the default http://127.0.0.1:5000 base URL."""
+        api_requests: list[str] = []
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.on(
+                "request",
+                lambda request: api_requests.append(request.url)
+                if "/games" in request.url or "/health" in request.url
+                else None,
+            )
+            page.goto(UI_BASE, wait_until="networkidle")
+            page.wait_for_selector('[data-testid="new-game"]', timeout=7000)
+            page.click('[data-testid="new-game"]')
+            page.wait_for_selector('[data-testid="board"]', timeout=7000)
+            browser.close()
+
+        assert api_requests, "UI must issue API requests after starting a new game"
+        assert all(url.startswith("http://127.0.0.1:5000") for url in api_requests), (
+            f"All API requests must hit the default 127.0.0.1:5000 base URL, "
+            f"got: {api_requests}"
+        )

@@ -14,13 +14,13 @@ Returns 404 JSON if missing.
 
 POST /games/:gameId/reveal
 Body: JSON with row and col integers.
-Returns 200 JSON with board, gameOver, won, lost.
+Returns 200 (not 201) JSON with board, gameOver, won, lost on success. This is a state-mutating action on an existing game, not resource creation.
 Returns 400 JSON for invalid input, wrong cell state (already revealed, flagged), or invalid game state (game over).
 Returns 404 JSON if missing.
 
 POST /games/:gameId/flag
 Body: JSON with row and col integers. Toggles flag on a hidden cell.
-Returns 200 JSON with updated board.
+Returns 200 (not 201) JSON with updated board on success. This is a state-mutating action on an existing game, not resource creation.
 Returns 400 JSON for revealed cells, invalid input, or invalid game state (game over).
 Returns 404 JSON if missing.
 

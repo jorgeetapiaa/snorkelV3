@@ -20,14 +20,10 @@ When creating a task in the tasks/ directory, the following guidelines can be us
   8. Tests or Solution in Image: Ensure the tests/ folder or solution file is NOT copied to the image. They should not be. The /tests folder is automatically copied over by the harness after the agent runs.
   9. Test Dependencies in Image: Check that test-only dependencies are NOT installed in the image during the build process. They should be installed in tests/test.sh instead. However, if a dependency is also used by the solution or it could be expected to be used by the agent, then it's efficient to have dependencies in Dockerfile. Only warn if dependencies are obviously test related.
   10. Hardcoded Solution: Verify the solution doesn't directly output or hard-code the final answer using commands like echo/cat without performing the steps an agent would need to compute it. Using echo/cat to write source files or scripts that are then executed is acceptable. This check should PASS when the solution demonstrates a sequence of commands (e.g., data processing, running code) that derives the answer, and FAIL when the solution simply prints or writes the final answer without computation.
-  11. Rubric Score Range: For tasks that include a rubric file (`rubrics.txt`), target a net score (sum of all positive and negative point values) around 10-20 points per task. For milestone tasks, each milestone rubric section (`# Rubric k`) must target a net score of 10–40 points. Point values must be +/- 1, 2, 3, or 5 (the number 4 is forbidden). Every rubric criterion line must start with the word "Agent" and end with a comma followed by the score (e.g., `, +3`). Adjust point values or the number of rubric items so the net total falls within this range. Section heading lines (see item 15) are not criterion lines.
-  12. Rubric Run References: The rubric must not mention oracle runs or NOP runs. Keep rubric items focused on observable task quality and completion criteria, not internal evaluation workflows.
-  13. Rubric Negative Rewards: Rubrics must contain at least 3 distinct criteria that assign negative rewards. For milestone tasks, each milestone rubric section must contain at least 1 negative criterion. A mix of positive rewards and negative penalties is essential for shaping the score.
-  14. Rubric Phrasing: Always phrase criteria as positive sentences. Use negative point values for undesirable events. Never mix a positive weight with a negative sentence (e.g., don't write "Agent does not call X, +2"; instead write "Agent calls X, -2").
-  15. Rubric section headers: Every `rubrics.txt` includes markdown ATX headings of the form `# Rubric N` (space after `#`, then Rubric, space, integer N) to support milestone tracking and splitting one file into per-milestone rubrics downstream. Tasks with no milestones use a single `# Rubric 1` at the top (often inserted automatically when rubrics are generated). Tasks with N milestones use N headings in order: `# Rubric 1`, `# Rubric 2`, … `# Rubric N`, aligned with `number_of_milestones` and milestone numbering; place the trace criteria for milestone k under `# Rubric k`.
-  16. No Canary Markers: Canary markers (or canary strings) must not be present in any task files—including `instruction.md`, solution scripts, environment files, tests, and any other files in the task directory. These are typically indicators from older task skeletons that get passed as part of the prompt; we do not want them represented in the data.
-  17. No Time-Based Assertions: Do not use elapsed-time assertions in tests (for example asserting sleeps, retry delay windows, or total runtime thresholds) because pass/fail should not depend on hardware or environment timing variability. Prefer deterministic behavioral assertions instead.
-  18. Environment folder file count: The `environment/` folder must contain at least 20 files when Dockerfile is excluded from the count (Dockerfile does not count toward the 20).
+  11. No Canary Markers: Canary markers (or canary strings) must not be present in any task files—including `instruction.md`, solution scripts, environment files, tests, and any other files in the task directory. These are typically indicators from older task skeletons that get passed as part of the prompt; we do not want them represented in the data.
+  12. No Time-Based Assertions: Do not use elapsed-time assertions in tests (for example asserting sleeps, retry delay windows, or total runtime thresholds) because pass/fail should not depend on hardware or environment timing variability. Prefer deterministic behavioral assertions instead.
+
+> Informational (NOT required for grading): historical guidance on rubric formatting (`rubrics.txt`, score ranges, ±1/±2/±3/±5 only, ≥3 negatives, positive phrasing, `# Rubric N` headers) and the previous "≥20 files in `environment/`" rule are retained later in this document for reference only. Reviewers must not block acceptance solely because a rubric is missing/malformed or because the environment file count is below 20.
 
 Finally, a Terminal-Bench task should be realistic, interesting, and non-adversarial. Please comment if that is not the case.
 
@@ -559,7 +555,9 @@ category = "software-engineering"
 subcategories = [ ]
 # The number of milestones in the task (can be zero if not a milestone task)
 number_of_milestones = 0
-# Size of the codebase: small -> 20+ files, large -> 200+ files (minimal is not accepted)
+# Size of the codebase (informational, NOT required for grading): historical values are
+# `small` (20+ files) or `large` (200+ files). Retained for reference; reviewers must not
+# block acceptance based on this field.
 codebase_size = "small"
 # Coding languages used in the oracle solution or required by the agent
 languages = [ "bash" ]
@@ -735,7 +733,7 @@ Metadata section:
 | `metadata.difficulty` | Yes | `easy`, `medium`, or `hard` |
 | `metadata.category` | Yes | One of the values in [Task category taxonomy](#task-category-taxonomy) below |
 | `metadata.tags` | Yes | 3-5 descriptive tags (array); use at most five tags per task |
-| `metadata.codebase_size` | Yes | `small` (20+ files) or `large` (200+ files). `minimal` is not accepted. |
+| `metadata.codebase_size` | Informational (not required for grading) | Historical values: `small` (20+ files) or `large` (200+ files). Retained for reference only; reviewers should not block acceptance based on this field. |
 | `metadata.author_name` | Yes | Can be `anonymous` |
 | `metadata.author_email` | Yes | Can be `anonymous` |
 | `metadata.number_of_milestones` | Yes | Integer; use `0` if no milestones |
@@ -843,7 +841,7 @@ In Harbor 2.0:
 
 The Dockerfile sets up the task environment. It must be placed in the `environment/` folder and be reproducible, lightweight, and run without privileged mode.
 
-The `environment/` directory must contain at least 20 files excluding `Dockerfile` (that is, `Dockerfile` does not count toward this minimum).
+> Informational (NOT required for grading): historical guidance suggested at least 20 files in `environment/` excluding `Dockerfile`. This is no longer enforced — reviewers must not block acceptance based on the file count under `environment/`.
 
 #### Basic Dockerfile
 
@@ -1126,6 +1124,8 @@ bash "$SCRIPT_DIR/solve3.sh"
 - Avoid over-segmentation: if a task trends toward ~10 milestones, merge closely related steps or focus milestones on the most challenging transitions.
 
 ### Rubrics file format
+
+> Informational (NOT required for grading): the entire rubric specification below — `rubrics.txt` presence, point ranges (10–20 net per task, 10–40 per milestone section), ±1/±2/±3/±5 weights (no `4`), the ≥3-negatives rule, positive phrasing, and `# Rubric N` section headers — is retained for reference and for tasks that opt into rubrics. Reviewers must not block acceptance solely because a rubric is missing, malformed, or off-band; flag rubric issues only as advisory notes when relevant.
 
 #### What are rubrics?
 

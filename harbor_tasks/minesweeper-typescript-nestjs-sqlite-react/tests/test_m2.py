@@ -1,7 +1,5 @@
 """Tests for milestone 2. Run alone with: pytest tests/test_m2.py"""
 
-import random
-
 import httpx
 
 from conftest import API_BASE, _create_game
@@ -62,11 +60,18 @@ class TestMilestone2:
         assert data["board"][8][8] >= 0, "first reveal must always be safe"
 
     def test_first_reveal_safety(self, server) -> None:
-        """First reveal is always safe and cannot immediately lose."""
-        for _ in range(20):
+        """First reveal at deterministic cells never loses (first-reveal safety contract)."""
+        # Deterministic cell selection: spread across corners, edges, center, and
+        # interior so we exercise first-reveal safety regardless of board layout.
+        cells = [
+            (0, 0), (0, 15), (15, 0), (15, 15),
+            (8, 8), (1, 1), (14, 14), (3, 7),
+            (12, 4), (5, 10), (9, 2), (2, 13),
+            (7, 5), (10, 11), (4, 0), (11, 15),
+            (6, 6), (13, 9), (0, 8), (15, 7),
+        ]
+        for row, col in cells:
             game_id = _create_game()
-            row = random.randint(0, 15)
-            col = random.randint(0, 15)
             r = httpx.post(
                 f"{API_BASE}/games/{game_id}/reveal",
                 json={"row": row, "col": col},
@@ -78,12 +83,27 @@ class TestMilestone2:
             assert data["lost"] is False
 
     def test_zero_cascade_reveal(self, server) -> None:
-        """Revealing a zero-adjacent cell cascades to more than one cell."""
+        """Revealing a zero-adjacent cell cascades to more than one cell.
+
+        Deterministic search: for each fresh game we reveal a fixed cell
+        chosen from a deterministic sweep of the board. First-reveal safety
+        guarantees the cell is not a mine, so a single reveal call returning
+        more than one revealed cell on the board is conclusive evidence that
+        the cascade contract is implemented (only zero-adjacent cells trigger
+        cascade expansion). The sweep covers enough independent boards that a
+        compliant implementation will surface a cascade well before the
+        attempt budget is exhausted, without relying on unseeded random
+        sampling at test time.
+        """
+        sweep_cells = [
+            (0, 0), (0, 8), (0, 15), (8, 0), (8, 8), (8, 15),
+            (15, 0), (15, 8), (15, 15), (4, 4), (4, 11), (11, 4),
+            (11, 11), (2, 7), (7, 2), (13, 7), (7, 13), (5, 9),
+            (9, 5), (3, 12), (12, 3), (6, 6), (10, 10), (1, 14),
+        ]
         found_zero_with_cascade = False
-        for _ in range(40):
+        for row, col in sweep_cells:
             game_id = _create_game()
-            row = random.randint(0, 15)
-            col = random.randint(0, 15)
             r = httpx.post(
                 f"{API_BASE}/games/{game_id}/reveal",
                 json={"row": row, "col": col},
@@ -91,10 +111,11 @@ class TestMilestone2:
             )
             assert r.status_code == 200
             board = r.json()["board"]
-            if board[row][col] != 0:
-                continue
             revealed_cells = sum(1 for board_row in board for value in board_row if value >= 0)
             if revealed_cells > 1:
+                assert board[row][col] == 0, (
+                    "Cascade expansion must originate from a zero-adjacent cell"
+                )
                 found_zero_with_cascade = True
                 break
         assert found_zero_with_cascade, "Expected at least one zero reveal to trigger cascade expansion"

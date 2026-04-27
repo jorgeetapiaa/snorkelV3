@@ -101,7 +101,7 @@ Oracle criteria (severity):
 
 ### 4. Verify metadata (task.toml)
 
-- Required sections and fields present: version = "2.0", [metadata] (author_name, author_email, category, subcategories, difficulty, codebase_size, number_of_milestones, languages, tags, expert_time_estimate_min, junior_time_estimate_min), [verifier] timeout_sec, [agent] timeout_sec, [environment] (build_timeout_sec, cpus, memory_mb, storage_mb).
+- Required sections and fields present: version = "2.0", [metadata] (author_name, author_email, category, subcategories, difficulty, number_of_milestones, languages, tags, expert_time_estimate_min, junior_time_estimate_min), [verifier] timeout_sec, [agent] timeout_sec, [environment] (build_timeout_sec, cpus, memory_mb, storage_mb).
 - difficulty aligns with expected challenge (see “Difficulty” below).
 - category / tags / languages / subcategories match the actual task.
 - Timeouts sufficient but not excessive.
@@ -109,6 +109,8 @@ Oracle criteria (severity):
 - If multi-container: is_multi_container = true in metadata.
 
 Metadata alignment (tags, languages, categories): Medium severity.
+
+Not required for grading (informational only): `metadata.codebase_size`. Historical values were `small` (20+ files) or `large` (200+ files); reviewers should not block acceptance based on this field.
 
 ### 5. Environment (environment/Dockerfile and related)
 
@@ -135,19 +137,23 @@ AGENTS.md in this repo: FROM should use digest or immutable reference; pin appli
 
 ### 7. Rubrics (rubrics.txt when present)
 
-- No criteria about running pytest or reading tests/ (rubrics grade trace only): High
-- No references to task.toml or instruction.md (agent doesn’t “know” those as artifacts): High
-- At least three distinct negative penalties: High
-- Scores only ±1, ±2, ±3, ±5 (no 4, no fractional): High
-- Each line: starts with Agent, ends with , +N or , -N; one criterion per line: High
-- Criteria specific and trace-verifiable: High
-- Point magnitude matches importance (critical behaviors use ±5): Medium
-- Positive phrasing for every line; undesirability expressed via negative points: Medium
-- No mention of oracle or NOP runs: Medium
-- For milestone tasks: each milestone rubric section targets a net score of 10–40 points (sum of all positive and negative values): High
-- For milestone tasks: each milestone rubric section has at least 1 negative criterion: High
+Not required for grading. Rubric presence, structure, and score range are no longer enforced. The guidance below is retained for tasks that opt into rubrics; surface any issues as advisory notes only — do not block acceptance solely on rubric problems.
 
-Process score band: per AGENTS.md, total rubric “process” score should land roughly around a net 10–20 points (sum of all positive and negative point values); no +4/-4 weights. For milestone tasks, each milestone rubric section must target a net score of 10–40 points and contain at least 1 negative criterion.
+Reference guidance (informational):
+
+- No criteria about running pytest or reading tests/ (rubrics grade trace only).
+- No references to task.toml or instruction.md (agent doesn’t “know” those as artifacts).
+- At least three distinct negative penalties.
+- Scores only ±1, ±2, ±3, ±5 (no 4, no fractional).
+- Each line: starts with Agent, ends with , +N or , -N; one criterion per line.
+- Criteria specific and trace-verifiable.
+- Point magnitude matches importance (critical behaviors use ±5).
+- Positive phrasing for every line; undesirability expressed via negative points.
+- No mention of oracle or NOP runs.
+- For milestone tasks: each milestone rubric section targets a net score of 10–40 points (sum of all positive and negative values).
+- For milestone tasks: each milestone rubric section has at least 1 negative criterion.
+
+Process score band (informational): historically, the total rubric “process” score was expected to land roughly around a net 10–20 points (sum of all positive and negative point values), with no +4/-4 weights, and each milestone rubric section in the 10–40 net range with at least one negative criterion.
 
 ### 8. Task structure and cleanliness
 
@@ -162,9 +168,10 @@ Repo standard (AGENTS.md — note: portal text sometimes says “milestones.md�
 - milestone_1.md … milestone_N.md at task root: milestone_1.md includes the same general intro as instruction plus Milestone 1; later files are milestone-only slices.
 - solution/solve1.sh … solution/solveN.sh plus solution/solve.sh chaining them in order.
 - tests/test_m1.py … tests/test_mN.py — each file scores only that milestone.
-- Rubric per milestone: each section must contain at least 1 negative criterion and target a net score of 10–40 points (sum of all positive and negative values).
 
 All milestone structure rules above are High severity.
+
+Rubric per milestone (informational only — NOT required for grading): historically, each rubric section was expected to contain at least 1 negative criterion and target a net score of 10–40 points (sum of all positive and negative values).
 
 ### 10. Watch agent runs (when platform artifacts exist)
 
@@ -343,6 +350,7 @@ Unless the user explicitly asks you to run infrastructure:
 
 ## Changelog (this skill file)
 
+- 2026-04-27: `metadata.codebase_size`, the historical "≥20 files in `environment/`" rule, and rubric requirements (`rubrics.txt` presence, score range, ±1/±2/±3/±5 weights, ≥3 negatives, `# Rubric N` headers) are no longer required for grading. Guidance retained as informational reference only; do not block acceptance solely on these items.
 - 2026-04-15: Rewrote body as plain text (no tables, no bold); kept YAML front matter and markdown headings only.
 - 2026-04-12: Replaced legacy Terminal-Bench v1 reviewer content with Terminus Edition 2 / Harbor peer-review guidelines, severity tables, and workflow.
 

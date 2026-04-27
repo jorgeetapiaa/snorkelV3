@@ -1,7 +1,7 @@
 # UI contract
 
 Edit the existing React UI at /app/ui/src/App.tsx.
-Use API_BASE_URL when set, otherwise default to http://127.0.0.1:5000.
+The UI must call the API at http://127.0.0.1:5000 by default.
 Build the frontend output to /app/ui/dist/.
 
 # Board rendering

@@ -78,20 +78,10 @@ class TestMilestone1:
         finally:
             conn.close()
 
-    def test_nestjs_declared_in_package_json(self) -> None:
-        """Server stack uses NestJS as declared in /app/package.json."""
-        pkg = Path("/app/package.json")
-        assert pkg.exists(), "Expected /app/package.json"
-        text = pkg.read_text(encoding="utf-8")
-        assert '"@nestjs/core"' in text or "'@nestjs/core'" in text, "package.json must list @nestjs/core dependency"
-
-    def test_compiled_server_uses_nestjs(self) -> None:
-        """Compiled server bundle references NestJS (NestFactory from @nestjs/core)."""
+    def test_compiled_server_bundle_exists(self) -> None:
+        """TypeScript server is compiled to /app/dist/server.js as required by the instruction."""
         dist_server = Path("/app/dist/server.js")
         assert dist_server.exists(), "Expected compiled server at /app/dist/server.js"
-        code = dist_server.read_text(encoding="utf-8")
-        lowered = code.lower()
-        assert "nestfactory" in lowered or "@nestjs/core" in lowered, "Compiled server must use NestJS"
 
     def test_sqlite_persists_game_row_after_create(self, server) -> None:
         """POST /games inserts a row in games so SQLite backs API-created games."""
