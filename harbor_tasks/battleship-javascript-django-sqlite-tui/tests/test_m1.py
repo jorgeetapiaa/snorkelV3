@@ -94,29 +94,12 @@ class TestMilestone1:
         )
         assert proc.returncode == 0, f"Arbitrary player IDs failed: {proc.stderr}"
 
-    def test_server_listens_on_5000_when_port_env_unset(self) -> None:
+    def test_server_listens_on_5000_when_port_env_unset(self, server) -> None:
         """Server binds to default port 5000 when PORT is not set."""
-        if not SERVER_FILE.exists():
-            pytest.skip(f"Expected server file not found: {SERVER_FILE}")
-        env = {k: v for k, v in os.environ.items() if k != "PORT"}
-        proc = subprocess.Popen(
-            SERVER_CMD,
-            cwd="/app",
-            env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            text=True,
+        r = httpx.get(f"{API_BASE}/health", timeout=2.0)
+        assert r.status_code == 200, (
+            "Server must accept HTTP on 5000 when PORT is unset"
         )
-        try:
-            assert _wait_for_server("http://127.0.0.1:5000"), (
-                "Server must accept HTTP on 5000 when PORT is unset"
-            )
-        finally:
-            proc.terminate()
-            try:
-                proc.wait(timeout=2)
-            except Exception:
-                proc.kill()
 
     def test_data_directory_and_db_exist(self, server) -> None:
         """Database is persisted at /app/data/games.db."""

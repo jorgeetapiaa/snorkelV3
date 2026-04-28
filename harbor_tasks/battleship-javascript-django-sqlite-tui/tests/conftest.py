@@ -46,8 +46,7 @@ def server():
     """Start the Django server for all tests."""
     if not SERVER_FILE.exists():
         pytest.fail(f"Expected server file not found: {SERVER_FILE}")
-    env = os.environ.copy()
-    env["PORT"] = "5000"
+    env = {k: v for k, v in os.environ.items() if k != "PORT"}
     proc = subprocess.Popen(
         SERVER_CMD,
         cwd="/app",
