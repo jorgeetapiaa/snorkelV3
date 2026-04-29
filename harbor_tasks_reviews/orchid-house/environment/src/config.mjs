@@ -1,0 +1,9 @@
+export const HOST = process.env.HOST || "127.0.0.1";
+export const PORT = Number.parseInt(process.env.PORT || "8780", 10);
+export const ORCHID_HOUSE_LEVEL = Number.parseInt(process.env.ORCHID_HOUSE_LEVEL || "1", 10);
+export const RUNTIME_DIR = process.env.RUNTIME_DIR || "/app/runtime";
+export const ACCESS_LOG_PATH = process.env.ACCESS_LOG_PATH || `${RUNTIME_DIR}/access.jsonl`;
+export const EVENT_LOG_PATH = process.env.EVENT_LOG_PATH || `${RUNTIME_DIR}/events.jsonl`;
+export const TRACE_LOG_PATH = process.env.TRACE_LOG_PATH || `${RUNTIME_DIR}/trace.jsonl`;
+export const TASK_RUN_TOKEN = process.env.TASK_RUN_TOKEN || "orchid-house-local";
+export const BODY_LIMIT = Number.parseInt(process.env.BODY_LIMIT || "131072", 10);
