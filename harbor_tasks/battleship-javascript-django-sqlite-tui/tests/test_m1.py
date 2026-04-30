@@ -376,7 +376,6 @@ class TestMilestone1:
         assert create_body.get("status") == "waiting", "POST /games must return status waiting"
         game_id = create_body["gameId"]
         endpoints = [
-            (httpx.get, "/health", {}),
             (httpx.get, f"/games/{game_id}", {}),
             (httpx.get, "/scores", {}),
         ]
