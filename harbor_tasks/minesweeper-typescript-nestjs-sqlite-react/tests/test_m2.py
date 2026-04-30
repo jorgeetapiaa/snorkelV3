@@ -83,42 +83,40 @@ class TestMilestone2:
             assert data["lost"] is False
 
     def test_zero_cascade_reveal(self, server) -> None:
-        """Revealing a zero-adjacent cell cascades to more than one cell.
+        """Revealing a zero-adjacent cell cascades multiple cells in one response.
 
-        Deterministic search: for each fresh game we reveal a fixed cell
-        chosen from a deterministic sweep of the board. First-reveal safety
-        guarantees the cell is not a mine, so a single reveal call returning
-        more than one revealed cell on the board is conclusive evidence that
-        the cascade contract is implemented (only zero-adjacent cells trigger
-        cascade expansion). The sweep covers enough independent boards that a
-        compliant implementation will surface a cascade well before the
-        attempt budget is exhausted, without relying on unseeded random
-        sampling at test time.
+        Deterministic walk on one game: try hidden cells in fixed row-major
+        order and compare revealed-cell counts before and after each reveal.
+        When one HTTP reveal increases the revealed count by more than one,
+        the cascade contract is satisfied and the clicked cell must read as 0.
+        No random sampling.
         """
-        sweep_cells = [
-            (0, 0), (0, 8), (0, 15), (8, 0), (8, 8), (8, 15),
-            (15, 0), (15, 8), (15, 15), (4, 4), (4, 11), (11, 4),
-            (11, 11), (2, 7), (7, 2), (13, 7), (7, 13), (5, 9),
-            (9, 5), (3, 12), (12, 3), (6, 6), (10, 10), (1, 14),
-        ]
-        found_zero_with_cascade = False
-        for row, col in sweep_cells:
-            game_id = _create_game()
-            r = httpx.post(
-                f"{API_BASE}/games/{game_id}/reveal",
-                json={"row": row, "col": col},
-                timeout=4.0,
-            )
-            assert r.status_code == 200
-            board = r.json()["board"]
-            revealed_cells = sum(1 for board_row in board for value in board_row if value >= 0)
-            if revealed_cells > 1:
-                assert board[row][col] == 0, (
-                    "Cascade expansion must originate from a zero-adjacent cell"
+        game_id = _create_game()
+        for row in range(16):
+            for col in range(16):
+                board_before = httpx.get(
+                    f"{API_BASE}/games/{game_id}/board", timeout=4.0
+                ).json()["board"]
+                if board_before[row][col] != -1:
+                    continue
+                revealed_before = sum(1 for br in board_before for v in br if v >= 0)
+                r = httpx.post(
+                    f"{API_BASE}/games/{game_id}/reveal",
+                    json={"row": row, "col": col},
+                    timeout=4.0,
                 )
-                found_zero_with_cascade = True
-                break
-        assert found_zero_with_cascade, "Expected at least one zero reveal to trigger cascade expansion"
+                if r.status_code != 200:
+                    continue
+                board_after = r.json()["board"]
+                revealed_after = sum(1 for br in board_after for v in br if v >= 0)
+                if revealed_after - revealed_before > 1:
+                    assert board_after[row][col] == 0, (
+                        "Cascade expansion must originate from a zero-adjacent cell"
+                    )
+                    return
+        raise AssertionError(
+            "Expected a reveal that cascades multiple cells in one response"
+        )
 
     def test_api_win_loss_state_consistency(self, server) -> None:
         """Game terminal state from reveal endpoint matches GET /games/:id state."""

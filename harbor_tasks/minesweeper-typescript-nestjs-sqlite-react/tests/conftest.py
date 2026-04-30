@@ -31,7 +31,7 @@ def _wait_for_http(url: str, timeout_sec: float = 15.0) -> bool:
 
 @pytest.fixture(scope="module")
 def server():
-    """Start the HTTP server for all tests with PORT unset to exercise the default 5000 path."""
+    """Start the HTTP server with PORT unset so the default listen port (5000) path runs."""
     if not SERVER_JS.exists():
         pytest.fail(f"Expected Node server entrypoint not found: {SERVER_JS}")
     env = os.environ.copy()

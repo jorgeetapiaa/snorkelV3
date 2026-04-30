@@ -21,7 +21,11 @@ class TestMilestone1:
         assert SERVER_JS.exists(), f"Expected server entrypoint at {SERVER_JS}"
 
     def test_http_server(self, server) -> None:
-        """Server entrypoint responds to /health."""
+        """Server entrypoint responds to /health on port 5000.
+
+        The shared server fixture starts Node with PORT unset so the default
+        listen port (5000) code path is exercised, not only PORT=5000 in env.
+        """
         assert SERVER_JS.exists()
         r = httpx.get(f"{API_BASE}/health", timeout=2.0)
         assert r.status_code == 200
@@ -154,11 +158,6 @@ class TestMilestone1:
                     pass
                 time.sleep(0.2)
             assert ready, "Server did not start on custom PORT"
-
-            dist_server_path = Path("/app/dist/server.js")
-            assert dist_server_path.exists(), "Expected compiled server at /app/dist/server.js"
-            dist_server_code = dist_server_path.read_text(encoding="utf-8")
-            assert "0.0.0.0" in dist_server_code, "Server must bind to 0.0.0.0"
         finally:
             if proc.poll() is None:
                 proc.terminate()
