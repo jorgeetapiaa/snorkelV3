@@ -1,1 +1,1 @@
-Milestone 2: Build a CLI client at /app/game-cli.js as described in /app/cli-reference.md. It should drive the API from the command line, writing session state to /app/output/session.json and game results to /app/output/game_summary.json.
+Build a CLI client at /app/game-cli.js as described in /app/cli-reference.md. It should drive the API from the command line, writing session state to /app/output/session.json and game results to /app/output/game_summary.json.

@@ -1,1 +1,1 @@
-Milestone 3: A starter TUI exists at /app/game-tui.js with blessed and grid scaffolding already in place. Complete it so --demo plays an automated game via the API, renders the board with visual hit/miss/sink feedback to stdout, and exits 0. Uses API_BASE_URL (default http://127.0.0.1:5000).
+A starter TUI exists at /app/game-tui.js with blessed and grid scaffolding already in place. Complete it so --demo plays an automated game via the API, renders the board with visual hit/miss/sink feedback to stdout, and exits 0. Uses API_BASE_URL (default http://127.0.0.1:5000).
