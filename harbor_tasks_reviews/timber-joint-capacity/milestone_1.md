@@ -1,0 +1,3 @@
+A field crew surveyed the timber frame joints in an 1870s bank barn outside Lancaster. Their measurements sit as JSON in /app/data/surveys, species mechanical properties in /app/data/species, and bay assignments with design loads in /app/data/bays. Build an Ada CLI at /app/joint_assess backed by LMDB at /app/db/joints.lmdb, using the Ada project file and LMDB binding already shipped under /app/src.
+
+The store subcommand ingests every survey JSON and every bay JSON into LMDB so the rest of the pipeline can run without the source files on disk. The list subcommand prints all stored joint IDs to stdout, one per line, sorted alphabetically. Both subcommands must read and write through LMDB rather than re-parsing the JSON sources every time.

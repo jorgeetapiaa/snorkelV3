@@ -1,0 +1,19 @@
+project Joint_Assess is
+   for Source_Dirs use (".");
+   for Object_Dir use "obj";
+   for Main use ("main.adb");
+   for Exec_Dir use "/app";
+   for Languages use ("Ada");
+
+   package Builder is
+      for Executable ("main.adb") use "joint_assess";
+   end Builder;
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-O2", "-gnat2012", "-gnatwa", "-gnatyM120");
+   end Compiler;
+
+   package Linker is
+      for Default_Switches ("Ada") use ("-llmdb");
+   end Linker;
+end Joint_Assess;
