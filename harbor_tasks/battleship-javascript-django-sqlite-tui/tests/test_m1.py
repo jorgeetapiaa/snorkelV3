@@ -310,6 +310,23 @@ class TestMilestone1:
         hist = hist_json if isinstance(hist_json, list) else hist_json.get("history", [])
         assert len(hist) >= 1
         assert all(k in hist[0] for k in ("shooterId", "row", "col", "result"))
+        first = hist[0]
+        assert first["shooterId"] == p1_id, "first history entry must record p1 as shooter"
+        assert first["row"] == 0 and first["col"] == 6, (
+            "first history entry must record the actual (row, col) shot, not placeholder values"
+        )
+        assert first["result"] in ("hit", "miss", "sink")
+        p1_shooter_entries = [h for h in hist if h.get("shooterId") == p1_id]
+        p2_shooter_entries = [h for h in hist if h.get("shooterId") == p2_id]
+        assert len(p1_shooter_entries) >= 1, "history must contain at least one p1 shot"
+        assert len(p2_shooter_entries) >= 1, "history must contain at least one p2 shot"
+        for entry in hist:
+            assert 0 <= entry["row"] <= 9 and 0 <= entry["col"] <= 9
+            assert entry["result"] in ("hit", "miss", "sink")
+        p2_recorded_misses = {(h["row"], h["col"]) for h in p2_shooter_entries}
+        assert (9, 9) in p2_recorded_misses, (
+            "history must persist real (row, col) values for p2 shots, not generic placeholders"
+        )
         scores = httpx.get(f"{API_BASE}/scores", timeout=4.0)
         assert scores.status_code == 200
         by_id = {r["playerId"]: r for r in scores.json().get("scores", []) if "playerId" in r}
@@ -466,6 +483,24 @@ class TestMilestone1:
         )
         assert bad_player.status_code == 404
         assert "application/json" in bad_player.headers.get("content-type", "").lower()
+
+    def test_wrong_turn_shot_returns_400_after_game_start(self, server) -> None:
+        """After both players place, shooting out of turn returns HTTP 400."""
+        p1 = _register_player(API_BASE, "Turn-A")
+        p2 = _register_player(API_BASE, "Turn-B")
+        create = httpx.post(f"{API_BASE}/games", json={"playerId": p1}, timeout=4.0)
+        assert create.status_code == 201
+        create_body = create.json()
+        assert create_body.get("status") == "waiting", "POST /games must return status waiting"
+        game_id = create_body["gameId"]
+        httpx.post(f"{API_BASE}/games/{game_id}/join", json={"playerId": p2}, timeout=4.0)
+        httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p1, "ships": _fleet_p1()}, timeout=4.0)
+        httpx.post(f"{API_BASE}/games/{game_id}/place", json={"playerId": p2, "ships": _fleet_p2()}, timeout=4.0)
+        assert httpx.post(
+            f"{API_BASE}/games/{game_id}/shots",
+            json={"playerId": p2, "row": 9, "col": 9},
+            timeout=4.0,
+        ).status_code == 400, "Player 2 must not shoot before player 1's first turn"
 
     def test_db_initialized_before_any_api_request(self) -> None:
         """DB and tables exist on server startup before first HTTP call."""
