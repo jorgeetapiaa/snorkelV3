@@ -14,7 +14,7 @@ API_BASE = f"http://127.0.0.1:{PORT_CLUES}"
 UI_BASE = f"http://127.0.0.1:{PORT_UI}"
 SERVER_JS = Path("/app/server.js")
 CLUES_API = Path("/app/clues_api.py")
-CLUES_API_SHA256 = "cbc56ec47b4bd9c03ef56985d2b018592a6db14080b6e876989be7a079eca2ce"
+CLUES_API_SHA256 = "ba77526e738be3fb14e7ecfe3075b4100f6238a3571b74249ed2788977922bc8"
 
 
 def _wait_for_server(url: str = API_BASE, max_attempts: int = 30, delay: float = 0.2) -> bool:

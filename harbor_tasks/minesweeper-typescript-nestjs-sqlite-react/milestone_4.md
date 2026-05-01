@@ -1,1 +1,1 @@
-Milestone 4: Automated demo player at /app/demo.js. Create a game via API, play moves until win or loss, and write /app/output/demo_result.json with gameId (string), outcome (won or lost), and moves (positive integer).
+Automated demo player at /app/demo.js. Create a game via API, play moves until win or loss, and write /app/output/demo_result.json with gameId (string), outcome (won or lost), and moves (positive integer).

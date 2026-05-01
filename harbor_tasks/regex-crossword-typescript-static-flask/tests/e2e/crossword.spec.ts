@@ -33,12 +33,16 @@ test("displays clues from API - renders patterns from /api/board", async ({
   await page.goto("/");
 
   await expect(page.getByTestId("crossword-grid")).toBeVisible();
-  await expect(page.locator("body")).toContainText(data.row_patterns[0], {
-    timeout: 15000,
-  });
-  await expect(page.locator("body")).toContainText(data.col_patterns[0], {
-    timeout: 15000,
-  });
+  for (const pattern of data.row_patterns) {
+    await expect(page.locator("body")).toContainText(pattern, {
+      timeout: 15000,
+    });
+  }
+  for (const pattern of data.col_patterns) {
+    await expect(page.locator("body")).toContainText(pattern, {
+      timeout: 15000,
+    });
+  }
 });
 
 test("solve button populates grid with correct solution", async ({

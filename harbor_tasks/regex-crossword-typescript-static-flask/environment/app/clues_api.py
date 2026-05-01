@@ -58,6 +58,16 @@ def get_cell():
     })
 
 
+@app.route("/api/solve")
+def solve():
+    # Returns the solved grid for the regex crossword as JSON with a top-level
+    # "rows" key whose value is exactly six strings of seven characters each.
+    # Row k must match ROW_PATTERNS[k] and column j read top-to-bottom must
+    # match COL_PATTERNS[j], using full-string regex matching. Letter cells
+    # carry a normal letter and whitespace cells carry a single ASCII space.
+    pass
+
+
 def main():
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False, use_reloader=False)
