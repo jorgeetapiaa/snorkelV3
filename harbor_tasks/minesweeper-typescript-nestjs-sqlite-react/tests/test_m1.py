@@ -7,10 +7,28 @@ import sqlite3
 import subprocess
 import time
 from pathlib import Path
+from typing import Any
 
 import httpx
+import pytest
 
-from conftest import API_BASE, SERVER_JS, _create_game
+from common_minesweeper import (
+    API_BASE,
+    SERVER_JS,
+    _create_game,
+    ledger_text,
+)
+
+ROWS: list[dict[str, Any]] = []
+
+
+@pytest.fixture(scope="module", autouse=True)
+def publish_milestone1_report() -> None:
+    """Print milestone 1 configuration and ledger summary."""
+    print("\nminesweeper_m1 phase=engine+sqlite+read_api")
+    yield
+    print("\nminesweeper_m1_ledger")
+    print(ledger_text(ROWS))
 
 
 class TestMilestone1:

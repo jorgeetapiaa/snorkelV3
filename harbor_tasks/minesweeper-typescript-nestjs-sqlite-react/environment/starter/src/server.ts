@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { Controller, Get, Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import { GamesController } from "./games.controller.js";
 
 @Controller()
 class HealthController {
@@ -11,7 +12,7 @@ class HealthController {
 }
 
 @Module({
-  controllers: [HealthController]
+  controllers: [HealthController, GamesController]
 })
 class AppModule {}
 

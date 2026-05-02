@@ -4,10 +4,23 @@ import json
 import sqlite3
 import subprocess
 from pathlib import Path
+from typing import Any
 
-from conftest import DEMO_JS
+import pytest
+
+from common_minesweeper import DEMO_JS, ledger_text
 
 GAMES_DB = Path("/app/data/games.db")
+ROWS: list[dict[str, Any]] = []
+
+
+@pytest.fixture(scope="module", autouse=True)
+def publish_milestone4_report() -> None:
+    """Print milestone 4 configuration and ledger summary."""
+    print("\nminesweeper_m4 phase=demo_player")
+    yield
+    print("\nminesweeper_m4_ledger")
+    print(ledger_text(ROWS))
 
 
 def _assert_demo_game_id_persisted(game_id: str, expected_outcome: str) -> None:

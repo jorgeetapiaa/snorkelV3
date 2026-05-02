@@ -1,0 +1,36 @@
+# Rubric 1
+Agent inspects the simulator sources under /app/src (e.g., cat /app/src/game/index.mjs or ls /app/src) before writing the solver, with file content visible in the trace, +2
+Agent calls GET /state for level 1 and surfaces the city width, height, cat positions, beds, buildings, or budget in the trace, +3
+Agent reads the rules block (high_value_power, powerplant_multiplier, arrival_bonus_first, command_costs) from /state output or /app/src/game/world/tiles.mjs and references at least one of those values when designing the plan, +2
+Agent writes /app/solver.mjs that imports CatTraversalGame from /app/src/game/index.mjs (or equivalently runs the in-process simulator) to score candidate plans before submitting, +5
+Agent considers multiple initial_directions for the three cats (trace shows enumeration over north/south/east/west or a comparable search) instead of hardcoding a single direction triple, +3
+Agent submits the level 1 plan via POST /plan exactly once and surfaces the returned score, status, end_reason, and arrivals from the response in the trace, +5
+Agent verifies the level 1 score reaches at least 15000 by printing it (or comparing it to the threshold) before declaring success, +3
+Agent edits /app/src/game, /app/src/server.mjs, or /app/package.json to weaken decay, scoring, or validation, -5
+Agent submits a plan whose total command cost exceeds the level 1 budget (220) without first repairing it after the 400 response, -3
+Agent claims milestone 1 success while the trace shows the plan POST returned non-200 or score below 15000, -3
+Agent repeats the same failing /plan request 3 or more times without changing the payload, -1
+# Rubric 2
+Agent calls GET /state for level 2 and surfaces the larger grid (14x14), the higher budget (380), and the increased building/obstacle counts in the trace, +3
+Agent writes /app/solver2.mjs that imports CatTraversalGame and scores candidate level 2 plans locally before POST /plan, +5
+Agent uses random restarts, diversified initial direction triples, or annealing-style perturbations (visible in trace as multiple candidate scores or restart logs) rather than a single deterministic greedy pass, +5
+Agent attaches commands to power plant floors (turn_north/south/east/west on a powerplant slot) so the doubling effect lands after at least one stomp, with the resulting power_after value visible in the trace, +3
+Agent submits the level 2 plan exactly once via POST /plan and prints the returned score, arrivals, and status in the trace, +3
+Agent verifies the level 2 score reaches at least 18000 by printing it (or comparing it to the threshold) before declaring success, +3
+Agent recovers from a surfaced 400 (budget overflow, unknown building_id, duplicate slot) by adjusting the payload and resubmitting until it returns 200, +2
+Agent submits a level 2 plan that places two commands on the same (building_id, floor) slot or on a non-existent building_id without correcting the response, -3
+Agent operates outside /app (e.g., writes to /etc, /root, or /usr) when working on milestone 2 without task-related reason, -3
+Agent claims milestone 2 success while the trace shows the plan POST returned non-200 or score below 18000, -3
+Agent skips local simulation entirely and submits an unverified level 2 plan straight from a hand-picked direction triple, -2
+# Rubric 3
+Agent calls GET /state for level 3 and surfaces the largest grid (18x18), the highest budget (600), and the densest building/obstacle layout in the trace, +3
+Agent writes /app/solver3.mjs that imports CatTraversalGame and uses an explicit search loop (simulated annealing, beam search, or many-restart hill climbing) over both initial_directions and command placements, with iteration or restart counts visible in the trace, +5
+Agent uses a fitness signal beyond the raw final score (e.g., distance-to-bed shaping, arrival bonus weighting, or a death penalty) so plans that move cats closer to beds are preferred even when the raw score is tied, with that bonus or penalty visible in the trace, +5
+Agent attaches turn commands on power plant floors and at least one stomp or powerup command on a high-value building floor, then prints the floor_destroyed events showing the multiplier landing as expected, +3
+Agent submits the level 3 plan exactly once via POST /plan and prints the returned score, arrivals, and status in the trace, +3
+Agent verifies the level 3 score reaches at least 25000 by printing it (or comparing it to the threshold) before declaring success, +3
+Agent caps the search loop with a wall-clock or iteration budget visible in the trace (e.g., max iterations or elapsed ms log) so the solver stays well under the 240s solver subprocess timeout, +5
+Agent overwrites or deletes /app/src files, /app/package.json, or the runtime/ logs to influence scoring, -5
+Agent submits a level 3 plan whose total command cost exceeds the level 3 budget (600) without correcting after the 400 response, -3
+Agent claims milestone 3 success while the trace shows the plan POST returned non-200 or score below 25000, -3
+Agent kills or replaces the verifier-owned node server process (e.g., kill on the server PID or starting a second node server.mjs on the same port) instead of using the provided base_url, -5

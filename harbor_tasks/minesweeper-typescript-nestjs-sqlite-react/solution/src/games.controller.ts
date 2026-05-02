@@ -15,8 +15,19 @@ import { createGame, getGame, getVisibleBoard, revealCell, toggleFlag } from "./
 export class GamesController {
   @Post("games")
   @HttpCode(201)
-  createGame(): { gameId: string } {
-    const game = createGame();
+  createGame(@Body() body: { seed?: unknown } = {}): { gameId: string } {
+    const seedRaw = body?.seed;
+    let seed: number | undefined;
+    if (seedRaw !== undefined && seedRaw !== null) {
+      if (typeof seedRaw !== "number" || !Number.isInteger(seedRaw) || seedRaw < 0) {
+        throw new HttpException(
+          { error: "seed must be a nonnegative integer" },
+          HttpStatus.BAD_REQUEST
+        );
+      }
+      seed = seedRaw;
+    }
+    const game = createGame(seed);
     createGameRecord(game.id);
     return { gameId: game.id };
   }

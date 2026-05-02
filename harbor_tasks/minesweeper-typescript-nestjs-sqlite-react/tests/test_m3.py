@@ -1,8 +1,22 @@
 """Tests for milestone 3. Run alone with: pytest tests/test_m3.py"""
 
+from typing import Any
+
+import pytest
 from playwright.sync_api import sync_playwright
 
-from conftest import UI_APP, UI_BASE, UI_DIST_INDEX
+from common_minesweeper import UI_APP, UI_BASE, UI_DIST_INDEX, ledger_text
+
+ROWS: list[dict[str, Any]] = []
+
+
+@pytest.fixture(scope="module", autouse=True)
+def publish_milestone3_report() -> None:
+    """Print milestone 3 configuration and ledger summary."""
+    print("\nminesweeper_m3 phase=react_ui")
+    yield
+    print("\nminesweeper_m3_ledger")
+    print(ledger_text(ROWS))
 
 
 class TestMilestone3:

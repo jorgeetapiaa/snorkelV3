@@ -24,6 +24,26 @@ function neighbors(row: number, col: number): Array<[number, number]> {
   return out;
 }
 
+type Rng = () => number;
+
+function mulberry32(seed: number): Rng {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function rngForSeed(seed: number | undefined): Rng {
+  if (typeof seed === "number" && Number.isFinite(seed)) {
+    return mulberry32(seed >>> 0);
+  }
+  return Math.random;
+}
+
 function createEmptyBoard(): Cell[][] {
   return Array.from({ length: BOARD_SIZE }, () =>
     Array.from({ length: BOARD_SIZE }, (): Cell => ({
@@ -35,11 +55,11 @@ function createEmptyBoard(): Cell[][] {
   );
 }
 
-function placeMines(board: Cell[][]): void {
+function placeMines(board: Cell[][], rng: Rng): void {
   let placed = 0;
   while (placed < MINE_COUNT) {
-    const row = Math.floor(Math.random() * BOARD_SIZE);
-    const col = Math.floor(Math.random() * BOARD_SIZE);
+    const row = Math.floor(rng() * BOARD_SIZE);
+    const col = Math.floor(rng() * BOARD_SIZE);
     if (board[row][col].mine) {
       continue;
     }
@@ -66,11 +86,29 @@ function computeAdjacency(board: Cell[][]): void {
   }
 }
 
-function generateBoard(): Cell[][] {
+function generateBoard(rng: Rng): Cell[][] {
   const board = createEmptyBoard();
-  placeMines(board);
+  placeMines(board, rng);
   computeAdjacency(board);
   return board;
+}
+
+function relocateMine(board: Cell[][], row: number, col: number): void {
+  // Move the mine at (row, col) to the first non-mine cell scanned in row-major
+  // order. Deterministic regardless of PRNG state so seeded boards stay stable.
+  for (let r = 0; r < BOARD_SIZE; r += 1) {
+    for (let c = 0; c < BOARD_SIZE; c += 1) {
+      if (r === row && c === col) {
+        continue;
+      }
+      if (!board[r][c].mine) {
+        board[r][c].mine = true;
+        board[row][col].mine = false;
+        computeAdjacency(board);
+        return;
+      }
+    }
+  }
 }
 
 function revealCascade(game: Game, startRow: number, startCol: number): void {
@@ -116,11 +154,12 @@ function checkWin(game: Game): boolean {
   return hiddenSafeCells === 0;
 }
 
-export function createGame(): Game {
+export function createGame(seed?: number): Game {
   const id = crypto.randomUUID();
+  const rng = rngForSeed(seed);
   const game: Game = {
     id,
-    board: generateBoard(),
+    board: generateBoard(rng),
     gameOver: false,
     won: false,
     lost: false,
@@ -165,8 +204,8 @@ export function revealCell(game: Game, row: number, col: number): void {
 
   if (!game.firstRevealDone) {
     game.firstRevealDone = true;
-    while (game.board[row][col].mine) {
-      game.board = generateBoard();
+    if (game.board[row][col].mine) {
+      relocateMine(game.board, row, col);
     }
   }
 

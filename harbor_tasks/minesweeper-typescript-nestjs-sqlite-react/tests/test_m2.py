@@ -1,8 +1,22 @@
 """Tests for milestone 2. Run alone with: pytest tests/test_m2.py"""
 
-import httpx
+from typing import Any
 
-from conftest import API_BASE, _create_game
+import httpx
+import pytest
+
+from common_minesweeper import API_BASE, _create_game, ledger_text
+
+ROWS: list[dict[str, Any]] = []
+
+
+@pytest.fixture(scope="module", autouse=True)
+def publish_milestone2_report() -> None:
+    """Print milestone 2 configuration and ledger summary."""
+    print("\nminesweeper_m2 phase=reveal+flag_api")
+    yield
+    print("\nminesweeper_m2_ledger")
+    print(ledger_text(ROWS))
 
 
 class TestMilestone2:
@@ -85,13 +99,12 @@ class TestMilestone2:
     def test_zero_cascade_reveal(self, server) -> None:
         """Revealing a zero-adjacent cell cascades multiple cells in one response.
 
-        Deterministic walk on one game: try hidden cells in fixed row-major
-        order and compare revealed-cell counts before and after each reveal.
-        When one HTTP reveal increases the revealed count by more than one,
-        the cascade contract is satisfied and the clicked cell must read as 0.
-        No random sampling.
+        Uses a fixed seed so the board is deterministic. Walks hidden cells in
+        row-major order and compares revealed-cell counts before and after each
+        reveal. When one HTTP reveal increases the revealed count by more than
+        one, the cascade contract is satisfied and the clicked cell must read as 0.
         """
-        game_id = _create_game()
+        game_id = _create_game(seed=9)
         for row in range(16):
             for col in range(16):
                 board_before = httpx.get(
