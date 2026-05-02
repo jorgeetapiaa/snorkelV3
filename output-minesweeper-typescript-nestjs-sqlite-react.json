@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "instruction.md explicitly specifies runtime entrypoints (/app/server.js, /app/ui/dist/index.html, /app/demo.js), DB path (/app/data/games.db) and schema (games table with id,state snake_case, states: active|won|lost), TypeScript compile outputs (/app/dist/server.js, /app/dist/engine.js), API behaviors (health, create/get/board, JSON responses, POST /games=201), engine rules (16x16, 40 mines, first-reveal safety, cascade), M2 reveal/flag status codes (200/400/404), UI default API base http://127.0.0.1:5000, and demo_result.json schema. It also references detailed contracts at /app/api_contract.md, /app/engine_contract.md, /app/ui_contract.md which cover specifics used by tests (e.g., data-testid, board values).",
+        "explanation": "Instruction.md specifies endpoints/status codes, JSON-only responses, DB path and schema (id/state snake_case), engine rules (16x16, 40 mines, first-reveal safe, cascade), board encoding (-1/-2/0-8), seed handling, server binding/PORT, UI requirements (testids, '.', 'F', 0-8, default API base), build outputs (/app/dist/server.js, /app/dist/engine.js, /app/ui/dist/), demo player and exact demo_result.json schema/path. Tests align with these behaviors.",
         "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover server existence and HTTP behavior (health, JSON content, 201 for POST /games, 404/400 errors), DB init/idempotency/persistence and snake_case, compiled outputs (/app/dist/server.js, /app/dist/engine.js), engine rules (40 mines, win/loss, object shape), reveal/flag endpoints including validation and game-over handling, UI build/source and interactive flows with data-testids and default API URL, and demo script output schema with anti-cheat DB verification. Minor gap: binding specifically to 0.0.0.0 is not directly asserted, but overall coverage of specified behaviors is comprehensive.",
+        "explanation": "Tests cover nearly all specified behaviors: server entrypoints and binding, JSON responses incl. errors, SQLite persistence and schema/idempotency, engine (40 mines, win/loss flags), read and write API behaviors (201/200/400/404, first-reveal safe, cascade, state consistency), UI rendering and interactions with default API base, and demo player writing the specified JSON and cross-checking DB state. Coverage matches the instruction’s requirements.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are organized by milestones (test_m1.py–test_m4.py) with clear docstrings describing each check; conftest.py aggregates per-test results into a ledger. Readable and maintainable.",
+        "explanation": "Tests are split by milestones (test_m1–m4) with clear docstrings per test and shared reporting via ledger; fixtures encapsulate server/UI setup. Readable and maintainable.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "No tests or solutions are present in the image; tests validate real behavior (SQLite persistence, engine functions). Milestone 4 anti-cheat verifies demo_result gameId exists in DB and state matches, preventing fabrication. No reliance on external mutable resources.",
+        "explanation": "No ground-truth answers embedded; agent must implement functioning API/UI/engine. Demo test cross-checks demo_result gameId/state against SQLite to prevent faking outputs. Tests/solution are not in image. Dependencies pinned to avoid environmental drift.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "instruction.md defines/points to precise schemas: DB table (id,state), API/UI/engine contracts via referenced files, and an explicit JSON schema for /app/output/demo_result.json. Tests align with these.",
+        "explanation": "Instruction explicitly defines key schemas: board cell encoding and demo_result.json structure/path; API contracts (routes, methods, status codes) and DB columns/states are spelled out. Additional DTO shapes are referenced in starter files (/app/src/types.ts, /app/src/games.controller.ts).",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Dockerfile pins Node base image with digest and uses npm ci (lockfiles). Test.sh pins Python tools via uvx (pytest, httpx, playwright versions). Apt packages are unpinned as acceptable.",
+        "explanation": "Dockerfile pins Node base image by digest; npm ci uses lockfiles for app and UI. Test.sh pins Python packages (pytest, playwright, httpx) via uvx. Apt packages are unpinned, which is acceptable per guidance.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "Paths and names are consistent (e.g., /app/server.js, /app/dist/server.js, /app/ui/dist/index.html, /app/output/demo_result.json). No typos detected.",
+        "explanation": "No typos spotted; file paths and names in instruction/tests are consistent (e.g., /app/server.js, /app/dist/server.js, /app/dist/engine.js, /app/ui/dist/index.html, /app/output/demo_result.json).",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies only starter/ into the image; no tests/ or solution/ included.",
+        "explanation": "Dockerfile copies only starter/ into the image. No tests/ or solution/ are included.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only dependencies (uv, pytest, httpx, playwright, chromium) are installed in tests/test.sh, not in the Docker image.",
+        "explanation": "Test-only tools (pytest, playwright) are installed in test.sh via uvx. The image build only installs general system build tools and runs npm ci.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "This is a build-and-implement task with no single final numeric answer to hard-code; the provided solution wrapper only chains milestone scripts and does not echo a final result.",
+        "explanation": "This task requires implementing an app (API/UI/engine/demo), not producing a single final answer. No evidence of hardcoded outputs; solution scripts simply orchestrate steps.",
         "outcome": "not_applicable"
     },
     "file_reference_mentioned": {
-        "explanation": "instruction.md explicitly names required files and locations: /app/server.js, /app/ui/dist/index.html, /app/demo.js, /app/dist/server.js, /app/dist/engine.js, /app/data/games.db, and /app/output/demo_result.json.",
+        "explanation": "Instruction names all key file artifacts checked by tests: /app/server.js, /app/dist/server.js, /app/dist/engine.js, /app/ui/dist/index.html, /app/data/games.db, and /app/output/demo_result.json (with schema).",
         "outcome": "pass"
     }
 }
