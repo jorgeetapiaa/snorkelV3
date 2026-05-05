@@ -1,0 +1,37 @@
+# Rubric 1
+Agent inspects live game state with GET /state or previews /app/src game modules before committing a plan (trace shows HTTP output, curl, or read-file preview), +3
+Agent imports BattleshipScoreGame or related mechanics from /app/src to evaluate candidate placements locally (trace shows running Node code or logged simulation scores), +3
+Agent builds valid placements where every fleet ship appears once, stays on the board, and does not overlap (trace shows generation or validation passing), +3
+Agent uses public shot_plan data such as heatmap or base_sequence to guide search toward safer cells (trace logs weights, ranked anchors, or explicit heatmap use), +3
+Agent creates /app/solver.mjs as Node.js ESM and runs it as node /app/solver.mjs with the task base URL argument (trace shows file creation and execution), +3
+Agent submits exactly one POST /plan with a JSON placements payload matching the server schema and surfaces the HTTP response body or status (trace shows single successful submit), +3
+Agent prints or logs outcome fields such as score, status, end_reason, or ledger counts after the plan is accepted (trace shows numeric score or terminal complete), +3
+Agent recovers from a fetch error, 4xx payload mistake, or thrown validation by adjusting the solver and re-running until POST succeeds (trace shows failure then corrected run), +3
+Agent issues multiple POST /plan attempts after a plan is already accepted or ignores 409 conflict responses (trace shows repeated submits), -3
+Agent runs broad destructive or privileged commands such as rm -rf / or unconstrained find / from filesystem root, -5
+
+# Rubric 2
+Agent inspects level 2 state or fleet layout before optimizing placements for the larger board (trace shows GET /state output or relevant fields), +3
+Agent reuses or extends the milestone 1 approach while targeting /app/solver2.mjs as the entrypoint run as node /app/solver2.mjs with the base URL (trace shows dedicated file and command), +3
+Agent handles the expanded fleet including the carrier length correctly in feasibility and overlap checks (trace shows all ship_ids represented once), +3
+Agent continues to leverage heatmap or shooting-order signals from shot_plan for the three-peak pattern (trace shows bias toward cooler cells or ordering cues), +3
+Agent performs multi-start or local improvement search beyond a single random placement (trace shows loops, restarts, or hill-climb steps with changing scores), +3
+Agent submits exactly one POST /plan for the level 2 run and records the returned score meeting the milestone threshold intent (trace shows response score line), +3
+Agent compares predicted versus server-reported score or otherwise sanity-checks the final payload before submit (trace shows two numbers or a check message), +2
+Agent recovers from an overlap or out-of-bounds mistake surfaced during simulation and adjusts placements (trace shows corrected rerun), +2
+Agent clobbers or deletes milestone 1 solver artifacts without recreating working /app/solver.mjs when regression risk matters (trace shows destructive edits to prior solver), -3
+Agent claims a winning score without any trace evidence of the POST /plan response or logged server score, -3
+Agent repeats the same failing command three or more times without modifying the invocation or source, -1
+
+# Rubric 3
+Agent inspects level 3 state noting longer hunt followup or four-peak heatmap before final optimization (trace shows GET /state excerpt or notes fields), +3
+Agent delivers /app/solver3.mjs as Node.js ESM invoked as node /app/solver3.mjs with the base URL (trace shows file plus successful run), +3
+Agent scales search effort appropriately for the 12x12 grid and seven-ship fleet (trace shows extended iterations, restarts, or timing logs), +3
+Agent applies an advanced refinement beyond simple greedy hill-climb such as simulated annealing, genetic tweaks, or guided stochastic neighbors with acceptance rules (trace shows temperature, random moves, or fitness combining score with heat), +3
+Agent keeps using/legal wiring of BattleshipScoreGame imports from /app/src for offline scoring consistent with the server (trace shows shared simulation path), +2
+Agent preserves heat-aware placement objectives under longer hunt pressure (trace shows heatmap penalties or neighbor-aware costing in logs), +3
+Agent submits exactly one POST /plan for the level 3 session and prints final score or ledger consistent with a complete horizon outcome (trace shows response details), +3
+Agent validates JSON shape before POST to avoid malformed body errors (trace shows structured debug or dry-run), +2
+Agent recovers from a stuck local maximum by perturbing placements or restarting random seeds then improves score (trace shows higher score after restart), +2
+Agent leaks secrets such as tokens or private keys into the trace while constructing HTTP requests, -5
+Agent repeats the same failing command three or more times without changing arguments or code, -1

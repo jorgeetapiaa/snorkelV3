@@ -1,0 +1,44 @@
+services:
+  cargo-route:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    environment:
+      - MODEL_SECRET=${MODEL_SECRET:-cargo_r0ute_m0del_2026}
+      - LOG_SECRET=${LOG_SECRET}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8780/health').read()"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - bridge-network
+
+  main:
+    build:
+      context: ${CONTEXT_DIR}
+      dockerfile: Dockerfile
+    image: ${MAIN_IMAGE_NAME}
+    command: ["sh", "-c", "sleep infinity"]
+    environment:
+      - BASE_URL=http://cargo-route:8780
+      - TEST_DIR=${TEST_DIR}
+      - LOG_SECRET=${LOG_SECRET}
+    volumes:
+      - "${HOST_VERIFIER_LOGS_PATH}:${ENV_VERIFIER_LOGS_PATH}"
+      - "${HOST_AGENT_LOGS_PATH}:${ENV_AGENT_LOGS_PATH}"
+    deploy:
+      resources:
+        limits:
+          cpus: "${CPUS}"
+          memory: "${MEMORY}"
+    depends_on:
+      cargo-route:
+        condition: service_healthy
+    networks:
+      - bridge-network
+
+networks:
+  bridge-network:
+    driver: bridge
