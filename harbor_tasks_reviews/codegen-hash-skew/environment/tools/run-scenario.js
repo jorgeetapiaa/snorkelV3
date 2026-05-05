@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 const { scenarioSpec } = require('/app/environment/src/scenarios/library');
-const { runBuild } = require('/app/environment/src/build/runner');
+const { runBuild } = require('/app/environment/src/runtime/runner');
 
 const root = '/app';
 const name = process.argv[2] || 'direct_edit';

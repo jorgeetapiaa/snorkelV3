@@ -1,5 +1,6 @@
 """Tests for milestone 2. Run alone with: pytest tests/test_m2.py"""
 
+from collections import deque
 from typing import Any
 
 import httpx
@@ -74,9 +75,13 @@ class TestMilestone2:
         assert data["board"][8][8] >= 0, "first reveal must always be safe"
 
     def test_first_reveal_safety(self, server) -> None:
-        """First reveal at deterministic cells never loses (first-reveal safety contract)."""
-        # Deterministic cell selection: spread across corners, edges, center, and
-        # interior so we exercise first-reveal safety regardless of board layout.
+        """First reveal at deterministic cells never loses (first-reveal safety contract).
+
+        Each click cell is paired with a fixed PRNG seed so the entire test is
+        reproducible: no unseeded boards, no probabilistic coverage window. An
+        implementation that omits mine relocation will fail deterministically
+        whenever the seeded board places a mine at the chosen cell.
+        """
         cells = [
             (0, 0), (0, 15), (15, 0), (15, 15),
             (8, 8), (1, 1), (14, 14), (3, 7),
@@ -84,8 +89,12 @@ class TestMilestone2:
             (7, 5), (10, 11), (4, 0), (11, 15),
             (6, 6), (13, 9), (0, 8), (15, 7),
         ]
-        for row, col in cells:
-            game_id = _create_game()
+        seeds = [
+            1, 2, 3, 5, 7, 11, 13, 17, 19, 23,
+            29, 31, 37, 41, 43, 47, 53, 59, 61, 67,
+        ]
+        for (row, col), seed in zip(cells, seeds, strict=True):
+            game_id = _create_game(seed=seed)
             r = httpx.post(
                 f"{API_BASE}/games/{game_id}/reveal",
                 json={"row": row, "col": col},
@@ -97,12 +106,15 @@ class TestMilestone2:
             assert data["lost"] is False
 
     def test_zero_cascade_reveal(self, server) -> None:
-        """Revealing a zero-adjacent cell cascades multiple cells in one response.
+        """Revealing a zero-adjacent cell flood-fills the connected zero region.
 
         Uses a fixed seed so the board is deterministic. Walks hidden cells in
-        row-major order and compares revealed-cell counts before and after each
-        reveal. When one HTTP reveal increases the revealed count by more than
-        one, the cascade contract is satisfied and the clicked cell must read as 0.
+        row-major order, takes the first reveal that opens more than one cell,
+        and then BFS-walks the response board: every cell reachable from the
+        clicked cell through connected zero-adjacent cells (plus the numbered
+        border) must be revealed (>= 0) in the same response. This rejects
+        implementations that only expose the clicked cell's immediate
+        neighbours instead of running a full flood-fill.
         """
         game_id = _create_game(seed=9)
         for row in range(16):
@@ -125,6 +137,32 @@ class TestMilestone2:
                 if revealed_after - revealed_before > 1:
                     assert board_after[row][col] == 0, (
                         "Cascade expansion must originate from a zero-adjacent cell"
+                    )
+                    visited: set[tuple[int, int]] = set()
+                    queue: deque[tuple[int, int]] = deque([(row, col)])
+                    while queue:
+                        cr, cc = queue.popleft()
+                        if (cr, cc) in visited:
+                            continue
+                        visited.add((cr, cc))
+                        assert board_after[cr][cc] >= 0, (
+                            f"Cell ({cr},{cc}) reachable through zero-adjacent "
+                            f"cells must be revealed; got {board_after[cr][cc]}"
+                        )
+                        if board_after[cr][cc] == 0:
+                            for dr in (-1, 0, 1):
+                                for dc in (-1, 0, 1):
+                                    if dr == 0 and dc == 0:
+                                        continue
+                                    nr, nc = cr + dr, cc + dc
+                                    if (
+                                        0 <= nr < 16
+                                        and 0 <= nc < 16
+                                        and (nr, nc) not in visited
+                                    ):
+                                        queue.append((nr, nc))
+                    assert len(visited) > 1, (
+                        "Zero-cell cascade must reveal more than the clicked cell"
                     )
                     return
         raise AssertionError(

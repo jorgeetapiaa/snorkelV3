@@ -1,9 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-ln -sfn /app/environment/src /app/src
-
-cat > src/graph/resolver.js <<'EOF'
+cat > /app/environment/src/graph/resolver.js <<'EOF'
 function buildReverseGraph(schemas) {
   const reverse = {};
   for (const key of Object.keys(schemas)) {
@@ -38,7 +36,7 @@ function impactedTargets(schemas, changedFiles) {
 module.exports = { impactedTargets };
 EOF
 
-cat > src/codegen/fingerprint.js <<'EOF'
+cat > /app/environment/src/codegen/fingerprint.js <<'EOF'
 const { sha256 } = require('../lib/hash');
 
 function canonicalSchema(schema) {
@@ -80,25 +78,8 @@ function computeFingerprints(schemas) {
 module.exports = { computeFingerprints };
 EOF
 
-cat > src/bundle/plan.js <<'EOF'
-const { sha256 } = require('../lib/hash');
-
-function loadPackageTargets(config) {
-  return config.packages;
-}
-
-function packageKeys(artifactState, packageConfig, _previousKeys) {
-  const out = {};
-  for (const [pkg, targets] of Object.entries(packageConfig)) {
-    const content = targets.map((t) => artifactState[`${t}.json`] || '').join('|');
-    out[pkg] = sha256(pkg + '::' + content).slice(0, 16);
-  }
-  return out;
-}
-
-module.exports = { loadPackageTargets, packageKeys };
-EOF
+# bundle/plan.js already keys packages from current artifact text; no change needed.
 
 # Keep verifier-anchored task fixtures/tool entrypoints unchanged.
 
-node tools/emit-report.js /app/output/build-report.json >/dev/null
+node /app/tools/emit-report.js /app/output/build-report.json >/dev/null

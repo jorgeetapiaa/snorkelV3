@@ -1,5 +1,7 @@
 import json
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path('/app')
@@ -72,7 +74,7 @@ def load_edit_fixture(name):
 def golden_digest(scenario_name):
     """Return the digest of a full clean build applying that scenario's edits."""
     snippet = (
-        "const { runBuild } = require('/app/environment/src/build/runner');\n"
+        "const { runBuild } = require('/app/environment/src/runtime/runner');\n"
         "const { scenarioSpec } = require('/app/environment/src/scenarios/library');\n"
         f"const edits = scenarioSpec('/app', {json.dumps(scenario_name)}).edits;\n"
         "const g = runBuild({ root: '/app', mode: 'clean', edits, previousState: undefined });\n"
@@ -322,15 +324,21 @@ def test_matrix_b_rebuild_matches_independent_dependency_closure():
 def test_report_changes_when_direct_edit_fixture_changes():
     """Validate report and keys react to changed generated-content inputs."""
     edit_path = ROOT / 'environment/fixtures/edits/direct_api_add_symbol.json'
-    original = json.loads(edit_path.read_text())
-    baseline = run_report()
+    with tempfile.NamedTemporaryFile(delete=False, suffix='.json') as tmp:
+        backup = Path(tmp.name)
     try:
-        modified = dict(original)
-        modified['value'] = 'HealthCheckV2'
-        edit_path.write_text(json.dumps(modified, indent=2) + '\n')
-        mutated = run_report()
+        shutil.copy2(edit_path, backup)
+        original = json.loads(backup.read_text())
+        baseline = run_report()
+        try:
+            modified = dict(original)
+            modified['value'] = 'HealthCheckV2'
+            edit_path.write_text(json.dumps(modified, indent=2) + '\n')
+            mutated = run_report()
+        finally:
+            shutil.copy2(backup, edit_path)
     finally:
-        edit_path.write_text(json.dumps(original, indent=2) + '\n')
+        backup.unlink(missing_ok=True)
 
     assert baseline['scenarios']['direct_edit']['digest'] != mutated['scenarios']['direct_edit']['digest']
     assert baseline['package_keys'] != mutated['package_keys']

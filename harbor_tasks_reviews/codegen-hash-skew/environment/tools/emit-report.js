@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { scenarioSpec } = require('/app/environment/src/scenarios/library');
-const { runBuild } = require('/app/environment/src/build/runner');
+const { runBuild } = require('/app/environment/src/runtime/runner');
 
 const root = '/app';
 const outPath = process.argv[2] || '/app/output/build-report.json';

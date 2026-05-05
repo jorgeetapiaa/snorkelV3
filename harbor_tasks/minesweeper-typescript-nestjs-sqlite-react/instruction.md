@@ -4,13 +4,15 @@ The server compiles TypeScript to /app/dist/ (compiled server at /app/dist/serve
 
 Boards are 16x16 with exactly 40 mines. POST /games optionally accepts a seed parameter (the createGame engine function takes a corresponding optional seed argument; see /app/src/games.controller.ts and /app/src/types.ts for the surface). The first reveal is always safe: if it lands on a mine the engine relocates that mine elsewhere before processing the reveal. Revealing a zero-adjacent cell cascades through every connected zero-adjacent cell and its bordering numbered cells in the same response. The game is won when all non-mine cells are revealed and lost the moment a mine is revealed.
 
+The compiled engine module at /app/dist/engine.js must export both createGame and revealCell as named ESM exports so direct engine consumers (not just the HTTP API) can import them as a pair. createGame returns a Game whose board is a 16x16 grid of cells where every cell exposes mine, adjacent, revealed, and flagged, and the Game itself exposes firstRevealDone, gameOver, won, and lost so external callers can introspect state without going through the API. revealCell takes the Game, a row, and a column and mutates the Game in place to apply first-reveal safety, cascade expansion, and win/loss bookkeeping.
+
 Milestone 1: Implement the engine module at /app/dist/engine.js, the SQLite backend, and the read-only endpoints (health, create game, get game, get board).
 
 Milestone 2: Implement the reveal and flag endpoints, honoring the 200/400/404 JSON contracts above for valid moves, invalid input, wrong-cell-state moves, post-game-over moves, and unknown game ids.
 
 Milestone 3: Replace the React UI stub with a working implementation that renders the 16x16 board (hidden as ".", flagged as "F", revealed as "0" through "8"), reveals or flags on cell click depending on flag mode, calls the API at http://127.0.0.1:5000 by default, and builds to /app/ui/dist/.
 
-Milestone 4: Implement an automated demo player at /app/demo.js that creates a game via the API, plays moves until win or loss, and writes /app/output/demo_result.json with this schema:
+Milestone 4: Implement an automated demo player at /app/demo.js that uses API_BASE_URL when set, otherwise http://127.0.0.1:5000, creates a game via the API, plays moves until win or loss, and writes /app/output/demo_result.json with this schema:
 
 ```json
 {
