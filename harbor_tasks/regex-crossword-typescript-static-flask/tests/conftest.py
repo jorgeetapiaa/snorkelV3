@@ -14,7 +14,8 @@ API_BASE = f"http://127.0.0.1:{PORT_CLUES}"
 UI_BASE = f"http://127.0.0.1:{PORT_UI}"
 SERVER_JS = Path("/app/server.js")
 CLUES_API = Path("/app/clues_api.py")
-CLUES_API_SHA256 = "ba77526e738be3fb14e7ecfe3075b4100f6238a3571b74249ed2788977922bc8"
+CLUES_API_SHA256 = "ed0a91f5062e5b952e067181ab6197689688043d4975e2a158a64f6117ed8fc7"
+BOARD_OVERRIDE_PATH = Path("/tmp/regex_crossword_board_override.json")
 
 
 def _wait_for_server(url: str = API_BASE, max_attempts: int = 30, delay: float = 0.2) -> bool:
@@ -57,6 +58,8 @@ def start_clues_api():
 
     env = os.environ.copy()
     env["PORT"] = str(PORT_CLUES)
+    env["REGEX_CROSSWORD_BOARD_OVERRIDE"] = str(BOARD_OVERRIDE_PATH)
+    BOARD_OVERRIDE_PATH.unlink(missing_ok=True)
 
     proc = subprocess.Popen(
         [sys.executable, str(CLUES_API)],
@@ -76,6 +79,7 @@ def start_clues_api():
 
     yield proc
 
+    BOARD_OVERRIDE_PATH.unlink(missing_ok=True)
     if proc.poll() is None:
         proc.terminate()
         try:

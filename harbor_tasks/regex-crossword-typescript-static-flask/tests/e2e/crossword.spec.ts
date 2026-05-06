@@ -56,10 +56,48 @@ test("solve button populates grid with correct solution", async ({
 
   await page.goto("/");
   await expect(page.getByTestId("crossword-grid")).toBeVisible();
+  await expect(page.getByTestId("solution-display")).toBeVisible();
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 7; c++) {
+      await expect(page.getByTestId(`cell-${r}-${c}`)).toBeVisible();
+    }
+  }
+
+  const requiredTestIds = [
+    "crossword-grid",
+    "solve-btn",
+    "solution-display",
+    ...Array.from({ length: 6 }, (_row, r) =>
+      Array.from({ length: 7 }, (_col, c) => `cell-${r}-${c}`)
+    ).flat(),
+  ];
+  const beforeDom = await page.evaluate((testIds) => {
+    const grid = document.querySelector('[data-testid="crossword-grid"]');
+    return {
+      gridChildCount: grid?.childElementCount ?? -1,
+      counts: testIds.map((testId) => ({
+        testId,
+        count: document.querySelectorAll(`[data-testid="${testId}"]`).length,
+      })),
+    };
+  }, requiredTestIds);
 
   await page.getByTestId("solve-btn").click();
 
   await expect(page.getByTestId("cell-0-0")).toHaveText(/./, { timeout: 15000 });
+
+  const afterDom = await page.evaluate((testIds) => {
+    const grid = document.querySelector('[data-testid="crossword-grid"]');
+    return {
+      gridChildCount: grid?.childElementCount ?? -1,
+      counts: testIds.map((testId) => ({
+        testId,
+        count: document.querySelectorAll(`[data-testid="${testId}"]`).length,
+      })),
+    };
+  }, requiredTestIds);
+  expect(afterDom).toEqual(beforeDom);
+  await expect(page.getByTestId("solution-display")).toBeVisible();
 
   const gridRows = await page.evaluate(() => {
     const parts: string[] = [];

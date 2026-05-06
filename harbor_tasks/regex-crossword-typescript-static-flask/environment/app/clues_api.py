@@ -1,6 +1,8 @@
 """Flask API serving regex crossword board clues (6x7 grid)."""
 
+import json
 import os
+from pathlib import Path
 
 from flask import Flask, jsonify, request
 
@@ -26,6 +28,35 @@ COL_PATTERNS = [
 
 ROWS = 6
 COLS = 7
+BOARD_OVERRIDE_ENV = "REGEX_CROSSWORD_BOARD_OVERRIDE"
+
+
+def _default_board():
+    return {
+        "row_patterns": ROW_PATTERNS,
+        "col_patterns": COL_PATTERNS,
+        "rows": ROWS,
+        "cols": COLS,
+    }
+
+
+def _current_board():
+    override_path = os.environ.get(BOARD_OVERRIDE_ENV)
+    if not override_path:
+        return _default_board()
+
+    path = Path(override_path)
+    if not path.exists():
+        return _default_board()
+
+    with path.open(encoding="utf-8") as f:
+        data = json.load(f)
+    return {
+        "row_patterns": data["row_patterns"],
+        "col_patterns": data["col_patterns"],
+        "rows": data["rows"],
+        "cols": data["cols"],
+    }
 
 
 @app.route("/health")
@@ -37,35 +68,34 @@ def health():
 @app.route("/api/board")
 def get_board():
     """Return full board definition with row and column regex patterns."""
-    return jsonify({
-        "row_patterns": ROW_PATTERNS,
-        "col_patterns": COL_PATTERNS,
-        "rows": ROWS,
-        "cols": COLS,
-    })
+    return jsonify(_current_board())
 
 
 @app.route("/api/cell")
 def get_cell():
     """Return row and col regex for a given cell (row, col)."""
+    board = _current_board()
     row = request.args.get("row", type=int)
     col = request.args.get("col", type=int)
-    if row is None or col is None or row < 0 or row >= ROWS or col < 0 or col >= COLS:
+    if (
+        row is None
+        or col is None
+        or row < 0
+        or row >= board["rows"]
+        or col < 0
+        or col >= board["cols"]
+    ):
         return jsonify({"error": "Invalid row or col"}), 400
     return jsonify({
-        "row_regex": ROW_PATTERNS[row],
-        "col_regex": COL_PATTERNS[col],
+        "row_regex": board["row_patterns"][row],
+        "col_regex": board["col_patterns"][col],
     })
 
 
 @app.route("/api/solve")
 def solve():
-    # Returns the solved grid for the regex crossword as JSON with a top-level
-    # "rows" key whose value is exactly six strings of seven characters each.
-    # Row k must match ROW_PATTERNS[k] and column j read top-to-bottom must
-    # match COL_PATTERNS[j], using full-string regex matching. Letter cells
-    # carry a normal letter and whitespace cells carry a single ASCII space.
-    pass
+    """The app server owns the working /api/solve endpoint."""
+    return jsonify({"error": "Solve is implemented by the web app server"}), 501
 
 
 def main():

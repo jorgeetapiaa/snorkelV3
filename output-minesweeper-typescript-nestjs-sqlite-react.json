@@ -1,46 +1,46 @@
 {
     "behavior_in_task_description": {
-        "explanation": "Most behaviors tested are explicitly specified in instruction.md (HTTP routes, status codes, JSON-only responses, 16x16 with 40 mines, first-reveal safety, zero-cascade, engine ESM exports, DB path/schema, compiled outputs, PORT binding, UI rendering and default API URL, demo output schema and API_BASE_URL). However, tests require flag toggling (flag → unflag on second call), which the instruction does not state explicitly for the flag endpoint.",
-        "outcome": "fail"
+        "explanation": "Instruction specifies endpoints, status codes, JSON-only responses, board encoding, 16x16/40 mines, first-reveal safety, cascade rules, engine exports and Game shape, DB path and schema, server binding/PORT, UI runtime/build paths and behavior, and demo_result.json schema. Tests assert these behaviors (e.g., POST /games 201, flag toggle, 400/404 JSON, engine exports, 40 mines, cascade, UI defaults to http://127.0.0.1:5000, demo uses API_BASE_URL). While response field names like gameId/board aren’t explicitly spelled out, instruction references /games/:gameId and types in /app/src/types.ts, covering the schema surface.",
+        "outcome": "pass"
     },
     "behavior_in_tests": {
-        "explanation": "Tests cover nearly all specified behaviors: server entrypoints and compiled outputs, JSON contracts (200/201/400/404), board encodings, 40 mines, first-reveal safety, cascade, engine exports and state, SQLite persistence and idempotent init, UI build and interactions with default API URL, and demo player behavior with API_BASE_URL and output schema. Only the technology choice (NestJS) is not enforced, but functional behavior is thoroughly tested.",
+        "explanation": "Tests cover nearly all specified behaviors: server entrypoints and compilation outputs (/app/server.js, /app/dist/server.js, /app/dist/engine.js), health and JSON responses, games.db init/idempotency with snake_case columns, POST /games 201, GET game/board, 404/400 cases, first-reveal safety with seeds, cascade flood-fill, 40 mines, engine win/loss, flag toggle, post-game-over rejections, UI rendering and interactions with default API base, and demo script behavior and output file schema. Minor items like explicit 0.0.0.0 binding aren’t directly asserted but are indirectly exercised via connectivity.",
         "outcome": "pass"
     },
     "informative_test_structure": {
-        "explanation": "Tests are organized by milestone (test_m1–m4) with clear docstrings per test and a ledger summary; conftest captures outcomes. Readable and maintainable.",
+        "explanation": "Tests are organized by milestones (test_m1–m4.py) with clear docstrings per test explaining intent. conftest adds a per-test ledger for reporting, improving readability and structure.",
         "outcome": "pass"
     },
     "anti_cheating_measures": {
-        "explanation": "No tests or solution are baked into the image; tests run post-run. Demo uses a spy server to verify real HTTP gameplay (prevents bypass). Deterministic seeds used to avoid probabilistic flukes. No external mutable resources.",
+        "explanation": "Agent cannot see tests/solution in the image. Tests use seeded boards to avoid probabilistic passing and a spy API to ensure the demo performs real HTTP calls (verifies POST /games and reveal). UI tests verify network requests to the default base URL. No embedded answers or reliance on mutable external resources.",
         "outcome": "pass"
     },
     "structured_data_schema": {
-        "explanation": "Instruction defines exact API behavior (routes, status codes, JSON-only), board encodings, DB location/table columns, engine export/shape, UI build path, and demo_result.json schema (fields and allowed values).",
+        "explanation": "Instruction defines key schemas: board encoding values, DB path and required columns, engine Game/cell fields, and demo_result.json with explicit JSON snippet. API routes and semantics (status codes, JSON-only, error handling) are clearly specified; field names are implied by route names and referenced DTO/types files (/app/src/games.controller.ts, /app/src/types.ts).",
         "outcome": "pass"
     },
     "pinned_dependencies": {
-        "explanation": "Node base image pinned by version+digest. npm uses lockfiles via npm ci. Test-time Python deps pinned via uvx (pytest, playwright, httpx). Apt packages (curl, etc.) in Dockerfile are acceptable unpinned.",
+        "explanation": "Node base image is pinned by version and digest; npm ci uses lockfiles for app and ui. Test-time Python packages are pinned via uvx (pytest, playwright, httpx, etc.). Apt packages in the image (curl, python3, make, g++) are acceptable unpinned per guidance.",
         "outcome": "pass"
     },
     "typos": {
-        "explanation": "Paths and names are consistent (/app/server.js, /app/dist/server.js and engine.js, /app/data/games.db, /app/ui/dist/index.html, /app/demo.js). No typos detected.",
+        "explanation": "No evident typos in paths or names: server.js, dist/server.js, dist/engine.js, ui/dist/index.html, /app/data/games.db, /app/output/demo_result.json all consistently referenced. Status codes and field names are consistent with tests.",
         "outcome": "pass"
     },
     "tests_or_solution_in_image": {
-        "explanation": "Dockerfile copies only starter/. No tests/ or solution/ are copied into the image.",
+        "explanation": "Dockerfile only copies starter/ into /app; it does not include tests/ or solution/.",
         "outcome": "pass"
     },
     "test_deps_in_image": {
-        "explanation": "Test-only tools (pytest/playwright) are installed in test.sh via uvx. The image installs only build tools and npm deps.",
+        "explanation": "Test-only deps (pytest, playwright, httpx, uv) are installed in test.sh, not baked into the image. Image installs only minimal build tools and runtime deps.",
         "outcome": "pass"
     },
     "hardcoded_solution": {
-        "explanation": "No hardcoded final answers; the task requires implementing server/engine/UI/demo. The provided solution wrapper only orchestrates scripts; no echoing of outputs.",
+        "explanation": "Solution consists of multi-step scripts (solve1–4.sh) invoked by solve.sh; no evidence of echoing final outputs. The task requires implementing server, engine, UI, and demo logic rather than printing fixed answers.",
         "outcome": "pass"
     },
     "file_reference_mentioned": {
-        "explanation": "Instruction explicitly names required files/paths: /app/server.js, /app/dist/server.js, /app/dist/engine.js, /app/ui/dist/index.html, /app/data/games.db, and /app/output/demo_result.json.",
+        "explanation": "Instruction explicitly names required files/paths: /app/server.js, /app/dist/server.js, /app/dist/engine.js, /app/ui/dist/index.html, /app/data/games.db, /app/demo.js, and /app/output/demo_result.json.",
         "outcome": "pass"
     }
 }

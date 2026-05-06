@@ -8,7 +8,7 @@ The compiled engine module at /app/dist/engine.js must export both createGame an
 
 Milestone 1: Implement the engine module at /app/dist/engine.js, the SQLite backend, and the read-only endpoints (health, create game, get game, get board).
 
-Milestone 2: Implement the reveal and flag endpoints, honoring the 200/400/404 JSON contracts above for valid moves, invalid input, wrong-cell-state moves, post-game-over moves, and unknown game ids.
+Milestone 2: Implement the reveal and flag endpoints, honoring the 200/400/404 JSON contracts for valid moves, invalid input, wrong-cell-state moves, post-game-over moves, and unknown game ids. The flag action toggles hidden cells: the first call marks a hidden cell as flagged, and a second call on that flagged cell returns it to hidden.
 
 Milestone 3: Replace the React UI stub with a working implementation that renders the 16x16 board (hidden as ".", flagged as "F", revealed as "0" through "8"), reveals or flags on cell click depending on flag mode, calls the API at http://127.0.0.1:5000 by default, and builds to /app/ui/dist/.
 

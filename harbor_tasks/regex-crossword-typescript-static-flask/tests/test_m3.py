@@ -10,11 +10,33 @@ import subprocess
 import urllib.error
 import urllib.request
 
-from conftest import API_BASE
+from conftest import API_BASE, BOARD_OVERRIDE_PATH
 
 
-def test_solver_output_matches_api_patterns():
-    """Verify /app/solver.py returns a grid satisfying all row and column regex patterns."""
+ALTERNATE_BOARD = {
+    "row_patterns": [
+        "ABCDEF ",
+        "GHIJKL ",
+        "MNOPQR ",
+        "STUVWX ",
+        "YZABCD ",
+        "EFGHIJ ",
+    ],
+    "col_patterns": [
+        "AGMSYE",
+        "BHNTZF",
+        "CIOUAG",
+        "DJPVBH",
+        "EKQWCI",
+        "FLRXDJ",
+        "      ",
+    ],
+    "rows": 6,
+    "cols": 7,
+}
+
+
+def _run_solver() -> list[str]:
     result = subprocess.run(
         ["python3", "/app/solver.py"],
         text=True,
@@ -36,15 +58,20 @@ def test_solver_output_matches_api_patterns():
     assert all(isinstance(row, str) and len(row) == 7 for row in rows), (
         "Each returned row must be a 7-character string"
     )
+    return rows
 
+
+def _fetch_board() -> dict:
     try:
         with urllib.request.urlopen(f"{API_BASE}/api/board", timeout=5) as resp:
-            data = json.loads(resp.read().decode())
+            return json.loads(resp.read().decode())
     except (urllib.error.URLError, OSError) as e:
         raise AssertionError(f"Failed to reach clues API: {e}") from e
 
-    row_patterns = data["row_patterns"]
-    col_patterns = data["col_patterns"]
+
+def _assert_rows_match_board(rows: list[str], board: dict) -> None:
+    row_patterns = board["row_patterns"]
+    col_patterns = board["col_patterns"]
 
     for i, (row, pat) in enumerate(zip(rows, row_patterns)):
         assert re.fullmatch(pat, row), (
@@ -56,3 +83,20 @@ def test_solver_output_matches_api_patterns():
         assert re.fullmatch(pat, col), (
             f"Column {j+1} '{col}' does not match pattern: {pat}"
         )
+
+
+def test_solver_output_matches_api_patterns():
+    """Verify /app/solver.py returns a grid satisfying all row and column regex patterns."""
+    rows = _run_solver()
+    _assert_rows_match_board(rows, _fetch_board())
+
+
+def test_solver_uses_board_served_over_http():
+    """Verify /app/solver.py derives its result from the current HTTP /api/board response."""
+    BOARD_OVERRIDE_PATH.write_text(json.dumps(ALTERNATE_BOARD), encoding="utf-8")
+    try:
+        rows = _run_solver()
+        _assert_rows_match_board(rows, _fetch_board())
+        assert rows == ALTERNATE_BOARD["row_patterns"]
+    finally:
+        BOARD_OVERRIDE_PATH.unlink(missing_ok=True)

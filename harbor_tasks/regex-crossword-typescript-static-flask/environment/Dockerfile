@@ -13,7 +13,6 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 COPY app/clues_api.py /app/clues_api.py
 COPY app/board_schema.json /app/board_schema.json
 COPY app/solver_output_schema.json /app/solver_output_schema.json
-COPY app/ui-contract.md /app/ui-contract.md
 
 # Install system dependencies
 RUN apt-get update \
