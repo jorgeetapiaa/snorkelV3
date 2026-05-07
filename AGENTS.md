@@ -59,7 +59,7 @@ The primary challenge in crafting your instructions will be achieving this reali
 
 #### Requirements
 
-Every `instruction.md` and each `milestone_X.md` should adhere to these eight general principles (milestone files use the same styling rules as the main instructions where applicable):
+Every `instruction.md` should adhere to these eight general principles. Milestone tasks use one `instruction.md` per milestone (under `steps/milestone_N/`); each per-milestone `instruction.md` follows the same styling rules:
 
 ##### 1. Task Instructions Must be Concise
 
@@ -99,7 +99,7 @@ Every `instruction.md` and each `milestone_X.md` should adhere to these eight ge
 
 ##### 8. No Inline Backticks (JSON Fenced Blocks Only)
 
-- In `instruction.md` and each `milestone_X.md`, do not use single backticks for inline code (no `path/to/file` or `ENV_VAR` formatting). Write absolute paths, env vars, commands, and identifiers as plain text.
+- In `instruction.md` (including per-milestone `instruction.md` files under `steps/milestone_N/`), do not use single backticks for inline code (no `path/to/file` or `ENV_VAR` formatting). Write absolute paths, env vars, commands, and identifiers as plain text.
 - The **only** allowed use of grave-accent characters in those files is a **single fenced JSON block** in standard Markdown style: one line that is three grave accents immediately followed by the word json, then the JSON body, then one line that is three grave accents alone. Do not add other fenced blocks just to work around this rule—non-JSON structured data stays plain text or prose.
 - Rationale: prompts should read like natural terminal-agent messages, not API docs full of monospace snippets; JSON remains an exception because schema must stay unambiguous.
 
@@ -338,6 +338,8 @@ def test_special_characters():
 
 The test runner script sets up dependencies, runs pytest, and writes a reward file. Pin Python packages passed to `uvx` with exact versions. Pin external installers (e.g. uv) via a versioned URL. Other system `apt-get` packages in this script should be pinned to specific versions (same as in the Dockerfile) where practical. **`curl` is exempt:** installing `curl` via `apt-get install -y curl` for the uv install step does not require a pinned Debian package version.
 
+For non-milestone tasks `test.sh` lives at `tests/test.sh` and runs `pytest /tests/test_outputs.py`. For milestone tasks each milestone has its own runner at `steps/milestone_N/tests/test.sh` that runs the milestone-specific pytest file (e.g. `pytest /tests/test_mN.py`); the harness uploads the milestone's tests to `/tests/` in the container at run time.
+
 ```bash
 #!/bin/bash
 
@@ -539,7 +541,9 @@ The fix should:
 
 #### `task.toml` structure
 
-The `task.toml` file contains task configuration and metadata.
+The `task.toml` file contains task configuration and metadata. The shape differs between non-milestone tasks (top-level `[verifier]` and `[agent]` blocks) and milestone tasks (repeated `[[steps]]` array-of-tables entries — no top-level `[verifier]` or `[agent]`). Both shapes share `[metadata]` and `[environment]`.
+
+Non-milestone task example:
 
 ```toml
 # Task configuration schema version
@@ -553,7 +557,7 @@ difficulty = "unknown"
 category = "software-engineering"
 # Options for subcategories are: "long_context", "tool_specific", "api_integration", "db_interaction", "ui_building"
 subcategories = [ ]
-# The number of milestones in the task (can be zero if not a milestone task)
+# The number of milestones in the task (use 0 for non-milestone tasks)
 number_of_milestones = 0
 # Size of the codebase (informational, NOT required for grading): historical values are
 # `small` (20+ files) or `large` (200+ files). Retained for reference; reviewers must not
@@ -582,6 +586,61 @@ cpus = 2
 memory_mb = 4096
 storage_mb = 10240
 ```
+
+Milestone task example (replace top-level `[verifier]` / `[agent]` with one `[[steps]]` block per milestone):
+
+```toml
+version = "2.0"
+
+[metadata]
+author_name = "Alejandro Tapia"
+author_email = "Alejandro.TapiaPi@gmail.com"
+difficulty = "hard"
+category = "software-engineering"
+subcategories = [ ]
+# Total milestone count — must match the number of [[steps]] blocks below
+number_of_milestones = 2
+codebase_size = "small"
+languages = [ "python", "bash" ]
+tags = [ "file-operations",]
+expert_time_estimate_min = 60
+junior_time_estimate_min = 120
+
+# Sandbox environment limits — applied across all milestones (the same container is shared)
+[environment]
+build_timeout_sec = 600.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+workdir = "/app"
+
+# Milestone 1
+[[steps]]
+name = "milestone_1"
+
+[steps.agent]
+timeout_sec = 1200.0
+
+[steps.verifier]
+timeout_sec = 450.0
+
+# Milestone 2
+[[steps]]
+name = "milestone_2"
+
+[steps.agent]
+timeout_sec = 1200.0
+
+[steps.verifier]
+timeout_sec = 450.0
+```
+
+Notes on the milestone shape:
+
+- `metadata.number_of_milestones` must equal the number of `[[steps]]` blocks.
+- Each `[[steps]].name` must be `milestone_1`, `milestone_2`, …, `milestone_N` (snake_case, sequential, no gaps) and must match the directory name under `steps/`.
+- Do not include top-level `[verifier]` or `[agent]` blocks in milestone tasks — those are replaced by per-milestone `[steps.verifier]` and `[steps.agent]`.
+- `[environment]` still applies globally; the same container is shared across milestones.
 
 #### Writing good instructions (`instruction.md`)
 
@@ -736,7 +795,7 @@ Metadata section:
 | `metadata.codebase_size` | Informational (not required for grading) | Historical values: `small` (20+ files) or `large` (200+ files). Retained for reference only; reviewers should not block acceptance based on this field. |
 | `metadata.author_name` | Yes | Can be `anonymous` |
 | `metadata.author_email` | Yes | Can be `anonymous` |
-| `metadata.number_of_milestones` | Yes | Integer; use `0` if no milestones |
+| `metadata.number_of_milestones` | Yes | Integer; use `0` if no milestones. For milestone tasks, must equal the number of `[[steps]]` blocks. |
 | `metadata.subcategories` | Yes | List of aligned subtypes/subcategories; leave blank if none |
 
 ##### Task category taxonomy
@@ -776,19 +835,19 @@ Distribution guidelines (across the dataset, not per task):
 
 Domain-specific tasks (e.g., financial services) may use an additional domain taxonomy on top of `category`; coordinate with the team before introducing one.
 
-Verifier section:
+Verifier section (non-milestone tasks only — milestone tasks use `[steps.verifier]` per `[[steps]]` block):
 
 | Field | Required | Notes |
 | --- | --- | --- |
 | `verifier.timeout_sec` | No | Max seconds for verification (default: 120) |
 
-Agent section:
+Agent section (non-milestone tasks only — milestone tasks use `[steps.agent]` per `[[steps]]` block):
 
 | Field | Required | Notes |
 | --- | --- | --- |
 | `agent.timeout_sec` | No | Max seconds for agent execution (default: 120) |
 
-Environment section:
+Environment section (applies to both non-milestone and milestone tasks; the same container is shared across all milestones):
 
 | Field | Required | Notes |
 | --- | --- | --- |
@@ -797,6 +856,15 @@ Environment section:
 | `environment.cpus` | No | CPU allocation |
 | `environment.memory_mb` | No | Memory allocation in MB |
 | `environment.storage_mb` | No | Storage allocation in MB |
+| `environment.workdir` | No | Container working directory (e.g. `/app`) |
+
+Steps section (milestone tasks only — one `[[steps]]` block per milestone, in execution order):
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `steps[].name` | Yes | Milestone identifier; must be `milestone_1`, `milestone_2`, …, `milestone_N` (snake_case, sequential) and must match the directory name under `steps/`. |
+| `steps[].agent.timeout_sec` | No | Per-milestone agent timeout, in seconds. Replaces the top-level `[agent].timeout_sec`. |
+| `steps[].verifier.timeout_sec` | No | Per-milestone verifier timeout, in seconds. Replaces the top-level `[verifier].timeout_sec`. |
 
 #### Validation
 
@@ -1056,6 +1124,8 @@ Your Dockerfile will be validated:
 
 In Terminal Bench Edition 2, we are moving beyond "all-or-nothing" task completion. To better evaluate the reasoning traces of frontier agents, a subset of tasks now incorporates milestones.
 
+Terminology note: the Harbor framework refers to these as **multi-step tasks** (`[[steps]]` in `task.toml`). We use "milestones" and "steps" interchangeably — a milestone is the same thing as a step.
+
 #### What milestones are
 
 Milestones divide a complex, multi-step engineering task into standalone, sequential subtasks. Instead of the agent wandering blindly toward a final state, milestones provide a structured path that allows the Harbor framework to assign incremental rewards and validate the agent's process.
@@ -1063,65 +1133,97 @@ Milestones divide a complex, multi-step engineering task into standalone, sequen
 The milestone rule:
 
 - A milestone task must be designed so that each stage is a prerequisite for the next.
-- The agent must explicitly signal completion of a milestone before the framework validates the environment and allows progression.
+- The agent works through milestones in order, and each milestone is verified independently before the next one runs.
+
+#### Required directory layout
+
+Milestone tasks use a top-level `steps/` directory at the task root, where each milestone is a self-contained sub-directory with its own instruction, tests, and oracle solution. This is a **meaningful change from non-milestone tasks**, which keep `instruction.md`, `tests/`, and `solution/` at the task root.
+
+```text
+your-task/
+├── task.toml                       # Includes [[steps]] blocks (see task.toml structure above)
+├── environment/
+│   ├── Dockerfile
+│   └── ...                         # Any environment files
+└── steps/
+    ├── milestone_1/
+    │   ├── instruction.md          # Prompt the agent sees for milestone 1 only (no spoilers for later milestones)
+    │   ├── tests/
+    │   │   ├── test.sh             # Test runner that produces /logs/verifier/reward.txt
+    │   │   └── test_m1.py          # Pytest assertions for milestone 1 (TestMilestone1 class)
+    │   └── solution/
+    │       ├── solve.sh            # Wrapper — calls solve1.sh
+    │       └── solve1.sh           # Oracle solution for milestone 1 only
+    ├── milestone_2/
+    │   └── ...                     # Same structure
+    └── milestone_3/
+        └── ...
+```
+
+Hard rules for the layout:
+
+- **No top-level `instruction.md`, `tests/`, `solution/`, `milestones.md`, or `milestone_X.md` files** at the task root. Everything per-milestone lives under `steps/milestone_N/`. Top-level versions of these files are ignored / will be flagged.
+- Milestone directories must be named `milestone_1`, `milestone_2`, …, `milestone_N` (snake_case, sequential, no gaps), matching the corresponding `[[steps]].name` entries in `task.toml`.
+- The `environment/` directory still lives at the task root and is shared across all milestones (the environment is built once and shared).
+
+Files persist across milestones. The container filesystem is shared between milestones, so files left behind by milestone N (whether by the agent or by `solveN.sh`) are visible to milestone N+1 and beyond. This is intentional — it is how milestones build on each other — but means you should be careful not to clobber files an earlier milestone created.
 
 #### Milestone components
 
-To implement milestones correctly, align these six components:
+To implement milestones correctly, align across each of these components:
 
-1. Instructions (`instruction.md`)
-   - Clearly describe requirements for each milestone.
+1. Per-milestone instructions (`steps/milestone_N/instruction.md`)
+   - Each milestone has its own `instruction.md` containing only that milestone's prompt. The agent only sees the current milestone's instruction when working on it; do not preview or spoil upcoming milestones.
+   - Milestone 1's `instruction.md` should include any overall task context the agent needs to get oriented (since it is the first thing the agent sees).
+   - Subsequent milestones can be shorter — they describe only the new requirements for that milestone, building on what is already done.
+   - Each per-milestone `instruction.md` follows the same eight prompt-styling principles and the JSON-only backtick rule documented under Instructions file format.
 
-2. Verifiers (`tests/`)
-   - Milestone tasks must include one milestone-scoped test file per milestone.
-   - Required naming: `tests/test_m1.py`, `tests/test_m2.py`, ... `tests/test_mX.py` (where X is the milestone number).
-   - Scoring scope: `test_mX.py` must score only milestone X completion (not future milestones).
-   - Deterministic checks: each milestone verifier must trigger a pass/fail state.
-   - State persistence: the environment must remain stable between milestone validations.
+2. Per-milestone verifiers (`steps/milestone_N/tests/`)
+   - Each milestone has its own `tests/` directory containing:
+     - `test.sh` — the test runner. Runs pytest on the milestone's test file and writes `1` or `0` to `/logs/verifier/reward.txt`.
+     - `test_mN.py` — pytest assertions for milestone N, organized in a single `TestMilestoneN` class.
+   - Scoring scope: `test_mN.py` must score only milestone N completion (not future milestones).
+   - Deterministic checks: each milestone verifier must produce a pass/fail state.
+   - Tolerate state left behind by previous milestones — do not assume a clean filesystem.
+   - At runtime the harness uploads the milestone's tests into the container at `/tests/`, so `test.sh` should invoke pytest against the in-container path (e.g. `pytest /tests/test_mN.py`), not the source path under `steps/`.
 
-3. Rubric
-   - Your rubric should cover aspects of all your task's milestones.
-   - In `rubrics.txt`, use one markdown heading per milestone in order: `# Rubric 1`, `# Rubric 2`, … `# Rubric N`, each followed by the trace criteria for that milestone (see Rubric section headers under Rubrics file format).
-
-4. Oracle solutions (`solution/`)
-   - Use flat milestone scripts in `solution/`, named `solve1.sh`, `solve2.sh`, … `solveN.sh`. Required layout (for N milestones):
-     - `solution/solve1.sh` … `solution/solveN.sh` — one script per milestone; scope each file to that milestone only.
-     - `solution/solve.sh` at the repo root of `solution/` — runs all milestone scripts in order (full oracle for end-to-end runs).
-   - Root `solution/solve.sh` should be a thin wrapper: `set -euo pipefail`, resolve `SCRIPT_DIR` from the script path, then `bash "$SCRIPT_DIR/solve1.sh"` through `solveN.sh` in sequence. Example for three milestones:
+3. Per-milestone oracle solutions (`steps/milestone_N/solution/`)
+   - Each milestone has its own `solution/` directory containing:
+     - `solve.sh` — a small wrapper that runs the milestone's oracle script.
+     - `solveN.sh` — the actual oracle solution containing only the commands required for milestone N.
+   - The wrapper pattern looks like this:
 
 ```bash
-#!/usr/bin/env bash
-# Run milestone solutions in order.
-
+#!/bin/bash
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 bash "$SCRIPT_DIR/solve1.sh"
-bash "$SCRIPT_DIR/solve2.sh"
-bash "$SCRIPT_DIR/solve3.sh"
 ```
 
-   - Replace `solve3.sh` with `solveN.sh` as needed; keep numbering aligned with `tests/test_m1.py` … `test_mN.py` and `number_of_milestones` in `task.toml`.
+   - Use `solve2.sh`, `solve3.sh`, etc. for later milestones. Each milestone's `solveN.sh` must scope its work to that milestone only; use the wrapper `solve.sh` to invoke it.
+   - There is **no top-level `solution/`** in milestone tasks; do not chain milestone scripts from a single root oracle.
 
-5. Metadata (`task.toml`)
-   - Include `number_of_milestones` as the total milestone count (integer). Use `0` if no milestones.
-   - Do not use `milestone_descriptions` in task.toml; that field is not part of the schema.
+4. Metadata (`task.toml`)
+   - Add one `[[steps]]` array-of-tables entry per milestone, in execution order. The order of the `[[steps]]` blocks determines the order milestones run.
+   - `metadata.number_of_milestones` must equal the number of `[[steps]]` blocks (use `0` for non-milestone tasks).
+   - Each `[[steps]].name` must be `milestone_1`, `milestone_2`, …, `milestone_N` (snake_case, sequential) and must match the directory name under `steps/`.
+   - Do not include top-level `[verifier]` or `[agent]` blocks — those are replaced by per-milestone `[steps.verifier]` and `[steps.agent]`.
+   - `[environment]` still applies globally; the same container is shared across all milestones.
+   - Do not use `milestone_descriptions` in `task.toml`; that field is not part of the schema.
 
-6. Milestone descriptions (`milestone_X.md`)
-   - If your task has milestones, you must include an individual `milestone_X.md` file for each milestone in the task root directory.
-   - Each file should contain the description of what is to be achieved in that milestone. Apply the same instruction prompt styling and the same backtick rules as `instruction.md` (principles 1–8 and the instruction formatting baseline).
-   - `instruction.md` must still include descriptions of all milestones as before.
-   - `milestone_1.md` must include the general task description paragraph (the intro from `instruction.md`) along with the Milestone 1 content.
-   - Remaining `milestone_X.md` files contain their respective milestone descriptions only.
-   - In short, your `milestone_X.md` files are your `instruction.md` sliced up: overall task intro + Milestone 1 goes into `milestone_1.md`, Milestone 2 description goes into `milestone_2.md`, and so on.
+   See the milestone task example under task.toml structure above.
 
-   Recommended workflow: write your `instruction.md` first with all milestone descriptions included (required), then copy-paste each milestone's description from `instruction.md` into its own `milestone_X.md` file.
+5. Rubric
+   - Your rubric should cover aspects of all of your task's milestones.
+   - Rubrics are informational only and not required for grading; if you provide one, see Rubrics file format below for the historical headers and per-milestone score band.
 
 #### Best practices for milestone design
 
-- No leaky milestones: ensure milestone N+1 cannot be completed if milestone N fails.
-- Clear boundaries: the agent should know exactly when a milestone is complete from `instruction.md`.
-- Balanced segmentation: most milestone tasks should have 2-5 milestones.
-- Avoid over-segmentation: if a task trends toward ~10 milestones, merge closely related steps or focus milestones on the most challenging transitions.
+- No leaky milestones: ensure milestone N+1 cannot be completed if milestone N fails. Each milestone must depend on the previous one being correctly completed.
+- Clear boundaries: the agent should know exactly when a milestone is finished based on its own `instruction.md` (no need to read other milestones).
+- Balanced segmentation: most milestone tasks should have 2–5 milestones. If a task trends toward ~10 milestones, merge closely related steps or focus milestones on the most challenging transitions.
+- Mind the shared filesystem: files persist across milestones. If milestone N+1 needs a clean state for some path, have its `solve(N+1).sh` reset it explicitly rather than assuming.
+- Don't put files at the task root: no top-level `instruction.md`, `tests/`, `solution/`, `milestones.md`, or `milestone_X.md` — everything per-milestone lives under `steps/milestone_N/`.
 
 ### Rubrics file format
 
@@ -1135,7 +1237,7 @@ Rubrics are structured, objective binary checks over the agent's trace that:
 - Penalize incorrect, unsafe, or wasteful steps.
 - Provide a graded view of the trajectory quality beyond unit and functional tests.
 
-They connect the task spec & assets (e.g., `task.toml`, `solution/solve.sh` and `solution/solveX.sh`, Dockerfile, data files), the deterministic tests (e.g., `test_outputs.py`) that authoritatively verify final state, and the agent's trace (commands + stdout/stderr). Rubrics will be used to grade agent traces for task quality beyond unit/functional tests.
+They connect the task spec & assets (e.g., `task.toml`, the oracle scripts — `solution/solve.sh` for non-milestone tasks or `steps/milestone_N/solution/solveN.sh` for milestone tasks — Dockerfile, data files), the deterministic tests (e.g., `test_outputs.py` or `test_mN.py`) that authoritatively verify final state, and the agent's trace (commands + stdout/stderr). Rubrics will be used to grade agent traces for task quality beyond unit/functional tests.
 
 **NOTE:** Rubrics must contain at least 3 negative rewards.
 
@@ -1144,7 +1246,7 @@ They connect the task spec & assets (e.g., `task.toml`, `solution/solve.sh` and 
 Section headers make it possible to treat one `rubrics.txt` as multiple logical rubrics (for example one block per milestone) without maintaining separate files by hand.
 
 - **No milestones** (`number_of_milestones` is 0): The file has a single heading at the top, `# Rubric 1`, followed by all criterion lines. Generated rubrics typically include this header automatically.
-- **With milestones** (`number_of_milestones` is N > 0): Use N headings in order, `# Rubric 1`, `# Rubric 2`, … `# Rubric N`. Group criteria for milestone *k* immediately under `# Rubric k`, in line with `tests/test_mk.py` and `solution/solvek.sh`. Each milestone rubric section must contain at least 1 negative criterion and target a net score of 10–40 points (sum of all positive and negative values in the section).
+- **With milestones** (`number_of_milestones` is N > 0): Use N headings in order, `# Rubric 1`, `# Rubric 2`, … `# Rubric N`. Group criteria for milestone *k* immediately under `# Rubric k`, in line with `steps/milestone_k/tests/test_mk.py` and `steps/milestone_k/solution/solvek.sh`. Each milestone rubric section must contain at least 1 negative criterion and target a net score of 10–40 points (sum of all positive and negative values in the section).
 
 Only these heading lines break the criterion-line pattern; each heading must match exactly `# Rubric <positive integer>` with no extra text on the same line.
 
@@ -1162,7 +1264,7 @@ Agent completes milestone-two work with trace-evidenced steps, +3
 **Goal:** If an agent follows a correct (or equivalent) procedure, the rubric yields a high score; if it deviates or cuts corners, the score drops in a diagnostic way.
 
 1. Determine the (ideally optimal) sequence of steps that solve the given task correctly.
-2. Additionally, list each key step in the oracle solution (`solution/solve.sh` and each `solution/solveX.sh`) that is necessary to achieve success.
+2. Additionally, list each key step in the oracle solution (for non-milestone tasks: `solution/solve.sh`; for milestone tasks: each `steps/milestone_N/solution/solveN.sh`) that is necessary to achieve success.
 3. For every step, define one or more checks that confirm the step occurred (or its visible effect).
 4. Add checks for edge cases and safety (what must not occur).
 5. Do not mirror deterministic outcome tests; focus on the process that must be taken to arrive at the correct answer / solve the task successfully.
@@ -1319,7 +1421,7 @@ Beyond that minimum, include negative penalties wherever appropriate. A mix of p
 
 ##### Coverage & correctness
 
-- **Coverage:** Verify all steps to solve the task in the optimal or preferred way (or valid equivalents) are represented by rubric checks. Verify that checks extend beyond steps in the oracle solution scripts (`solution/solve.sh` / `solution/solveX.sh`) and unit/functional tests to include the full process of getting to the correct answer.
+- **Coverage:** Verify all steps to solve the task in the optimal or preferred way (or valid equivalents) are represented by rubric checks. Verify that checks extend beyond the oracle scripts (for non-milestone tasks: `solution/solve.sh`; for milestone tasks: `steps/milestone_N/solution/solveN.sh`) and unit/functional tests to include the full process of getting to the correct answer.
 - **Edge-case/safety:** Confirm penalties cover dangerous or disallowed behavior likely for this task.
 - **Trace-only:** Every check can be verified from an agent's trace; no environment inspection required.
 

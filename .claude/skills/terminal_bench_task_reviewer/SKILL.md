@@ -44,13 +44,30 @@ When in doubt, align with the detailed reviewer checklist on the training portal
 
 ## Required task layout (Edition 2)
 
-Tasks in this repository typically live under harbor_tasks/ or template-task-EDITION-2/. Use harbor_tasks_reviews/ for review write-ups, checklists, or exports tied to a task (same reviewer skill applies when working there). A valid Edition 2 task includes:
+Tasks in this repository typically live under harbor_tasks/ or template-task-EDITION-2/. Use harbor_tasks_reviews/ for review write-ups, checklists, or exports tied to a task (same reviewer skill applies when working there). The required layout depends on whether the task is non-milestone or milestone (multi-step).
+
+Non-milestone tasks (`number_of_milestones = 0`):
 
 - instruction.md — agent-facing instructions (Markdown)
-- task.toml — configuration and metadata (TOML, schema version 2.0)
+- task.toml — configuration and metadata (TOML, schema version 2.0); includes top-level [verifier] and [agent] blocks
 - environment/ — Docker context; environment/Dockerfile is the main agent image entrypoint
-- solution/ — oracle; solution/solve.sh is the solution entrypoint (chains milestone scripts if any)
-- tests/ — verifier; tests/test.sh is the test entrypoint; tests/test_outputs.py (and milestone tests if applicable)
+- solution/ — oracle; solution/solve.sh is the solution entrypoint
+- tests/ — verifier; tests/test.sh is the test entrypoint; tests/test_outputs.py is the pytest file
+
+Milestone (multi-step) tasks (`number_of_milestones > 0`): instruction.md, tests/, and solution/ are NOT at the task root. They are split per-milestone under a top-level steps/ directory:
+
+- task.toml — includes one [[steps]] array-of-tables entry per milestone (no top-level [verifier] or [agent])
+- environment/ — same as non-milestone tasks; shared across all milestones
+- steps/milestone_1/, steps/milestone_2/, …, steps/milestone_N/ — each milestone is a self-contained sub-directory with:
+  - instruction.md — only that milestone's prompt (no spoilers for later milestones); milestone_1's instruction includes the overall task intro
+  - tests/test.sh + tests/test_mN.py — runner and milestone-scoped pytest file
+  - solution/solve.sh + solution/solveN.sh — wrapper plus milestone-only oracle script
+
+Hard rules for milestone tasks (high severity if violated):
+
+- Milestone directories MUST be named milestone_1, milestone_2, …, milestone_N (snake_case, sequential, no gaps), matching the [[steps]].name entries in task.toml.
+- No top-level instruction.md, tests/, solution/, milestones.md, or milestone_X.md at the task root — flag any such file as a layout violation.
+- number_of_milestones in [metadata] must equal the number of [[steps]] blocks.
 
 Do not expect task.yaml, root Dockerfile, root solution.sh, or run-tests.sh — those belong to older Terminal-Bench layouts unless explicitly migrating legacy tasks.
 
@@ -101,7 +118,9 @@ Oracle criteria (severity):
 
 ### 4. Verify metadata (task.toml)
 
-- Required sections and fields present: version = "2.0", [metadata] (author_name, author_email, category, subcategories, difficulty, number_of_milestones, languages, tags, expert_time_estimate_min, junior_time_estimate_min), [verifier] timeout_sec, [agent] timeout_sec, [environment] (build_timeout_sec, cpus, memory_mb, storage_mb).
+- Required sections and fields present: version = "2.0", [metadata] (author_name, author_email, category, subcategories, difficulty, number_of_milestones, languages, tags, expert_time_estimate_min, junior_time_estimate_min), [environment] (build_timeout_sec, cpus, memory_mb, storage_mb).
+- For non-milestone tasks: top-level [verifier] timeout_sec and [agent] timeout_sec.
+- For milestone tasks: one [[steps]] array-of-tables block per milestone (with [steps.agent] timeout_sec and [steps.verifier] timeout_sec inside each), and NO top-level [verifier] or [agent] blocks. number_of_milestones must equal the number of [[steps]] blocks. Each [[steps]].name must be milestone_1, milestone_2, …, milestone_N matching the directory name under steps/.
 - difficulty aligns with expected challenge (see “Difficulty” below).
 - category / tags / languages / subcategories match the actual task.
 - Timeouts sufficient but not excessive.
@@ -162,14 +181,24 @@ Process score band (informational): historically, the total rubric “process”
 
 ### 9. Milestone tasks (when number_of_milestones > 0)
 
-Repo standard (AGENTS.md — note: portal text sometimes says “milestones.md”; in this repo use per-milestone files):
+Milestone tasks (also called multi-step tasks in Harbor) use a top-level steps/ directory; instruction.md, tests/, and solution/ are NOT at the task root. Verify the following structure (all High severity unless noted):
 
-- instruction.md still describes all milestones.
-- milestone_1.md … milestone_N.md at task root: milestone_1.md includes the same general intro as instruction plus Milestone 1; later files are milestone-only slices.
-- solution/solve1.sh … solution/solveN.sh plus solution/solve.sh chaining them in order.
-- tests/test_m1.py … tests/test_mN.py — each file scores only that milestone.
+- task.toml has one [[steps]] block per milestone, each with a name (milestone_1, milestone_2, …, milestone_N — snake_case, sequential, no gaps), [steps.agent] timeout_sec, and [steps.verifier] timeout_sec. number_of_milestones in [metadata] equals the number of [[steps]] blocks.
+- task.toml has NO top-level [verifier] or [agent] blocks (those are replaced by per-step blocks). [environment] still applies globally.
+- steps/milestone_N/ directories exist for each milestone, named to match the [[steps]].name entries.
+- steps/milestone_N/instruction.md contains only that milestone's prompt — no preview or spoilers for later milestones. milestone_1's instruction.md should include the overall task intro the agent needs to get oriented.
+- steps/milestone_N/tests/test.sh is the runner; steps/milestone_N/tests/test_mN.py contains the milestone-scoped pytest assertions (single TestMilestoneN class, scoring only milestone N). test.sh invokes pytest against the in-container path (e.g. /tests/test_mN.py) since the harness uploads the milestone's tests to /tests/ at run time.
+- steps/milestone_N/solution/solve.sh is a small wrapper that invokes solveN.sh; steps/milestone_N/solution/solveN.sh contains only the commands for milestone N.
+- No top-level instruction.md, tests/, solution/, milestones.md, or milestone_X.md at the task root. Treat any such file as a layout violation (High) and tell the contributor to move the content into the appropriate steps/milestone_N/ sub-directory.
+- Files persist across milestones (shared container filesystem) — note this, but do not flag it as a defect; do flag if a later milestone clobbers state an earlier milestone or the agent depended on.
+- Each milestone is independent in scope: test_mN.py must not require behavior from milestone N+1, and solveN.sh must not assume a clean filesystem (it should reset state explicitly when needed, since earlier milestones may have left files behind).
 
-All milestone structure rules above are High severity.
+Common layout regressions to call out specifically:
+
+- A top-level milestones.md, milestone_1.md, …, milestone_N.md, or a top-level instruction.md alongside steps/ — leftover from the older per-milestone-file format. High severity.
+- Milestone directories with descriptive names (e.g. steps/scaffold/) instead of milestone_1, milestone_2, etc. — flag as a naming violation. High severity.
+- Top-level [verifier] / [agent] blocks present in a milestone task's task.toml. High severity.
+- A single root solution/solve.sh chaining milestones (the old pattern) instead of per-milestone solve.sh / solveN.sh under steps/milestone_N/solution/. High severity.
 
 Rubric per milestone (informational only — NOT required for grading): historically, each rubric section was expected to contain at least 1 negative criterion and target a net score of 10–40 points (sum of all positive and negative values).
 
@@ -339,6 +368,106 @@ One of: READY TO MERGE | NEEDS REVISION | DECLINE with short rationale.
 
 ---
 
+## Summary by category (REQUIRED — append at the end of every review)
+
+Every review must end with a "Summary by category" block that re-states each issue as a short, plain-language note grouped under fixed category headings. This block is in addition to the detailed Blocking issues / Medium / low findings sections above; it gives the contributor a clean checklist they can scan and act on.
+
+### Formatting rules (strict)
+
+- Heading line: "Summary by category"
+- Use the exact category headings, in the exact order, listed below. Do not rename, reorder, omit, or add categories.
+- Under each category, list each distinct issue as a short item. An item starts with the test name (or comma-separated test names if the same issue covers multiple tests), then 1–3 short sentences describing the issue. For categories that are not test-driven (e.g. Dockerfile, task.toml), the lead line is the file or section name instead of a test name; the same 1–3 sentence body follows.
+- Use simple human language. The only allowed punctuation in the body sentences is the period, the colon, and the comma. Do not use em dashes, en dashes, semicolons, parentheses, brackets, quotation marks, exclamation marks, question marks, slashes, asterisks, or backticks in the body. Underscores inside code identifiers (e.g. test_name, my_field) are fine because they are part of the identifier, not punctuation.
+- Do not use bullet markers, numbered lists, or markdown formatting inside the body sentences. Plain prose only.
+- The summary must NEVER contain the word AGENTS or the string AGENTS.md. Refer to the canonical reference as "the project rules" or "the task authoring rules" if you need to mention it at all.
+- If a category has no issues, write the single word: none.
+
+### Required categories (use these exact headings, in this order)
+
+Alignment
+
+1. Instructions not tested
+2. Excessive test coverage
+
+Verifier
+
+Dockerfile
+
+Environment files
+
+Instructions in Environment
+
+task.toml
+
+Oracle solution
+
+Milestones and Instructions
+
+Other
+
+### Category meanings (what to put under each)
+
+- Alignment > Instructions not tested: behavior the instruction promises but no test verifies. Lead with the relevant test name or names. If the gap is in the instruction text rather than a single test, lead with the closest related test name.
+- Alignment > Excessive test coverage: behavior the tests enforce that the instruction never says or implies. Lead with the test name or names doing the over-enforcement.
+- Verifier: actual issues with the test.sh setup itself (reward.txt not always written, missing trap, wrong pytest path, unpinned dependencies in the runner, wrong working directory, etc.). Lead with the test.sh path or the milestone test.sh path.
+- Dockerfile: issues in environment/Dockerfile (unpinned base image or packages, baking tests or solution into the image, privileged or unsafe operations, network fetches of task data). Lead with the Dockerfile path or the offending stanza name.
+- Environment files: issues with the rest of environment/ (missing assets, wrong file mode, accidental inclusion of solutions or tests, build context leaks). Lead with the file path.
+- Instructions in Environment: cases where the environment folder contains additional instructions to the agent that should live in instruction.md instead. Schema definitions, function signatures, table layouts, and partial implementations the agent is supposed to extend are fine. Required actions and steps the agent must perform must remain in instruction.md. Lead with the offending environment file.
+- task.toml: configuration problems (missing required fields, wrong category, milestone tasks using top-level verifier or agent blocks instead of steps blocks, number_of_milestones mismatch, wrong step names, etc.). Lead with the field or block name.
+- Oracle solution: problems with solve.sh or solveN.sh (hardcoded answers, unseeded randomness, network fetches, missing milestone scope, oracle that does not actually solve the task as specified). Lead with the script path.
+- Milestones and Instructions: structural milestone problems including layout violations, leaky milestones, spoilers across milestones, and the rule that each per-milestone instruction.md must contain only that milestone's prompt with milestone_1 carrying the overall task intro. Lead with the milestone name or the offending file.
+- Other: anything else that does not fit the categories above (cleanliness, repository hygiene, naming, typos, etc.).
+
+### Worked example
+
+Summary by category
+
+Alignment
+
+1. Instructions not tested
+
+test_regional_monthly_report
+Half-up rounding to two decimals is stated. Outputs are asserted as strings with two fractional digits everywhere. The prompt never says money and percentage columns must always print trailing zeros in CSV, which matches reported formatting friction.
+
+2. Excessive test coverage
+
+test_regional_monthly_report, test_second_dataset_prevents_fixture_hardcoding
+The verifier assumes the regional CSV header name is avg_discount_pct. The instruction lists the field as gross-revenue-weighted avg_discount_pct, which reads like a long literal header. Align wording so the required header token matches tests, or relax tests to accept the long header.
+
+Verifier
+
+none
+
+Dockerfile
+
+none
+
+Environment files
+
+none
+
+Instructions in Environment
+
+none
+
+task.toml
+
+none
+
+Oracle solution
+
+none
+
+Milestones and Instructions
+
+none
+
+Other
+
+none
+
+---
+
 ## Static review boundaries
 
 Unless the user explicitly asks you to run infrastructure:
@@ -350,6 +479,8 @@ Unless the user explicitly asks you to run infrastructure:
 
 ## Changelog (this skill file)
 
+- 2026-05-07: Every review must end with a "Summary by category" block using the fixed category list (Alignment with Instructions-not-tested and Excessive-test-coverage subsections, Verifier, Dockerfile, Environment files, Instructions in Environment, task.toml, Oracle solution, Milestones and Instructions, Other). Body sentences use plain prose with only periods, colons, and commas, must never contain the word AGENTS, and empty categories must say "none". See "Summary by category" in the Review report format section.
+- 2026-05-07: Milestone tasks now use a top-level `steps/` directory with per-milestone sub-directories (`steps/milestone_N/instruction.md`, `steps/milestone_N/tests/`, `steps/milestone_N/solution/`) and `[[steps]]` blocks in `task.toml` (no top-level `[verifier]` / `[agent]`). The old per-milestone-file format (root-level `milestone_X.md`, `solution/solveN.sh` chained from a single `solution/solve.sh`, `tests/test_mN.py`) is no longer accepted; flag as High-severity layout violation. See "Required task layout (Edition 2)" and section 9 ("Milestone tasks").
 - 2026-04-27: `metadata.codebase_size`, the historical "≥20 files in `environment/`" rule, and rubric requirements (`rubrics.txt` presence, score range, ±1/±2/±3/±5 weights, ≥3 negatives, `# Rubric N` headers) are no longer required for grading. Guidance retained as informational reference only; do not block acceptance solely on these items.
 - 2026-04-15: Rewrote body as plain text (no tables, no bold); kept YAML front matter and markdown headings only.
 - 2026-04-12: Replaced legacy Terminal-Bench v1 reviewer content with Terminus Edition 2 / Harbor peer-review guidelines, severity tables, and workflow.

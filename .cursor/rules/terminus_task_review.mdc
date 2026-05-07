@@ -18,3 +18,27 @@ Not required for grading (informational only): `metadata.codebase_size`, the his
 Category check: `metadata.category` must be exactly one of the values in the **Task category taxonomy** table in `AGENTS.md` (`system-administration`, `build-and-dependency-management`, `data-processing`, `games`, `software-engineering`, `machine-learning`, `debugging`, `security`, `scientific-computing`). Flag any other value (including capitalization variants like `Security`) as a high-severity metadata fix and pick the value matching the task's primary activity.
 
 Cleanliness check: scan the task tree for cache, bytecode, build, and editor artifacts that must never ship with a task — `__pycache__/`, `*.pyc`, `*.pyo`, `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`, `.tox/`, `.coverage`, `htmlcov/`, compiled artifacts (`*.o`, `*.a`, `*.so`, `*.class`, prebuilt language binaries, `target/`, `dist/`, `build/`), package manager state (`node_modules/`, `vendor/`), and editor / OS junk (`.vscode/`, `.idea/`, `.DS_Store`, `Thumbs.db`, `*.swp`, `*~`). Treat any such path under `harbor_tasks/<task>/` or `harbor_tasks_reviews/<task>/` as a high-severity cleanup blocker; list every offending path in the review so the contributor can remove them in one pass. See **Task directory cleanliness** in `AGENTS.md` for the canonical list.
+
+Milestone (multi-step) task layout check: milestone tasks (`number_of_milestones > 0`) must use the new `steps/` directory layout. Verify that:
+
+- `task.toml` contains one `[[steps]]` array-of-tables block per milestone (each with `name = "milestone_N"`, `[steps.agent]`, and `[steps.verifier]`) and **no top-level `[verifier]` or `[agent]` blocks**. `metadata.number_of_milestones` equals the number of `[[steps]]` blocks.
+- Per-milestone content lives under `steps/milestone_1/`, `steps/milestone_2/`, …, `steps/milestone_N/` (snake_case, sequential, no gaps), each containing its own `instruction.md` (only that milestone's prompt, no spoilers), `tests/test.sh` + `tests/test_mN.py`, and `solution/solve.sh` + `solution/solveN.sh`.
+- The task root has **no top-level `instruction.md`, `tests/`, `solution/`, `milestones.md`, or `milestone_X.md`** — those belong to the older milestone format and must be removed/migrated.
+
+Treat any of the above as a high-severity layout violation. Tell the contributor explicitly which files to delete and where to move the content. See **Milestones file format** in `AGENTS.md` for the canonical layout and an example milestone `task.toml`.
+
+End-of-review summary (REQUIRED): every review must end with a **Summary by category** block in addition to the detailed findings. Use these exact headings, in this order, and never reorder, rename, omit, or add categories:
+
+- Alignment
+  1. Instructions not tested
+  2. Excessive test coverage
+- Verifier
+- Dockerfile
+- Environment files
+- Instructions in Environment
+- task.toml
+- Oracle solution
+- Milestones and Instructions
+- Other
+
+Under each category, list each issue as a short item: lead with the test name (or comma-separated test names) for test-driven categories, or with the file or section name for non-test categories, then 1–3 short sentences describing the issue. Use plain human prose with only periods, colons, and commas — no em dashes, semicolons, parentheses, brackets, quotes, exclamation or question marks, slashes, asterisks, backticks, bullet markers, or numbered lists inside the body sentences. If a category has no issues, write the single word "none" under it. The summary must NEVER contain the word "AGENTS" or the string "AGENTS.md"; refer to the rules generically (e.g. "the project rules" or "the task authoring rules") if needed. See **Summary by category** in `.claude/skills/terminal_bench_task_reviewer/SKILL.md` for the worked example and category meanings.
