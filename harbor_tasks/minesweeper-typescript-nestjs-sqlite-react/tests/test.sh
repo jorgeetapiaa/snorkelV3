@@ -40,7 +40,9 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-uvx -p 3.13 -w playwright==1.49.1 playwright install --with-deps chromium
+if [[ "$MILESTONE" == "all" || "$MILESTONE" == "3" ]]; then
+  uvx -p 3.13 -w playwright==1.49.1 playwright install --with-deps chromium
+fi
 
 TEST_FILES=()
 if [[ "$MILESTONE" == "all" ]]; then

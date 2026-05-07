@@ -105,6 +105,11 @@ class TestMilestone1:
         dist_server = Path("/app/dist/server.js")
         assert dist_server.exists(), "Expected compiled server at /app/dist/server.js"
 
+    def test_compiled_engine_bundle_exists(self) -> None:
+        """Engine is compiled to /app/dist/engine.js as required by the instruction."""
+        dist_engine = Path("/app/dist/engine.js")
+        assert dist_engine.exists(), "Expected compiled engine at /app/dist/engine.js"
+
     def test_sqlite_persists_game_row_after_create(self, server) -> None:
         """POST /games inserts a row in games so SQLite backs API-created games."""
         game_id = _create_game()

@@ -266,12 +266,23 @@ class TestMilestone2:
 
     def test_reveal_flagged_returns_400(self, server) -> None:
         """POST /games/:gameId/reveal returns 400 for flagged cell."""
-        game_id = _create_game()
+        game_id = _create_game(seed=1)
         httpx.post(f"{API_BASE}/games/{game_id}/reveal", json={"row": 8, "col": 8}, timeout=4.0)
-        httpx.post(f"{API_BASE}/games/{game_id}/flag", json={"row": 0, "col": 0}, timeout=4.0)
+        board = httpx.get(f"{API_BASE}/games/{game_id}/board", timeout=4.0).json()["board"]
+        hidden = next(
+            (r, c) for r in range(16) for c in range(16) if board[r][c] == -1
+        )
+        assert board[hidden[0]][hidden[1]] == -1, "Cell must be hidden before flagging"
+        flag_r = httpx.post(
+            f"{API_BASE}/games/{game_id}/flag",
+            json={"row": hidden[0], "col": hidden[1]},
+            timeout=4.0,
+        )
+        assert flag_r.status_code == 200
+        assert flag_r.json()["board"][hidden[0]][hidden[1]] == -2
         r = httpx.post(
             f"{API_BASE}/games/{game_id}/reveal",
-            json={"row": 0, "col": 0},
+            json={"row": hidden[0], "col": hidden[1]},
             timeout=4.0,
         )
         assert r.status_code == 400
