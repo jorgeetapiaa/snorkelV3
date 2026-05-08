@@ -427,11 +427,36 @@ Every review must end with a "Summary by category" block that re-states each iss
 
 - Heading line: "Summary by category"
 - Use the exact category headings, in the exact order, listed below. Do not rename, reorder, omit, or add categories.
-- Under each category, list each distinct issue as a short item. An item starts with the test name (or comma-separated test names if the same issue covers multiple tests), then 1–3 short sentences describing the issue. For categories that are not test-driven (e.g. Dockerfile, task.toml), the lead line is the file or section name instead of a test name; the same 1–3 sentence body follows.
+- Under each category, list each distinct issue as a short item. **The item lead is its own subheading line and MUST be followed by a line break before the prose body.** The lead is the test name (or comma-separated test names if the same issue covers multiple tests). For categories that are not test-driven (e.g. Dockerfile, task.toml), the lead line is the file or section name instead of a test name. After the lead line, write 1–3 short sentences of prose describing the issue.
+- Never inline the lead with the body on a single line. The lead always sits on its own line as a subheading, the next line begins the prose. Separate consecutive issues in the same category with a blank line between them.
 - Use simple human language. The only allowed punctuation in the body sentences is the period, the colon, and the comma. Do not use em dashes, en dashes, semicolons, parentheses, brackets, quotation marks, exclamation marks, question marks, slashes, asterisks, or backticks in the body. Underscores inside code identifiers (e.g. test_name, my_field) are fine because they are part of the identifier, not punctuation.
 - Do not use bullet markers, numbered lists, or markdown formatting inside the body sentences. Plain prose only.
 - The summary must NEVER contain the word AGENTS or the string AGENTS.md. Refer to the canonical reference as "the project rules" or "the task authoring rules" if you need to mention it at all.
 - If a category has no issues, write the single word: none.
+
+### Lead-line layout examples
+
+Good (lead on its own line, prose on the next lines):
+
+test_regional_monthly_report
+Half-up rounding to two decimals is stated. Outputs are asserted as strings with two fractional digits everywhere. The prompt never says money and percentage columns must always print trailing zeros in CSV, which matches reported formatting friction.
+
+Bad (lead inlined with the body on a single line):
+
+test_regional_monthly_report Half-up rounding to two decimals is stated. Outputs are asserted as strings with two fractional digits everywhere. The prompt never says money and percentage columns must always print trailing zeros in CSV, which matches reported formatting friction.
+
+Good (multiple tests sharing one issue, comma-separated on the lead line, prose on the next line):
+
+test_a, test_b
+Short prose describing the shared issue.
+
+Good (multiple distinct issues under the same category, each with its own lead line and a blank line separating them):
+
+test_a
+Short prose describing issue A.
+
+test_b
+Short prose describing issue B.
 
 ### Required categories (use these exact headings, in this order)
 
@@ -530,6 +555,7 @@ Unless the user explicitly asks you to run infrastructure:
 
 ## Changelog (this skill file)
 
+- 2026-05-07: Tightened the Summary by category formatting rule. Each issue's lead (the test name or file or section name) MUST sit on its own subheading line followed by a line break; the 1–3 sentence prose body begins on the next line. Inlining the lead with the body on a single line is not allowed. Added Good and Bad layout examples to the Summary by category section.
 - 2026-05-07: Clarified that extra path fields inside a [[steps]] block (instruction = "...", tests = "...", solution = "...", path = "...") are allowed but not needed; reviewers must NOT flag their presence as a high or medium issue. The minimal preferred milestone shape is still just name plus [steps.agent] and [steps.verifier]; the directory layout under steps/<name>/ is what the harness actually uses. See section 9 ("Milestone tasks") under "What NOT to flag (allowed but not needed)".
 - 2026-05-07: Added test-harness contract leakage and verifier file format rules. instruction.md and agent-visible source must not document or branch on verifier-only env vars or headers such as SNORKEL_TASK_VERIFIER or X-Snorkel-Verifier-* (High). The standard verifier is pytest invoked from tests/test.sh against test_outputs.py (or test_mN.py for milestones); a non-Python primary verifier such as run_test.js or two parallel verifier files of different languages is High severity. JavaScript or other languages may only be helpers called from inside test.sh, with pytest still producing the authoritative pass/fail signal. New scenario-checklist items 10 and 11 cover these. See section 1 (Instructions), section 6 (Verifiers), and the Verifier / Instructions in Environment category meanings in the Summary by category section.
 - 2026-05-07: Added environment file content and naming policy plus license policy under section 5. Realistic context files (API docs, README, ARCHITECTURE, schema, partial implementations) are allowed and diverse naming is encouraged, but AI-specific filenames inside a task's environment/ (CLAUDE.md, skills.md, prompt.md, etc.) and any "how-to" content (step-by-step walkthroughs, prescriptive TODO lists, hints, implementation plans) are High-severity violations. Minimal and small codebases should not ship a LICENSE; large codebases sourced outside the provided repos must use MIT, Apache 2.0, or BSD.

@@ -60,4 +60,19 @@ End-of-review summary (REQUIRED): every review must end with a **Summary by cate
 - Milestones and Instructions
 - Other
 
-Under each category, list each issue as a short item: lead with the test name (or comma-separated test names) for test-driven categories, or with the file or section name for non-test categories, then 1–3 short sentences describing the issue. Use plain human prose with only periods, colons, and commas — no em dashes, semicolons, parentheses, brackets, quotes, exclamation or question marks, slashes, asterisks, backticks, bullet markers, or numbered lists inside the body sentences. If a category has no issues, write the single word "none" under it. The summary must NEVER contain the word "AGENTS" or the string "AGENTS.md"; refer to the rules generically (e.g. "the project rules" or "the task authoring rules") if needed. See **Summary by category** in `.claude/skills/terminal_bench_task_reviewer/SKILL.md` for the worked example and category meanings.
+Under each category, list each issue as a short item. **The item lead is its own subheading line and MUST be followed by a line break before the prose body** — never inline the lead with the body on a single line. The lead is the test name (or comma-separated test names) for test-driven categories, or the file or section name for non-test categories. After the lead line, write 1–3 short sentences of prose describing the issue. Separate consecutive issues in the same category with a blank line.
+
+Good (lead on its own line, prose on the next line):
+
+```
+test_regional_monthly_report
+Half-up rounding to two decimals is stated. Outputs are asserted as strings with two fractional digits everywhere. The prompt never says money and percentage columns must always print trailing zeros in CSV, which matches reported formatting friction.
+```
+
+Bad (lead inlined with the body on a single line):
+
+```
+test_regional_monthly_report Half-up rounding to two decimals is stated. Outputs are asserted as strings with two fractional digits everywhere. The prompt never says money and percentage columns must always print trailing zeros in CSV, which matches reported formatting friction.
+```
+
+Use plain human prose with only periods, colons, and commas — no em dashes, semicolons, parentheses, brackets, quotes, exclamation or question marks, slashes, asterisks, backticks, bullet markers, or numbered lists inside the body sentences. If a category has no issues, write the single word "none" under it. The summary must NEVER contain the word "AGENTS" or the string "AGENTS.md"; refer to the rules generically (e.g. "the project rules" or "the task authoring rules") if needed. See **Summary by category** in `.claude/skills/terminal_bench_task_reviewer/SKILL.md` for the worked example and category meanings.
