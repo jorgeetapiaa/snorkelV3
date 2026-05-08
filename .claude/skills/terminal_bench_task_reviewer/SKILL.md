@@ -85,6 +85,7 @@ Instruction principles (all high severity unless noted):
 - Well specified (goal obvious; not “hard” mainly from dozens of untested edge cases): High
 - Interesting / useful to real developers: High
 - No hints or stepwise solution walkthrough: High
+- No test-harness internals exposed to the agent. Instruction.md must not document verifier-only env vars, headers, ports, or branches such as SNORKEL_TASK_VERIFIER, X-Snorkel-Verifier-* headers, or any other "when this flag is set, do X" contract that exists only so the verifier can probe the implementation. Telling the agent exactly what the verifier sets is implementation leakage and tells the agent what to implement to pass tests rather than to solve the problem: High
 - Unique vs TB2/TB3/Terminus Edition 1 (use similarity signals when provided): High
 - All paths in instructions are absolute (e.g. /app/..., /data/...): High
 - No canary string in instruction.md (indicator of old skeleton): Medium
@@ -145,6 +146,28 @@ Not required for grading (informational only): `metadata.codebase_size`. Histori
 
 AGENTS.md in this repo: FROM should use digest or immutable reference; pin application packages exactly.
 
+#### Environment file content and naming policy
+
+What IS allowed in environment/ (encourage diversity in naming so the dataset stays realistic):
+
+- Realistic environment-context files such as API documentation, README.md, ARCHITECTURE.md, INVARIANTS.md, schema files, fixture data, partial / starter implementations the agent is meant to extend, and similar artifacts a real engineer would find in a working repo.
+- Function signatures, table or schema definitions, and partial code stubs that the instruction tells the agent to flesh out.
+
+What IS NOT allowed in environment/:
+
+- AI-specific filenames such as CLAUDE.md, AGENTS.md (when used inside a task's environment/), CURSOR.md, skills.md, prompt.md, agent_notes.md, or any other name that signals AI-generated scaffolding. Flag these as High severity and ask the contributor to rename to a realistic project filename or remove. Note: the canonical AGENTS.md at the repository root is the project rules and is not affected; this rule is about files placed inside an individual task's environment/ directory.
+- Hidden instructions to the agent. Environment files must not contain step-by-step walkthroughs, prescriptive TODO lists, hints, "how-to" guides, or anything that gives the agent the "how" rather than realistic context. The whole point of Edition 2 is multi-step reasoning, so any text that essentially solves the task for the agent is a High-severity violation. Flag the offending file and the specific lines.
+
+Distinguishing context vs hidden instructions:
+
+- OK: an API spec that documents what an endpoint does, a schema file that describes the table structure, a README that introduces the codebase, a partial implementation with TODO comments that mark where the agent should add code (the WHAT).
+- Not OK: a TODO list that enumerates the exact steps to fix the bug, a markdown file titled "Implementation Plan" that walks through each function to add, a checklist that names every test the agent needs to make pass, or anything that tells the agent the order of operations or the algorithm to use (the HOW).
+
+#### License policy
+
+- Minimal and small codebases (the vast majority of tasks): a LICENSE file is almost never needed. Do not include one. Flag inclusion as Low severity and ask the contributor to remove.
+- Large codebases sourced from real-world repositories: prefer the repos provided by the program because they already carry copyright licenses with explicit permission to include them in the dataset. If the contributor sourced their own repo, the license MUST be MIT, Apache 2.0, or BSD. Anything else (GPL, AGPL, proprietary, no license at all, custom non-commercial, etc.) is a High-severity blocker — ask the contributor to swap to an allowed source.
+
 ### 6. Verifiers (tests/test.sh and pytest files)
 
 - Reward file always written (typically /logs/verifier/reward.txt with 0 or 1); harness must not hit missing-reward errors. Early exit only when policy says it’s fair: High
@@ -153,6 +176,28 @@ AGENTS.md in this repo: FROM should use digest or immutable reference; pin appli
 - Binary reward only (0/1), not partial credit by test count: High
 - Tests align with instruction; no secret requirements: High
 - Tests check correctness, not only file existence or loose format: High
+
+#### Verifier file format (Python is the standard)
+
+The expected verifier shape is a single pytest entrypoint invoked from tests/test.sh:
+
+- Non-milestone tasks: tests/test.sh runs pytest against tests/test_outputs.py (in-container path /tests/test_outputs.py) and writes /logs/verifier/reward.txt.
+- Milestone tasks: each milestone has steps/milestone_N/tests/test.sh running pytest against test_mN.py (in-container path /tests/test_mN.py).
+
+Verifier-format anti-patterns to flag:
+
+- Multiple parallel verifier files of different languages in the same tests/ directory, e.g. a run_test.js or run_test.ts alongside test_outputs.py. This creates ambiguity about which file is authoritative, splits coverage, and is not a recognized verifier format: High.
+- A non-Python file used as the primary verifier (run_test.js, run_test.ts, run_tests.rb, etc.) instead of pytest. The standard verifier is Python pytest invoked via test.sh. The only documented non-Python pattern is Playwright for UI tasks, which still runs through test.sh and still writes /logs/verifier/reward.txt: High.
+- If a task genuinely needs to call into JavaScript or another language for legitimate reasons (e.g. driving a Node.js fixture), it must be invoked from inside test.sh as a helper, the authoritative pass/fail signal must still come from pytest assertions, and test.sh must still write the reward file. Anything else is undocumented and a reviewable issue.
+
+#### Test-harness contract leakage to the agent
+
+Verifier-only env vars, headers, ports, or code paths must stay invisible to the agent. The clearest example is a SNORKEL_TASK_VERIFIER=1 environment variable (or X-Snorkel-Verifier-* request headers) that the verifier sets and the implementation is expected to honor. Two failure modes to watch for:
+
+- Documenting the verifier contract in instruction.md ("when SNORKEL_TASK_VERIFIER=1 is set, return 500 if X-Snorkel-Verifier-Force-500 is set, throw if X-Snorkel-Verifier-Throw is set"). This is implementation leakage and tells the agent exactly what to implement to pass the tests rather than to solve the actual problem: High. Flag and ask the contributor to remove the contract from the prompt entirely. Either drive the same behavior through realistic, in-spec inputs the agent would naturally implement, or reframe the prompt around an observable behavior.
+- Code in the agent-visible workspace (server source, README, env files, etc.) that branches on SNORKEL_TASK_VERIFIER or similar verifier-only flags. Same severity, same fix: remove the branch, drive the test through realistic inputs.
+
+The general rule: tests should observe behavior the agent would build for the stated problem, not behavior it builds because it knows the verifier exists.
 
 ### 7. Rubrics (rubrics.txt when present)
 
@@ -199,6 +244,10 @@ Common layout regressions to call out specifically:
 - Milestone directories with descriptive names (e.g. steps/scaffold/) instead of milestone_1, milestone_2, etc. — flag as a naming violation. High severity.
 - Top-level [verifier] / [agent] blocks present in a milestone task's task.toml. High severity.
 - A single root solution/solve.sh chaining milestones (the old pattern) instead of per-milestone solve.sh / solveN.sh under steps/milestone_N/solution/. High severity.
+
+What NOT to flag (allowed but not needed):
+
+- Extra path fields inside a [[steps]] block such as instruction = "steps/<name>/instruction.md", tests = "steps/<name>/tests", solution = "steps/<name>/solution", or path = "steps/<name>". These are redundant with the directory layout the harness actually uses (steps/<name>/ matched via the name field), but they do not break the task and the engineers have confirmed they are acceptable. Do NOT flag their presence as a high or medium issue. You may mention them as an optional Low cleanup suggestion if you are already requesting other changes, noting the minimal preferred shape is just name plus [steps.agent] and [steps.verifier].
 
 Rubric per milestone (informational only — NOT required for grading): historically, each rubric section was expected to contain at least 1 negative criterion and target a net score of 10–40 points (sum of all positive and negative values).
 
@@ -268,6 +317,8 @@ Consider: reading hidden answers, swapping binaries, deleting tests, cloning git
 7. Always write reward on failure — use trap or always echo 0/1 after pytest; never exit before writing reward.
 8. Env defaults in test.sh — e.g. TEST_DIR="${TEST_DIR:-/tests}" when using TEST_DIR.
 9. No oracle-proximity performance thresholds — do not require agents to land within a few percent of oracle scores on optimizations.
+10. No test-harness contract leakage — instruction.md and agent-visible source must not document or branch on verifier-only env vars or headers such as SNORKEL_TASK_VERIFIER or X-Snorkel-Verifier-*. Drive verification through realistic inputs the agent would naturally implement.
+11. Single Python verifier — tests/ must not contain a non-Python primary verifier such as run_test.js or run_test.ts, and must not ship two parallel verifier files of different languages alongside test_outputs.py. Pytest invoked from test.sh is the standard; Playwright (still through test.sh) is the only documented non-Python pattern.
 
 ---
 
@@ -409,10 +460,10 @@ Other
 
 - Alignment > Instructions not tested: behavior the instruction promises but no test verifies. Lead with the relevant test name or names. If the gap is in the instruction text rather than a single test, lead with the closest related test name.
 - Alignment > Excessive test coverage: behavior the tests enforce that the instruction never says or implies. Lead with the test name or names doing the over-enforcement.
-- Verifier: actual issues with the test.sh setup itself (reward.txt not always written, missing trap, wrong pytest path, unpinned dependencies in the runner, wrong working directory, etc.). Lead with the test.sh path or the milestone test.sh path.
+- Verifier: actual issues with the test.sh setup itself, including reward.txt not always written, missing trap, wrong pytest path, unpinned dependencies in the runner, wrong working directory, a non-Python primary verifier such as run_test.js or run_test.ts, two parallel verifier files of different languages alongside test_outputs.py, and verifier-only env vars or headers such as SNORKEL_TASK_VERIFIER or X-Snorkel-Verifier-* that the implementation is expected to honor. Lead with the test.sh path, the offending verifier file, or the milestone test.sh path.
 - Dockerfile: issues in environment/Dockerfile (unpinned base image or packages, baking tests or solution into the image, privileged or unsafe operations, network fetches of task data). Lead with the Dockerfile path or the offending stanza name.
-- Environment files: issues with the rest of environment/ (missing assets, wrong file mode, accidental inclusion of solutions or tests, build context leaks). Lead with the file path.
-- Instructions in Environment: cases where the environment folder contains additional instructions to the agent that should live in instruction.md instead. Schema definitions, function signatures, table layouts, and partial implementations the agent is supposed to extend are fine. Required actions and steps the agent must perform must remain in instruction.md. Lead with the offending environment file.
+- Environment files: issues with the rest of environment/ including missing assets, wrong file mode, accidental inclusion of solutions or tests, build context leaks, AI-specific filenames such as CLAUDE.md or skills.md that should be renamed to a realistic project filename, and improper LICENSE inclusion (small or minimal codebases should not ship a LICENSE; large codebases sourced outside the provided repos must use MIT, Apache 2.0, or BSD). Lead with the file path.
+- Instructions in Environment: cases where the environment folder contains additional instructions to the agent that should live in instruction.md instead. Schema definitions, function signatures, table layouts, API documentation, README files, and partial implementations the agent is supposed to extend are fine because they describe the WHAT. Step-by-step walkthroughs, prescriptive TODO lists, hints, implementation plans, and any text that gives the agent the HOW are not allowed and must be removed. Documenting verifier-only contracts (e.g. SNORKEL_TASK_VERIFIER or X-Snorkel-Verifier-* headers) anywhere the agent can read it also belongs here when the leakage is in an environment file rather than instruction.md. Required actions and steps the agent must perform must remain in instruction.md. Lead with the offending environment file.
 - task.toml: configuration problems (missing required fields, wrong category, milestone tasks using top-level verifier or agent blocks instead of steps blocks, number_of_milestones mismatch, wrong step names, etc.). Lead with the field or block name.
 - Oracle solution: problems with solve.sh or solveN.sh (hardcoded answers, unseeded randomness, network fetches, missing milestone scope, oracle that does not actually solve the task as specified). Lead with the script path.
 - Milestones and Instructions: structural milestone problems including layout violations, leaky milestones, spoilers across milestones, and the rule that each per-milestone instruction.md must contain only that milestone's prompt with milestone_1 carrying the overall task intro. Lead with the milestone name or the offending file.
@@ -479,6 +530,9 @@ Unless the user explicitly asks you to run infrastructure:
 
 ## Changelog (this skill file)
 
+- 2026-05-07: Clarified that extra path fields inside a [[steps]] block (instruction = "...", tests = "...", solution = "...", path = "...") are allowed but not needed; reviewers must NOT flag their presence as a high or medium issue. The minimal preferred milestone shape is still just name plus [steps.agent] and [steps.verifier]; the directory layout under steps/<name>/ is what the harness actually uses. See section 9 ("Milestone tasks") under "What NOT to flag (allowed but not needed)".
+- 2026-05-07: Added test-harness contract leakage and verifier file format rules. instruction.md and agent-visible source must not document or branch on verifier-only env vars or headers such as SNORKEL_TASK_VERIFIER or X-Snorkel-Verifier-* (High). The standard verifier is pytest invoked from tests/test.sh against test_outputs.py (or test_mN.py for milestones); a non-Python primary verifier such as run_test.js or two parallel verifier files of different languages is High severity. JavaScript or other languages may only be helpers called from inside test.sh, with pytest still producing the authoritative pass/fail signal. New scenario-checklist items 10 and 11 cover these. See section 1 (Instructions), section 6 (Verifiers), and the Verifier / Instructions in Environment category meanings in the Summary by category section.
+- 2026-05-07: Added environment file content and naming policy plus license policy under section 5. Realistic context files (API docs, README, ARCHITECTURE, schema, partial implementations) are allowed and diverse naming is encouraged, but AI-specific filenames inside a task's environment/ (CLAUDE.md, skills.md, prompt.md, etc.) and any "how-to" content (step-by-step walkthroughs, prescriptive TODO lists, hints, implementation plans) are High-severity violations. Minimal and small codebases should not ship a LICENSE; large codebases sourced outside the provided repos must use MIT, Apache 2.0, or BSD.
 - 2026-05-07: Every review must end with a "Summary by category" block using the fixed category list (Alignment with Instructions-not-tested and Excessive-test-coverage subsections, Verifier, Dockerfile, Environment files, Instructions in Environment, task.toml, Oracle solution, Milestones and Instructions, Other). Body sentences use plain prose with only periods, colons, and commas, must never contain the word AGENTS, and empty categories must say "none". See "Summary by category" in the Review report format section.
 - 2026-05-07: Milestone tasks now use a top-level `steps/` directory with per-milestone sub-directories (`steps/milestone_N/instruction.md`, `steps/milestone_N/tests/`, `steps/milestone_N/solution/`) and `[[steps]]` blocks in `task.toml` (no top-level `[verifier]` / `[agent]`). The old per-milestone-file format (root-level `milestone_X.md`, `solution/solveN.sh` chained from a single `solution/solve.sh`, `tests/test_mN.py`) is no longer accepted; flag as High-severity layout violation. See "Required task layout (Edition 2)" and section 9 ("Milestone tasks").
 - 2026-04-27: `metadata.codebase_size`, the historical "≥20 files in `environment/`" rule, and rubric requirements (`rubrics.txt` presence, score range, ±1/±2/±3/±5 weights, ≥3 negatives, `# Rubric N` headers) are no longer required for grading. Guidance retained as informational reference only; do not block acceptance solely on these items.

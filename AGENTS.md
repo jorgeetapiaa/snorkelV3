@@ -638,9 +638,10 @@ timeout_sec = 450.0
 Notes on the milestone shape:
 
 - `metadata.number_of_milestones` must equal the number of `[[steps]]` blocks.
-- Each `[[steps]].name` must be `milestone_1`, `milestone_2`, …, `milestone_N` (snake_case, sequential, no gaps) and must match the directory name under `steps/`.
+- Each `[[steps]].name` must be `milestone_1`, `milestone_2`, …, `milestone_N` (snake_case, sequential, no gaps) and must match the directory name under `steps/`. The harness uses this `name` to find the matching `steps/<name>/` directory; that directory layout is what wires everything together.
 - Do not include top-level `[verifier]` or `[agent]` blocks in milestone tasks — those are replaced by per-milestone `[steps.verifier]` and `[steps.agent]`.
 - `[environment]` still applies globally; the same container is shared across milestones.
+- Extra `[[steps]]` fields such as `instruction = "steps/<name>/instruction.md"`, `tests = "steps/<name>/tests"`, `solution = "steps/<name>/solution"`, or `path = "steps/<name>"` are **allowed but not needed**. The directory layout under `steps/<name>/` is what the harness actually uses, and these explicit-path fields are redundant. They do not break the task, so do not flag their presence as an error; you may suggest removing them as cleanup, but do not block acceptance on it. The minimal milestone shape (just `name`, `[steps.agent]`, and `[steps.verifier]`) is preferred.
 
 #### Writing good instructions (`instruction.md`)
 

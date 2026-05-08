@@ -27,6 +27,25 @@ Milestone (multi-step) task layout check: milestone tasks (`number_of_milestones
 
 Treat any of the above as a high-severity layout violation. Tell the contributor explicitly which files to delete and where to move the content. See **Milestones file format** in `AGENTS.md` for the canonical layout and an example milestone `task.toml`.
 
+What NOT to flag in milestone `task.toml`: extra path fields inside a `[[steps]]` block such as `instruction = "steps/<name>/instruction.md"`, `tests = "steps/<name>/tests"`, `solution = "steps/<name>/solution"`, or `path = "steps/<name>"` are redundant with the directory layout the harness actually uses (the matching `steps/<name>/` directory is what wires things up via the `name` field). Engineers have confirmed these extra fields are acceptable. Do NOT flag their presence as a high or medium issue. You may mention them as an optional low-severity cleanup if you are already requesting other changes; the minimal preferred shape is just `name`, `[steps.agent]`, and `[steps.verifier]`.
+
+Environment file content and naming policy: realistic environment-context files inside `environment/` are encouraged with diverse, realistic naming (API documentation, `README.md`, `ARCHITECTURE.md`, `INVARIANTS.md`, schema files, fixture data, partial implementations the agent extends, etc.). Two patterns are NOT allowed and must be flagged as high severity:
+
+- AI-specific filenames inside a task's `environment/` such as `CLAUDE.md`, `skills.md`, `prompt.md`, `agent_notes.md`, or any other name that signals AI-generated scaffolding. Ask the contributor to rename to a realistic project filename or remove. Note: the canonical `AGENTS.md` at the repository root is the project rules and is not affected by this rule, which only applies to files placed inside an individual task's `environment/`.
+- Hidden instructions to the agent: step-by-step walkthroughs, prescriptive TODO lists, hints, "how-to" guides, implementation plans, or anything that gives the agent the HOW rather than realistic context. Files may describe the WHAT (e.g. an API spec, a schema, a README, partial code with TODO markers showing where to add logic), but they must not enumerate the steps or algorithm the agent should follow.
+
+License policy: minimal and small codebases (the vast majority of tasks) should not ship a `LICENSE` file; flag inclusion as low severity and ask the contributor to remove. Large codebases sourced outside the provided program repos must use MIT, Apache 2.0, or BSD; anything else (GPL, AGPL, proprietary, no license, custom non-commercial, etc.) is a high-severity blocker.
+
+Test-harness contract leakage: verifier-only env vars, headers, ports, or code branches must stay invisible to the agent. The clearest example is `SNORKEL_TASK_VERIFIER=1` (or `X-Snorkel-Verifier-*` headers) that the verifier sets and the implementation is expected to honor. Two failure modes to flag as high severity:
+
+- Documenting the verifier contract in `instruction.md` or in any agent-visible file (README, env files, server source). This tells the agent exactly what to implement to pass the tests rather than to solve the actual problem.
+- Code in the agent-visible workspace that branches on `SNORKEL_TASK_VERIFIER` or similar verifier-only flags. Same fix: drive the test through realistic, in-spec inputs the agent would naturally implement.
+
+Verifier file format: the standard verifier is a single `pytest` entrypoint invoked from `tests/test.sh`. For non-milestone tasks that is `tests/test_outputs.py`; for milestone tasks it is `steps/milestone_N/tests/test_mN.py`. Two patterns to flag as high severity:
+
+- A non-Python file used as the primary verifier (e.g. `run_test.js`, `run_test.ts`, `run_tests.rb`). The only documented non-Python pattern is Playwright for UI tasks, still invoked through `test.sh` and still writing `/logs/verifier/reward.txt`.
+- Two parallel verifier files of different languages in the same `tests/` directory (e.g. `run_test.js` alongside `test_outputs.py`). This creates ambiguity about which file is authoritative and is not a recognized verifier format. JavaScript or other languages may only be helpers called from inside `test.sh`, with pytest still producing the authoritative pass/fail signal.
+
 End-of-review summary (REQUIRED): every review must end with a **Summary by category** block in addition to the detailed findings. Use these exact headings, in this order, and never reorder, rename, omit, or add categories:
 
 - Alignment
