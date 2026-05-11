@@ -17,6 +17,7 @@ fi
 uvx \
   -p 3.13 \
   --with pytest-json-ctrf==0.3.5 \
+  --with flask==3.0.0 \
   pytest==8.4.1 --ctrf /logs/verifier/ctrf.json /tests/test_m3.py -rA
 
 if [ $? -eq 0 ]; then
