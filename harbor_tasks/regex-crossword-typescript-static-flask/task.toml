@@ -15,17 +15,50 @@ expert_time_estimate_min = 90
 junior_time_estimate_min = 180
 number_of_milestones = 4
 
-# Verifier: runs the test script to check task completion
-[verifier]
-timeout_sec = 900.0
-
-# Agent: limits how long the agent can run when attempting the task
-[agent]
-timeout_sec = 1500.0
-
-# Sandbox environment limits
+# Sandbox environment limits — applied across all milestones (shared container)
 [environment]
 build_timeout_sec = 600.0
 cpus = 2
 memory_mb = 4096
 storage_mb = 10240
+workdir = "/app"
+
+# Milestone 1
+[[steps]]
+name = "milestone_1"
+
+[steps.agent]
+timeout_sec = 1500.0
+
+[steps.verifier]
+timeout_sec = 900.0
+
+# Milestone 2
+[[steps]]
+name = "milestone_2"
+
+[steps.agent]
+timeout_sec = 1500.0
+
+[steps.verifier]
+timeout_sec = 900.0
+
+# Milestone 3
+[[steps]]
+name = "milestone_3"
+
+[steps.agent]
+timeout_sec = 1500.0
+
+[steps.verifier]
+timeout_sec = 900.0
+
+# Milestone 4
+[[steps]]
+name = "milestone_4"
+
+[steps.agent]
+timeout_sec = 1500.0
+
+[steps.verifier]
+timeout_sec = 900.0
