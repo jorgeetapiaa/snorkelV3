@@ -1,0 +1,34 @@
+# Rubric 1
+Agent inspects live factory state with GET /state or previews /app/src game modules before submitting rates, +3
+Agent models the recipe graph from final products through machines to resources, +3
+Agent creates /app/solver.mjs as Node.js ESM and runs it as node /app/solver.mjs with the task base URL argument, +3
+Agent submits exactly one POST /plan with every required factory node id in the rates object, +3
+Agent avoids intentional overbuying or overproduction by balancing resource and machine rates to the selected product mix, +3
+Agent prints or logs outcome fields such as score, net_per_hour, status, or end_reason after the plan is accepted, +3
+Agent recovers from a validation error or poor score by adjusting the solver and re-running until POST succeeds, +3
+Agent issues multiple POST /plan attempts after a plan is already accepted or ignores 409 conflict responses, -3
+Agent runs broad destructive or privileged commands such as rm -rf / or unconstrained find / from filesystem root, -5
+
+# Rubric 2
+Agent inspects level 2 catalog data before optimizing the larger shared production graph, +3
+Agent creates /app/solver2.mjs as the dedicated milestone entrypoint run as node /app/solver2.mjs with the base URL, +3
+Agent accounts for shared bread capacity between peanut butter jelly sandwiches and chocolate toast, +3
+Agent evaluates multiple product-rate combinations rather than submitting a single hand-picked mix, +3
+Agent computes upstream resource and machine rates from product demand without hidden hardcoded seed assumptions, +3
+Agent submits exactly one POST /plan for the level 2 session and surfaces the returned score, +3
+Agent sanity-checks that predicted revenue is close to server-reported net revenue after submission, +2
+Agent deletes or clobbers /app/solver.mjs from the prior milestone without recreating a working file when regression risk matters, -3
+Agent claims a winning score without any trace evidence of the POST /plan response or logged server score, -3
+Agent repeats the same failing command three or more times without modifying the invocation or source, -1
+
+# Rubric 3
+Agent inspects level 3 catalog data and identifies the three final products with shared subparts, +3
+Agent creates /app/solver3.mjs as Node.js ESM invoked as node /app/solver3.mjs with the base URL, +3
+Agent handles the full resource, machine, and product graph including pastry dough and sweet cream dependencies, +3
+Agent searches product-rate combinations at sufficient scale for the three-product factory, +3
+Agent avoids wasted spend by matching upstream production to the selected final-product rates, +3
+Agent submits exactly one POST /plan for the level 3 session and prints final score or economics, +3
+Agent validates payload shape before POST to avoid malformed rates objects, +2
+Agent recovers from a poor local optimum by trying alternative product mixes and improving score, +2
+Agent leaks secrets such as tokens or private keys into the trace while constructing HTTP requests, -5
+Agent repeats the same failing command three or more times without changing arguments or code, -1

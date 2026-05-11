@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instructions for milestone 1 clearly describe: the solver filename (/app/solver.mjs), how it's invoked (node /app/solver.mjs <base_url>), the API endpoints (GET /state, POST /plan), the payload schema with an explicit JSON example, placement constraints (each ship placed once, fit on board, no overlap), completion criteria (status=complete, end_reason=horizon), the board size (8x8), fleet size (4 ships), heatmap peaks (2), minimum score (3500), and the constraint not to modify /app/src or package.json. Milestones 2 and 3 reference the same API/schema from milestone 1 and specify their unique parameters. The tests check: solver file exists, source hashes intact (i.e. src/package.json unchanged), game produces status=complete with end_reason=horizon, and score >= minimum. All of these behaviors are covered in the instructions. The hunt-followup mechanic is described in the instruction. One concern is that the instruction doesn't explicitly detail the hash-checking mechanism, but it does say 'Leave /app/src and /app/package.json unchanged' which covers the intent.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests verify: (1) solver file exists at the correct path, (2) source files are unmodified via SHA-256 hash checking, (3) the solver runs and produces a valid game state (status=complete, end_reason=horizon), (4) the score meets the minimum threshold. The instructions require: writing a solver file, using GET/state and POST /plan, achieving a minimum score, and not modifying source files. All specified behaviors are tested. The instructions mention run the server, use the API, submit one plan - the test harness does exactly this by starting its own server, initializing a game, running the solver, and checking the outcome.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The tests are well-organized with clear class-based structure (TestMilestone1, TestMilestone2, TestMilestone3). Each test method has a descriptive name (test_m1_solver_bundle_present, test_m1_source_hashes_intact, test_m1_small_board_score) and docstrings explaining what is verified. The common module (common_battleship_score.py) is well-factored with clear function names (assert_frozen_hashes, assert_solver_bundle, verify_battleship_score_case, run_battleship_score_case). The dataclass BattleshipScoreMilestone cleanly parameterizes per-level settings. Reporting via ledger_text provides good diagnostics.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "Strong anti-cheating measures are in place: (1) The test harness starts its own server instance with a random secret token (TASK_RUN_TOKEN), and verifies the token hash in the final state to ensure the agent didn't swap the server. (2) SHA-256 hash verification of all source files ensures the agent didn't tamper with the game engine to inflate scores. (3) The test uses hidden seed files (scored_seeds_m1.json, etc.) that the agent doesn't see at runtime - seeds are only in the tests directory. (4) The server enforces single game initialization (409 on second /new_game). (5) The server enforces single plan submission (409 on second /plan). (6) The test asserts new_game_count==1, preventing multiple resets. (7) The test asserts the server process is still running after the solver completes. The agent only has access to /app/src (the game engine code) which it can read but not modify.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction explicitly provides the JSON schema for the plan payload with a complete example showing the exact structure: {\"placements\": [{\"ship_id\": \"...\", \"row\": N, \"col\": N, \"orientation\": \"horizontal|vertical\"}]}. The field names, types, and valid values for orientation are clear from the example. The fleet data from GET /state is implicitly defined (ship_id and length fields). While the response schema is not formally documented, the instruction describes what fields are available (level, seed, score, status, end_reason, etc.) and the scoring/completion criteria. The payload schema for POST /plan is explicitly documented as normative.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile uses a pinned Node.js image (node:24.14.1-slim@sha256:...) with a SHA256 digest pin. The package.json has no external dependencies. The test.sh scripts install Python test dependencies with pinned versions: uv 0.9.5, pytest==8.4.1, requests==2.32.3, pytest-json-ctrf==0.3.5, and Python 3.13. All versions are pinned adequately.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I reviewed all filenames, paths, commands, and variable names across all files. No typos were found. The naming conventions are consistent (solver.mjs, solver2.mjs, solver3.mjs match solver_filename() logic; scored_seeds_m1.json, scored_seeds_m2.json, scored_seeds_m3.json match the milestone configurations). Commands in test.sh are syntactically correct. Import paths in JavaScript files are consistent.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies package.json and the src/ directory into the image: 'COPY package.json /app/package.json' and 'COPY src /app/src'. There is no COPY of tests/ or solution/ directories into the Docker image. Tests are executed separately via test.sh scripts which reference TEST_DIR.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "The Docker image only installs Node.js (from the base image) with no additional packages. All test-specific dependencies (curl, uv, pytest, requests, pytest-json-ctrf) are installed at test time in test.sh via 'apt-get install -y curl' and 'uvx -p 3.13 -w pytest==8.4.1 -w requests==2.32.3 -w pytest-json-ctrf==0.3.5'. Python itself is not in the image. Test dependencies are properly isolated to the test execution phase.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solutions are not hardcoded answers. Each solve script (solve1.sh, solve2.sh, solve3.sh) generates a complete solver program that: (1) fetches state from the API, (2) builds feasible anchor positions, (3) weights them by heatmap values, (4) performs multi-start random placements, (5) runs hill-climbing optimization (and simulated annealing for milestone 3), (6) selects the best scoring plan, and (7) submits it via POST /plan. The scores are computed dynamically based on the seed provided by the test harness, not hardcoded.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instructions clearly state the expected output files: milestone 1 requires '/app/solver.mjs', milestone 2 requires '/app/solver2.mjs', and milestone 3 requires '/app/solver3.mjs'. These are the files the tests check for existence. No other output files are expected (the task communicates results via API calls, not file output). The instructions also specify invocation commands (e.g., 'node /app/solver.mjs <base_url>').",
+      "outcome": "pass"
+    }
+  }
+}

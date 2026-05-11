@@ -21,22 +21,21 @@ while tmux has-session -t "tb-four-$N" 2>/dev/null; do
 done
 SESSION_NAME="tb-four-$N"
 
-if [[ -d "$REPO_ROOT/.venv" ]]; then
-  VENV_ACTIVATE="source $REPO_ROOT/.venv/bin/activate"
-else
-  VENV_ACTIVATE=""
-  echo "Note: .venv not found - run 'uv sync' to create it"
-fi
-tmux new-session -d -s "$SESSION_NAME" -c "$REPO_ROOT" "$VENV_ACTIVATE; clear; exec bash"
+# Note: we intentionally do NOT auto-activate .venv in any pane.
+# The repo's local `stb` shim shadows the real `stb` from `uv tool install`,
+# breaking `stb harbor`, `stb keys`, `stb submissions`, etc. If a specific
+# pane needs the venv, run `source .venv/bin/activate` manually in that pane.
+
+tmux new-session -d -s "$SESSION_NAME" -c "$REPO_ROOT" "clear; exec bash"
 tmux set-option -t "$SESSION_NAME" mouse on
 tmux set-option -t "$SESSION_NAME" pane-border-status top
 tmux set-option -t "$SESSION_NAME" pane-border-format "#{pane_index} #{pane_title}"
 
-tmux split-window -h -t "$SESSION_NAME" -c "$REPO_ROOT" "$VENV_ACTIVATE; clear; exec bash"
+tmux split-window -h -t "$SESSION_NAME" -c "$REPO_ROOT" "clear; exec bash"
 tmux select-pane -t "$SESSION_NAME:0.0"
-tmux split-window -v -t "$SESSION_NAME" -c "$REPO_ROOT" "$VENV_ACTIVATE; clear; exec bash"
+tmux split-window -v -t "$SESSION_NAME" -c "$REPO_ROOT" "clear; exec bash"
 tmux select-pane -t "$SESSION_NAME:0.1"
-tmux split-window -v -t "$SESSION_NAME" -c "$REPO_ROOT" "$VENV_ACTIVATE; clear; exec bash"
+tmux split-window -v -t "$SESSION_NAME" -c "$REPO_ROOT" "clear; exec bash"
 
 tmux select-layout -t "$SESSION_NAME" tiled
 
