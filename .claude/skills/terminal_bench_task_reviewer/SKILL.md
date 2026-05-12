@@ -446,8 +446,9 @@ Every review must end with a "Summary by category" block that re-states each iss
 - Use the exact category headings, in the exact order, listed below. Do not rename, reorder, omit, or add categories.
 - Under each category, list each distinct issue as a short item. **The item lead is its own subheading line and MUST be followed by a line break before the prose body.** The lead is the test name (or comma-separated test names if the same issue covers multiple tests). For categories that are not test-driven (e.g. Dockerfile, task.toml), the lead line is the file or section name instead of a test name. After the lead line, write 1–3 short sentences of prose describing the issue.
 - Never inline the lead with the body on a single line. The lead always sits on its own line as a subheading, the next line begins the prose. Separate consecutive issues in the same category with a blank line between them.
-- Use simple human language. The only allowed punctuation in the body sentences is the period, the colon, and the comma. Do not use em dashes, en dashes, semicolons, parentheses, brackets, quotation marks, exclamation marks, question marks, slashes, asterisks, or backticks in the body. Underscores inside code identifiers (e.g. test_name, my_field) are fine because they are part of the identifier, not punctuation.
-- Do not use bullet markers, numbered lists, or markdown formatting inside the body sentences. Plain prose only.
+- Use simple human language. Keep body prose concise and avoid decorative punctuation such as em dashes, semicolons, rhetorical question marks, and exclamation marks.
+- Use normal Markdown inline code for technical references in both lead lines and body prose, including file paths, directory paths, command names, endpoint paths, JSON keys, diagnostic codes, env vars, and literal values. Do not spell out path punctuation as words like slash, dot, dash, or underscore.
+- Do not use bullet markers, numbered lists, tables, or bold or italic styling inside the body. Inline code for technical references is allowed.
 - The summary must NEVER contain the word AGENTS or the string AGENTS.md. Refer to the canonical reference as "the project rules" or "the task authoring rules" if you need to mention it at all.
 - If a category has no issues, write the single word: none.
 
@@ -474,6 +475,11 @@ Short prose describing issue A.
 
 test_b
 Short prose describing issue B.
+
+Good (technical references use normal inline code rather than spelling out punctuation):
+
+environment/examples/sample_decisions.json
+The sample rows match `environment/data/events.json`, not `environment/examples/minimal_events.json`. Regenerate the sample outputs from the minimal inputs.
 
 ### Required categories (use these exact headings, in this order)
 
@@ -572,6 +578,7 @@ Unless the user explicitly asks you to run infrastructure:
 
 ## Changelog (this skill file)
 
+- 2026-05-11: Relaxed the Summary by category body-format rule to allow normal Markdown inline code for paths, identifiers, endpoints, JSON keys, diagnostic codes, env vars, and literals. Review summaries should use readable references like `environment/data/events.json`, not spelled-out punctuation such as slash or dot.
 - 2026-05-08: Added the "is the prompt still concise?" test for long environment spec files (ARBITRATION-SPEC.md, INVARIANTS.md, AUDIT-FORMAT.md, contract docs, etc.). Long WHAT-style specs in environment/ are legitimate when instruction.md still reads concisely on its own and the docs function as pre-existing domain context the agent works against (the task_metadata pattern is the cleanest implementation). They cross the line into a disguised long instruction when the prompt only makes sense after parsing the docs cover to cover. See section 5 ("Long spec files in environment/") and the updated "Instructions in Environment" category meaning.
 - 2026-05-07: Tightened the Summary by category formatting rule. Each issue's lead (the test name or file or section name) MUST sit on its own subheading line followed by a line break; the 1–3 sentence prose body begins on the next line. Inlining the lead with the body on a single line is not allowed. Added Good and Bad layout examples to the Summary by category section.
 - 2026-05-07: Clarified that extra path fields inside a [[steps]] block (instruction = "...", tests = "...", solution = "...", path = "...") are allowed but not needed; reviewers must NOT flag their presence as a high or medium issue. The minimal preferred milestone shape is still just name plus [steps.agent] and [steps.verifier]; the directory layout under steps/<name>/ is what the harness actually uses. See section 9 ("Milestone tasks") under "What NOT to flag (allowed but not needed)".

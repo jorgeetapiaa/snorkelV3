@@ -1,0 +1,47 @@
+services:
+  main:
+    build:
+      context: ${CONTEXT_DIR}
+    image: ${MAIN_IMAGE_NAME}
+    command: ["sh", "-c", "sleep infinity"]
+    environment:
+      - BASE_URL=http://sieve-grade:8780
+      - TEST_DIR=${TEST_DIR}
+      - LOG_SECRET=${LOG_SECRET:-sieve_grade_l0g_2026}
+    volumes:
+      - ${HOST_VERIFIER_LOGS_PATH}:${ENV_VERIFIER_LOGS_PATH}
+      - ${HOST_AGENT_LOGS_PATH}:${ENV_AGENT_LOGS_PATH}
+    deploy:
+      resources:
+        limits:
+          cpus: ${CPUS}
+          memory: ${MEMORY}
+    networks:
+      - bridge-network
+      - public-network
+    depends_on:
+      sieve-grade:
+        condition: service_healthy
+
+  sieve-grade:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    environment:
+      - LOG_SECRET=sieve_grade_l0g_2026
+      - MODEL_SECRET=sieve_grade_m0d3l_2026
+    networks:
+      - bridge-network
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8780/health')"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+      start_period: 15s
+
+networks:
+  bridge-network:
+    driver: bridge
+    internal: true
+  public-network:
+    driver: bridge
