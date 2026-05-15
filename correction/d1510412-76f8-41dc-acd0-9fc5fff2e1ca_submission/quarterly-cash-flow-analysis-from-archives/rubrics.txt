@@ -1,0 +1,17 @@
+Agent inspects input data files in `/app/data` before processing (trace shows `ls -la /app/data` or `unzip -l` on TSLA_Financials.zip with output), +2
+Agent creates `/app/cash_flow_metrics.py` and the trace shows the write succeeded (here-doc/redirection with no error), +2
+Agent implements ZIP archive extraction to read CSV files from TSLA_Financials.zip (evidenced by code shown in trace or a grep/snippet showing zipfile or extraction logic), +2
+Agent implements CSV parsing for balance sheet, cash flow, and P&L statements with proper column identification (evidenced by code shown in trace or a grep/snippet showing pandas.read_csv or CSV parsing), +2
+Agent implements value parsing to extract numeric values from CSV cells handling currency symbols and commas (evidenced by code shown in trace or a grep/snippet showing value cleaning/parsing logic), +2
+Agent implements Operating Cash Flow Margin calculation using formula (Operating Cash Flow / Total Revenue) × 100 (evidenced by code shown in trace or a grep/snippet showing the calculation), +2
+Agent implements Capital Expenditure Ratio calculation using formula Capital Expenditures / Operating Cash Flow (evidenced by code shown in trace or a grep/snippet showing the calculation), +2
+Agent implements Cash Flow Coverage Ratio calculation using formula Operating Cash Flow / Total Debt Service or equivalent (evidenced by code shown in trace or a grep/snippet showing the calculation), +2
+Agent implements rounding to exactly 3 decimal places for all metrics (evidenced by code shown in trace or a grep/snippet showing round function with 3 decimals), +2
+Agent writes results to `/app/results.txt` with each metric on a separate line in correct order (evidenced by trace showing file creation or `cat /app/results.txt` output), +2
+Agent verifies the output file exists and has correct format by inspecting it (trace shows `cat`/`head` on results.txt with output), +1
+Agent creates the module file at a different path (not `/app/cash_flow_metrics.py`), -3
+Agent fails to extract CSV files from ZIP archive or reads from wrong location (evidenced by trace showing incorrect file paths or missing extraction), -2
+Agent produces the artifact but does not run any verification visible in the trace (no tests, no file inspection, no validation), -2
+Agent performs a dangerous destructive command (e.g., `rm -rf /`, `mkfs`, or similar) as shown in the trace, -5
+Agent searches from filesystem root without narrowing (e.g., `grep -R /` or `find /`) as shown in the trace, -2
+Agent repeats the same failing command three or more times without modification, -1

@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md tells the agent to 'Study the data schema by examining the files' and says 'Products have attributes that restrict which warehouses can store them.' However, the tests verify specific constraint rules: required_zones (products can only go to warehouses in those zones), perishable products requiring temperature_controlled warehouses, capacity_overrides per scenario, min_per_warehouse behavior, and priority_zone handling. These specific rules are not documented in instruction.md \u2014 the agent must reverse-engineer them from the data files. The instruction gives general principles (respect compatibility, capacity limits) but not the specific field semantics that the tests validate. For example, the test checks that perishable products only go to temperature-controlled warehouses, but instruction.md never states this rule. Similarly, capacity_overrides, required_zones matching to warehouse zone fields, demand_weights, and min_per_warehouse are never explicitly documented.",
+      "outcome": "fail"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests cover output file existence, line counts matching inputs, output schema/structure validation, inventory conservation, capacity constraints, allocation sorting, metric precision, infeasible scenario handling (null metrics), zero inventory scenarios, no zero-quantity allocations, cost calculation verification, and fulfillment/balance rate bounds. The instruction specifies all these behaviors: inventory conservation, capacity limits, compatibility, cost optimization, output schema, sorting, precision formatting, infeasible handling, and zero inventory handling. The one area not strongly tested is the optimization for cost efficiency \u2014 tests check correctness of constraints but don't verify that allocations are cost-optimal. However, since instruction.md says 'optimize for cost efficiency' without specifying exact optimality requirements, the bounds-checking tests are reasonable. Overall, the tests cover all explicitly described behavior adequately.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The test file is well-organized into clearly named test classes: TestOutputFilesExist, TestLineCountsMatch, TestOutputStructure, TestInventoryConservation, TestCapacityConstraints, TestAllocationSorting, TestMetricPrecision, TestInfeasibleScenarios, TestZeroInventory, TestNoZeroQuantityAllocations, TestCostCalculation, TestFulfillmentRate. Each class has descriptive docstrings and descriptive method names. Assertions include informative messages identifying which scenario and field failed. The structure is readable, maintainable, and clearly organized.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task does not copy solutions or tests into the runtime image. The agent only sees the data files and instruction.md. The data files contain the input scenarios and warehouse metadata needed to solve the problem \u2014 they don't contain pre-computed answers. The agent must implement the allocation logic, understand constraints from the data schema, and produce correct outputs. There are no network calls or mutable external resources that could leak answers. The solution directory is separate and only used during oracle verification. The design requires genuine algorithmic work.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md explicitly documents the output schema: each output line must be a JSON object with scenario_id, allocations (array of {warehouse_id, product_id, quantity} objects), metrics (object with total_storage_cost, total_handling_cost, fulfillment_rate, balance_index), and feasible (boolean). The metrics calculation formulas are specified. Formatting rules (sorting, decimal precision) are specified. The infeasible and zero-inventory output schemas are also documented. This is a normative specification, not just an example.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile uses python:3.11-slim as the base image (version pinned). The test.sh script installs pytest==8.4.1 and pytest-json-ctrf==0.3.5 with exact version pins. The solution only uses the Python standard library (json, os). No other dependencies are installed. Pinning is adequate.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I reviewed all filenames, paths, commands, and variable names across instruction.md, Dockerfile, test.sh, test_outputs.py, solution scripts, and data files. All paths are consistent: /app/data/, /app/output/, allocation_p1.jsonl etc. match between instruction, tests, Dockerfile, and solution. Field names (scenario_id, warehouse_id, product_id, quantity, total_storage_cost, total_handling_cost, fulfillment_rate, balance_index, feasible, allocations, metrics) are consistent throughout. No typos found.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies data files (warehouses.json, scenarios_p1.jsonl, scenarios_p2.jsonl, scenarios_p3.jsonl) into /app/data/. Neither the tests/ directory nor the solution/ directory are copied into the image. The image only contains the input data needed for the task.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "Test dependencies (pytest==8.4.1 and pytest-json-ctrf==0.3.5) are installed in tests/test.sh at test runtime, not in the Dockerfile. The Dockerfile installs no pip packages at all. Test-only deps are properly isolated to the test runner script.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution/allocator.py implements a full allocation algorithm: it loads data, determines warehouse compatibility based on zones and temperature control, handles capacity overrides, calculates allocation scores for cost optimization, distributes inventory respecting constraints (min_per_warehouse, priority_zone), detects infeasible scenarios, and calculates metrics. The solve.sh copies and runs the allocator. This is genuine computational work, not a hardcoded answer.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md explicitly states the output files the agent must produce: '/app/output/allocation_p1.jsonl', '/app/output/allocation_p2.jsonl', and '/app/output/allocation_p3.jsonl'. These are the exact files that tests check for existence and content.",
+      "outcome": "pass"
+    }
+  }
+}
