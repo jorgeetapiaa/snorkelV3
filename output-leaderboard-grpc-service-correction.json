@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md explicitly covers all behaviors tested: UpdateScore (new/existing user), GetRank (found/not found), dense ranking, higher score = better rank, percentile calculation, GetTopN (including fewer entries than count), GetRange (valid/invalid ranges), board independence, tie ordering by user_id alphabetically, BatchUpdateScores (atomicity, validation), GetStatistics (average, median, min, max, stddev, empty board), GetScoreHistory (limit, most recent first), GetUsersAroundRank (found/not found, context count limit), input validation (negative scores, empty identifiers, rank bounds <1, limit>100, context_count>10), concurrent thread safety, and the port 5328. All file paths are specified. The tests verify behaviors that are clearly described in the instruction.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests thoroughly cover the behaviors specified in instruction.md: file existence checks, proto service/RPC definitions, gRPC package installation, generated code, server class, port listening, UpdateScore (new/existing), GetRank (found/not found), dense ranking, score ordering, percentile calculation (including with ties), GetTopN (normal and fewer entries), GetRange (valid/invalid), board independence, tie ordering, input validation (negative scores, empty identifiers, rank bounds, history limit, context_count), BatchUpdateScores (success and atomicity), GetStatistics (normal and empty board, stddev, median with even count), GetScoreHistory (basic and limit), GetUsersAroundRank (found/not found), and concurrent updates. The testing is comprehensive.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The test file is well-structured with clear function names (test_proto_file_exists, test_dense_ranking, test_batch_update_atomicity, etc.), descriptive docstrings for each test, a clear section divider comment ('# ============== Advanced Complexity Tests =============='), and a reusable helper function (_assert_invalid_argument). The tests are logically grouped from basic checks (file existence, package installation) to functional tests (ranking, percentile) to advanced tests (batch, statistics, history, concurrency).",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task discourages cheating effectively: (1) There are no data files or pre-built answers in the Docker image - the agent must create everything from scratch. (2) Tests verify the server is actually running and responding to gRPC calls with correct behavior (not just checking file contents). (3) The tests use unique board names per test to avoid state contamination and verify actual gRPC service behavior. (4) Tests check concurrent access, atomic batch operations, and statistical calculations that require a working implementation. (5) Neither the solution nor tests are copied into the Docker image. The solution file is a shell script that demonstrates the full implementation process, not just a static answer.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md explicitly defines the full protobuf schema including all service RPCs, request/response messages, field names, field types (string, int64, int32, float, bool, repeated), and the LeaderboardEntry, ScoreUpdate, BatchUpdateResult, and ScoreHistoryEntry messages. The exact proto3 message structure is documented as normative specifications, not just examples. Port number (5328) is also specified.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "Dependencies are properly pinned: grpcio==1.73.0 and grpcio-tools==1.73.0 in the instruction, solution, and test.sh. The test.sh also pins pytest==8.4.1, pytest-json-ctrf==0.3.5, grpcio==1.73.0, protobuf==6.31.1, and uv/0.9.5. The Dockerfile uses python:3.13-slim which is a specific version tag. All Python/pip packages are appropriately pinned.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "No typos found in filenames, paths, commands, or variable names across all files. File paths (/app/leaderboard.proto, /app/server.py, /app/leaderboard_pb2.py, /app/leaderboard_pb2_grpc.py) are consistent. Port 5328 is used consistently. Package names and versions are correct. RPC names and message names match between instruction, solution, and tests.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile is minimal: it only sets the base image (python:3.13-slim) and WORKDIR to /app. It has a comment 'No data files needed - the agent creates all files' and does not COPY tests/ or solution/ into the image.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "The Dockerfile contains no package installations at all - it's just the base Python image with a WORKDIR. All test dependencies (pytest, pytest-json-ctrf, grpcio, protobuf) are installed in test.sh via uvx at runtime. This properly isolates test dependencies from the agent's runtime environment.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution script (solve.sh) demonstrates a full process: installing packages with pip, creating the proto file, running the protoc compiler to generate Python code, writing a complete server implementation with proper logic (dense ranking, percentile calculation, thread safety, score history tracking, all RPC handlers), and starting the server in the background. It derives the answer through building the full service rather than echoing pre-computed outputs.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md explicitly lists all expected files in the 'Expected Files After Completion' section: /app/leaderboard.proto, /app/leaderboard_pb2.py, /app/leaderboard_pb2_grpc.py, and /app/server.py. These match what the tests check for.",
+      "outcome": "pass"
+    }
+  }
+}

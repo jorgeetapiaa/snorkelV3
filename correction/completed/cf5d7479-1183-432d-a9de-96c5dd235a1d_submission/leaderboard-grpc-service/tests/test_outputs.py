@@ -12,6 +12,16 @@ from pathlib import Path
 sys.path.insert(0, "/app")
 
 
+def _assert_invalid_argument(call):
+    """Assert a gRPC call is rejected with INVALID_ARGUMENT."""
+    import grpc
+    import pytest
+
+    with pytest.raises(grpc.RpcError) as exc_info:
+        call()
+    assert exc_info.value.code() == grpc.StatusCode.INVALID_ARGUMENT
+
+
 def test_proto_file_exists():
     """Verify that the leaderboard.proto file exists at /app/leaderboard.proto."""
     proto_path = Path("/app/leaderboard.proto")
@@ -490,6 +500,168 @@ def test_ties_ordered_by_user_id():
         channel.close()
 
 
+def test_update_score_rejects_negative_score():
+    """Test UpdateScore rejects negative scores with INVALID_ARGUMENT."""
+    import grpc
+    import leaderboard_pb2
+    import leaderboard_pb2_grpc
+
+    channel = grpc.insecure_channel("127.0.0.1:5328")
+    stub = leaderboard_pb2_grpc.LeaderboardStub(channel)
+
+    try:
+        _assert_invalid_argument(lambda: stub.UpdateScore(
+            leaderboard_pb2.UpdateScoreRequest(
+                board_name="negative_score_validation",
+                user_id="user1",
+                score=-1,
+            )
+        ))
+    finally:
+        channel.close()
+
+
+def test_empty_identifiers_rejected_across_rpcs():
+    """Test RPCs reject empty board_name and user_id fields with INVALID_ARGUMENT."""
+    import grpc
+    import leaderboard_pb2
+    import leaderboard_pb2_grpc
+
+    channel = grpc.insecure_channel("127.0.0.1:5328")
+    stub = leaderboard_pb2_grpc.LeaderboardStub(channel)
+
+    try:
+        _assert_invalid_argument(lambda: stub.UpdateScore(
+            leaderboard_pb2.UpdateScoreRequest(board_name="", user_id="user1", score=10)
+        ))
+        _assert_invalid_argument(lambda: stub.UpdateScore(
+            leaderboard_pb2.UpdateScoreRequest(board_name="empty_id_update", user_id="", score=10)
+        ))
+        _assert_invalid_argument(lambda: stub.GetRank(
+            leaderboard_pb2.GetRankRequest(board_name="", user_id="user1")
+        ))
+        _assert_invalid_argument(lambda: stub.GetRank(
+            leaderboard_pb2.GetRankRequest(board_name="empty_id_rank", user_id="")
+        ))
+        _assert_invalid_argument(lambda: stub.GetTopN(
+            leaderboard_pb2.TopNRequest(board_name="", count=1)
+        ))
+        _assert_invalid_argument(lambda: stub.GetRange(
+            leaderboard_pb2.RangeRequest(board_name="", start_rank=1, end_rank=1)
+        ))
+        _assert_invalid_argument(lambda: stub.BatchUpdateScores(
+            leaderboard_pb2.BatchUpdateScoresRequest(
+                board_name="empty_id_batch",
+                updates=[leaderboard_pb2.ScoreUpdate(user_id="", score=10)],
+            )
+        ))
+        _assert_invalid_argument(lambda: stub.BatchUpdateScores(
+            leaderboard_pb2.BatchUpdateScoresRequest(
+                board_name="",
+                updates=[leaderboard_pb2.ScoreUpdate(user_id="user1", score=10)],
+            )
+        ))
+        _assert_invalid_argument(lambda: stub.GetStatistics(
+            leaderboard_pb2.StatisticsRequest(board_name="")
+        ))
+        _assert_invalid_argument(lambda: stub.GetScoreHistory(
+            leaderboard_pb2.ScoreHistoryRequest(board_name="", user_id="user1", limit=1)
+        ))
+        _assert_invalid_argument(lambda: stub.GetScoreHistory(
+            leaderboard_pb2.ScoreHistoryRequest(
+                board_name="empty_id_history",
+                user_id="",
+                limit=1,
+            )
+        ))
+        _assert_invalid_argument(lambda: stub.GetUsersAroundRank(
+            leaderboard_pb2.UsersAroundRankRequest(
+                board_name="",
+                user_id="user1",
+                context_count=1,
+            )
+        ))
+        _assert_invalid_argument(lambda: stub.GetUsersAroundRank(
+            leaderboard_pb2.UsersAroundRankRequest(
+                board_name="empty_id_around",
+                user_id="",
+                context_count=1,
+            )
+        ))
+    finally:
+        channel.close()
+
+
+def test_get_range_rejects_non_positive_rank_bounds():
+    """Test GetRange rejects start_rank or end_rank values below 1."""
+    import grpc
+    import leaderboard_pb2
+    import leaderboard_pb2_grpc
+
+    channel = grpc.insecure_channel("127.0.0.1:5328")
+    stub = leaderboard_pb2_grpc.LeaderboardStub(channel)
+
+    try:
+        _assert_invalid_argument(lambda: stub.GetRange(
+            leaderboard_pb2.RangeRequest(
+                board_name="range_bound_validation",
+                start_rank=0,
+                end_rank=2,
+            )
+        ))
+        _assert_invalid_argument(lambda: stub.GetRange(
+            leaderboard_pb2.RangeRequest(
+                board_name="range_bound_validation",
+                start_rank=1,
+                end_rank=0,
+            )
+        ))
+    finally:
+        channel.close()
+
+
+def test_get_score_history_rejects_limit_over_100():
+    """Test GetScoreHistory rejects limits greater than 100."""
+    import grpc
+    import leaderboard_pb2
+    import leaderboard_pb2_grpc
+
+    channel = grpc.insecure_channel("127.0.0.1:5328")
+    stub = leaderboard_pb2_grpc.LeaderboardStub(channel)
+
+    try:
+        _assert_invalid_argument(lambda: stub.GetScoreHistory(
+            leaderboard_pb2.ScoreHistoryRequest(
+                board_name="history_limit_validation",
+                user_id="user1",
+                limit=101,
+            )
+        ))
+    finally:
+        channel.close()
+
+
+def test_get_users_around_rank_rejects_context_over_10():
+    """Test GetUsersAroundRank rejects context_count values greater than 10."""
+    import grpc
+    import leaderboard_pb2
+    import leaderboard_pb2_grpc
+
+    channel = grpc.insecure_channel("127.0.0.1:5328")
+    stub = leaderboard_pb2_grpc.LeaderboardStub(channel)
+
+    try:
+        _assert_invalid_argument(lambda: stub.GetUsersAroundRank(
+            leaderboard_pb2.UsersAroundRankRequest(
+                board_name="around_context_validation",
+                user_id="user1",
+                context_count=11,
+            )
+        ))
+    finally:
+        channel.close()
+
+
 # ============== Advanced Complexity Tests ==============
 
 def test_batch_update_scores():
@@ -712,6 +884,47 @@ def test_get_users_around_rank_not_found():
         assert response.target_user.rank == 0
         assert len(response.above) == 0
         assert len(response.below) == 0
+    finally:
+        channel.close()
+
+
+def test_get_users_around_rank_found_user():
+    """Test GetUsersAroundRank returns the target user plus nearby ranked users."""
+    import grpc
+    import leaderboard_pb2
+    import leaderboard_pb2_grpc
+
+    channel = grpc.insecure_channel("127.0.0.1:5328")
+    stub = leaderboard_pb2_grpc.LeaderboardStub(channel)
+
+    try:
+        board_name = "around_rank_found_test"
+        for user_id, score in [
+            ("u5", 500),
+            ("u4", 400),
+            ("target", 300),
+            ("u2", 200),
+            ("u1", 100),
+        ]:
+            stub.UpdateScore(leaderboard_pb2.UpdateScoreRequest(
+                board_name=board_name,
+                user_id=user_id,
+                score=score,
+            ))
+
+        response = stub.GetUsersAroundRank(leaderboard_pb2.UsersAroundRankRequest(
+            board_name=board_name,
+            user_id="target",
+            context_count=2,
+        ))
+
+        assert response.target_user.user_id == "target"
+        assert response.target_user.score == 300
+        assert response.target_user.rank == 3
+        assert [entry.user_id for entry in response.above] == ["u5", "u4"]
+        assert [entry.rank for entry in response.above] == [1, 2]
+        assert [entry.user_id for entry in response.below] == ["u2", "u1"]
+        assert [entry.rank for entry in response.below] == [4, 5]
     finally:
         channel.close()
 

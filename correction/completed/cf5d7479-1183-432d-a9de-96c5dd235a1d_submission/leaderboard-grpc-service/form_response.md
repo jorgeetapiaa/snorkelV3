@@ -1,0 +1,69 @@
+# Submission Form Response
+
+## What is your analysis of the TBench task you downloaded above?
+
+Fixable: the task had verifier coverage and dependency pinning issues, and I was able to correct them without changing instruction.md or the task objective.
+
+## Looking at the eval output in the .md file, give the reason the task was flagged to be corrected
+
+No README.md or other eval output file was present in the downloaded task package. The initial local LLMaJ check flagged two issues: Behavior In Tests failed because the verifier did not cover several input-validation and GetUsersAroundRank behaviors described in instruction.md, and Pinned Dependencies failed because tests/test.sh installed protobuf without an exact version pin.
+
+## Issues Found
+
+1. Area: tests/test_outputs.py
+   Issue Category: a. Test Design / Under-Specified Unit Tests
+   Problem: The verifier did not test several required behaviors from instruction.md, including negative-score INVALID_ARGUMENT handling, empty board_name/user_id validation, non-positive rank bounds, GetScoreHistory limit > 100, GetUsersAroundRank context_count > 10, and GetUsersAroundRank behavior for a found user.
+   Evidence: The initial LLMaJ check failed Behavior In Tests and listed those missing coverage areas.
+   Status: Fixed.
+
+2. Area: solution/solve.sh
+   Issue Category: b. Incorrect Reference Solution
+   Problem: Some required input-validation behavior was not implemented in the oracle server for RPCs that accept board_name/user_id fields or rank bounds.
+   Evidence: Comparing instruction.md to solution/solve.sh showed that GetRank, GetTopN, GetRange, GetStatistics, GetScoreHistory, and GetUsersAroundRank did not reject all invalid inputs described in the instructions.
+   Status: Fixed.
+
+3. Area: tests/test.sh
+   Issue Category: i. Other (dependency reproducibility)
+   Problem: The verifier installed protobuf without an exact version pin.
+   Evidence: The initial LLMaJ check failed Pinned Dependencies and identified the unpinned protobuf package in tests/test.sh.
+   Status: Fixed.
+
+## Select all applicable issue categories found
+
+- Test Design / Under-Specified Unit Tests
+- Incorrect Reference Solution
+- Other
+
+## Files changed
+
+leaderboard-grpc-service/tests/test_outputs.py
+- Change made: Added focused verifier coverage for required input-validation behavior and GetUsersAroundRank with an existing target user.
+- Reason: The original verifier did not test several behaviors that instruction.md explicitly required.
+- Verification: The oracle run passed with reward 1.0 after the change, and the LLMaJ check passed Behavior In Tests.
+
+leaderboard-grpc-service/solution/solve.sh
+- Change made: Added INVALID_ARGUMENT handling for empty board_name/user_id fields, non-positive rank bounds, oversized history limits, and oversized context counts across the relevant RPC handlers.
+- Reason: The oracle needed to demonstrate the same behavior required by instruction.md and now enforced by the verifier.
+- Verification: The oracle run passed with reward 1.0 after the change.
+
+leaderboard-grpc-service/tests/test.sh
+- Change made: Pinned protobuf to protobuf==6.31.1.
+- Reason: The verifier dependency was previously unpinned, which caused the LLMaJ Pinned Dependencies check to fail.
+- Verification: The oracle run passed with reward 1.0 after the change, and the LLMaJ check passed Pinned Dependencies.
+
+## Validation performed
+
+- Docker build: pass
+- Oracle solution: pass
+- Tests: pass
+- Reward file created: yes
+
+Notes:
+- Initial oracle run before corrections passed with reward 1.0.
+- Initial LLMaJ check failed Behavior In Tests and Pinned Dependencies.
+- After corrections, the oracle run passed with reward 1.0.
+- After corrections, the LLMaJ check passed all checks.
+
+## Comments for Reviewer
+
+I did not edit instruction.md or rubrics.txt. tests/test.sh was changed only to pin the concrete unpinned protobuf dependency reported by LLMaJ; the existing runner structure was preserved.

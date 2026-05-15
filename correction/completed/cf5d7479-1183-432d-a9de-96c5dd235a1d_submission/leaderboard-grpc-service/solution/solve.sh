@@ -230,6 +230,12 @@ class Server(leaderboard_pb2_grpc.LeaderboardServicer):
             )
 
     def GetRank(self, request, context):
+        # Validate input
+        if not request.board_name or not request.user_id:
+            context.set_code(grpc.StatusCode.INVALID_ARGUMENT)
+            context.set_details("board_name and user_id cannot be empty")
+            return leaderboard_pb2.GetRankResponse()
+
         board = self._get_board(request.board_name)
         
         with board.lock:
@@ -252,6 +258,12 @@ class Server(leaderboard_pb2_grpc.LeaderboardServicer):
             )
 
     def GetTopN(self, request, context):
+        # Validate input
+        if not request.board_name:
+            context.set_code(grpc.StatusCode.INVALID_ARGUMENT)
+            context.set_details("board_name cannot be empty")
+            return leaderboard_pb2.TopNResponse()
+
         board = self._get_board(request.board_name)
         
         with board.lock:
@@ -273,6 +285,17 @@ class Server(leaderboard_pb2_grpc.LeaderboardServicer):
             return leaderboard_pb2.TopNResponse(entries=entries)
 
     def GetRange(self, request, context):
+        # Validate input
+        if not request.board_name:
+            context.set_code(grpc.StatusCode.INVALID_ARGUMENT)
+            context.set_details("board_name cannot be empty")
+            return leaderboard_pb2.RangeResponse()
+
+        if request.start_rank < 1 or request.end_rank < 1:
+            context.set_code(grpc.StatusCode.INVALID_ARGUMENT)
+            context.set_details("rank bounds must be >= 1")
+            return leaderboard_pb2.RangeResponse()
+
         board = self._get_board(request.board_name)
         
         with board.lock:
@@ -345,6 +368,12 @@ class Server(leaderboard_pb2_grpc.LeaderboardServicer):
             )
     
     def GetStatistics(self, request, context):
+        # Validate input
+        if not request.board_name:
+            context.set_code(grpc.StatusCode.INVALID_ARGUMENT)
+            context.set_details("board_name cannot be empty")
+            return leaderboard_pb2.StatisticsResponse()
+
         board = self._get_board(request.board_name)
         
         with board.lock:
@@ -389,6 +418,11 @@ class Server(leaderboard_pb2_grpc.LeaderboardServicer):
     
     def GetScoreHistory(self, request, context):
         # Validate input
+        if not request.board_name or not request.user_id:
+            context.set_code(grpc.StatusCode.INVALID_ARGUMENT)
+            context.set_details("board_name and user_id cannot be empty")
+            return leaderboard_pb2.ScoreHistoryResponse()
+
         if request.limit > 100:
             context.set_code(grpc.StatusCode.INVALID_ARGUMENT)
             context.set_details("limit cannot exceed 100")
@@ -423,6 +457,11 @@ class Server(leaderboard_pb2_grpc.LeaderboardServicer):
     
     def GetUsersAroundRank(self, request, context):
         # Validate input
+        if not request.board_name or not request.user_id:
+            context.set_code(grpc.StatusCode.INVALID_ARGUMENT)
+            context.set_details("board_name and user_id cannot be empty")
+            return leaderboard_pb2.UsersAroundRankResponse()
+
         if request.context_count > 10:
             context.set_code(grpc.StatusCode.INVALID_ARGUMENT)
             context.set_details("context_count cannot exceed 10")
