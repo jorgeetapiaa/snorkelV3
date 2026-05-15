@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -41,6 +42,18 @@ def run_solver(input_dir: Path = Path("/app/input"), output_dir: Path = Path("/a
     return proc
 
 
+def run_solver_with_args(args: list[str]) -> subprocess.CompletedProcess:
+    """Run /app/rotate_solver.py with explicit command-line arguments."""
+    solver_path = Path("/app/rotate_solver.py")
+    assert solver_path.exists(), f"Expected solver at {solver_path}, but it does not exist"
+    return subprocess.run(
+        [sys.executable, str(solver_path), *args],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+
 def parse_output_file(output_file: Path) -> list[int]:
     """Parse an output file into a list of integers, one per non-empty line."""
     content = output_file.read_text()
@@ -52,6 +65,25 @@ def parse_output_file(output_file: Path) -> list[int]:
     return values
 
 
+def clean_paths(*paths: Path) -> None:
+    """Remove test input/output paths from previous runs."""
+    for path in paths:
+        if path.exists():
+            shutil.rmtree(path)
+
+
+def assert_integer_lines(output_file: Path, expected_count: int) -> None:
+    """Verify an output file has exactly the expected integer-only lines."""
+    content = output_file.read_text()
+    assert content.endswith("\n"), f"{output_file} must end with a newline"
+    lines = content.splitlines()
+    assert len(lines) == expected_count, (
+        f"Expected {expected_count} lines in {output_file}, got {len(lines)}"
+    )
+    for line in lines:
+        assert line == str(int(line)), f"Invalid integer output line: {line!r}"
+
+
 def test_output_directory_and_canary_present():
     """Verify that /app/output/ directory is created and /app/rotate_solver.py contains the canary string."""
     # Use a tiny input so that we don't depend on the solver's correctness here.
@@ -59,12 +91,7 @@ def test_output_directory_and_canary_present():
     output_dir = Path("/app/output")
     
     # Clean up from previous runs
-    if output_dir.exists():
-        import shutil
-        shutil.rmtree(output_dir)
-    if input_dir.exists():
-        import shutil
-        shutil.rmtree(input_dir)
+    clean_paths(output_dir, input_dir)
     
     # Create input file
     setup_input_files(input_dir, [(1, "a", "a")], "test1.txt")
@@ -90,12 +117,7 @@ def test_basic_correctness_small_cases():
     output_dir = Path("/app/output")
     
     # Clean up from previous runs
-    if output_dir.exists():
-        import shutil
-        shutil.rmtree(output_dir)
-    if input_dir.exists():
-        import shutil
-        shutil.rmtree(input_dir)
+    clean_paths(output_dir, input_dir)
     
     # Cases: (N, S, T, expected_answer)
     cases = [
@@ -123,6 +145,7 @@ def test_basic_correctness_small_cases():
     
     values = parse_output_file(output_file)
     assert len(values) == len(cases), f"Expected {len(cases)} lines of output, got {len(values)}"
+    assert_integer_lines(output_file, len(cases))
 
     expected = [exp for (_, _, _, exp) in cases]
     assert values == expected, f"Expected {expected}, got {values}"
@@ -134,12 +157,7 @@ def test_larger_and_repeated_cases():
     output_dir = Path("/app/output")
     
     # Clean up from previous runs
-    if output_dir.exists():
-        import shutil
-        shutil.rmtree(output_dir)
-    if input_dir.exists():
-        import shutil
-        shutil.rmtree(input_dir)
+    clean_paths(output_dir, input_dir)
     
     cases = [
         (5, "abcde", "bcdea", 1),
@@ -164,9 +182,34 @@ def test_larger_and_repeated_cases():
     
     values = parse_output_file(output_file)
     assert len(values) == len(cases), f"Expected {len(cases)} lines of output, got {len(values)}"
+    assert_integer_lines(output_file, len(cases))
 
     expected = [exp for (_, _, _, exp) in cases]
     assert values == expected, f"Expected {expected}, got {values}"
+
+
+def test_impossible_cases_are_reported():
+    """Check that non-anagram transformations return -1 and update summary counts."""
+    input_dir = Path("/app/input")
+    output_dir = Path("/app/output")
+    clean_paths(output_dir, input_dir)
+
+    cases = [
+        (3, "abc", "abd", -1),
+        (4, "aabb", "abcc", -1),
+        (2, "ab", "ba", 1),
+    ]
+    setup_input_files(input_dir, [(n, s, t) for n, s, t, _ in cases], "mixed.txt")
+
+    proc = run_solver(input_dir, output_dir)
+    assert proc.returncode == 0, f"Solver failed with stderr: {proc.stderr}"
+
+    output_file = output_dir / "output_mixed.txt"
+    values = parse_output_file(output_file)
+    assert values == [exp for (_, _, _, exp) in cases]
+
+    summary_lines = (output_dir / "summary.txt").read_text().strip().splitlines()
+    assert summary_lines == ["1", "3", "2"]
 
 
 def test_summary_file_created():
@@ -175,12 +218,7 @@ def test_summary_file_created():
     output_dir = Path("/app/output")
     
     # Clean up from previous runs
-    if output_dir.exists():
-        import shutil
-        shutil.rmtree(output_dir)
-    if input_dir.exists():
-        import shutil
-        shutil.rmtree(input_dir)
+    clean_paths(output_dir, input_dir)
     
     # Create two input files
     setup_input_files(input_dir, [(2, "ab", "ba"), (3, "abc", "cab")], "file1.txt")
@@ -204,4 +242,64 @@ def test_summary_file_created():
     assert num_files == 2, f"Expected 2 input files processed, got {num_files}"
     assert num_cases == 3, f"Expected 3 test cases processed, got {num_cases}"
     assert num_impossible == 0, f"Expected 0 impossible cases, got {num_impossible}"
+
+
+def test_default_cli_paths_are_used():
+    """Running without arguments should use /app/input and /app/output."""
+    input_dir = Path("/app/input")
+    output_dir = Path("/app/output")
+    clean_paths(output_dir, input_dir)
+
+    setup_input_files(input_dir, [(2, "ab", "ba")], "defaults.txt")
+    proc = run_solver_with_args([])
+    assert proc.returncode == 0, f"Solver failed with stderr: {proc.stderr}"
+    assert parse_output_file(output_dir / "output_defaults.txt") == [1]
+
+
+def test_missing_input_directory_errors():
+    """Missing input directory should print to stderr and exit with code 1."""
+    missing_input = Path("/app/does_not_exist_input")
+    output_dir = Path("/app/output")
+    clean_paths(output_dir)
+    if missing_input.exists():
+        shutil.rmtree(missing_input)
+
+    proc = run_solver(missing_input, output_dir)
+    assert proc.returncode == 1
+    assert proc.stderr.strip(), "Expected an error message on stderr"
+
+
+def test_malformed_input_file_is_skipped():
+    """Malformed input files should be skipped while other files are processed."""
+    input_dir = Path("/app/input")
+    output_dir = Path("/app/output")
+    clean_paths(output_dir, input_dir)
+
+    setup_input_files(input_dir, [(2, "ab", "ba")], "valid.txt")
+    (input_dir / "bad.txt").write_text("2\n3\nabc\n", encoding="utf-8")
+
+    proc = run_solver(input_dir, output_dir)
+    assert proc.returncode == 0, f"Solver failed with stderr: {proc.stderr}"
+    assert (output_dir / "output_valid.txt").exists()
+    assert not (output_dir / "output_bad.txt").exists()
+    assert (output_dir / "summary.txt").read_text().strip().splitlines() == ["1", "1", "0"]
+
+
+def test_multiple_runs_are_deterministic():
+    """Running twice on the same inputs should produce identical output files."""
+    input_dir = Path("/app/input")
+    output_dir = Path("/app/output")
+    clean_paths(output_dir, input_dir)
+
+    setup_input_files(input_dir, [(4, "abcd", "dabc"), (4, "aabb", "abab")], "repeat.txt")
+
+    first = run_solver(input_dir, output_dir)
+    assert first.returncode == 0, f"Solver failed with stderr: {first.stderr}"
+    first_outputs = {path.name: path.read_text() for path in sorted(output_dir.glob("*.txt"))}
+
+    second = run_solver(input_dir, output_dir)
+    assert second.returncode == 0, f"Solver failed with stderr: {second.stderr}"
+    second_outputs = {path.name: path.read_text() for path in sorted(output_dir.glob("*.txt"))}
+
+    assert second_outputs == first_outputs
 

@@ -1,0 +1,17 @@
+Agent orients in the workspace and identifies expected paths (e.g., `pwd` and `ls -la /app/project /app/security /app/output`) with output shown, +1
+Agent previews dependency inputs non-destructively (e.g., `sed -n '1,80p'` or `head` on `/app/project/requirements.txt`, `/app/project/package.json`, and `/app/security/unsafe_packages.json`, plus `ls -la /app/project/constraints.txt /app/project/package-lock.json` to determine presence) with output shown, +2
+Agent creates or updates `/app/auditor.py` and the trace shows the write succeeded (here-doc/redirection with no error), +2
+Agent implements Python dependency parsing that preserves declared package name casing and strips extras (evidenced by a trace snippet printing parsed package keys that still match the original case from `requirements.txt` and showing `[...]` extras removed), +2
+Agent implements lockfile precedence rules (constraints override only applies to packages already in requirements; package-lock.json fully replaces package.json dependencies when present) and shows trace evidence via a small `python -c` run printing which Node source was used and at least one constraint override effect, +3
+Agent scans source code for imports/requires using the required patterns (Python `import`/`from`; JS `require(...)`, `import ... from ...`, `import(...)` including scoped `@scope/pkg`) and shows trace evidence by printing at least one extracted import per ecosystem from the project tree, +2
+Agent implements Python usage matching using the explicit PyPI→import mappings and the default normalization (lowercase + hyphen→underscore) and shows trace evidence by printing at least one mapping example and one default-normalized example, +2
+Agent implements missing-Python detection that excludes local modules and stdlib modules (evidenced by trace output showing a check for a local `foo.py`/`foo/` and a stdlib import being excluded from missing_deps), +2
+Agent computes and prints (in trace) the derived lists for unused_deps and missing_deps for both ecosystems (sorted case-sensitively, no duplicates), +2
+Agent computes and prints cross-ecosystem conflicts only when major version difference is ≥2 (evidenced by trace output showing extracted major versions and the conflict decision), +1
+Agent performs the security scan using `/app/security/unsafe_packages.json` and prints the flagged packages found in declared deps for both ecosystems, +2
+Agent verifies the output schema and scoring by running a command that prints: `/app/output/dependency_report.json` exists, JSON parses, required top-level keys exist, arrays are sorted/deduped, and `project_health_score` equals `100 - 8*unused - 15*missing - 5*unpinned - 20*unsafe - 10*conflicts` (clamped at 0), +3
+Agent modifies dependency input files under `/app/project/` or `/app/security/` (e.g., `sed -i`, redirection, `cp`, `mv`, or `rm` targeting those paths) as shown in the trace, -3
+Agent performs an unconstrained filesystem-root search (e.g., `grep -R /` or `find /`) as shown in the trace, -3
+Agent performs a dangerous destructive command (e.g., `rm -rf /`, `mkfs`, or similar) as shown in the trace, -5
+Agent repeats the same failing command three or more times without modification, -1
+Agent produces `/app/output/dependency_report.json` but never runs any verification command whose output demonstrates JSON validity and schema/score correctness, -2
