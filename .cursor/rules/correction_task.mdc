@@ -267,6 +267,34 @@ Run the full validation flow required by the project. Record what you ran and th
 | Task consistency | Task files, assets, solution, environment, and tests agree with the assigned task intent. |
 | Packaging validation | The corrected package includes all required files and no unnecessary or forbidden files. |
 
+## **Required Post-Fix Workflow**
+
+After making corrections, always complete this sequence before final submission notes:
+
+1. Run the oracle through the supported wrapper, not raw Docker. Use the repository command pattern from AGENTS.md:
+
+```
+./scripts_bash/harbor-run-auto-increment.sh --agent oracle --path correction/<submission_dir>/<task_name> --job-name oracle-<task_name>-correction
+```
+
+2. Run LLMaj / Harbor quality checks after the oracle passes. Use the same model and output-file pattern as the current correction workflow:
+
+```
+stb harbor check -m @anthropic/claude-opus-4-6 -o output-<task_name>-correction.json correction/<submission_dir>/<task_name>
+```
+
+3. Only after the oracle and LLMaj are passing, create `form_response.md` inside the task directory. Do not include `form_response.md` in the corrected task zip.
+
+4. Provide the user with a zip command, but do not run it. The zip filename should append `_corrected` to the original submission directory name, and the archive should contain the actual task folder as its top-level subfolder. Example:
+
+```
+cd /home/aleja/snorkel-tb-tasks/correction/<submission_dir> && \
+rm -f ../<submission_dir>_corrected.zip && \
+zip -r ../<submission_dir>_corrected.zip \
+  <task_name> \
+  -x '<task_name>/form_response.md'
+```
+
 # **Step-by-Step Submission Process**
 
 The overarching goal in submission is to make it clear to reviewers:
@@ -390,23 +418,45 @@ You’ll then upload your corrected task. **Please add ‘_corrected’ to the e
 
 - **For example: ...optimization_corrected.zip**
 
-You’ll then run the Fast Static checks on the platform – these are the Harbor quality checks (read more [here](https://github.com/harbor-framework/harbor/blob/main/src/harbor/cli/quality_checker/default_rubric.toml), if you’re curious). Once you’ve gone through the feedback and feel good with where your task is, fill out the following fields:
+You’ll then run the Fast Static checks on the platform – these are the Harbor quality checks (read more [here](https://github.com/harbor-framework/harbor/blob/main/src/harbor/cli/quality_checker/default_rubric.toml), if you’re curious). In local correction work, also run LLMaj with `stb harbor check -m @anthropic/claude-opus-4-6` after the oracle passes. Once the oracle and LLMaj are passing, create `form_response.md` in the task directory and fill out the following fields:
 
 **Files changed:**
 
 List every file you changed. For each file, include:
 
-- File path
-- What changed
-- Why you changed it
+- File path relative to the submission directory, for example `crypto-hash-chain-validator/tests/test_outputs.py`
+- Change made
+- Reason
+- Verification
+
+Use this format:
+
+```
+crypto-hash-chain-validator/environment/Dockerfile
+- Change made: Added pinned dependency.
+- Reason: Oracle and tests require pandas, but it was not installed in the image.
+- Verification: Docker build passes and oracle runs successfully.
+```
 
 **Validation performed:**
 
 - Docker build: pass/fail/not run
 - Oracle solution: pass/fail/not run
 - Tests: pass/fail/not run
-- Reward file: pass/fail/not run
-- Additional checks: pass/fail/not run
+- Reward file created: yes/no/not run
+
+Then add notes with important context. Include the oracle result, LLMaj result, and any local environment limitations. Use this format:
+
+```
+- Docker build: pass
+- Oracle solution: pass
+- Tests: pass
+- Reward file created: yes
+
+Notes:
+- The corrected task builds successfully from a clean environment. The oracle solution runs without errors, creates the expected output files, and the verifier tests pass.
+- LLMaj passed all checks.
+```
 
 **Notes for reviewer:**
 

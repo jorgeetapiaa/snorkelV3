@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md thoroughly documents all behaviors that the tests check: hash calculation formula (SHA256(hex(payload) + previous_hash)), block format with all fields, validation rules for genesis and subsequent blocks, handling of missing/corrupted blocks, out-of-order handling, output file paths (/app/output/valid_chain.jsonl and /app/output/validation_report.json), output schema for validation_report.json with all required fields, the canary block at sequence 13 with its payload string, and the specific test data characteristics (25 blocks, 4 missing, 3 corrupted). The tests check for exact sequences [0-13], exact missing sequences [16, 18, 20, 22], exact corrupted block IDs {BLK_014, BLK_021, BLK_027}, canary at sequence 13, and hash integrity. The instruction does mention 4 missing blocks and 3 corrupted blocks but doesn't specify which exact sequences are missing or which exact blocks are corrupted (the tests hardcode EXPECTED_MISSING_SEQUENCES = [16, 18, 20, 22] and EXPECTED_CORRUPTED_BLOCK_IDS = {\"BLK_014\", \"BLK_021\", \"BLK_027\"}). However, since the agent has access to the data files and must compute these from them, this is expected behavior - the agent derives these values from the data. The instruction adequately describes the behavior the tests verify.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests cover all major behaviors described in instruction.md: genesis block validation (test_genesis_block_validated, test_valid_chain_starts_with_genesis), hash integrity validation (test_valid_chain_hash_integrity), corrupted block detection (test_corrupted_blocks_detected), missing sequence identification (test_missing_sequences_reported), longest valid chain reconstruction (test_valid_chain_has_consecutive_sequences), out-of-order handling (test_input_blocks_are_out_of_order verifies fixture is shuffled), canary block detection (test_canary_block_present), output schema validation (test_validation_report_schema), and output file existence (test_output_files_exist). The instruction also mentions edge cases like 'Multiple blocks with same sequence' and 'Blocks with sequence before genesis' which are not tested, but these are listed as edge cases rather than strict requirements. The core specified behaviors are well covered.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The test file is well-organized with a clear docstring at the top explaining the test suite's purpose. Constants are defined at the top (CANARY_STRING, EXPECTED_TOTAL_BLOCKS_PROCESSED, etc.). Helper functions (load_report, load_valid_chain, load_input_blocks, hex_encode, calculate_hash) are clearly separated. Each test function has a descriptive name (e.g., test_input_blocks_are_out_of_order, test_validator_script_exists, test_valid_chain_hash_integrity) and a docstring explaining what it verifies. Assertion messages are informative with expected vs actual values. The structure progresses logically from basic checks (files exist, valid JSON) to deeper validation (hash integrity, exact counts).",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task has several anti-cheating measures: (1) The agent must create /app/validator.py from scratch - it's not in the Docker image, and test_validator_script_exists verifies it exists with real Python code. (2) The canary string CRYPTO_CHAIN_VALIDATOR_X9K4M2 embedded in block 13's payload must appear in the valid chain output, requiring actual chain traversal. (3) Tests verify hash integrity independently by recomputing hashes, so the agent can't produce arbitrary output. (4) The .dockerignore excludes tests/ and solution/ from the build. (5) The fixture is intentionally out of order, requiring sorting logic. (6) Tests check exact corrupted block IDs and their expected vs actual hashes by recomputing from input data. However, the data files that the agent sees (/app/data/chain_blocks.json) contain all the information needed, which is appropriate - the agent needs the data to work with. The tests validate computational correctness rather than just string matching.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md provides explicit schema documentation for both output files. For validation_report.json, a full JSON example is provided showing all required fields with their types (total_blocks_processed: int, valid_blocks_count: int, corrupted_blocks: list of objects with block_id/sequence/expected_hash/actual_hash, missing_sequences: list of ints, longest_valid_chain_length: int, chain_integrity: string, genesis_valid: bool, canary_block_present: bool, canary_block_sequence: int). For valid_chain.jsonl, the format is specified as one JSON object per line with the block fields. The block format itself is documented with field names and types. The schema is explicit and normative, not merely illustrative.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile uses python:3.11-slim-bookworm (pinned base image) and only installs ca-certificates via apt (no pip packages needed - task uses only Python standard library hashlib). The test.sh pins uv version (0.9.5), pytest (8.4.1), and pytest-json-ctrf (0.3.5). All external dependencies are adequately pinned.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I reviewed filenames, paths, commands, and variable names across all files. No typos found that would cause failures or confusion. File paths are consistent (/app/data/, /app/output/, /app/validator.py). Field names in instruction.md match those in tests (total_blocks_processed, valid_blocks_count, corrupted_blocks, missing_sequences, etc.). The hash calculation formula is consistently described. Command syntax in test.sh and solve.sh is correct.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies 'COPY data/ /app/data/' - it does not copy tests/ or solution/ directories. The .dockerignore explicitly excludes 'tests/' and 'solution/'. A comment in the Dockerfile states 'Tests/solution mounted at runtime; do not COPY them'. The image is clean of test and solution files.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "The Dockerfile installs no Python packages at all - the task uses only Python standard library (hashlib, json, pathlib). Test dependencies (pytest, pytest-json-ctrf) are installed in test.sh via uvx at runtime, not baked into the image. The uv installer is also fetched in test.sh, not in the Dockerfile. This is properly isolated.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution/validator.py implements the full validation logic: it loads genesis and chain blocks, validates the genesis block's hash, sorts blocks by sequence, iterates through blocks validating hash links, detects corrupted blocks by recomputing hashes, identifies missing sequences, builds the longest valid chain prefix, searches for the canary block, and writes both output files. The solve.sh copies and executes this script. The solution derives all answers through computation rather than echoing hardcoded values.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md explicitly states the output file paths: '/app/output/valid_chain.jsonl' and '/app/output/validation_report.json' in Section 6 (Outputs). It also explicitly states the input file paths: '/app/data/chain_blocks.json' and '/app/data/genesis_block.json'. The agent's script location '/app/validator.py' is also explicitly stated. All filenames that tests check are mentioned in the instructions.",
+      "outcome": "pass"
+    }
+  }
+}

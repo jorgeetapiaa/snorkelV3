@@ -11,6 +11,29 @@ import hashlib
 
 # Anti-cheating canary string
 CANARY_STRING = "CRYPTO_CHAIN_VALIDATOR_X9K4M2"
+EXPECTED_TOTAL_BLOCKS_PROCESSED = 25
+EXPECTED_MISSING_SEQUENCES = [16, 18, 20, 22]
+EXPECTED_CORRUPTED_BLOCK_IDS = {"BLK_014", "BLK_021", "BLK_027"}
+EXPECTED_VALID_CHAIN_SEQUENCES = list(range(14))
+
+
+def load_report():
+    """Load the generated validation report."""
+    with open("/app/output/validation_report.json") as f:
+        return json.load(f)
+
+
+def load_valid_chain():
+    """Load the generated valid chain output."""
+    valid_chain_path = Path("/app/output/valid_chain.jsonl")
+    with open(valid_chain_path) as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def load_input_blocks():
+    """Load agent-visible input blocks."""
+    with open("/app/data/chain_blocks.json") as f:
+        return json.load(f)
 
 
 def hex_encode(s):
@@ -23,6 +46,14 @@ def calculate_hash(payload, previous_hash):
     payload_hex = hex_encode(payload)
     combined = payload_hex + previous_hash
     return hashlib.sha256(combined.encode('utf-8')).hexdigest()
+
+
+def test_input_blocks_are_out_of_order():
+    """Verify that the fixture exercises out-of-order block handling."""
+    blocks = load_input_blocks()
+    sequences = [block["sequence"] for block in blocks]
+    assert sequences != sorted(sequences), \
+        "chain_blocks.json must not already be sorted; the task requires out-of-order handling"
 
 
 def test_validator_script_exists():
@@ -54,17 +85,13 @@ def test_output_files_exist():
 
 def test_validation_report_is_valid_json():
     """Verify that validation_report.json contains valid JSON."""
-    report_path = Path("/app/output/validation_report.json")
-    with open(report_path) as f:
-        data = json.load(f)
+    data = load_report()
     assert isinstance(data, dict), "Report must be a JSON object"
 
 
 def test_validation_report_schema():
     """Verify that validation_report.json has all required fields."""
-    report_path = Path("/app/output/validation_report.json")
-    with open(report_path) as f:
-        report = json.load(f)
+    report = load_report()
     
     required_fields = [
         "total_blocks_processed",
@@ -92,10 +119,7 @@ def test_validation_report_schema():
 
 def test_genesis_block_validated():
     """Verify that genesis block validation is correct."""
-    report_path = Path("/app/output/validation_report.json")
-    with open(report_path) as f:
-        report = json.load(f)
-    
+    report = load_report()
     assert report["genesis_valid"] is True, "Genesis block must be valid"
 
 
@@ -111,19 +135,10 @@ def test_valid_chain_starts_with_genesis():
 
 
 def test_valid_chain_has_consecutive_sequences():
-    """Verify that valid chain has consecutive sequence numbers."""
-    valid_chain_path = Path("/app/output/valid_chain.jsonl")
-    sequences = []
-    
-    with open(valid_chain_path) as f:
-        for line in f:
-            if line.strip():
-                block = json.loads(line.strip())
-                sequences.append(block["sequence"])
-    
-    # Sequences must be consecutive starting from 0
-    for i, seq in enumerate(sequences):
-        assert seq == i, f"Sequence numbers must be consecutive: expected {i}, got {seq}"
+    """Verify that valid chain has the expected consecutive sequence prefix."""
+    sequences = [block["sequence"] for block in load_valid_chain()]
+    assert sequences == EXPECTED_VALID_CHAIN_SEQUENCES, \
+        f"Valid chain sequences must be {EXPECTED_VALID_CHAIN_SEQUENCES}, got {sequences}"
 
 
 def test_valid_chain_hash_integrity():
@@ -152,22 +167,20 @@ def test_validator_actually_ran():
     """Verify that validator.py was executed and produced correct results."""
     # This test ensures the agent didn't just copy solution files
     # Check that the output matches what validator.py should produce
-    report_path = Path("/app/output/validation_report.json")
-    with open(report_path) as f:
-        report = json.load(f)
+    report = load_report()
     
     # Verify the validator actually computed values (not just hardcoded)
     # Check that total_blocks_processed matches expected (genesis + chain blocks)
-    assert report["total_blocks_processed"] >= 20, \
-        f"Total blocks processed must be at least 20, got {report['total_blocks_processed']}"
+    assert report["total_blocks_processed"] == EXPECTED_TOTAL_BLOCKS_PROCESSED, \
+        f"Total blocks processed must be {EXPECTED_TOTAL_BLOCKS_PROCESSED}, got {report['total_blocks_processed']}"
     
     # Verify corrupted blocks were detected (requires actual hash computation)
-    assert len(report["corrupted_blocks"]) > 0, \
-        "Must detect at least one corrupted block (requires hash validation)"
+    assert len(report["corrupted_blocks"]) == len(EXPECTED_CORRUPTED_BLOCK_IDS), \
+        f"Must detect exactly {len(EXPECTED_CORRUPTED_BLOCK_IDS)} corrupted blocks"
     
     # Verify missing sequences were detected (requires sequence analysis)
-    assert len(report["missing_sequences"]) > 0, \
-        "Must detect at least one missing sequence (requires sequence analysis)"
+    assert report["missing_sequences"] == EXPECTED_MISSING_SEQUENCES, \
+        f"Missing sequences must be {EXPECTED_MISSING_SEQUENCES}"
     
     # Verify canary block was found (requires payload inspection)
     assert report["canary_block_present"] is True, \
@@ -181,70 +194,51 @@ def test_validator_actually_ran():
 
 
 def test_corrupted_blocks_detected():
-    """Verify that corrupted blocks are identified in the report."""
-    report_path = Path("/app/output/validation_report.json")
-    with open(report_path) as f:
-        report = json.load(f)
-    
-    # Should detect at least some corrupted blocks
-    assert len(report["corrupted_blocks"]) > 0, "Should detect corrupted blocks"
-    
-    # Each corrupted block should have required fields
+    """Verify that exactly the hash-corrupted blocks are identified in the report."""
+    report = load_report()
+    corrupted_ids = {block["block_id"] for block in report["corrupted_blocks"]}
+    assert corrupted_ids == EXPECTED_CORRUPTED_BLOCK_IDS, \
+        f"Corrupted block IDs must be {EXPECTED_CORRUPTED_BLOCK_IDS}, got {corrupted_ids}"
+
+    input_blocks = {block["block_id"]: block for block in load_input_blocks()}
     for corrupted in report["corrupted_blocks"]:
         assert "block_id" in corrupted
         assert "sequence" in corrupted
         assert "expected_hash" in corrupted
         assert "actual_hash" in corrupted
+        source_block = input_blocks[corrupted["block_id"]]
+        expected_hash = calculate_hash(source_block["payload"], source_block["previous_hash"])
+        assert corrupted["expected_hash"] == expected_hash
+        assert corrupted["actual_hash"] == source_block["block_hash"]
 
 
 def test_missing_sequences_reported():
-    """Verify that missing sequence numbers are reported."""
-    report_path = Path("/app/output/validation_report.json")
-    with open(report_path) as f:
-        report = json.load(f)
-    
-    # Should detect some missing sequences
-    assert len(report["missing_sequences"]) > 0, "Should detect missing sequences"
-    assert all(isinstance(seq, int) for seq in report["missing_sequences"])
+    """Verify that the four expected missing sequence numbers are reported."""
+    report = load_report()
+    assert report["missing_sequences"] == EXPECTED_MISSING_SEQUENCES, \
+        f"Missing sequences must be exactly {EXPECTED_MISSING_SEQUENCES}"
 
 
 def test_canary_block_present():
     """Verify that canary block is detected and included in valid chain."""
-    report_path = Path("/app/output/validation_report.json")
-    with open(report_path) as f:
-        report = json.load(f)
-    
+    report = load_report()
     assert report["canary_block_present"] is True, "Canary block must be present"
     assert report["canary_block_sequence"] == 13, "Canary block must be at sequence 13"
     
     # Verify canary block is in valid chain
-    valid_chain_path = Path("/app/output/valid_chain.jsonl")
     canary_found = False
-    
-    with open(valid_chain_path) as f:
-        for line in f:
-            if line.strip():
-                block = json.loads(line.strip())
-                if CANARY_STRING in block.get("payload", ""):
-                    canary_found = True
-                    assert block["sequence"] == 13, "Canary block must be at sequence 13"
+    for block in load_valid_chain():
+        if CANARY_STRING in block.get("payload", ""):
+            canary_found = True
+            assert block["sequence"] == 13, "Canary block must be at sequence 13"
     
     assert canary_found, "Canary block must be in valid chain"
 
 
 def test_chain_length_matches_output():
     """Verify that longest_valid_chain_length matches actual output."""
-    report_path = Path("/app/output/validation_report.json")
-    with open(report_path) as f:
-        report = json.load(f)
-    
-    valid_chain_path = Path("/app/output/valid_chain.jsonl")
-    actual_count = 0
-    
-    with open(valid_chain_path) as f:
-        for line in f:
-            if line.strip():
-                actual_count += 1
+    report = load_report()
+    actual_count = len(load_valid_chain())
     
     assert report["longest_valid_chain_length"] == actual_count, \
         f"Reported chain length {report['longest_valid_chain_length']} doesn't match output {actual_count}"
@@ -252,17 +246,8 @@ def test_chain_length_matches_output():
 
 def test_valid_blocks_count_accurate():
     """Verify that valid_blocks_count matches the actual valid chain length."""
-    report_path = Path("/app/output/validation_report.json")
-    with open(report_path) as f:
-        report = json.load(f)
-    
-    valid_chain_path = Path("/app/output/valid_chain.jsonl")
-    actual_count = 0
-    
-    with open(valid_chain_path) as f:
-        for line in f:
-            if line.strip():
-                actual_count += 1
+    report = load_report()
+    actual_count = len(load_valid_chain())
     
     assert report["valid_blocks_count"] == actual_count, \
         f"Reported valid blocks {report['valid_blocks_count']} doesn't match output {actual_count}"
