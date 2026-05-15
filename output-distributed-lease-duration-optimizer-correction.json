@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md comprehensively covers: input/output file paths, full JSON schemas with field descriptions and types, all 11 hard constraints explicitly listed, output sorting requirements, scoring model weights and metric descriptions, performance thresholds, additional constraints (strategy distribution >= 3, non-trivial solution with unique value counts >= 15/12, minimum coverage, determinism, input integrity). The tests check all of these behaviors and the instruction explicitly describes them. The output schema includes all required fields, types, and constraints. The node budget computation formulas (allocated_leases, expected_renewals_per_sec, headroom_percentage) are explicitly defined in the instruction.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "Tests cover: output file existence, valid JSON format, schema compliance (all required fields and types), completeness (all resources assigned, no duplicates), all hard constraints via the model's validate_hard_constraints function, score thresholds for all 5 metrics plus total, anti-cheating (strategy distribution, non-trivial solution, dependency ordering, critical resource multi-region backup, high-contention backup), sorting order, and input file integrity via SHA256 hashes. The instruction also mentions the node_budgets section with its formulas - while the test doesn't independently verify the node_budget calculations beyond format, the scoring model's load_balance_score uses them. The test coverage is comprehensive for all stated requirements.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "Tests are well-organized into clearly named classes: TestInputIntegrity, TestOutputFormat, TestCompleteness, TestHardConstraints, TestScoreThresholds, TestAntiCheating, and TestSortingOrder. Each test method has a descriptive name and clear docstring explaining what is being verified. Assertion messages are informative, showing which constraint failed and relevant values. The score thresholds test even outputs all scores for debugging. The structure makes it easy to understand what each section validates.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "Multiple anti-cheating measures are in place: (1) Input file integrity verification via SHA256 hashes prevents modifying inputs to simplify the problem. (2) Tests check for non-trivial solutions requiring >= 15 unique lease durations and >= 12 unique renewal intervals. (3) At least 3 renewal strategies must be used. (4) Dependency ordering is explicitly checked. (5) The scoring model (model.py) is provided in the environment at /app/task_file/scripts/model.py for the agent to read and analyze - the agent must understand it to optimize. (6) The scoring thresholds are tight enough that brute-force or trivial approaches won't meet them. (7) Tests and solution are not in the image. The model_for_tests.py used in testing is a copy kept in /tests/ and not in the environment. The agent has legitimate access to model.py in the environment for analysis, which is the intended workflow.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md documents the exact schema for both input and output in explicit detail. The output schema includes: all top-level fields (lease_assignments, node_budgets, metadata), all nested fields with their types and descriptions in tables, valid enum values (renewal_strategy: 'eager', 'lazy', 'adaptive'), sort order requirements, uniqueness constraints, and computation formulas for derived fields (expected_renewals_per_sec, headroom_percentage, allocated_leases). The input schema is equally well-documented with tables showing field names, types, and descriptions.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile uses a pinned Python image with SHA256 hash (python:3.13-slim-bookworm@sha256:386df64585134ba00b1d5e307acb1e72f33e9e87dbbb00aad9b8f24dbb51db72). In test.sh, uv is installed via a pinned URL (version 0.9.5), pytest is pinned (8.4.1), pytest-json-ctrf is pinned (0.3.5). curl is installed via apt-get (acceptable as noted in criteria). The task uses only Python standard library at runtime (json, math, collections, pathlib), so no additional pip packages need pinning in the Dockerfile.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I examined all filenames, paths, variable names, and commands across all files. File paths are consistent: /app/task_file/input_data/, /app/task_file/output_data/lease_config.json, /app/task_file/scripts/model.py. The instruction uses these consistently. The test references /tests/input_hashes.json and /tests/test_outputs.py which align with the test.sh command. No typos found in field names, constraint descriptions, or code.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies 'task_file' into the image: 'COPY task_file /app/task_file'. The tests/ directory and solution/ directory are not referenced in the Dockerfile and are not copied into the image. They are mounted at runtime by the test harness.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "Test dependencies (pytest, pytest-json-ctrf, curl, uv) are all installed in test.sh at test time, not in the Dockerfile. The Dockerfile only installs the base Python image and copies task files. No test-specific packages are baked into the image.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution (solve.sh) contains a full Python script that: loads all input files, computes optimal lease durations based on criticality ratios and SLA constraints, calculates renewal intervals aligned with access patterns, selects backup nodes with zone/region diversity, performs topological sorting for dependency-aware priority assignment, validates constraint satisfaction, and generates the complete output. It derives all values from input characteristics through computation rather than echoing a pre-computed answer.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md explicitly states the output file path '/app/task_file/output_data/lease_config.json' in both the 'Write output to' section and the 'Deliverables' section ('Generate the following file in /app/task_file/output_data/: lease_config.json'). Input file paths are also explicitly listed.",
+      "outcome": "pass"
+    }
+  }
+}
