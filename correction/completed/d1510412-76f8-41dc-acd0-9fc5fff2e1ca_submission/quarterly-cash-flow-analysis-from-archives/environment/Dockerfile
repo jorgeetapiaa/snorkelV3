@@ -15,13 +15,10 @@
 FROM python:3.13-slim-bookworm
 
 WORKDIR /app
-WORKDIR /app
 # Install system dependencies
 RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
 # Install uv
 RUN curl -LsSf https://astral.sh/uv/0.7.13/install.sh | sh
 # Add uv to PATH
 ENV PATH="/root/.local/bin:${PATH}"
-COPY . /app/
-# Initialize uv project and install pytest
-RUN uv init && uv add pytest==8.4.1
+COPY data/ /app/data/
