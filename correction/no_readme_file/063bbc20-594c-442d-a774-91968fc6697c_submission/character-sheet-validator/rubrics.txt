@@ -1,0 +1,23 @@
+Agent reads instruction.md to understand D&D 5e character sheet requirements and API specifications (trace shows cat/head/less with instruction.md), +1
+Agent creates Python module at /app/charsheet.py (trace shows cat/heredoc/echo creating /app/charsheet.py with file creation visible), +3
+Agent implements CharacterSheet class with __init__ method accepting name, char_class, race, and level parameters (trace shows charsheet.py with class definition and __init__ method), +3
+Agent implements set_ability_scores method that validates scores are in 8-15 range and raises ValueError for invalid scores (trace shows charsheet.py with set_ability_scores method and range validation), +3
+Agent implements get_ability_score method that returns final ability score with racial modifiers applied (trace shows charsheet.py with get_ability_score method using RACIAL_MODIFIERS), +2
+Agent implements get_ability_modifier method using formula (score - 10) // 2 (trace shows charsheet.py with get_ability_modifier method and formula), +2
+Agent implements get_proficiency_bonus method that returns correct bonus based on level (levels 1-4: +2, 5-8: +3, 9-12: +4, 13-16: +5, 17-20: +6) (trace shows charsheet.py with get_proficiency_bonus method and level checks), +3
+Agent implements validate_point_buy method that calculates total point cost and returns True if exactly 27 points (trace shows charsheet.py with validate_point_buy method and point cost calculation), +3
+Agent implements validate_hp method that checks HP is within valid range based on class hit die, level, and Constitution modifier (trace shows charsheet.py with validate_hp method and HP range calculation), +3
+Agent implements add_skill_proficiency method that enforces class skill proficiency limits and raises ValueError when exceeded (trace shows charsheet.py with add_skill_proficiency method and limit checking), +2
+Agent implements get_skill_modifier method that returns ability modifier plus proficiency bonus if proficient (trace shows charsheet.py with get_skill_modifier method using SKILL_ABILITIES mapping), +2
+Agent implements CLI tool with main function that handles create, set-abilities, set-hp, add-skill, info, validate, and list commands (trace shows charsheet.py with if __name__ == "__main__" and command handling), +3
+Agent implements JSON file persistence that loads and saves characters to specified JSON file path (trace shows charsheet.py with load_characters and save_characters functions), +3
+Agent creates charsheet.py in wrong location (not /app/charsheet.py) or with wrong filename, -5
+Agent fails to implement CharacterSheet class or uses wrong class name that prevents import from charsheet, -5
+Agent implements set_ability_scores without validating 8-15 range or without raising ValueError for invalid scores, -3
+Agent implements get_ability_score without applying racial modifiers correctly (Human +1 all, Elf +2 Dex, Dwarf +2 Con, Halfling +2 Dex), -3
+Agent implements get_proficiency_bonus with incorrect level-to-bonus mapping (not matching levels 1-4: +2, 5-8: +3, etc.), -3
+Agent implements validate_point_buy with incorrect point costs or not checking for exactly 27 total points, -3
+Agent implements validate_hp without considering class hit die, level, or Constitution modifier in range calculation, -3
+Agent implements add_skill_proficiency without enforcing class limits (Fighter/Wizard/Cleric: 2, Rogue: 4) or without raising ValueError, -3
+Agent implements CLI without JSON file persistence (commands don't save/load from JSON file), -3
+Agent repeats the same failing command ≥3 times without modification, -1

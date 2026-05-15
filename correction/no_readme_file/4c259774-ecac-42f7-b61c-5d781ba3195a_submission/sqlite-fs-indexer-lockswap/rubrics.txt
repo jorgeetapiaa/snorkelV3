@@ -1,0 +1,14 @@
+Agent implements /app/app/indexer.py with the correct module structure and imports, +1
+Agent validates inputs (root_dir, db_path, ignore file) handling edge cases defensively, +2
+Agent enables SQLite WAL mode (PRAGMA journal_mode=WAL) and sets a busy_timeout (e.g., 30000), +3
+Agent implements atomic transactions (BEGIN IMMEDIATE/EXCLUSIVE) to prevent partial writes, +3
+Agent implements NFC normalization for *both* file paths and ignore patterns before matching, +3
+Agent implements deterministic collision resolution: lexicographically largest original path wins, +3
+Agent enforces canonical processing order: sorts files by NFC path before database insertion, +2
+Agent ensures the 'files' table exists with strict schema: path PRIMARY KEY, sha256/size NOT NULL, +2
+Agent computes SHA-256 hashes in binary mode using chunks for efficiency, +2
+Agent implements retry logic with exponential backoff for handling 'database is locked' errors, +2
+Agent hardcodes results or uses naive locking without WAL/timeouts, -5
+Agent fails to normalize ignore patterns to NFC, causing incorrect filtering of Unicode filenames, -3
+Agent fails to resolve collisions deterministically (e.g., keeps first found instead of max original), -3
+Agent operates outside the /app workspace or modifies system files, -1

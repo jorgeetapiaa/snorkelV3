@@ -1,0 +1,593 @@
+---
+description: Correct tasks
+globs: correction/**/*,correction/**/*
+alwaysApply: false
+---
+Terminus Edition 1 Correction Guidelines
+
+*Updated 5/11*
+
+# **Overview**
+
+In this project, you will examine prebuilt TerminalBench-style task packages that contain one or more issues. The goal is to correct the assigned task package so that it is complete, reproducible, and aligned with the intended task behavior.
+
+The task package may include LLM eval output explaining why the task was flagged as flawed or invalid, usually located in a README.md file. The eval output is useful evidence, but it is not a complete validation checklist. Please fully check and fix the entire task package before submission.
+
+### **Overarching guidelines**
+
+- Fix the underlying issue, not just the immediate symptom.
+- Preserve the original task intent.
+- Do not change task instructions. If instructions appear wrong or incomplete and it renders the task impossible to fix, flag the issue in your submission form. Do not edit the instruction.md file.
+- Keep the task reproducible from a clean environment.
+- Ensure 1:1:1 alignment across instructions requirements, the oracle solution, and the verifiers.
+- Ensure the oracle solution runs and passes the verifier.
+- Ensure tests correctly evaluate the intended task behavior.
+- Ensure the task package, solution, tests, environment, and assets are aligned.
+- Avoid unnecessary rewrites, simplifications, or changes that could affect difficulty.
+
+# **Source of Truth and Change Boundaries**
+
+The assigned task package is the source of truth. You should make the smallest set of changes needed to make the task valid. **Instruction changes are not allowed in this workflow.**
+
+| **Allowed changes** | **Not allowed** |
+| --- | --- |
+| Fix broken file paths in environment, tests, or solution files. | Do not edit instruction.md. |
+| Add missing pinned dependencies where required. | Do not rewrite the task objective. |
+| Correct Dockerfile COPY paths or runtime setup. | Do not remove tests to force a pass. |
+| Fix oracle/reference solution errors so the oracle correctly solves the task as written. | Do not weaken tests so incorrect outputs pass. |
+| Fix verifier/test runner bugs, including reward file handling. | Do not copy the solution into the task image. |
+| Correct dependency, metadata, or cleanup-required artifact issues when permitted by the assignment. | Do not rely on hidden local files, cached state, or manual setup outside the task package. |
+| Allowed: Strengthen tests that are too shallow, permissive, or missing required behavior coverage. | Do not add brittle tests for behavior not required by instruction.md. |
+
+**📝If the only apparent fix would require changing the instructions, do not edit the instructions. Instead, document the inconsistency clearly in the submission form and explain which files would need to be reconciled by the project owner.**
+
+# **Task Correction Workflow**
+
+## **1. Download and Inspect the Assigned Task**
+
+Go to the **Terminus-Edition-1-Corrections** node on the platform and download the TerminalBench 1.0 task package.
+
+task/
+
+instruction.md
+
+task.toml
+
+environment/
+
+Dockerfile
+
+solution/
+
+solve.sh
+
+tests/
+
+test.sh
+
+test_outputs.py
+
+assets_or_data/
+
+...
+
+README.md/		# eval output on why the task was flagged for rework
+
+...
+
+## **2. Read the Eval Output Included With the Task**
+
+Read the eval results included in the README.md file carefully and look for why the task was flagged.
+
+- Test design or under-specified verifier coverage.
+- Incorrect or low-quality reference solution.
+- Extra meta/cache artifacts or cleanup-required files.
+- Performance, scoring, optimization, or threshold coverage gaps.
+- Weak anti-cheating coverage.
+- Tests or solution files exposed to the agent runtime.
+- Reward file or test-runner result-handling issues.
+- Test/instruction misalignment.
+- Dependency, packaging, metadata, or reproducibility issues.
+
+**✅The eval output may be incomplete, stale, or only one symptom of a broader problem, or it might be a false positive. After reading it, inspect the full task package.**
+
+## **3. Attempt to Reproduce the Reported Issue**
+
+Before editing, try to reproduce the failure described in the eval output. This helps confirm the issue and prevents accidental over-correction.
+
+- Build the Docker environment.
+- Run the oracle solution.
+- Run the verifier tests.
+- Run any required project validation command.
+- Check whether required files exist at the expected paths.
+- Confirm whether the reward file is created.
+
+## **4. Diagnose the Root Cause**
+
+Compare the eval output against the task package. Identify whether the problem is in the environment, task files/assets, solution, tests, metadata, or packaging.
+
+| **Issue type** | **Likely areas to inspect** |
+| --- | --- |
+| Test design or under-specified verifier coverage | instruction.md, tests/test_outputs.py, expected outputs, edge cases, negative cases, performance requirements, anti-cheating checks. |
+| Incorrect or low-quality reference solution | solution/solve.sh, generated solution files, formulas, algorithms, schemas, output format, fixture-specific logic, hardcoded outputs. |
+| Extra meta/cache artifacts | Hidden files and folders, build caches, editor files, OS metadata, temporary files, generated leftovers. |
+| Performance, scoring, optimization, or threshold coverage gap | instruction.md performance requirements, scoring model, tests/test_outputs.py, baseline checks, threshold assertions. |
+| Weak anti-cheating coverage | Dockerfile COPY statements, .dockerignore, build context, exposed tests/solution files, hardcoded expected artifacts, trivial-output checks, dynamic-input coverage. |
+| Reward file or test-runner result-handling issue | tests/test.sh, pytest exit handling, setup failures, cleanup steps, reward.txt creation, pass/fail propagation. |
+| Test/instruction misalignment | instruction.md, verifier assertions, required vs optional wording, exact formatting rules, implementation-specific expectations. |
+| Dependency, packaging, metadata, or reproducibility issue | Dockerfile, task.toml, dependency pins, test-only dependencies, package installation, build context, runtime paths, local-only files. |
+
+## **5. Apply a Minimal Correction**
+
+Make the **smallest** targeted fix that makes the assigned task valid. Do not use this as an opportunity to redesign the task.
+
+- Fix the file that is actually wrong.
+- Keep the task objective unchanged.
+- Do not change instruction.md.
+- Do not weaken tests.
+- Do not remove task requirements.
+- Do not add external network dependencies unless explicitly allowed.
+- Preserve the meaning of the original task package.
+
+## **6. Validate the Whole Task**
+
+Even when the eval output points to one issue, validate the entire task before submitting.
+
+- The environment builds from scratch.
+- Required task files and assets are present and accessible.
+- The oracle solution runs in the task environment.
+- The oracle produces the required output.
+- The verifier tests pass for the oracle.
+- The test runner writes the required reward file.
+- Dependencies are pinned where required.
+- The task does not rely on hidden local files or cached state.
+- The correction preserves the original task intent.
+
+# **Task File Checks**
+
+## **instruction.md**
+
+Do not edit instruction.md in this workflow. Review it to understand the task, but leave it unchanged.
+
+- Check whether the task package, oracle, and tests appear consistent with the instructions.
+- If the instructions seem incomplete, ambiguous, or inconsistent, document that in the submission notes.
+- As mentioned earlier, if a fix cannot be completed without changing instructions, explain in the submission form why and what would need to be done in order to fix it.
+
+## **task.toml**
+
+Check that metadata and runtime settings are valid.
+
+- Required fields are present.
+- TOML syntax is valid.
+- Timeouts are reasonable for the oracle and verifier.
+- Tags/categories are valid if required.
+- Configuration values match the task structure.
+
+## **environment/Dockerfile**
+
+Check that the runtime environment builds reproducibly and contains the files and dependencies needed by the task.
+
+- Required system packages are installed.
+- Language dependencies are installed and pinned where required.
+- Required task files/assets are copied or mounted into the expected locations.
+- The working directory is correct.
+- Tests and solution files are not improperly copied into the task image.
+- The image does not rely on local-only files.
+
+## **Task Files and Assets**
+
+The task package may contain data files, archives, images, configuration files, expected inputs, and eval output. These files should be checked as part of the correction.
+
+- All files referenced by the task exist.
+- Filenames, extensions, and case match exactly.
+- Files are available at the paths used by the solution and tests.
+- Archives or binary files can be opened or extracted as expected.
+- Eval output is retained if required by the project.
+- No required file is missing from the package.
+
+## **solution/solve.sh**
+
+The oracle solution should demonstrate that the task is solvable as packaged.
+
+- Runs successfully in the task environment.
+- Uses the provided task files correctly.
+- Produces required output files.
+- Is deterministic.
+- Exits on failure rather than silently continuing.
+- Does not rely on local-only or hidden files.
+- Does not solve a different version of the task.
+
+## **tests/test.sh**
+
+The test runner should execute the verifier and write the required reward file.
+
+- Runs from a clean environment.
+- Installs test-only dependencies if needed.
+- Invokes the correct verifier file.
+- Writes the reward file reliably.
+- Does not exit before required outputs are written.
+- Reports pass/fail status correctly.
+
+## **tests/test_outputs.py**
+
+The verifier should check the intended behavior of the task without being overly brittle or overly permissive.
+
+- Tests verify required behavior from instruction.md deeply enough to reject incomplete, trivial, or hardcoded outputs when practical.
+- Tests use the correct paths.
+- Tests do not require hidden information.
+- Tests do not fail valid outputs because of incidental formatting unless formatting is part of the task.
+- Tests do not pass invalid or empty outputs.
+- Tests provide useful failure messages.
+
+# **Common Correction Scenarios**
+
+1. **Test Design / Under-Specified Unit Tests**
+    - **Required Behavior Not Tested:** The task instructions require behavior that the verifier does not check. Compare instruction.md against tests/test_outputs.py. Add focused verifier coverage for the missing required behavior without adding requirements that are not in instruction.md.
+    - **Tests Are Too Shallow:** The verifier checks only surface-level completion, such as file existence, rough output shape, or simple string or file presence. Check whether an incomplete, trivial, or shortcut solution could pass. Strengthen the verifier so it checks the actual required behavior and output correctness.
+    - **Brittle or Unsupported Test Expectation:** The verifier enforces wording, formatting, exact values, implementation details, or extra behavior that is not required by instruction.md. Compare each strict assertion against the task instructions. Revise the verifier so it accepts valid solutions while still rejecting incorrect ones.
+    - **Hardcoded Test Expectation:** The verifier relies on a hardcoded expected answer in a way that may hide incorrect calculations or shallow validation. Compare the expected answer against instruction.md and the task input files. If the task requires computation, make sure the verifier validates the required calculation rather than only comparing against a fixed expected value.
+2. **Incorrect Reference Solution**
+    - **Reference Solution Quality Issue:** The reference solution passes the current verifier but appears to rely on stale logic, fixture-specific assumptions, incorrect calculations, or shortcuts that do not reflect the task as written. Compare the reference solution against instruction.md, task data, formulas, schemas, and expected output requirements. Fix the reference solution so it demonstrates the intended task-solving approach while still passing the verifier.
+    - **Incorrect Formula, Algorithm, Schema, or Output Format:** The reference solution produces passing output, but the implementation logic does not match the task requirement. Check the relevant requirement in instruction.md and compare it to the reference solution. Correct the reference solution logic without changing the task objective.
+3. **Extra Meta / Cache Artifacts**
+    - **Cleanup-Required Artifact:** The task package contains build caches, editor files, OS metadata, temporary files, or generated leftovers that should not be part of the submitted task. Check hidden files and folders, generated cache directories, and build outputs. Remove cleanup-required artifacts. Do not remove intentional task files such as .dockerignore, .gitignore, required .env files, or .gitkeep placeholders. File that should be removed include:
+        - __MACOSX/
+        - .DS_Store
+        - .ruff_cache/
+        - .hypothesis/
+        - .snorkel_config
+        - .claude/
+        - .python-version
+        - .ruffignore
+        - .tbench-testing/
+        - cmake/ninja build artifacts
+4. **Performance-Based Test Gap**
+    - **Missing Performance, Scoring, Optimization, or Threshold Coverage:** The task requires performance, optimization quality, scoring behavior, ranking, thresholds, or resource constraints, but the verifier does not check them deeply enough. Check whether a trivial or low-quality solution could pass while ignoring the required optimization behavior. Add verifier coverage for the required performance or scoring behavior using task-appropriate thresholds.
+5. **Weak Anti-Cheating Coverage**
+    - **Missing Anti-Cheating Coverage:** The verifier allows hardcoded, empty, copied, fabricated, trivial, or shortcut outputs to pass. Check whether the solution actually uses task inputs and performs the required work. Add tests that vary inputs, validate derived results, and reject outputs that only match expected artifacts superficially.
+    - **Tests or Solution Exposed to the Agent**: The runtime image or task environment exposes tests/, solution/, reference answers, helper files with solution logic, or other verifier-only artifacts to the agent. Check Dockerfile COPY statements, .dockerignore, build context, mounted files, and files visible inside the container. Remove test, solution, and hidden-answer artifacts from the agent runtime while keeping the verifier available only to the test harness.
+6. **Test Runner / Harness Issue**
+    - **Reward File Missing / Wrong / Hidden:** The test runner (tests/test.sh) fails before writing reward.txt, writes the wrong reward, or hides the real pytest/verifier result. Fix the test runner so verifier failures produce reward 0, passing tests produce reward 1, and reward.txt is written reliably on every run. The runner must also exit with pytest's status so the harness can see the real result.
+        - Unconditional reward write. A literal echo "1" > /logs/verifier/reward.txt after pytest, with no exit-code branch, will mark every run as a pass — including failed verifier runs. This is the most common mistake.
+        - End test.sh with if [ $? -eq 0 ]; then echo 1 > reward.txt; else echo 0 > reward.txt; fi right after pytest — never write 1 unconditionally.
+7. **Test / Instruction Misalignment**
+    - **Verifier Requires Something Not in the Instructions**: The verifier enforces behavior, wording, formatting, exact values, or implementation details that instruction.md does not require. Compare the failing assertion directly against the task instructions. Fix the verifier if the test is too strict, or skip if the intended requirement is unclear.
+8. **Oracle / Verifier Consistency Check**
+    - After any correction, run the reference solution and verifier together from a clean environment. The reference solution must complete successfully, produce the required outputs, pass the verifier, and write the expected reward. If it does not, identify whether the remaining issue is in the reference solution, verifier, task files, or test runner before submission.
+
+# **Validation Before Submission**
+
+Run the full validation flow required by the project. Record what you ran and the results in your submission notes.
+
+| **Validation area** | **Expected result** |
+| --- | --- |
+| Build validation | The task environment builds from scratch without hidden local files or cached state. |
+| Oracle validation | The oracle solution completes successfully and produces required outputs. |
+| Verifier validation | Tests execute successfully, pass for the oracle, and write the reward file. |
+| Task consistency | Task files, assets, solution, environment, and tests agree with the assigned task intent. |
+| Packaging validation | The corrected package includes all required files and no unnecessary or forbidden files. |
+
+# **Step-by-Step Submission Process**
+
+The overarching goal in submission is to make it clear to reviewers:
+
+1. Whether the original task was valid, fixable, or not fixable
+2. Why the task was flagged
+3. What issues you found
+4. What you changed, if anything
+5. How you verified the final task state
+
+After you’ve downloaded and inspected the task files as outlined above, you’ll give your verdict/analysis of the task with the following options:
+
+1. **Valid as is**: the task is valid without needing corrections
+2. **Fixable:** The task has issues, but I was able to correct all issues in the task
+3. **Unfixable:** The task is unfixable under the current guidelines to not modify the task instructions or for some other reason
+
+You’ll then give the eval output found in the README.md file.
+
+## **Actual submission form fields**
+
+The platform form currently asks for the following fields after you inspect, correct, and validate the task package.
+
+### **What is your analysis of the TBench task you downloaded above?**
+
+- [ ] Valid as is: the task is valid without changes
+- [ ] Fixable: the task has issues but I was able to correct all issues in the task
+- [ ] Not fixable: the task is unfixable without modifying instructions or for some other reason
+
+### **Looking at the eval output in the .md file, give the reason the task was flagged to be corrected**
+
+```
+//Input field//
+```
+
+### **Issues Found**
+
+List all issues you found while checking the task package, starting with the issues reported in the task’s eval output. Then list any additional issues you found during your own validation.
+
+For each issue, include:
+
+1. Area: Where the issue appeared, such as Docker, task files, oracle solution, tests, dependencies, paths, reward file, or metadata.
+2. Issue Category: Please select from this list:
+    1. **a. Test Design / Under-Specified Unit Tests**
+    2. **b. Incorrect Reference Solution**
+    3. **c. Extra Meta / Cache Artifacts**
+    4. **d. Performance-Based Test Gap**
+    5. **e. Weak Anti-Cheating Coverage**
+    6. **f. Test Runner / Harness Issue**
+    7. **g. Test / Instruction Misalignment**
+    8. **h. None - original task is valid without changes**
+    9. **i. Other (Please specify)**
+3. Problem: Briefly describe what was wrong.
+4. Evidence: What showed you this was an issue, such as eval output, an error message, failed validation, missing file, or mismatch between files.
+5. Status: Fixed, intentionally left unchanged, or flagged for reviewer judgment.
+
+```
+//Input field//
+```
+
+### **Select all applicable issue categories found**
+
+Check all issue categories that you cited above please.
+
+- [ ] Test Design / Under-Specified
+- [ ] Unit Tests
+- [ ] Incorrect Reference Solution
+- [ ] Extra Meta / Cache Artifacts
+- [ ] Performance-Based Test Gap
+- [ ] Weak Anti-Cheating Coverage
+- [ ] Test Runner / Harness Issue
+- [ ] Test / Instruction Misalignment
+- [ ] Other
+
+### **Comments for Reviewer (optional)**
+
+Is there anything else you might want to flag to the reviewers that might help them better understand the task and your thinking on certain decisions you made?
+
+Use this field to explain anything that is not obvious from the changed files. For example, note any assumptions you made, edge cases you considered, reasons you did not change a file, or parts of the task that may require reviewer judgment or a second opinion on.
+
+```
+//Input field//
+```
+
+## **Option 1: Valid as is**
+
+If the original task is **Valid as is,** without needing **any** corrections you’ll be prompted to explain why the eval result was incorrect, and explain the steps you took to verify the task is valid. (This is similar to how you would show that a task is valid on Project Sentinel, if you’re familiar with that project.)
+
+You’ll then give any other comments to the reviewer that you might want to flag.
+
+The reviewer will check your task and follow the steps you outlined in your explanation about why it’s valid, and if the reviewer agrees, the task will be accepted.
+
+If the reviewer disagrees and says it’s fixable, they’ll send it back with notes to revise the task.
+
+If the reviewer finds the task is actually option 3 - **unfixable,** the task will be rejected. It is only in this scenario that a task will be rejected outright; note however ****that **tasks will also be rejected if they have gone through three revision cycles and they still haven’t been accepted.**
+
+## **Option 2: Fixable**
+
+If you find the task to be fixable, you’ll begin by outlining the issues found in the task:
+
+**Issue(s) found:**
+
+For each issue, include:
+
+1. Area: Where the issue appeared, such as Docker, task files, oracle solution, tests, dependencies, paths, reward file, or metadata.
+2. Issue Category: Please select from this list:
+    1. **a. Test Design / Under-Specified Unit Tests**
+    2. **b. Incorrect Reference Solution**
+    3. **c. Extra Meta / Cache Artifacts**
+    4. **d. Performance-Based Test Gap**
+    5. **e. Weak Anti-Cheating Coverage**
+    6. **f. Test Runner / Harness Issue**
+    7. **g. Test / Instruction Misalignment**
+    8. **h. Other (Please specify)**
+3. Problem: Briefly describe what was wrong.
+4. Evidence: What showed you this was an issue, such as eval output, an error message, failed validation, missing file, or mismatch between files.
+5. Status: Fixed, intentionally left unchanged, or flagged for reviewer judgment.
+
+### **Upload the Corrected Task and run static checks**
+
+You’ll then upload your corrected task. **Please add ‘_corrected’ to the end of the filename.**
+
+- **For example: ...optimization_corrected.zip**
+
+You’ll then run the Fast Static checks on the platform – these are the Harbor quality checks (read more [here](https://github.com/harbor-framework/harbor/blob/main/src/harbor/cli/quality_checker/default_rubric.toml), if you’re curious). Once you’ve gone through the feedback and feel good with where your task is, fill out the following fields:
+
+**Files changed:**
+
+List every file you changed. For each file, include:
+
+- File path
+- What changed
+- Why you changed it
+
+**Validation performed:**
+
+- Docker build: pass/fail/not run
+- Oracle solution: pass/fail/not run
+- Tests: pass/fail/not run
+- Reward file: pass/fail/not run
+- Additional checks: pass/fail/not run
+
+**Notes for reviewer:**
+
+Anything else you might want to flag to the reviewers that might help them better understand the task and your thinking on certain decisions you made. Mention any edge cases, remaining concerns, or items needing a closer review.
+
+## **Option 3: Original Task is unfixable**
+
+If you find there is a fundamental flaw with the task design or set-up, an issue that would require the instructions to be modified, or some other issue would require significantly retooling the task, mark the task as unfixable.
+
+You’ll then explain why you believe the task is unfixable, give the evals output for the task and explain whether it was accurate or not,list the issues you found, and provide notes for the reviewer, similar to workflow for option 2 described above.
+
+# 
+
+# **Reviewer Guide**
+
+Reviewers reproduce the submitter's correction steps and check both the original task package and the corrected task uploaded by the submitter. The reviewer should confirm that all the issues (not just the eval output issue) were addressed.
+
+⭐**The whole task must be valid before acceptance unless the submitter has deemed that task issues are unresolvable (due to instructions issues, e.g.) and the reviewer agrees. In these cases the submission may be accepted even though it was unable to be fixed.**
+
+## **Reviewer Workflow**
+
+- Read the submitter's notes.
+- Read the eval output included with the task.
+- Inspect the files changed by the submitter.
+- Review the task instructions for context, but do not require or accept instruction edits.
+- Build the task environment from scratch.
+- Run the oracle solution.
+- Run the verifier tests.
+- Confirm the reward file is written.
+- Check that the reported eval issue is fixed.
+- Check the entire task package for consistency and reproducibility.
+
+## **What Reviewers Should Check**
+
+| **Check** | **Reviewer standard** |
+| --- | --- |
+| Actual issue fixed | The correction addresses the root cause described by the eval output or discovered during reproduction. |
+| Task intent preserved | The submitter did not replace, simplify, or materially change the assigned task. |
+| Task files aligned | Environment, task files/assets, solution, tests, and metadata are consistent. |
+| Clean validation | Build, oracle, verifier, and reward file checks can be reproduced from a clean environment. |
+| Verifier Quality | The verifier checks required behavior from instruction.md, rejects incomplete or trivial outputs when practical, and does not enforce unstated requirements. |
+| Clear notes | Submission notes are specific enough for the reviewer to reproduce the correction. |
+
+## **Revision Feedback Requirements**
+
+If a reviewer requests revisions, the feedback must include all requirements that need to be fixed before the task can be accepted. Feedback should be complete, actionable, and specific enough that the submitter does not have to guess what acceptance requires.
+
+- List every blocking issue found during review.
+- Identify the file or component associated with each issue when possible.
+- Explain what must be true for the issue to be considered fixed.
+- Include relevant validation failures, commands, paths, or error messages.
+- Call out any instruction conflict without asking the submitter to edit instruction.md.
+- Avoid vague feedback such as "fix tests" or "task still broken" without details.
+- Do not hold back known acceptance requirements for a later review round.
+
+Good revision feedback example:
+
+Revision required before acceptance:
+
+1. environment/Dockerfile still does not copy data/input.csv into /app/data/input.csv. The oracle fails with FileNotFoundError when run from a clean build.
+
+2. tests/test.sh exits before writing the reward file when pytest fails. Update the test runner so the required reward output is always written.
+
+3. The verifier expects /app/output/result.json, but the oracle writes /app/result.json. Align the implementation files without editing instruction.md.
+
+Acceptance requirements:
+
+- Clean Docker build passes.
+- Oracle runs successfully from a clean environment.
+- Verifier passes for the oracle.
+- Reward file is written on completion.
+
+## **Reviewer Outcomes**
+
+| **Outcome** | **Use when** |
+| --- | --- |
+| Approve | The original issue is fixed, validation passes, task intent is preserved, no instruction edits were made, and the full task package is reproducible. 
+OR 
+The submitter has deemed the task to be unfixable without making edits to the instruction.md file, and the reviewer’s findings are the same. |
+| Request revision | The correction is incomplete, validation fails, task files are inconsistent, notes are insufficient, or additional blocking issues remain. |
+| Reject | The task was not meaningfully corrected, the submitter changed the task objective, weakened tests to force a pass, edited instructions, or made the package non-reproducible. |
+
+# **Reviewer Checklist**
+
+## **Submission Notes**
+
+- The issue is described.
+- Changed files are listed.
+- Fix is explained.
+- Validation results are included.
+- Notes are specific enough to reproduce.
+
+## **Eval Output**
+
+- Eval output was reviewed.
+- Reported failure was reproduced or understood.
+- Correction addresses the reported issue.
+- Reviewer checked for additional issues beyond the eval output.
+
+## **Instructions**
+
+- instruction.md was reviewed for context.
+- instruction.md was not edited.
+- Any instruction conflict is documented for owner review.
+
+## **Task Files and Assets**
+
+- Required files are present.
+- Paths match solution, tests, and environment.
+- Assets are copied or mounted correctly.
+- No required file is missing.
+
+## **Environment**
+
+- Docker build passes.
+- Dependencies are installed and pinned where required.
+- Build does not rely on local-only files.
+- Tests and solution are not improperly copied into the image.
+
+## **Oracle Solution**
+
+- Oracle runs successfully.
+- Oracle produces required outputs.
+- Oracle uses provided task files.
+- Oracle is deterministic.
+- Oracle does not depend on hidden files.
+
+## **Tests**
+
+- Tests run successfully.
+- Tests verify intended behavior.
+- Tests are not overly brittle.
+- Tests are not overly permissive.
+- Reward file is written.
+
+## **Final Decision**
+
+- Correction is complete.
+- Task intent is preserved.
+- The whole task is valid.
+- The reviewer can reproduce the submitter's steps.
+- Revision feedback, if any, lists all acceptance requirements.
+
+# **FAQ**
+
+## **Should I only fix the issue mentioned in the eval output?**
+
+No. Use the eval output as a starting point, then validate the entire task package.
+
+## **Can I edit instruction.md?**
+
+No. Instruction changes are not allowed in this workflow. If the instructions appear wrong or incomplete, document the issue in submission notes.
+
+## **Can I edit tests?**
+
+Yes, if the tests are broken, stale, brittle, or inconsistent with the intended task behavior. Do not weaken tests just to make the task pass. Do not change the task’s required performance targets or acceptance thresholds just to make the task easier or harder.
+
+## **Can I edit task files or assets?**
+
+Yes, when necessary and allowed by the assignment. For example, correct missing, misplaced, corrupted, or misnamed files. Keep changes minimal.
+
+## **Can I rewrite the whole task?**
+
+No. This project is about correcting assigned tasks, not creating new ones.
+
+## **What if the eval output is wrong?**
+
+Treat eval output as evidence, not truth. Explain your finding in submission notes and validate the corrected package.
+
+## **What if the eval output is missing or not included in the task package?**
+
+A minority of tasks will not have a README.md file included – in these cases, in the submission form where it asks for the evals results, just say that no eval output was present and the reviewer will check!
+
+## **Is there a limit on how long my task can stay in the Needs Revision stage?**
+
+Yes! In order to get through these tasks as quickly as possible, we are only allowing tasks to stay in the Needs Revision stage for two days. (The two days resets if a task gets sent back for revision a second time, it’s not cumulative.)
+
+## **Is there a limit on the number of revision cycles a task can go through?**
+
+Currently a task may only go through 5 revision cycles, including when a task is automatically sent back for evals purposes. If you feel like a task was unfairly rejected, please escalate in the channel with your reasons and we can look into it.
+
+## **What should a reviewer do?**
+
+The reviewer should reproduce the submitter's steps, check the eval issue, and validate the whole task. If revisions are needed, the reviewer must list all requirements that must be fixed before acceptance.

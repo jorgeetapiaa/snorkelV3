@@ -121,7 +121,7 @@ Oracle criteria:
 
 ### 4. Verify Metadata
 
-- Required sections and fields present: `version = "2.0"`, `[metadata]` with `author_name`, `author_email`, `category`, `subcategories`, `difficulty`, `number_of_milestones`, `languages`, `tags`, `expert_time_estimate_min`, `junior_time_estimate_min`, and `[environment]` with `build_timeout_sec`, `cpus`, `memory_mb`, `storage_mb`.
+- Required sections and fields present: `version = "2.0"`, `[metadata]` with `author_name`, `author_email`, `category`, `subcategories`, `difficulty`, `number_of_milestones`, `languages`, `tags`, `expert_time_estimate_min`, `junior_time_estimate_min`, and `[environment]` with `build_timeout_sec`, `cpus`, `memory_mb`, `storage_mb`, `workdir`.
 - For non-milestone tasks: top-level `[verifier]` `timeout_sec` and `[agent]` `timeout_sec`.
 - For milestone tasks: one `[[steps]]` array-of-tables block per milestone, with `[steps.agent]` `timeout_sec` and `[steps.verifier]` `timeout_sec` inside each, and no top-level `[verifier]` or `[agent]` blocks. `number_of_milestones` must equal the number of `[[steps]]` blocks. Each `[[steps]].name` must be `milestone_1`, `milestone_2`, ..., `milestone_N`, matching the directory name under `steps/`.
 - Difficulty aligns with expected challenge.
@@ -138,15 +138,15 @@ Not required for grading, informational only: `metadata.codebase_size`. Historic
 
 ### 5. Environment
 
-- No fetching arbitrary content from the web, such as datasets, HTML, or APIs. Package installs only as allowed: High.
-- Pinned dependency versions for application packages, pip, npm, etc. System apt pinning per policy: High.
+- Dockerfiles and build scripts do not fetch arbitrary content from the web, such as datasets, HTML, or APIs. Package installs only as allowed: High.
+- Pinned dependency versions for application packages, pip, npm, etc.: High.
 - Build context does not pull files from outside `environment/`, for example no compose context `..` that leaks parent: High.
 - Image does not bake in solution or tests or ground-truth answers: High.
 - No privileged Docker, dangerous capabilities, or docker.sock mounts: High.
 - `docker-compose` does not clobber Harbor reserved mounts, `/logs/artifacts/`, `/logs/verifier/`, `/tests/`, `/solution/`: High.
-- Pin niche apt versions: Low.
+- Pin niche apt package versions: Low. Common apt packages do not need to block acceptance solely for missing pins.
 - Pin base image with digest: Low in portal terms, but this repo strongly prefers digest or another immutable reference.
-- Avoid Dockerfile heredocs for large inline scripts: Low.
+- Avoid Dockerfile or build-script heredocs for large inline scripts: Low.
 
 `AGENTS.md` in this repo: `FROM` should use digest or immutable reference. Pin application packages exactly.
 
@@ -193,7 +193,7 @@ When in doubt, ask: would a reader of just `instruction.md` know WHAT they are b
 
 - Reward file always written, typically `/logs/verifier/reward.txt` with 0 or 1. Harness must not hit missing-reward errors. Early exit only when policy says it is fair: High.
 - Same verification logic for oracle and agent. No branches on oracle mode: High.
-- `test.sh` does not fetch arbitrary content from web. Test-only deps pinned: High.
+- `test.sh` and verifier helper scripts do not fetch arbitrary content from the web. Test-only deps must be pinned: High.
 - Binary reward only, 0 or 1, not partial credit by test count: High.
 - Tests align with instruction. No secret requirements: High.
 - Tests check correctness, not only file existence or loose format: High.
@@ -222,7 +222,7 @@ The general rule: tests should observe behavior the agent would build for the st
 
 ### 7. Rubrics
 
-Not required for grading. Rubric presence, structure, and score range are no longer enforced. The guidance below is retained for tasks that opt into rubrics. Surface any issues as advisory notes only. Do not block acceptance solely on rubric problems.
+Not required for grading. Rubric presence, structure, and score range are no longer enforced by the current project rules, even though older or verbose checklist text may still list rubric items with High/Medium/Low severities. The guidance below is retained for tasks that opt into rubrics. Surface any issues as advisory notes only. Do not block acceptance solely on rubric problems unless the reviewer is explicitly asked to apply a stricter checklist version for that review.
 
 Reference guidance, informational:
 
@@ -345,7 +345,7 @@ High-signal rejects:
 2. Identical conditions for oracle and agent. Forbid oracle-mode branches in `test.sh` or tests.
 3. Tag docker-compose: `custom_docker_compose = true` when compose file exists.
 4. Tag multi-container: `is_multi_container = true` when multiple services.
-5. No ad-hoc web data fetch in env or solution for task payloads. Ship files under `environment/`.
+5. No ad-hoc web data fetch in environment files, build scripts, or solution for task payloads. Ship files under `environment/`.
 6. Reserved paths: Dockerfile must not create or chown Harbor-reserved roots like `/tests` or `/solution` in ways that fight the harness. Follow portal examples.
 7. Always write reward on failure. Use trap or always echo 0/1 after pytest. Never exit before writing reward.
 8. Env defaults in `test.sh`, for example `TEST_DIR="${TEST_DIR:-/tests}"` when using `TEST_DIR`.
