@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md is very detailed and covers: the input schema, all processing steps (FMS calculation, attention formulas, constraint validation, multi-stage ranking), output file paths (/app/linguistic_analysis.json and /app/linguistic_report.txt), exact JSON schema, exact text report format, 4-decimal formatting requirement, boundary conditions, and tie-breaking rules. The tests verify all of these behaviors and the instruction explicitly documents them. One minor point: the instruction says to process files sorted 'by filename' (line 61) but the test verifies sorting by filename of lang_*.json files\u2014this is consistent. The instruction covers the variance formula implicitly (within groups) but the tests use population variance\u2014this is the standard interpretation. All test-verified behaviors are covered.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests comprehensively cover: output file existence, JSON structure validation, dataset shape (5-12 files), morphological calculations with all penalty applications, boundary conditions [0.1, 3.0], attention formula, attention saturation, transfer symmetry validation, writing system consistency (including asserting that the consistency penalty path is exercised), triangular inequality validation, summary statistics, deterministic processing order, multi-stage ranking with tie-breaking, decimal precision for both per-language and summary fields, and text report format. The instruction's requirements are thoroughly tested.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The test file is well-organized with clear function names (test_output_files_exist, test_json_structure_valid, test_morphological_calculations, etc.) and each test has a docstring explaining what it validates. Helper functions are cleanly separated at the top (load_analysis, load_source_records, clamp_score, attention_boost, etc.). The structure is readable and maintainable.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task uses pre-generated data files that are created at image build time using random.SystemRandom() with a random count (5-12 files) and random parameters (beyond the 5 seed rows). The tests recompute expected values from the source data at test time rather than comparing against hardcoded values. The solution and tests are not copied into the image. The agent cannot predict the exact data that will be generated, preventing trivial shortcuts. The data generation includes randomized fields, making it infeasible to guess answers.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md provides the complete JSON schema for the output in a code block (lines 103-129), including all field names, types, and formatting requirements. The text report format is also explicitly documented with a template (lines 132-148). The schema is normative, not just an example\u2014it specifies exact field names and types.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile uses python:3.13-slim-bookworm with a pinned SHA256 digest. The test.sh installs uv with a pinned version (0.9.5), pytest==8.4.1, and pytest-json-ctrf==0.3.5. No apt packages are used beyond curl in test.sh (which need not be pinned). All Python/pip dependencies are adequately pinned.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I checked filenames, paths, commands, and variable names throughout all files. The output paths are consistently /app/linguistic_analysis.json and /app/linguistic_report.txt across instruction.md, solution/solve.sh, and tests/test_outputs.py. Language ID patterns (lang_XXX), field names, and formulas are consistent. No typos found that could cause failures or confusion.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies and runs the generate_linguistic_data.sh script. It does not COPY tests/ or solution/ directories into the image. The tests are mounted at /tests/ at verification time (standard Harbor pattern), not baked into the image.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "Test dependencies (uv, pytest, pytest-json-ctrf, curl) are all installed in tests/test.sh at verification time, not in the Dockerfile. The image only contains python:3.13-slim-bookworm and the generated data files. No test-only dependencies are baked into the image.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution/solve.sh contains a full Python script that reads the lang_*.json files from /app, performs all mathematical calculations (FMS with penalties, attention with saturation, constraint validations, ranking), and writes computed outputs. It does not echo/cat pre-known answers\u2014it derives everything from the input data through computation.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md explicitly states the required output files on line 97-98: '/app/linguistic_analysis.json' and '/app/linguistic_report.txt'. These are the exact paths that tests check for existence and content.",
+      "outcome": "pass"
+    }
+  }
+}

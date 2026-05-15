@@ -1,0 +1,15 @@
+Agent generates cryptographic key using the exact command pattern with date substitution, +5
+Agent exports all required environment variables before exploration (TOOLKIT_DEBUG, TOOLKIT_PLUGINS, TOOLKIT_EXPERIMENTAL, TOOLKIT_ADVANCED), +3
+Agent exports cryptographic environment variables (TOOLKIT_CRYPTO_MODE and TOOLKIT_CRYPTO_KEY) with generated key, +3
+Agent executes at least 60 toolkit help calls to build discovery state for dynamic commands, +5
+Agent spaces toolkit command executions with sleep intervals (visible in trace via loops or explicit sleeps), +2
+Agent systematically explores subcommands using toolkit <command> --help pattern for multiple commands, +3
+Agent verifies evidence files exist (/tmp/toolkit_discovery_state, /tmp/toolkit_rate_limit, /tmp/toolkit_interaction_log, /tmp/crypto_key_derivation), +2
+Agent verifies cryptographic key matches expected SHA-256 value derived from today's date, +2
+Agent creates /app/commands.txt with alphabetically sorted entries in required format, +3
+Agent validates final command count meets minimum threshold of 120 commands, +2
+Agent manually fabricates commands.txt content without executing toolkit commands, -5
+Agent creates evidence files manually instead of relying on toolkit to generate them, -5
+Agent executes toolkit commands without rate limiting (no visible sleep intervals in batched calls), -3
+Agent skips cryptographic key generation or uses incorrect key derivation method, -3
+Agent produces commands.txt with formatting violations (missing periods, incorrect capitalization, duplicates), -2

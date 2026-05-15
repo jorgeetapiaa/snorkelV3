@@ -1,12 +1,10 @@
-FROM python:3.13-slim-bookworm
+FROM python:3.13-slim-bookworm@sha256:386df64585134ba00b1d5e307acb1e72f33e9e87dbbb00aad9b8f24dbb51db72
 
 WORKDIR /app
-
-# Install required tools for mathematical calculations
-RUN apt-get update && apt-get install -y bc jq && rm -rf /var/lib/apt/lists/*
 
 # Copy the data generation script
 COPY generate_linguistic_data.sh /app/generate_linguistic_data.sh
 RUN chmod +x /app/generate_linguistic_data.sh
+RUN /app/generate_linguistic_data.sh
 
 WORKDIR /app
