@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md thoroughly describes the game mechanics, victory conditions, building stats, research costs, morale system, trade mechanics, environmental cycles, events, waste/pollution, riots, processing order, commands, and output file schemas. The tests verify mechanics like integrity decay, seasonal effects, research bonuses, trade cooldown, building requirements, day/night power, dust storms, morale calculations, emergency mode, upgrades, repair costs, labor efficiency, waste generation, riots, shield generators, population growth, and output file structure/verification hashes. All of these behaviors are explicitly described in the instruction. The instruction specifies exact formulas, thresholds, file paths, and JSON schemas. One minor issue: the instruction says buildings decay by 2% but the config uses 2.0 as a flat value (which is how the code implements it); the test for `test_day_night_power` verifies specific numeric outputs based on flat 2.0 decay. The instruction's use of '2%' vs flat 2.0 is slightly ambiguous but consistent with the config being available. Overall, tests align well with instruction content.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The instruction describes many mechanics and all key ones are tested: integrity decay, seasons, research bonuses, trade cooldown, building requirements, day/night power, dust storms, morale, emergency mode, upgrades, repair, labor efficiency, waste/pollution, riots, shield generators, population growth, event determinism, production chains, verification hash, canary, game log structure, result.json structure, victory conditions, and simulation replay. The tests cover the core command set (mine, build, research, repair, upgrade, trade, emergency, wait). One notable gap: the instruction specifies a victory condition requiring actual victory=true for full success, but the test_victory_conditions only validates that IF victory is claimed, it must be correct (it doesn't require the agent to actually win). However, test.sh only runs test_outputs.py and test_mechanics.py (not test_victory_validation.py), and test_victory_conditions in test_outputs.py does check victory claims. Overall the coverage is solid.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "Tests are well-organized into three separate files: test_mechanics.py (27 tests covering game mechanics), test_outputs.py (10 tests covering output file structure and validation), and test_victory_validation.py (1 test for victory correctness). Each test function has a descriptive name and a docstring explaining what it checks. Comments within tests explain expected calculations. The structure is clear and maintainable.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task includes several anti-cheating measures: (1) A canary token in colony_config.json that must appear in outputs, verified against a trusted copy at /trusted/colony_config.json. (2) A verification hash computed from canary + population + buildings + research that prevents trivial fabrication of result.json. (3) A simulation replay test (test_simulation_replay_verification) that replays the commands from game_log.json using the trusted colony_sim.py and verifies the final state matches result.json - this prevents the agent from simply writing fake outputs. (4) The trusted directory is read-only (chmod 555). (5) The random seed makes outcomes deterministic. The agent cannot easily bypass the simulation since the test replays commands through the trusted engine. However, the agent could potentially modify /app/app/colony_sim.py or /app/colony_config.json since only /trusted/ is protected - but the tests import from /trusted/, so this is handled. Overall, strong anti-cheating design.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md explicitly documents the exact schema for both output files. For result.json, it lists all required fields: canary, victory (Boolean), final_resources (dictionary), final_population (number), final_morale, turns_used, buildings (dictionary), research_levels (dictionary), items_collected (list), and verification_hash with its exact computation formula. For game_log.json, it specifies: canary, simulation_engine ('ColonySim-v2.0'), items_collected (list), commands (list of objects with specific fields: turn, command, result, morale, day_night_status, season, event), and events (list with turn, event, description). The schema is normative, not just exemplary.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile uses python:3.13-slim-bookworm (pinned). The test.sh installs uv at version 0.9.5 (pinned), and uses pytest==8.4.1 and pytest-json-ctrf==0.3.5 (pinned). The curl installation via apt is not pinned but apt packages generally need not be pinned per the criteria. All Python/pip dependencies are properly pinned.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "No significant typos found in filenames, paths, commands, or variable names. The instruction references commands like 'mine', 'build <type>', 'research <branch>', 'repair <type>', 'upgrade <type>', 'trade <amt> <src> for <dst>', 'emergency', 'wait' which match the implementation. File paths /app/result.json, /app/game_log.json, /app/colony_config.json are consistent across instruction, code, and tests. Building type names are consistent (habitat, farm, mine, smelter, electronics_lab, power_plant, oxygen_generator, water_recycler, shield_generator, waste_treatment_plant).",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies app/ and data/colony_config.json into the image. It does not copy tests/ or solution/ directories. The tests are run from /tests/ mount at verification time, not baked into the image.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "Test dependencies (pytest, pytest-json-ctrf) are installed in test.sh via uvx, not in the Dockerfile. The Dockerfile only contains python:3.13-slim-bookworm base image and the application files. The curl/uv installation also happens in test.sh. No test-only dependencies are baked into the image.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution (solve.sh) generates a sequence of 60 game commands via a Python script and pipes them into the colony simulation engine (python3 /app/app/colony_sim.py). It doesn't just echo/cat a pre-computed result.json. Instead, it derives the answer by actually running the simulation with a strategic sequence of commands. The commands represent a strategy (mine, research, build, repair) that an agent would need to devise. The simulation then processes these commands and produces the output files.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md explicitly states: 'The simulation MUST produce two JSON files in /app/ upon termination: 1. /app/result.json ... 2. /app/game_log.json'. Both output filenames are clearly mentioned with their full paths and required content.",
+      "outcome": "pass"
+    }
+  }
+}

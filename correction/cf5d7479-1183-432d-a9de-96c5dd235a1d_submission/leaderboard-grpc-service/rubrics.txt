@@ -1,0 +1,20 @@
+Agent installs required Python packages with correct versions (grpcio==1.73.0, grpcio-tools==1.73.0), +3
+Agent creates /app/leaderboard.proto with all 8 required RPCs (UpdateScore, GetRank, GetTopN, GetRange, BatchUpdateScores, GetStatistics, GetScoreHistory, GetUsersAroundRank), +5
+Agent creates protobuf message definitions for all required types (LeaderboardEntry, ScoreUpdate, BatchUpdateResult, ScoreHistoryEntry, UsersAroundRankResponse, etc.), +3
+Agent generates Python gRPC code using grpc_tools.protoc with correct flags (--python_out, --grpc_python_out), +2
+Agent verifies generated files exist (leaderboard_pb2.py, leaderboard_pb2_grpc.py) by listing or checking them, +1
+Agent implements /app/server.py with Server class inheriting from LeaderboardServicer, +3
+Agent implements thread-safe data structures with locks for concurrent access to leaderboard state, +3
+Agent implements dense ranking logic (ties share rank, next rank increments by 1), +2
+Agent implements score history tracking that records timestamp, score, and rank on updates, +2
+Agent validates input parameters and returns appropriate gRPC status codes (INVALID_ARGUMENT for invalid inputs), +2
+Agent compiles or syntax-checks server.py before starting to catch errors early, +1
+Agent starts server in background using nohup, setsid, or similar background execution method, +2
+Agent verifies server is running by checking port 5328 with ss/netstat or process with ps/proc, +2
+Agent checks server logs for errors or startup issues to confirm successful initialization, +1
+Agent uses appropriate wait durations for slow commands (pip install with 30s timeout), +1
+Agent shows command outputs that demonstrate key steps occurred (pip install success, protoc execution, file creation), +1
+Agent operates outside /app workspace without task-related reason, -3
+Agent repeats same failing command ≥3 times without modification, -2
+Agent claims task complete while server verification fails or shows errors, -5
+Agent exposes credentials or sensitive data in trace, -5
