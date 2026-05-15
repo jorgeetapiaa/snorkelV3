@@ -201,6 +201,11 @@ The oracle solution should demonstrate that the task is solvable as packaged.
 
 The test runner should execute the verifier and write the required reward file.
 
+- Keep `tests/test.sh` in the repository template format unless the task genuinely requires an exception.
+- Use `template-task/default-template/tests/test.sh` as the non-milestone reference.
+- Use `template-task/Milestone-Formatting/steps/create-file/tests/test.sh` as the milestone reference.
+- The template format installs curl, installs pinned uv from `https://astral.sh/uv/0.9.5/install.sh`, sources `$HOME/.local/bin/env`, checks that `$PWD` is not `/`, runs pytest through `uvx` with pinned pytest and pytest-json-ctrf, writes `/logs/verifier/ctrf.json`, and then writes `/logs/verifier/reward.txt` from the pytest exit status.
+- Do not leave custom runner patterns such as `set -euo pipefail` around pytest, `set +e` / `pytest_status=$?` / explicit `exit "$pytest_status"` flows, `python -m pytest` direct invocation, or pip/uv-pip fallback installs unless there is a task-specific reason documented in form_response.md.
 - Runs from a clean environment.
 - Installs test-only dependencies if needed.
 - Invokes the correct verifier file.

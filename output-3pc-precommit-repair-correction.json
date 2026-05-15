@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md is extremely detailed and comprehensive. It specifies the input format, parsing rules (hard cutoff on malformed lines), validation rules with exact precedence, all BAD reason codes, all repair rules with exact conditions, the output format (BAD lines first sorted lexicographically, then INS lines sorted canonically with specific sorting keys), the 'OK' fallback, and the required file path and function signature (/app/solution.py with solve(lines: list[str]) -> str). All behaviors tested in test_outputs.py are covered by the specification.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests cover: empty input (OK), hard cutoff on malformed lines, missing BEGIN, PRE-COMMIT requiring all yes votes (BAD_PROTOCOL), PRE-COMMIT after NO vote (BAD_ORDER), DECIDE commit without all ACK-PRECOMMIT (BAD_PROTOCOL), DECIDE before PRE-COMMIT (BAD_ORDER), ACK-PRECOMMIT before PRE-COMMIT (BAD_ORDER), conflicting votes (BAD_CONFLICT), repair of missing PRE-COMMIT/ACK-PRECOMMIT/DECIDE/ACK/END, exact duplicates allowed, no-vote transactions, mixed votes, interleaved transactions, canonical sorting, role violations (BAD_ROLE), complete commit flow (OK), conflicting DECIDE (BAD_CONFLICT), ACK decision mismatch (BAD_ORDER). These 20 tests cover all the major behavior paths described in the instruction. The instruction describes many edge cases that are all tested.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The tests are well-organized with descriptive function names (test_01_ok_empty, test_02_cutoff_on_malformed, test_03_missing_begin_is_bad, etc.) and each has a clear docstring explaining what it tests. They are numbered sequentially and progress from simple cases to complex ones. Each test is self-contained with inline input and expected output.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task is well-designed against cheating. The agent does not see the tests or solution at runtime \u2014 it only has the instruction.md. The Dockerfile is minimal (just Python base). There are no data files embedded in the environment that could leak answers. The task requires implementing complex logic (3PC protocol validation and repair) which cannot be trivially shortcut. No network calls are needed.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md explicitly defines the output schema. The output format is clearly specified: BAD lines with the format 'BAD <tx> <reason>', INS lines with specific formats for each operation type (INS <tx> PRE-COMMIT, INS <tx> ACK-PRECOMMIT <participant>, etc.), canonical sorting rules (tx lexicographic, op order, participant lexicographic, decision arg order), and the 'OK' fallback. The input format is also precisely specified with field definitions.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile uses a pinned Python image with SHA256 hash (python:3.13-slim-bookworm@sha256:386df64585134ba00b1d5e307acb1e72f33e9e87dbbb00aad9b8f24dbb51db72). The test.sh pins uv version (0.9.5), pytest (8.4.1), and pytest-json-ctrf (0.3.5). No unpinned pip packages are used. apt packages (curl) need not be pinned per the criteria.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I reviewed all filenames, paths, commands, and variable names across all files. No typos were found. File paths are consistent (/app/solution.py referenced in both instruction.md and tests), function names match (solve), operation names are consistent (BEGIN, PREPARE, VOTE, PRE-COMMIT, ACK-PRECOMMIT, DECIDE, ACK, END), and error codes are consistent (BAD_MISSING_BEGIN, BAD_ROLE, BAD_ORDER, BAD_CONFLICT, BAD_PROTOCOL).",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile is minimal \u2014 it only sets the base image (python:3.13-slim-bookworm) and WORKDIR /app. No COPY or ADD commands are present that would include tests/ or solution/ in the image.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "Test dependencies (curl, uv, pytest, pytest-json-ctrf) are all installed in test.sh, not in the Dockerfile. The Dockerfile only has the base Python image and WORKDIR. This properly isolates test-only dependencies from the runtime environment.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution/solve.sh creates a full Python implementation with proper parsing logic, validation rules, repair rules, and canonical output generation. It processes input through multiple stages (cutoff_parse, group by transaction, validate each transaction, apply repairs, sort output). It does not simply echo a hardcoded answer.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md explicitly states at the end: 'Your implementation must be in: /app/solution.py containing solve(lines: list[str]) -> str'. This matches what the tests check (SOLUTION = Path('/app/solution.py')). The required output filename and function signature are clearly specified.",
+      "outcome": "pass"
+    }
+  }
+}
