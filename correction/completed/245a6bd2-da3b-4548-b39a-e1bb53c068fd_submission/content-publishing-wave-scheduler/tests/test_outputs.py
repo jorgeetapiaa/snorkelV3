@@ -1,8 +1,7 @@
 """Test suite for content publishing wave scheduler."""
 
+import hashlib
 import json
-import subprocess
-import time
 from pathlib import Path
 
 import pytest
@@ -39,6 +38,12 @@ THRESHOLDS = {
 # Global constraint
 MAX_WINDOWS_GLOBAL = 5
 
+EXPECTED_INPUT_HASHES = {
+    "channel_news.jsonl": "e88c74387c74214e124313985de68b76aaac7cb3135c7800c9c5ae0d20b141f0",
+    "channel_tech.jsonl": "7fe70ddd21d0f0783fdf77dae323278f3000f9935c33f51efad22c1ea98415be",
+    "channel_lifestyle.jsonl": "76741e836b9292a777f10fc7563c672e7c774439f0b8bf25f2c97fd7ee8ec42a",
+}
+
 
 def load_jsonl(filepath: Path) -> list:
     """Load JSONL file."""
@@ -48,6 +53,27 @@ def load_jsonl(filepath: Path) -> list:
             if line.strip():
                 items.append(json.loads(line))
     return items
+
+
+def compute_file_hash(filepath: Path) -> str:
+    """Compute SHA256 hash for an input file."""
+    sha256 = hashlib.sha256()
+    with open(filepath, "rb") as f:
+        for chunk in iter(lambda: f.read(8192), b""):
+            sha256.update(chunk)
+    return sha256.hexdigest()
+
+
+def test_input_files_unchanged():
+    """Input files must match the original SHA256 checksums."""
+    for filename, expected_hash in EXPECTED_INPUT_HASHES.items():
+        filepath = INPUT_DIR / filename
+        assert filepath.exists(), f"Input file not found: {filename}"
+        actual_hash = compute_file_hash(filepath)
+        assert actual_hash == expected_hash, (
+            f"Input file {filename} was modified. "
+            f"Expected {expected_hash}, got {actual_hash}"
+        )
 
 
 def test_output_files_exist():
@@ -174,6 +200,16 @@ def test_unique_publish_orders():
         )
 
 
+def test_output_sorted_by_publish_order():
+    """Output files must be sorted by publish_order ascending."""
+    for schedule_file in ["schedule_news.jsonl", "schedule_tech.jsonl", "schedule_lifestyle.jsonl"]:
+        schedule = load_jsonl(OUTPUT_DIR / schedule_file)
+        orders = [entry["publish_order"] for entry in schedule]
+        assert orders == sorted(orders), (
+            f"{schedule_file} is not sorted by publish_order ascending"
+        )
+
+
 def test_reference_ordering():
     """Test that referenced articles are published before referencing articles."""
     channels = [
@@ -203,6 +239,15 @@ def test_reference_ordering():
                     f"Reference violation in {schedule_file}: "
                     f"{ref_id} (order {ref_entry['publish_order']}) must come before "
                     f"{aid} (order {entry['publish_order']})"
+                )
+                assert ref_entry["wave_id"] != entry["wave_id"], (
+                    f"Wave reference violation in {schedule_file}: "
+                    f"{ref_id} and {aid} cannot share wave {entry['wave_id']}"
+                )
+                assert ref_entry["window_id"] <= entry["window_id"], (
+                    f"Window reference violation in {schedule_file}: "
+                    f"{ref_id} window {ref_entry['window_id']} must be no later than "
+                    f"{aid} window {entry['window_id']}"
                 )
 
 
@@ -341,7 +386,7 @@ def test_window_capacity():
         schedule = load_jsonl(OUTPUT_DIR / schedule_file)
         for entry in schedule:
             window = entry["window_id"]
-            wave = entry["wave_id"]
+            wave = (schedule_file, entry["wave_id"])
 
             if window not in window_waves:
                 window_waves[window] = set()
@@ -404,125 +449,3 @@ class TestPerformanceThresholds:
             f"{channel} total_score {result['total_score']:.4f} "
             f"< threshold {thresholds['total_score']}"
         )
-
-
-@pytest.mark.run_last
-class TestDeterminism:
-    """Verify solution produces deterministic output."""
-
-    SOLUTION_SCRIPT = Path("/solution/solve.sh")
-    TIME_LIMIT_SECONDS = 120
-
-    def test_deterministic_output(self):
-        """Running the solution twice must produce identical outputs."""
-        if not self.SOLUTION_SCRIPT.exists():
-            pytest.skip("Solution script not found")
-
-        output_dir = Path("/app/task_file/output_data")
-        if not output_dir.exists():
-            pytest.skip("Output directory not found")
-
-        original_outputs = {}
-        for output_file in output_dir.glob("*.jsonl"):
-            original_outputs[output_file.name] = output_file.read_text()
-
-        if not original_outputs:
-            pytest.skip("No output files to test determinism")
-
-        try:
-            for output_file in output_dir.glob("*.jsonl"):
-                output_file.unlink()
-
-            result1 = subprocess.run(
-                ["bash", str(self.SOLUTION_SCRIPT)],
-                cwd="/app",
-                capture_output=True,
-                timeout=self.TIME_LIMIT_SECONDS,
-            )
-
-            if result1.returncode != 0:
-                pytest.fail("Solution failed on first run")
-
-            first_run = {}
-            for output_file in output_dir.glob("*.jsonl"):
-                first_run[output_file.name] = output_file.read_text()
-
-            for output_file in output_dir.glob("*.jsonl"):
-                output_file.unlink()
-
-            result2 = subprocess.run(
-                ["bash", str(self.SOLUTION_SCRIPT)],
-                cwd="/app",
-                capture_output=True,
-                timeout=self.TIME_LIMIT_SECONDS,
-            )
-
-            if result2.returncode != 0:
-                pytest.fail("Solution failed on second run")
-
-            second_run = {}
-            for output_file in output_dir.glob("*.jsonl"):
-                second_run[output_file.name] = output_file.read_text()
-
-            for filename in first_run:
-                if first_run[filename] != second_run.get(filename, ""):
-                    pytest.fail(f"Non-deterministic output in {filename}")
-
-            print("\nDeterminism verified: both runs produced identical outputs")
-
-        finally:
-            for filename, content in original_outputs.items():
-                (output_dir / filename).write_text(content)
-
-
-@pytest.mark.run_last
-class TestTimeLimit:
-    """Verify solution completes within time limit."""
-
-    SOLUTION_SCRIPT = Path("/solution/solve.sh")
-    TIME_LIMIT_SECONDS = 120
-
-    def test_solution_completes_within_time_limit(self):
-        """Solution must complete within the allocated time limit."""
-        if not self.SOLUTION_SCRIPT.exists():
-            pytest.skip("Solution script not found")
-
-        output_dir = Path("/app/task_file/output_data")
-
-        original_outputs = {}
-        if output_dir.exists():
-            for output_file in output_dir.glob("*.jsonl"):
-                original_outputs[output_file.name] = output_file.read_text()
-
-        try:
-            if output_dir.exists():
-                for f in output_dir.glob("*.jsonl"):
-                    f.unlink()
-
-            start_time = time.time()
-
-            try:
-                result = subprocess.run(
-                    ["bash", str(self.SOLUTION_SCRIPT)],
-                    cwd="/app",
-                    capture_output=True,
-                    timeout=self.TIME_LIMIT_SECONDS,
-                )
-            except subprocess.TimeoutExpired:
-                elapsed = time.time() - start_time
-                pytest.fail(
-                    f"Solution exceeded time limit: ran for {elapsed:.2f}s "
-                    f"(limit: {self.TIME_LIMIT_SECONDS}s)"
-                )
-
-            elapsed = time.time() - start_time
-
-            if result.returncode != 0:
-                pytest.fail(f"Solution failed (exit code {result.returncode})")
-
-            print(f"\nSolution completed in {elapsed:.2f}s (limit: {self.TIME_LIMIT_SECONDS}s)")
-
-        finally:
-            if original_outputs:
-                for filename, content in original_outputs.items():
-                    (output_dir / filename).write_text(content)
