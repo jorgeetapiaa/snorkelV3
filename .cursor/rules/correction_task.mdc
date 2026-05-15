@@ -5,7 +5,7 @@ alwaysApply: false
 ---
 Terminus Edition 1 Correction Guidelines
 
-*Updated 5/11*
+*Updated 5/15*
 
 # **Overview**
 
@@ -24,6 +24,10 @@ The task package may include LLM eval output explaining why the task was flagged
 - Ensure tests correctly evaluate the intended task behavior.
 - Ensure the task package, solution, tests, environment, and assets are aligned.
 - Avoid unnecessary rewrites, simplifications, or changes that could affect difficulty.
+
+### **Terminus Edition 1 scope guard**
+
+This correction workflow is for TerminalBench / Terminus Edition 1 task packages. Do not apply Terminus Edition 2 / Harbor conventions as standalone fixes. In particular, do not change a task only to add CTRF output, convert a working TB1 test runner to the uvx template, add a Docker image digest, remove template comments, or add rubric section headers. Only make those changes when they are necessary to fix a concrete TB1 validity issue in the assigned package, and document that task-specific reason in form_response.md.
 
 # **Source of Truth and Change Boundaries**
 
@@ -45,7 +49,7 @@ The assigned task package is the source of truth. You should make the smallest s
 
 - Canary strings in instruction.md are no longer considered an issue and should not be written up in form_response.md.
 - Canary strings in other task files are also fine. Keep them as-is and do not list them as issues.
-- Do not edit rubric files, including rubrics.txt. Leave rubric files exactly as they are, even if they appear incomplete, stale, or malformed.
+- Do not edit rubric files, including rubrics.txt. Leave rubric files exactly as they are, even if they appear incomplete, stale, or malformed. Missing "# Rubric 1" headers or other Terminus Edition 2 rubric formatting differences are not correction issues for this workflow.
 
 # **Task Correction Workflow**
 
@@ -179,6 +183,8 @@ Check that the runtime environment builds reproducibly and contains the files an
 - The working directory is correct.
 - Tests and solution files are not improperly copied into the task image.
 - The image does not rely on local-only files.
+- Do not change the base image solely to add an @sha256 digest. Digest pinning is a Terminus Edition 2 best practice, not a standalone TB1 correction requirement.
+- Do not remove existing apt installs, CA certificate setup, comments, or template boilerplate unless they are causing a concrete task failure or exposing tests/solutions. CA certificate setup can be load-bearing for agents or task code that make HTTPS requests.
 
 ## **Task Files and Assets**
 
@@ -207,17 +213,15 @@ The oracle solution should demonstrate that the task is solvable as packaged.
 
 The test runner should execute the verifier and write the required reward file.
 
-- Keep `tests/test.sh` in the repository template format unless the task genuinely requires an exception.
-- Use `template-task/default-template/tests/test.sh` as the non-milestone reference.
-- Use `template-task/Milestone-Formatting/steps/create-file/tests/test.sh` as the milestone reference.
-- The template format installs curl, installs pinned uv from `https://astral.sh/uv/0.9.5/install.sh`, sources `$HOME/.local/bin/env`, checks that `$PWD` is not `/`, runs pytest through `uvx` with pinned pytest and pytest-json-ctrf, writes `/logs/verifier/ctrf.json`, and then writes `/logs/verifier/reward.txt` from the pytest exit status.
-- Do not leave custom runner patterns such as `set -euo pipefail` around pytest, `set +e` / `pytest_status=$?` / explicit `exit "$pytest_status"` flows, `python -m pytest` direct invocation, or pip/uv-pip fallback installs unless there is a task-specific reason documented in form_response.md.
+- For TB1 corrections, preserve the existing runner style when it already satisfies the TB1 requirements below. A working uv venv + uv pip install pytest + uv run pytest pattern is acceptable.
+- Do not rewrite `tests/test.sh` solely to match the Terminus Edition 2 uvx + pytest-json-ctrf template. CTRF output is not a TB1 requirement.
 - Runs from a clean environment.
 - Installs test-only dependencies if needed.
 - Invokes the correct verifier file.
 - Writes the reward file reliably.
 - Does not exit before required outputs are written.
 - Reports pass/fail status correctly.
+- Only change the runner when there is a concrete TB1 issue, such as missing reward.txt, unconditional reward 1, wrong pytest path, missing required test dependency, or failure to propagate verifier results.
 
 ## **tests/test_outputs.py**
 

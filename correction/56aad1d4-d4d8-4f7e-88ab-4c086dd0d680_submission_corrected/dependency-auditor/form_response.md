@@ -56,7 +56,7 @@ dependency-auditor/environment/project/frontend/components/DynamicWidget.ts
 dependency-auditor/tests/test_outputs.py
 - Change made: Replaced the embedded reference implementation with explicit expected-output checks for the fixture project, including declared dependencies, package-lock replacement, unused and missing dependencies, unpinned packages, security warnings, cross-ecosystem conflicts, health score, sorted uniqueness, and CLI rerunnability.
 - Reason: The verifier should validate the task behavior without carrying a full solution implementation.
-- Verification: The oracle run passed with reward 1.0, and ReadLints reported no linter errors.
+- Verification: The oracle run passed with reward 1.0, the LLMaJ check passed all checks, and ReadLints reported no linter errors.
 
 ## Validation Performed
 
@@ -68,7 +68,7 @@ dependency-auditor/tests/test_outputs.py
 Notes:
 - The original oracle run passed with reward 1.0 and 0 exceptions before edits, confirming the main issue was verifier quality rather than a simple runtime failure.
 - The corrected oracle run passed with reward 1.0 and 0 exceptions.
-- LLMaJ check was attempted twice after the reviewer-requested revision, but both attempts failed with "The read operation timed out" before producing results.
+- LLMaJ check passed all checks and wrote output-dependency-auditor-correction.json.
 - ReadLints reported no linter errors for tests/test_outputs.py.
 - No __pycache__, .pytest_cache, or .pyc artifacts were found under the corrected task directory after validation.
 - Per reviewer feedback, environment/Dockerfile, tests/test.sh, and rubrics.txt were restored byte-identical to the original task package because those files did not need correction for this TB1 task.
