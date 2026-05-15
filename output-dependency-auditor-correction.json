@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md comprehensively describes all behaviors that the tests verify: parsing requirements.txt/constraints.txt/package.json/package-lock.json, lockfile precedence rules, case preservation, extras stripping, PyPI-to-import mapping table, default normalization (lowercase + hyphen to underscore), local module exclusion, stdlib exclusion, missing/unused dependency detection, unpinned detection (==X.Y.Z format), cross-ecosystem conflicts (major version delta >= 2), security scanning via unsafe_packages.json, exact JSON schema with field names, sorting/uniqueness requirements, and the health score formula. Tests verify all of these and no test checks behavior not described in the instruction.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests cover: file existence and valid JSON (test_output_file_exists_and_is_valid_json), schema structure (test_report_structure), declared dependencies with case preservation and extras stripping (test_declared_dependencies), package-lock replaces package.json (test_package_lock_replaces_package_json), unused deps including mapping checks (test_unused_dependencies), missing deps excluding local and mapped imports (test_missing_dependencies), unpinned packages after constraints (test_unpinned_python_packages), security warnings matching only declared deps (test_security_warnings), cross-ecosystem conflicts (test_cross_ecosystem_conflicts), health score formula (test_project_health_score), sorted/unique arrays (test_lists_are_sorted_and_unique), and rerunnability (test_cli_can_be_invoked_again). All important behaviors from the instruction are tested.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The test file is well-organized with clear function names that describe what is being tested (e.g., test_package_lock_replaces_package_json, test_unused_dependencies, test_missing_dependencies). Each test has a docstring explaining the intent. The helper function assert_sorted_unique is clearly named. Expected values are defined as module-level constants at the top. Individual assertions include explanatory messages (e.g., 'redis-py maps to the redis import'). The structure is clear, readable, and maintainable.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The tests are mounted separately at runtime (/tests/test_outputs.py) and are not copied into the Docker image. The solution directory is not in the image. The environment data files (requirements.txt, package.json, etc.) are necessary project input, not answers\u2014the agent must still write the entire auditor.py logic to parse, analyze, and produce the correct JSON output. The task requires genuine code implementation (parsing, import analysis, mapping, etc.) rather than simple lookups. There are no external network dependencies that could leak answers. The test expected values (EXPECTED_DECLARED_PYTHON, etc.) are only in the test file, not accessible to the agent at runtime.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md provides the exact JSON schema for the output file /app/output/dependency_report.json, including all field names, types (string arrays, integer, objects with specific fields), nesting structure, and additional requirements (sorted alphabetically case-sensitive, no duplicates, cross_ecosystem_conflicts object fields specified, unpinned definition as ==X.Y.Z format). The schema is normative and explicit, not just an example.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile uses a pinned base image (python:3.13-slim-bookworm@sha256:...) with a SHA256 digest. The test.sh installs uv from a pinned URL (0.9.5) and uses pinned pytest (8.4.1) and pytest-json-ctrf (0.3.5). There are no unpinned pip packages installed in the build. The task has no additional external dependencies beyond what's built into the Python base image.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I reviewed all filenames, paths, commands, and variable names across all files. No typos were found. File paths are consistent (e.g., /app/project, /app/output/dependency_report.json, /app/auditor.py, /app/security/unsafe_packages.json). Package names in test expected values match the environment data files. The JSON schema field names in instruction.md match those checked in tests.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies 'project' and 'security' directories into the image: 'COPY project /app/project' and 'COPY security /app/security/'. Neither the tests/ nor solution/ directories are copied into the Docker image. The test.sh runs tests from /tests/ which is mounted at runtime by the harness.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "Test dependencies (pytest, pytest-json-ctrf) are installed in test.sh via uvx, not in the Dockerfile. The Dockerfile does not install any test-only packages\u2014it only sets up the working directory and copies project data. The uv tool is also installed in test.sh, not the image.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution/solve.sh creates a full Python script (/app/auditor.py) that implements all the parsing, analysis, and report generation logic. It includes functions for parsing requirements.txt, constraints.txt, package.json, package-lock.json, finding Python/Node imports via regex, mapping PyPI names to import names, checking for local/stdlib modules, detecting unused/missing/unpinned packages, security scanning, cross-ecosystem conflict detection, and health score calculation. The script is then executed to produce the output. This is genuine computation, not hardcoded answers.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md explicitly states the output file path: 'When executed, it must generate the dependency report at /app/output/dependency_report.json.' It also specifies the tool path: 'Create a command-line tool at /app/auditor.py'. Both filenames that tests check are explicitly mentioned.",
+      "outcome": "pass"
+    }
+  }
+}
