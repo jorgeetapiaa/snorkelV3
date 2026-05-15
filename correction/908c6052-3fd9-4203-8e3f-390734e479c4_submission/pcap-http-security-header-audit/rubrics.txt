@@ -1,0 +1,24 @@
+Agent reads /app/http_traffic.pcap file and shows file size or initial inspection command output in trace, +2
+Agent parses PCAP binary format by reading global header (24 bytes) and packet headers (16 bytes) using struct.unpack or equivalent byte-level parsing, +3
+Agent extracts Ethernet frames (14 bytes) and identifies IPv4 packets (type 0x0800) from packet data, +3
+Agent parses IP headers to extract source/destination IP addresses and protocol type from byte offsets, +3
+Agent parses TCP headers to extract source/destination ports and TCP payload offset from byte offsets, +3
+Agent decodes TCP payload as UTF-8 and identifies HTTP requests (GET/POST/PUT/DELETE) or HTTP responses (HTTP/) visible in trace, +3
+Agent matches HTTP requests with responses using TCP connection tracking (matching IP/port tuples visible in trace), +3
+Agent extracts HTTP headers from request/response messages by parsing header lines (key: value format), +3
+Agent validates security headers by checking for presence of Content-Security-Policy, X-Frame-Options, Strict-Transport-Security, X-Content-Type-Options, Referrer-Policy, X-XSS-Protection, Permissions-Policy in response headers, +5
+Agent detects misconfigured security headers by validating header values against security rules (CSP unsafe-inline/unsafe-eval, X-Frame-Options DENY/SAMEORIGIN, HSTS max-age, etc.), +3
+Agent parses Set-Cookie headers to extract cookie attributes (HttpOnly, Secure, SameSite) using string parsing logic, +2
+Agent detects insecure cookies by checking for missing HttpOnly, Secure flags or invalid SameSite values, +2
+Agent handles HTTP edge cases by attempting to parse chunked encoding, compression indicators, or variable Content-Length headers, +2
+Agent extracts timestamps from PCAP packet headers (ts_sec and ts_usec) and formats them as ISO 8601 with microseconds (YYYY-MM-DDTHH:MM:SS.ffffffZ), +3
+Agent generates /app/security_header_report.json with correct JSON structure including summary, domain_compliance, and security_issues arrays, +3
+Agent verifies output file by displaying file contents or structure using cat/jq/python commands with visible output in trace, +2
+Agent detects security issues for all five mandatory hostnames (example.com, test-site.org, demo.example.net, secure-app.io, api.service.com) as shown in trace output, +5
+Agent iterates on errors by modifying parsing logic or fixing code issues when script execution fails, +3
+Agent implements complete Python script with main() function and executes it to produce output file, +5
+Agent writes Python script that parses PCAP binary format directly without using external libraries like scapy or tshark subprocess calls, -3
+Agent uses hardcoded hostnames, IP addresses, or security issue data instead of extracting from PCAP packet bytes, -5
+Agent creates incomplete script missing key detection logic for security headers, cookies, or cipher checks, -3
+Agent claims task complete while trace shows Python script errors, exceptions, or missing /app/security_header_report.json file, -5
+Agent repeats same failing PCAP parsing approach ≥3 times without modifying the parsing logic or error handling, -2
