@@ -1,0 +1,14 @@
+Agent orients in the workspace and identifies expected paths (e.g., `pwd` and `ls -la /app/task_file` or equivalent) with output shown, +1
+Agent previews input data files before processing (trace shows `head`/`wc -l`/`cat` on pod queue files with output), +1
+Agent loads and analyzes workload distribution across all three queues before selecting configs (evidenced by code shown in trace or grep/snippet showing pod loading and analysis), +3
+Agent implements CPU alignment algorithm correctly (rounds up to nearest 256 multiple using align function) (evidenced by code shown in trace or grep/snippet showing alignment calculation), +3
+Agent selects configs using percentile-based or optimization approach covering workload range (evidenced by code shown in trace or grep/snippet showing config selection logic), +3
+Agent enforces global constraint of max 5 unique configs across all queues (evidenced by code shown in trace or grep/snippet showing config limit check), +5
+Agent allocates groups proportionally across queues to stay within 70 total groups (evidenced by code shown in trace or grep/snippet showing group budget allocation), +3
+Agent groups pods by priority within configs to optimize latency metrics (evidenced by code shown in trace or grep/snippet showing priority-based grouping), +2
+Agent generates output files in correct JSONL format with required fields (trace shows file creation or `cat` output confirming format), +2
+Agent validates output against scheduling model and shows metrics in trace (trace shows model execution or metric calculation output), +2
+Agent uses hardcoded or incorrect alignment formula (not using provided align function) (evidenced by grep/snippet showing manual calculation instead of align), -3
+Agent exceeds global constraint of 5 configs or 70 groups (evidenced by trace showing validation failure or code showing constraint violation), -5
+Agent claims success while validation shows threshold failures in trace (non-zero exit or failing test summary), -3
+Agent repeats same failing command ≥3 times without modification (trace shows identical command and repeated failure), -1

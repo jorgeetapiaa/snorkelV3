@@ -3,7 +3,7 @@
 # Oracle solution for Content Publishing Wave Scheduler
 # Uses dependency-aware batching with author group analysis and word count balancing
 
-python3 << 'PYTHON_SCRIPT'
+cat > /app/task_file/your_solution.py << 'PYTHON_SCRIPT'
 import json
 import sys
 from collections import defaultdict
@@ -331,3 +331,5 @@ def main():
 if __name__ == "__main__":
     main()
 PYTHON_SCRIPT
+
+python3 /app/task_file/your_solution.py

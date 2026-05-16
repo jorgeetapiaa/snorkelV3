@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -12,6 +14,13 @@ from model_for_tests import PublishingScorer
 # Basic paths
 INPUT_DIR = Path("/app/task_file/input_data")
 OUTPUT_DIR = Path("/app/task_file/output_data")
+SOLVER_PATH = Path("/app/task_file/your_solution.py")
+SOLUTION_TIMEOUT_SECONDS = 120
+REQUIRED_OUTPUT_FILES = [
+    "schedule_news.jsonl",
+    "schedule_tech.jsonl",
+    "schedule_lifestyle.jsonl",
+]
 
 # Performance thresholds
 THRESHOLDS = {
@@ -55,6 +64,59 @@ def load_jsonl(filepath: Path) -> list:
     return items
 
 
+def load_all_schedules() -> dict[str, list]:
+    """Load all required output schedules."""
+    return {filename: load_jsonl(OUTPUT_DIR / filename) for filename in REQUIRED_OUTPUT_FILES}
+
+
+def reset_output_dir() -> None:
+    """Clear output_data before a solver rerun."""
+    if OUTPUT_DIR.exists():
+        shutil.rmtree(OUTPUT_DIR)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def run_solution_entrypoint() -> subprocess.CompletedProcess[str]:
+    """Run the agent-visible solution entrypoint with a fixed timeout."""
+    try:
+        return subprocess.run(
+            ["python3", str(SOLVER_PATH)],
+            cwd=SOLVER_PATH.parent,
+            capture_output=True,
+            text=True,
+            timeout=SOLUTION_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        pytest.fail(
+            f"{SOLVER_PATH} did not complete within "
+            f"{SOLUTION_TIMEOUT_SECONDS} seconds. "
+            f"stdout:\n{exc.stdout or ''}\nstderr:\n{exc.stderr or ''}"
+        )
+
+
+def rerun_solution_and_load_outputs(run_label: str) -> dict[str, list]:
+    """Rerun the visible solver from a clean output directory and load outputs."""
+    reset_output_dir()
+    result = run_solution_entrypoint()
+
+    assert result.returncode == 0, (
+        f"{SOLVER_PATH} failed on {run_label} run with exit code "
+        f"{result.returncode}\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    )
+
+    missing = [
+        filename for filename in REQUIRED_OUTPUT_FILES
+        if not (OUTPUT_DIR / filename).exists()
+    ]
+    assert not missing, (
+        f"{SOLVER_PATH} did not create required outputs on {run_label} run: "
+        f"{missing}"
+    )
+
+    return load_all_schedules()
+
+
 def compute_file_hash(filepath: Path) -> str:
     """Compute SHA256 hash for an input file."""
     sha256 = hashlib.sha256()
@@ -62,6 +124,20 @@ def compute_file_hash(filepath: Path) -> str:
         for chunk in iter(lambda: f.read(8192), b""):
             sha256.update(chunk)
     return sha256.hexdigest()
+
+
+def test_visible_solution_entrypoint_is_deterministic_and_bounded():
+    """The visible solver must finish within the timeout and reproduce outputs."""
+    assert SOLVER_PATH.exists(), (
+        f"Expected agent-visible solution entrypoint at {SOLVER_PATH}"
+    )
+
+    first_run = rerun_solution_and_load_outputs("first")
+    second_run = rerun_solution_and_load_outputs("second")
+
+    assert first_run == second_run, (
+        f"{SOLVER_PATH} produced different schedules across identical reruns"
+    )
 
 
 def test_input_files_unchanged():
@@ -80,13 +156,7 @@ def test_output_files_exist():
     """Test that all required output files exist."""
     assert OUTPUT_DIR.exists(), f"Output directory not found: {OUTPUT_DIR}"
 
-    required_files = [
-        "schedule_news.jsonl",
-        "schedule_tech.jsonl",
-        "schedule_lifestyle.jsonl",
-    ]
-
-    for filename in required_files:
+    for filename in REQUIRED_OUTPUT_FILES:
         filepath = OUTPUT_DIR / filename
         assert filepath.exists(), f"Required output file not found: {filename}"
 

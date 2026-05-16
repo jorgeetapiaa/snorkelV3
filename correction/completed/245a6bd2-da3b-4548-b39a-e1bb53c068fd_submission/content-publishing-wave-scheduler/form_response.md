@@ -41,7 +41,7 @@ Issue Category: Test Design / Under-Specified Unit Tests
 Issue 5:
 - Area: tests, tests/test_outputs.py
 Issue Category: Test Runner / Harness Issue
-- Problem: The verifier reran /solution/solve.sh for determinism and time-limit checks, which made the tests depend on verifier-only oracle files and included a time-based assertion.
+- Problem: The verifier originally reran /solution/solve.sh for determinism and time-limit checks, which made the tests depend on verifier-only oracle files. The first correction removed those checks entirely, leaving the instruction-required determinism and runtime behavior uncovered.
 - Evidence: TestDeterminism and TestTimeLimit both referenced Path("/solution/solve.sh"), and TestTimeLimit measured elapsed runtime against a 120-second limit.
 - Status: Fixed
 
@@ -64,9 +64,14 @@ content-publishing-wave-scheduler/tests/test.sh
 - Verification: The corrected oracle run passed with reward 1.0 and the LLMaJ check passed all verifier-related checks.
 
 content-publishing-wave-scheduler/tests/test_outputs.py
-- Change made: Added SHA256 input integrity checks, explicit publish_order sort checks, wave/window dependency checks, and channel-scoped window-capacity counting. Removed tests that reran /solution/solve.sh and asserted elapsed runtime.
-- Reason: The verifier should directly validate required output behavior without relying on hidden solution files or hardware-dependent timing checks.
-- Verification: The corrected oracle run passed with reward 1.0, the LLMaJ check passed Behavior In Task Description, Behavior In Tests, Informative Test Structure, and Anti Cheating Measures, and ReadLints reported no linter errors.
+- Change made: Added SHA256 input integrity checks, explicit publish_order sort checks, wave/window dependency checks, channel-scoped window-capacity counting, and a rerun check that executes /app/task_file/your_solution.py twice with a subprocess timeout and compares the produced schedules.
+- Reason: The verifier should directly validate required output behavior and the instruction-required deterministic/runtime behavior without relying on hidden solution files.
+- Verification: The revised oracle run passed with reward 1.0, syntax checks passed, and ReadLints reported no linter errors.
+
+content-publishing-wave-scheduler/solution/solve.sh
+- Change made: Updated the oracle to write the same agent-visible /app/task_file/your_solution.py entrypoint that the verifier reruns, then execute that script.
+- Reason: The strengthened verifier now checks the public solution entrypoint rather than /solution/solve.sh, so the oracle must demonstrate the same supported execution path available to agents.
+- Verification: The revised oracle run passed with reward 1.0, and the rerun verifier exercises the generated entrypoint.
 
 ## Validation Performed
 
@@ -77,11 +82,11 @@ content-publishing-wave-scheduler/tests/test_outputs.py
 
 Notes:
 - The original oracle run passed with reward 1.0 and 0 exceptions before edits.
-- The corrected oracle run passed with reward 1.0 and 0 exceptions.
-- LLMaJ check passed all checks and wrote output-content-publishing-wave-scheduler-correction.json.
+- The revised oracle run passed with reward 1.0 and 0 exceptions after adding the visible-entrypoint determinism and runtime check.
+- A prior LLMaJ check passed all checks and wrote output-content-publishing-wave-scheduler-correction.json before this targeted reviewer revision. I did not rerun LLMaJ for this incremental update.
 - ReadLints reported no linter errors for tests/test_outputs.py.
 - No __pycache__, .pytest_cache, or .pyc artifacts were found under the corrected task directory after validation.
 
 ## Comments for Reviewer
 
-I did not edit instruction.md or rubrics.txt. The verifier changes are scoped to behavior already described by the task and remove checks that depended on verifier-only solution files rather than the produced schedule artifacts.
+I did not edit instruction.md or rubrics.txt. The verifier changes are scoped to behavior already described by the task and now check determinism and bounded execution through the agent-visible /app/task_file/your_solution.py entrypoint instead of the hidden oracle path.

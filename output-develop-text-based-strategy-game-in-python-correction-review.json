@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md is highly detailed and covers all behavior tested: CLI flags and defaults, tactical context parsing (RESOURCE|, BLOCK|, pipe-delimited format, BOM handling, name normalization, regex validation, duplicate merging), command parsing (DEPLOY, MOVE, GATHER, WAIT, inline comments, blank lines), collision detection, Manhattan distance limit, row-then-col pathing with blocked tiles, energy system with exact costs and caps, error format with file:line:message, output JSON schema with all fields documented (grid_size, units, resources, total_cargo, turn_count, unit_count, occupied_tiles, blocked_tiles, energy, total_energy), sorting rules, trailing newline, parent directory creation, and failure behavior (no output modification). Tests check all these behaviors and they are all specified in the instruction.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests cover: default input run (test_default_inputs_generate_expected_battle_snapshot), resource parsing and merging (test_runtime_canary_context_parsing_and_resource_merge), malformed resource/block lines (test_malformed_resource_context_reports_file_and_line, test_malformed_block_context_reports_file_and_line), case-sensitive unit IDs (test_unit_id_comparisons_are_case_sensitive), unit ID regex enforcement (test_unit_id_regex_enforced), out-of-bounds coordinates (test_invalid_coordinate_reports_commands_file_and_physical_line, test_context_out_of_bounds_coordinate_reports_file_and_line), negative amounts (test_context_negative_amount_reports_file_and_line), duplicate deploy (test_duplicate_deploy_fails_with_physical_line_number), unknown unit (test_unknown_unit_move_and_gather_errors), inline comments and WAIT (test_inline_comments_and_wait_command_count_toward_turns), WAIT unknown unit (test_wait_fails_for_unknown_unit), collision detection (test_deploy_and_move_reject_tile_collisions), Manhattan limit (test_move_manhattan_distance_limit_enforced), blocked tiles (test_deploy_move_and_path_block_rules), duplicate BLOCK collapse (test_duplicate_block_declarations_collapse_to_single_tile), energy system (test_energy_costs_wait_regen_and_insufficient_energy), BOM handling and name regex (test_context_bom_is_ignored_and_resource_name_pattern_enforced), parent dir creation and trailing newline (test_output_parent_dirs_created_and_json_has_trailing_newline), failure no-output (test_failure_does_not_create_or_modify_output_file), gather all resources on tile (test_gather_collects_all_resource_types_on_same_tile), sorting rules (test_sorting_rules_for_units_resources_and_cargo_keys). All specified behaviors appear to be covered.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "Each test function has a clear, descriptive name and a docstring explaining what it verifies. Tests are well-organized by feature area (parsing, commands, energy, output format, error reporting). Comments within tests are minimal but the function names and docstrings provide sufficient clarity. The helper functions _run_game and _stderr are clean abstractions. The structure is maintainable and easy to understand.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task uses several anti-cheating measures: (1) Dynamic UUIDs in test resource names (uuid.uuid4().hex) that cannot be predicted or hardcoded. (2) The tests create fresh input files in tmp_path directories, so the agent cannot simply memorize static expected outputs. (3) The solution and tests are not copied into the Docker image. (4) The broken strategy_game.py in the environment has multiple intentional bugs (uses ':' delimiter instead of '|', doesn't handle BOM, no energy system, no blocked tiles, no collision detection, no WAIT command, doesn't write to stderr, uses logical line numbers instead of physical, etc.) requiring genuine debugging work. The task discourages trivial shortcuts effectively.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md explicitly documents the complete JSON output schema under 'Required output JSON schema' section. It specifies every field name, type, sorting requirements, and constraints (grid_size: integer must be 8, units: list sorted by id with subfields id/row/col/cargo/energy, resources: list sorted by (name,row,col), total_cargo: object with sorted keys, turn_count, unit_count, occupied_tiles sorted by (row,col), blocked_tiles sorted by (row,col), total_energy). The schema is normative and unambiguous.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile uses python:3.13.7-slim-bookworm (pinned). The test.sh installs uv with version 0.9.5 (pinned), and runs pytest==8.4.1 and pytest-json-ctrf==0.3.5 (both pinned). The apt packages (curl, ca-certificates) are not pinned but apt packages generally don't need to be. All Python/pip dependencies are properly pinned.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I reviewed all files for typos in filenames, paths, commands, and variable names. The instruction references /app/strategy_game.py, /app/input/tactical_context.txt, /app/input/player_orders.txt, /app/output/battle_report.json - all consistent with the Dockerfile COPY paths and test expectations. CLI flags --context, --commands, --output are consistent throughout. No typos found that could cause failures or confusion.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies strategy_game.py and the input directory into the image: 'COPY strategy_game.py /app/strategy_game.py' and 'COPY input /app/input'. Neither the tests/ nor solution/ directories are copied into the Docker image.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "The Docker image only installs Python (base image) and creates a directory. Test-only dependencies (uv, pytest, pytest-json-ctrf) are all installed in tests/test.sh at test runtime, not baked into the image. This is correct isolation.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solve.sh script writes a complete corrected Python program to /app/strategy_game.py using a heredoc, then runs it with the appropriate arguments. While it does write the full solution code rather than performing iterative debugging steps, it demonstrates the complete working implementation with all the required logic (parsing, energy system, blocked tiles, collision detection, path validation, etc.). This is the expected approach for an oracle solution - it shows what the correct implementation looks like. It does not simply echo/cat a pre-computed JSON output.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md explicitly states the output file path: 'Default output file: /app/output/battle_report.json' and documents the --output flag. It also says the agent should only modify /app/strategy_game.py. All file paths that the tests check are mentioned in the instruction.",
+      "outcome": "pass"
+    }
+  }
+}

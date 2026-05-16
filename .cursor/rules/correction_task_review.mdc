@@ -1,6 +1,542 @@
 ---
-description: Review correction tasks
-globs: correction_review/**/*,correction_review/**/*
+description: Review corrected TerminalBench 1 correction tasks
+globs: correction_review/**/*,correction/**/*
 alwaysApply: false
 ---
+# Terminus Edition 1 Correction Review Guidelines
 
+Use this rule when reviewing a corrected TerminalBench / Terminus Edition 1 task package. The goal is to verify whether the submitted correction fully fixes the task while preserving the original task intent.
+
+This is a review workflow, not a correction workflow. Do not alter the task package, solution, tests, Dockerfile, assets, instructions, metadata, rubrics, or generated outputs. The only file the agent may create or edit is `revision_notes.md`.
+
+## Core Review Principles
+
+- Review the entire corrected task package, not just the issue mentioned in the eval output.
+- When the original task package is available, compare it against the corrected task uploaded by the submitter. Confirm that the correction addresses all issues without changing the task objective.
+- The whole task must be valid before acceptance unless the submitter has deemed the task unresolvable under the no-instruction-edits rule and the reviewer agrees.
+- Treat the downloaded task package as the source of truth.
+- Preserve the original task intent. Do not suggest rewrites, simplifications, or difficulty changes unless they are required for validity.
+- Do not edit `instruction.md`. If the task cannot be fixed without instruction changes, document that as an issue for reviewer judgment.
+- Do not edit `rubrics.txt` or flag rubric formatting as a TB1 correction blocker.
+- Do not apply Terminus Edition 2 / Harbor requirements as standalone fixes for TB1 corrections. Do not require CTRF output, the uvx template, Docker image digests, rubric section headers, or removal of template comments unless there is a concrete TB1 validity issue.
+- Canary strings are not correction issues in this workflow. Do not flag canary strings in `instruction.md` or other task files.
+- Review whether the correction maintains 1:1:1 alignment across instructions, oracle solution, and verifier behavior.
+- Ensure reviewer feedback is complete enough that the submitter can make all required fixes in one revision.
+
+## Reviewer Guide
+
+Reviewers reproduce the submitter's correction steps and check both the original task package, when available, and the corrected task uploaded by the submitter. Confirm that every issue is addressed, not just the issue named in the eval output.
+
+The whole task must be valid before acceptance unless the submitter has deemed the task issues unresolvable, for example because the only fix would require editing `instruction.md`, and the reviewer agrees. In those unresolvable cases, the submission can be accepted as an unfixable-task determination even though the task package itself remains unable to pass the normal validity bar.
+
+### Reviewer Workflow
+
+Follow this sequence for every review:
+
+1. Read the submitter's notes.
+2. Read the eval output included with the task.
+3. Inspect the files changed by the submitter.
+4. Review `instruction.md` for context, but do not require or accept instruction edits.
+5. Build the task environment from scratch as part of the oracle run.
+6. Run the oracle solution through the supported wrapper for every correction review.
+7. Run the LLMaJ check after the oracle run for every correction review.
+8. Confirm the reward file is written.
+9. Check that the reported eval issue is fixed.
+10. Check the entire task package for consistency and reproducibility.
+
+### What Reviewers Should Check
+
+- Actual issue fixed: the correction addresses the root cause described by the eval output or discovered during reproduction.
+- Task intent preserved: the submitter did not replace, simplify, or materially change the assigned task.
+- Task files aligned: environment, task files and assets, solution, tests, and metadata are consistent.
+- Clean validation: build, oracle, verifier, and reward file checks can be reproduced from a clean environment.
+- Verifier quality: the verifier checks required behavior from `instruction.md`, rejects incomplete or trivial outputs when practical, and does not enforce unstated requirements.
+- Clear notes: submission notes are specific enough for the reviewer to reproduce the correction.
+
+### Reviewer Outcomes
+
+Use PASS only when the original issue is fixed, validation passes or is credibly documented, task intent is preserved, no instruction edits were made, and the full task package is reproducible.
+
+PASS is also acceptable when the submitter deemed the task unfixable without editing `instruction.md` and the reviewer reaches the same conclusion.
+
+Use REQUEST CHANGES when the correction is incomplete, validation fails, task files are inconsistent, notes are insufficient, or additional blocking issues remain.
+
+Use DECLINE when the task was not meaningfully corrected, the submitter changed the task objective, weakened tests to force a pass, edited instructions, or made the package non-reproducible.
+
+### Reviewer Checklist
+
+Submission notes:
+
+- The issue is described.
+- Changed files are listed.
+- The fix is explained.
+- Validation results are included.
+- Notes are specific enough to reproduce.
+
+Eval output:
+
+- Eval output was reviewed.
+- The reported failure was reproduced or understood.
+- The correction addresses the reported issue.
+- The reviewer checked for additional issues beyond the eval output.
+
+Instructions:
+
+- `instruction.md` was reviewed for context.
+- `instruction.md` was not edited.
+- Any instruction conflict is documented for owner review.
+
+Task files and assets:
+
+- Required files are present.
+- Paths match solution, tests, and environment.
+- Assets are copied or mounted correctly.
+- No required file is missing.
+
+Environment:
+
+- Docker build passes through the oracle run.
+- Dependencies are installed and pinned where required.
+- Build does not rely on local-only files.
+- Tests and solution are not improperly copied into the image.
+
+Oracle solution:
+
+- Oracle runs successfully.
+- Oracle produces required outputs.
+- Oracle uses provided task files.
+- Oracle is deterministic.
+- Oracle does not depend on hidden files.
+
+Tests:
+
+- Tests run successfully.
+- Tests verify intended behavior.
+- Tests are not overly brittle.
+- Tests are not overly permissive.
+- Reward file is written.
+
+Final decision:
+
+- Correction is complete.
+- Task intent is preserved.
+- The whole task is valid, or the task is correctly documented as unfixable under the no-instruction-edits rule.
+- The reviewer can reproduce the submitter's steps.
+- Revision feedback, if any, lists all acceptance requirements.
+
+## Required Output
+
+Generate exactly one review artifact: `revision_notes.md`.
+
+Place it inside the reviewed task directory unless the user specifies another destination. Do not create `form_response.md`. Do not create a corrected zip. Do not modify any source task file.
+
+`revision_notes.md` should follow the structured review style from the Terminus task review rule:
+
+```markdown
+# Review report: <task-name>
+
+Status: PASS, REQUEST CHANGES, or DECLINE.
+
+Task location: `<path>`
+
+## Summary
+
+Two to four sentences describing what the task asks, what the correction attempted, and the overall review outcome.
+
+## Blocking issues
+
+Numbered list of high-severity issues. For each issue include the file or component, problem, evidence, and required fix. Write `none` if there are no blocking issues.
+
+## Medium / low findings
+
+List non-blocking concerns or cleanup requests. Write `none` if there are no medium or low findings.
+
+## Validation reviewed
+
+Summarize the submitter's validation notes and any validation you ran or did not run. Use the terms "oracle run" and "LLMaJ check" when applicable.
+
+## Overall recommendation
+
+READY TO ACCEPT, NEEDS REVISION, or DECLINE, with a short rationale.
+
+## Summary by category
+
+Alignment
+
+1. Instructions not tested
+
+<issue lead or none>
+
+2. Excessive test coverage
+
+<issue lead or none>
+
+Verifier
+
+<issue lead or none>
+
+Dockerfile
+
+<issue lead or none>
+
+Task files and assets
+
+<issue lead or none>
+
+task.toml
+
+<issue lead or none>
+
+Oracle solution
+
+<issue lead or none>
+
+Validation and submission notes
+
+<issue lead or none>
+
+Other
+
+<issue lead or none>
+```
+
+In the Summary by category section, each issue lead must be on its own line. Put one to three concise prose sentences after the lead. If a category has no issues, write `none`.
+
+## Review Workflow
+
+1. Read the submitter's notes, including any existing `form_response.md`, reviewer comments, platform notes, or validation summaries.
+2. Read the eval output included with the task, usually in `README.md`. If no eval output is present, say so in `revision_notes.md`.
+3. Inspect the full corrected task package, including `instruction.md`, `task.toml`, `environment/`, `solution/`, `tests/`, assets, and any extra files.
+4. Compare the eval output, submitter's claimed fixes, and actual file changes. Confirm the correction addresses the root cause rather than only the immediate symptom.
+5. Reproduce validation for every correction review. Run the oracle through the supported wrapper, then run the LLMaJ check. Use supported repository workflows, not raw Docker commands, for oracle or task verifier runs.
+6. Check for additional issues beyond the reported eval output.
+7. Write `revision_notes.md` with a clear accept, request changes, or decline recommendation.
+
+## Review Outcomes
+
+Use PASS when the corrected task is valid, task intent is preserved, the eval issue is fixed, validation is reproducible or adequately documented, and no blocking issues remain.
+
+Use REQUEST CHANGES when the correction is incomplete, validation fails, task files are inconsistent, notes are insufficient, or additional fixable blocking issues remain.
+
+Use DECLINE when the task is fundamentally unfixable under the correction rules, the correction changes the task objective, the submitter weakened tests to force a pass, edited instructions inappropriately, or made the package non-reproducible.
+
+## Eval Output Criteria
+
+Read the eval output as evidence, not as a complete checklist. It may be incomplete, stale, or a false positive.
+
+Look for these reported issue types:
+
+- Test design or under-specified verifier coverage.
+- Incorrect or low-quality reference solution.
+- Extra meta, cache, or cleanup-required files.
+- Performance, scoring, optimization, or threshold coverage gaps.
+- Weak anti-cheating coverage.
+- Tests, solutions, reference answers, or hidden artifacts exposed to the agent runtime.
+- Reward file or test runner result-handling problems.
+- Test and instruction misalignment.
+- Dependency, packaging, metadata, or reproducibility problems.
+
+If the eval output is a false positive, the review must explain why and cite the package evidence or validation result that proves the task is valid as corrected.
+
+## Reproduction and Validation Criteria
+
+When validating, check whether the correction can be reproduced from a clean environment:
+
+- Environment builds successfully as part of the oracle run.
+- Oracle run completes successfully.
+- Oracle produces the required output files.
+- Verifier tests pass for the oracle output.
+- `tests/test.sh` writes the required reward file.
+- LLMaJ check was run after oracle success.
+- Dependencies and required assets are available from the task package, not hidden local state.
+- Validation notes are specific enough for another reviewer to reproduce.
+
+If a validation command cannot be run, state that clearly in `revision_notes.md`, explain the blocker, and treat missing validation as a review issue unless the user explicitly accepts a static-only review.
+
+Do not run raw `docker build`, `docker run`, `docker exec`, or `docker compose` commands to execute task tests, oracle, or verifier. Use the supported wrapper commands when validation is requested.
+
+Do not build or create zip files. If packaging feedback is needed, mention the correct zip command pattern without running it.
+
+## Source of Truth and Change Boundaries
+
+The reviewer should verify that the submitter respected these correction boundaries:
+
+- Allowed: fixed broken paths in environment, tests, solution, or assets.
+- Allowed: added missing pinned dependencies when required for reproducibility.
+- Allowed: corrected Dockerfile copy paths or runtime setup.
+- Allowed: fixed oracle errors so the reference solution solves the task as written.
+- Allowed: fixed verifier or test runner bugs, including reward file handling.
+- Allowed: strengthened tests that were too shallow, permissive, or missing required behavior coverage.
+- Not allowed: editing `instruction.md`.
+- Not allowed: rewriting the task objective.
+- Not allowed: weakening tests so incorrect outputs pass.
+- Not allowed: removing tests merely to force a pass.
+- Not allowed: copying solution, tests, or hidden answers into the task image.
+- Not allowed: relying on hidden local files, cached state, or manual setup outside the task package.
+- Not allowed: unnecessary rewrites that change difficulty or task intent.
+
+If the only apparent fix would require instruction changes, request that the submitter mark or document the task as unfixable rather than editing instructions.
+
+## File Review Checklist
+
+### instruction.md
+
+Review instructions only for alignment. Do not accept instruction edits in this workflow.
+
+Check that:
+
+- The correction did not alter `instruction.md`.
+- Task files, oracle, and tests are consistent with the instructions.
+- Any instruction ambiguity or impossibility is documented instead of silently patched.
+- Required behavior described in the instructions is tested or clearly covered by verifier behavior.
+- Tests do not enforce behavior that the instructions do not require.
+
+### task.toml
+
+Check that:
+
+- TOML syntax is valid.
+- Required fields are present for the TB1 package format used by the task.
+- Timeouts are reasonable for oracle and verifier runs.
+- Tags, categories, and metadata are valid if required by the assignment.
+- Configuration matches the actual task structure.
+- The correction did not introduce metadata drift or invalid paths.
+
+### environment/Dockerfile
+
+Check that:
+
+- The environment contains dependencies needed by the task.
+- Language dependencies are pinned where required.
+- Required task files and assets are copied or available at the expected paths.
+- The working directory is correct.
+- Tests, solution files, reference answers, and hidden verifier artifacts are not copied into the agent image.
+- The image does not rely on local-only files.
+- The submitter did not change the base image solely to add a digest unless that was necessary for a concrete TB1 issue.
+- Existing apt installs, CA certificate setup, comments, or template boilerplate were not removed unless they caused a concrete task failure or exposed tests or solutions.
+
+### Task Files and Assets
+
+Check that:
+
+- All files referenced by instructions, solution, tests, Dockerfile, and metadata exist.
+- Filenames, extensions, and case match exactly.
+- Assets are available at the paths used by the oracle and verifier.
+- Archives or binary files can be opened or extracted as expected.
+- Eval output is retained if required by the project.
+- No required file is missing.
+- No hidden local state or stale generated output is required for success.
+
+### solution/solve.sh
+
+Check that:
+
+- The oracle solution runs successfully in the task environment.
+- It uses provided task files correctly.
+- It produces all required output files.
+- It is deterministic.
+- It exits on failure rather than silently continuing.
+- It does not rely on local-only or hidden files.
+- It does not solve a different version of the task.
+- It demonstrates a real solving process instead of simply echoing, copying, or hardcoding the final answer.
+
+### tests/test.sh
+
+Check that:
+
+- The runner executes the intended verifier.
+- It installs test-only dependencies if needed.
+- Dependencies installed in the runner are pinned where required.
+- It invokes the correct `test_outputs.py` path.
+- It writes `/logs/verifier/reward.txt` reliably.
+- Passing tests write reward `1`.
+- Failing tests write reward `0`.
+- It reports or exits with the real verifier status.
+- It does not write reward `1` unconditionally.
+- It does not exit before writing the reward file.
+- It preserves a working TB1 runner style instead of being rewritten solely to match a Terminus Edition 2 template.
+
+### tests/test_outputs.py
+
+Check that:
+
+- Tests verify behavior from `instruction.md`.
+- Tests are deep enough to reject incomplete, trivial, copied, fabricated, empty, or hardcoded outputs when practical.
+- Tests use correct paths.
+- Tests do not require hidden information.
+- Tests do not fail valid outputs because of incidental formatting unless formatting is part of the task.
+- Tests do not pass invalid or empty outputs.
+- Tests avoid brittle exact output matching unless exact formatting is required.
+- Tests avoid implementation checks such as grepping source for required code patterns.
+- Tests include useful failure messages.
+- Tests align with oracle output and task assets.
+
+## Common Issue Categories
+
+Use these categories when writing `revision_notes.md`.
+
+### Test Design / Under-Specified Unit Tests
+
+Flag when required behavior from `instruction.md` is not tested, tests are too shallow, tests only check file existence or loose shape, or hardcoded expected values hide incorrect calculations.
+
+A good correction strengthens verifier coverage without adding requirements that are absent from `instruction.md`.
+
+### Incorrect Reference Solution
+
+Flag when the oracle passes current tests but relies on stale logic, fixture-specific assumptions, incorrect formulas, incorrect schemas, incorrect output formatting, hardcoded answers, or shortcuts that do not reflect the task as written.
+
+The oracle should demonstrate the intended solution approach and remain deterministic.
+
+### Extra Meta / Cache Artifacts
+
+Flag cleanup-required files that should not be submitted, including:
+
+- `__MACOSX/`
+- `.DS_Store`
+- `.ruff_cache/`
+- `.hypothesis/`
+- `.snorkel_config`
+- `.claude/`
+- `.python-version`
+- `.ruffignore`
+- `.tbench-testing/`
+- Python `__pycache__/` or `*.pyc`
+- CMake, ninja, compiled, or other build artifacts
+- Editor swap files and local logs
+
+Do not flag intentional task files such as `.dockerignore`, `.gitignore`, required `.env` files, or `.gitkeep` placeholders merely because they are hidden files.
+
+### Performance-Based Test Gap
+
+Flag when the task requires performance, optimization quality, scoring behavior, ranking, thresholds, or resource constraints, but the verifier does not check them deeply enough.
+
+Also flag brittle or hardware-dependent timing assertions. Prefer deterministic behavioral, scoring, ranking, or output-quality checks over elapsed-time assertions.
+
+### Weak Anti-Cheating Coverage
+
+Flag when a trivial, copied, fabricated, hardcoded, empty, or shortcut output could pass.
+
+Also flag when tests, solution files, reference answers, helper files with solution logic, or verifier-only artifacts are exposed to the agent runtime through Dockerfile copy statements, build context leaks, or misplaced files.
+
+### Test Runner / Harness Issue
+
+Flag when the runner fails before writing reward, writes the wrong reward, hides pytest failures, invokes the wrong verifier, misses required test dependencies, or does not propagate verifier results.
+
+The most common blocker is an unconditional `echo 1 > /logs/verifier/reward.txt` after pytest. A valid runner must write `1` only on success and `0` on failure.
+
+### Test / Instruction Misalignment
+
+Flag when tests enforce behavior, wording, exact values, formatting, implementation details, file paths, or side effects that are not stated or implied by `instruction.md`.
+
+Also flag when `instruction.md` promises behavior that no verifier checks. In a correction review, ask the submitter to align tests and package behavior without editing the instructions.
+
+### Dependency, Packaging, Metadata, or Reproducibility Issue
+
+Flag when dependencies are missing or unpinned where required, metadata is invalid, package paths do not match, the task depends on hidden local files, or validation only passes due to cached state.
+
+### Oracle / Verifier Consistency Issue
+
+Flag when oracle output and verifier expectations disagree, when the verifier passes outputs that the oracle would not produce, or when the oracle cannot pass the verifier from a clean environment.
+
+## Non-Issues
+
+Do not request changes solely for:
+
+- Canary strings.
+- Missing or malformed rubric files.
+- Missing `# Rubric 1` headings.
+- Lack of CTRF output in a TB1 runner.
+- A working uv venv plus `uv pip install pytest` plus `uv run pytest` runner style.
+- Lack of Docker image digest when there is no concrete TB1 validity issue.
+- Existing comments, CA certificate setup, or apt installs that are not causing a concrete issue.
+
+## Revision Feedback Requirements
+
+If requesting changes, include every known acceptance requirement in one pass.
+
+For each issue, include:
+
+- Area: Docker, task files, oracle solution, tests, dependencies, paths, reward file, metadata, validation, or other.
+- Issue category: one of the common issue categories above.
+- Problem: what is wrong.
+- Evidence: eval output, failed validation, error message, missing file, mismatch, file content, or review observation.
+- Required fix: what must be true for the issue to be resolved.
+- Status: unresolved, needs revision, or flagged for reviewer judgment.
+
+Avoid vague feedback such as "fix tests" or "task still broken." Be specific enough that the submitter can act without guessing.
+
+Do not hold back known acceptance requirements for a later review round.
+
+Good revision feedback should look like:
+
+```markdown
+Revision required before acceptance:
+
+1. `environment/Dockerfile` still does not copy `data/input.csv` into `/app/data/input.csv`. The oracle fails with `FileNotFoundError` when run from a clean build.
+
+2. `tests/test.sh` exits before writing the reward file when pytest fails. Update the test runner so the required reward output is always written.
+
+3. The verifier expects `/app/output/result.json`, but the oracle writes `/app/result.json`. Align the implementation files without editing `instruction.md`.
+
+Acceptance requirements:
+
+- Clean Docker build passes.
+- Oracle runs successfully from a clean environment.
+- Verifier passes for the oracle.
+- Reward file is written on completion.
+```
+
+## Review Report Rules
+
+Use repo-relative paths when possible.
+
+Lead with findings, ordered by severity. Keep summaries brief and secondary.
+
+Do not include a long changelog of every file inspected. Mention files only when they support a finding or validation conclusion.
+
+When there are no issues, say that clearly and mention any residual validation gaps, such as validation not run locally.
+
+## Summary by Category Rules
+
+Every `revision_notes.md` must end with a "Summary by category" block.
+
+Use these exact headings in this order:
+
+Alignment
+
+1. Instructions not tested
+2. Excessive test coverage
+
+Verifier
+
+Dockerfile
+
+Task files and assets
+
+task.toml
+
+Oracle solution
+
+Validation and submission notes
+
+Other
+
+Under each category, write each issue with the issue lead on its own line followed by one to three concise sentences. If there are no issues, write `none`.
+
+Category meanings:
+
+- Alignment > Instructions not tested: behavior promised by instructions but not verified.
+- Alignment > Excessive test coverage: behavior enforced by tests but not required by instructions.
+- Verifier: `tests/test.sh`, `tests/test_outputs.py`, reward handling, dependency setup, pytest invocation, and verifier correctness.
+- Dockerfile: runtime setup, dependency pins, COPY paths, build context, tests or solution exposure, hidden answer exposure, and local-only files.
+- Task files and assets: missing, misplaced, stale, generated, cache, binary, fixture, archive, data, or path issues.
+- task.toml: metadata, timeout, syntax, and configuration issues.
+- Oracle solution: `solution/solve.sh` correctness, determinism, hardcoding, path use, and output generation.
+- Validation and submission notes: missing or failed oracle run, LLMaJ check, verifier run, reward file evidence, or insufficient notes.
+- Other: cleanup, typos, reviewer judgment, unfixable-task concerns, or issues outside the categories above.
+
+## Static Review Boundaries
+
+Correction reviews require validation runs. Run the oracle through the supported wrapper and run the LLMaJ check before finalizing `revision_notes.md`. You may also read files, search the task package, inspect diffs, and reason about correctness.
+
+Never alter task files during review. If you discover a needed fix, write it in `revision_notes.md` instead of applying it.
