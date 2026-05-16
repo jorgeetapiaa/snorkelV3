@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md thoroughly describes all behavior that the tests verify: JSON schema fields (sampling_rate, duration_seconds, n_channels, n_samples, channels, bands, dominant_peaks, coherence_maxima), exact structure of each entry, band ranges, spectrogram file naming patterns, count expectations (50 peaks, 225 coherence entries, 50 PNGs), CLI arguments (--bands, --output-dir, --fs, --help), output filenames (/output/summary.json, /output/spectrograms/*.png), algorithmic details (wavelet type, Welch parameters, Butterworth order, dB formula), and data validation criteria. The 'Data Validation' and 'Algorithmic Correctness Verification' sections explicitly describe what tests will check, including peak frequency variation, power variation, coherence variation, frequency resolution (129 bins), and that band powers should be negative. All behaviors tested are clearly specified in the instruction.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests comprehensively cover the behavior described in instruction.md: JSON schema validation (all fields), correct number of entries (50 peaks, 225 coherence), band ranges, spectrogram existence and count (50 PNGs), CLI arguments (--bands, --output-dir, --fs, --help), sampling rate, channels, channel pair sorting, peak frequencies within bands, coherence values in [0,1], duration matching CSV, n_samples matching CSV, Welch PSD correctness (frequency resolution, bin count), wavelet denoising verification, bandpass filter correctness, power variation, coherence variation, and spectrogram size properties. The tests cover all major requirements from the instruction. One minor gap: the instruction specifies spectrogram visual details (x-axis label, y-axis label, title format, green overlay, red circle marker, figure size) but tests only check file size, not visual content. However, this is a reasonable limitation of automated testing and the overall coverage is excellent.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The test file is well-organized with clear, descriptive function names and docstrings. Each test has a specific purpose indicated by its name (e.g., test_summary_json_schema, test_alpha_peak_frequency_in_band, test_coherence_channel_pairs_sorted). Anti-cheating tests are clearly labeled with 'Anti-cheating:' prefix in their docstrings. Assertions include informative error messages. The helper function run_solution() is cleanly separated. Tests progress logically from basic existence checks to schema validation to anti-cheating measures to algorithmic correctness.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task has strong anti-cheating measures. Tests verify: (1) peak frequencies vary across bands with increasing mean frequencies (delta < theta < alpha < beta < gamma), (2) power values vary across channels (std >= 0.01), (3) coherence values vary across pairs (std >= 0.001), (4) duration computed from actual CSV timestamps, (5) n_samples matches CSV row count, (6) Welch PSD frequency resolution matches nperseg=256 (129 bins, 1.95 Hz resolution), (7) wavelet denoising is verified by checking delta power > gamma power for most channels, (8) bandpass filter correctness verified by checking peaks near band centers. The solution and tests are not copied into the Docker image. The agent cannot trivially fabricate results since multiple tests cross-check computational consistency with the actual EEG data.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md provides an explicit JSON schema example for /output/summary.json with all required fields documented: sampling_rate (number), duration_seconds (number), n_channels (number), n_samples (number), channels (array of strings), bands (array of objects with name and range), dominant_peaks (array of objects with channel, band, peak_frequency_hz, peak_power_db, band_power_db), and coherence_maxima (array of objects with channel_pair, band, max_coherence, frequency_hz). The exact counts are specified (n_channels \u00d7 n_bands for peaks, 45 pairs \u00d7 n_bands for coherence). The spectrogram file naming pattern is also explicitly defined ({channel}_{band}_spectrogram.png). The schema is presented as normative requirements, not just examples.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile pins all Python dependencies to exact versions: numpy==1.26.4, pandas==2.1.4, scipy==1.11.4, pywavelets==1.6.0, matplotlib==3.8.2. The test.sh installs pytest==8.4.1 and pytest-json-ctrf==0.3.5 with pinned versions as well. The base image python:3.11-slim is pinned to a specific minor version. apt packages (gcc) are not pinned which is acceptable per the criteria.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "No typos found in filenames, paths, commands, or variable names. The file references are consistent: /workspace/eeg_data.csv, /output/summary.json, /output/spectrograms/, /solution/solution.py. The CLI argument names match between instruction.md and the solution (--bands, --output-dir, --fs). Band names (delta, theta, alpha, beta, gamma) are consistently spelled throughout. Channel names match between the CSV and the instruction.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies workspace/ to /workspace/ with 'COPY workspace/ /workspace/'. There is no COPY of tests/ or solution/ into the image. The Dockerfile even has a comment noting this: '# Copy workspace data (NOT solution or tests)'. The solution and tests are mounted at runtime.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "Test-only dependencies (pytest==8.4.1, pytest-json-ctrf==0.3.5) are installed in tests/test.sh at runtime, not in the Dockerfile. The Dockerfile only installs the core scientific computing libraries needed by the solution (numpy, pandas, scipy, pywavelets, matplotlib). This properly isolates test dependencies.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution.py implements a full EEG signal processing pipeline: loading CSV data, wavelet denoising (db4, level 5, soft thresholding), Butterworth bandpass filter design, zero-phase filtering, Welch PSD computation, dominant peak finding, coherence calculation, spectrogram plotting, and JSON output generation. It derives all results through actual computation on the input data, not by echoing pre-computed answers.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md explicitly states all output file paths: '/output/summary.json' (with full schema), '/output/spectrograms/*.png' with the naming pattern '{channel}_{band}_spectrogram.png'. The input file '/workspace/eeg_data.csv' is also explicitly mentioned. The output directory default '/output' and the CLI argument to change it are documented.",
+      "outcome": "pass"
+    }
+  }
+}

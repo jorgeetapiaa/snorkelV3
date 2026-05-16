@@ -13,6 +13,7 @@ This is a review workflow, not a correction workflow. Do not alter the task pack
 
 - Review the entire corrected task package, not just the issue mentioned in the eval output.
 - When the original task package is available, compare it against the corrected task uploaded by the submitter. Confirm that the correction addresses all issues without changing the task objective.
+- When the user provides two zip files or two package paths in chat, you MUST compare the original and corrected packages before deciding. Verify they are the same task by comparing `instruction.md`, task identity/domain, expected inputs and outputs, package layout, metadata, tests, solution, Dockerfile, and assets. Do not rely on directory names alone. If the corrected package is an unrelated task, replaces the original objective, or rewrites broad areas unrelated to the claimed fix, this is a blocking issue and should normally be DECLINE.
 - The whole task must be valid before acceptance unless the submitter has deemed the task unresolvable under the no-instruction-edits rule and the reviewer agrees.
 - Treat the downloaded task package as the source of truth.
 - Preserve the original task intent. Do not suggest rewrites, simplifications, or difficulty changes unless they are required for validity.
@@ -34,15 +35,17 @@ The whole task must be valid before acceptance unless the submitter has deemed t
 Follow this sequence for every review:
 
 1. Read the submitter's notes.
-2. Read the eval output included with the task.
-3. Inspect the files changed by the submitter.
-4. Review `instruction.md` for context, but do not require or accept instruction edits.
-5. Build the task environment from scratch as part of the oracle run.
-6. Run the oracle solution through the supported wrapper for every correction review.
-7. Run the LLMaJ check after the oracle run for every correction review.
-8. Confirm the reward file is written.
-9. Check that the reported eval issue is fixed.
-10. Check the entire task package for consistency and reproducibility.
+2. Identify the original package and corrected package from the zip files or paths provided in chat.
+3. Compare the original and corrected packages before validation. Check file manifests, `instruction.md`, `task.toml`, `environment/`, `solution/`, `tests/`, assets, and any extra files so you know exactly what changed and whether those changes are scoped to the claimed correction.
+4. Read the eval output included with the task.
+5. Inspect the files changed by the submitter.
+6. Review `instruction.md` for context, but do not require or accept instruction edits.
+7. Build the task environment from scratch as part of the oracle run.
+8. Run the oracle solution through the supported wrapper for every correction review.
+9. Run the LLMaJ check after the oracle run for every correction review.
+10. Confirm the reward file is written.
+11. Check that the reported eval issue is fixed.
+12. Check the entire task package for consistency and reproducibility.
 
 ### What Reviewers Should Check
 
@@ -88,6 +91,9 @@ Instructions:
 
 Task files and assets:
 
+- The original and corrected package manifests were compared.
+- The corrected package is the same task as the original package.
+- Any added, removed, renamed, or modified files are necessary for the claimed correction.
 - Required files are present.
 - Paths match solution, tests, and environment.
 - Assets are copied or mounted correctly.
@@ -261,12 +267,14 @@ Do not build or create zip files. If packaging feedback is needed, mention the c
 
 The reviewer should verify that the submitter respected these correction boundaries:
 
+- Required: compare the provided original and corrected zip files or extracted package directories. Treat a missing comparison as an incomplete review.
 - Allowed: fixed broken paths in environment, tests, solution, or assets.
 - Allowed: added missing pinned dependencies when required for reproducibility.
 - Allowed: corrected Dockerfile copy paths or runtime setup.
 - Allowed: fixed oracle errors so the reference solution solves the task as written.
 - Allowed: fixed verifier or test runner bugs, including reward file handling.
 - Allowed: strengthened tests that were too shallow, permissive, or missing required behavior coverage.
+- Not allowed: replacing the original task with a different task package, even if the replacement package validates successfully.
 - Not allowed: editing `instruction.md`.
 - Not allowed: rewriting the task objective.
 - Not allowed: weakening tests so incorrect outputs pass.
@@ -319,6 +327,9 @@ Check that:
 
 Check that:
 
+- The original and corrected package manifests were compared when both are available.
+- The corrected package keeps the same task identity, domain, input files, output files, and objective as the original unless a specific file-level correction requires a narrow path or asset change.
+- File additions, removals, renames, and edits are scoped to the reported correction and do not silently replace unrelated task content.
 - All files referenced by instructions, solution, tests, Dockerfile, and metadata exist.
 - Filenames, extensions, and case match exactly.
 - Assets are available at the paths used by the oracle and verifier.

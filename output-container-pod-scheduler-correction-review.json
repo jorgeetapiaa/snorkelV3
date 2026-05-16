@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md thoroughly describes all behavior that tests verify: the CPU alignment algorithm (with formula and examples), the constraints (all pods included once, cpu_class >= aligned_cpu, same config in a group, memory_class=4, zone_id=1, max 5 unique configs globally, max 70 total groups globally, cpu_class multiple of 256), the output schema (pod_id, node_group_id, config with cpu_class/memory_class/zone_id), the output file paths, and the performance thresholds (total cost, waste ratio, p95 latency, weighted p95 latency, sequential scheduling cost for each queue). The tests check file existence, input integrity, schema compliance, config feasibility, group consistency, coverage/no-duplicates, global config/group limits, and performance thresholds\u2014all of which are explicitly described in the instruction.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests cover: output file existence, input data integrity (SHA256 hashes), schema validation (cpu_class alignment, memory_class, zone_id), config feasibility (cpu_class >= aligned_cpu for every pod), group consistency (all pods in a group share the same config, config cpu_class >= max aligned CPU in group), coverage completeness (no missing/duplicate pods), global config limit (<=5), global group limit (<=70), and performance thresholds (cost, waste_ratio, p95_latency, weighted_p95_latency, sequential_scheduling_cost for all three queues). All major behaviors described in instruction.md are tested.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The test file is well-organized with clear section headers (SCHEMA AND FUNCTIONAL TESTS, CONFIG FEASIBILITY TESTS, GLOBAL CONSTRAINT TESTS, PERFORMANCE TESTS) separated by comment banners. Each test function has a descriptive docstring explaining what it tests. Helper functions are clearly named (_plan_metrics, _load_pods, _load_plan, _extract_configs, _count_groups). Assertion messages include specific failure details with actual values.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task includes several anti-cheating measures: (1) SHA256 hash verification of input data files to prevent tampering, (2) the scheduling_model.py is provided to the agent as a reference (for optimization), and a separate copy (scheduling_model_for_tests.py) is used for evaluation in tests\u2014while these are identical, the agent doesn't see the tests at runtime, (3) the tests are not copied into the Docker image\u2014only the task_file is copied, (4) performance thresholds require genuine optimization work that can't be trivially bypassed, (5) the baseline scheduler explicitly does NOT meet the thresholds, preventing simple copying. The agent has access to the scheduling model (which it needs to optimize against), but must produce a solution that meets tight thresholds requiring actual algorithmic work.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md explicitly documents the output schema with an example format showing the exact JSON structure: each line must have 'pod_id' (string), 'node_group_id' (string, e.g., 'ng-0001'), and 'config' (object with 'cpu_class' as integer multiple of 256, 'memory_class' as 4, 'zone_id' as 1). The input schema is also documented with field names and types (pod_id: string, cpu_request: integer, memory_request: integer, priority_class: integer 1-10). The example is clearly normative given the surrounding constraint descriptions.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile uses python:3.12.3-slim-bookworm (pinned). In test.sh, uv is pinned to 0.9.5, pytest is pinned to 8.4.1, and pytest-json-ctrf is pinned to 0.3.5. apt packages (curl) are not pinned but that's acceptable. All Python/pip dependencies are properly pinned.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "No typos found in filenames, paths, commands, or variable names. File paths are consistent between instruction.md and the test code (e.g., /app/task_file/input_data/pod_queue_1.jsonl, /app/task_file/output_data/schedule_q1.jsonl). All references are consistent and correct.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only contains 'COPY ./task_file /app/task_file'. It does not copy tests/ or solution/ into the image. Tests are mounted at /tests/ at runtime (as referenced by test.sh: '/tests/test_outputs.py').",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "The Dockerfile only copies the task_file into the image\u2014no pip installs of test dependencies. Test dependencies (pytest, pytest-json-ctrf) are installed in test.sh via uvx at test runtime. curl and uv are also installed in test.sh. The image is clean of test-only deps.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution/solve.sh contains a full Python script that: loads pods from all three queues, computes aligned CPU values, selects optimal configs using percentile-based selection, assigns pods to configs using bisect, splits pods into groups using a DP/greedy approach based on priority, and writes the output files. It derives the answer through computation, not by echoing pre-computed results.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md explicitly states the required output filenames: '/app/task_file/output_data/schedule_q1.jsonl', '/app/task_file/output_data/schedule_q2.jsonl', '/app/task_file/output_data/schedule_q3.jsonl'. These are listed in both the Goal section and the Deliverables section at the end.",
+      "outcome": "pass"
+    }
+  }
+}
