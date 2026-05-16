@@ -47,6 +47,22 @@ Follow this sequence for every review:
 11. Check that the reported eval issue is fixed.
 12. Check the entire task package for consistency and reproducibility.
 
+### LLMaJ Command
+
+Run the LLMaJ check from the repository root with `stb harbor check`, not `harbor tasks check` or any alternate command. Use this exact pattern:
+
+```bash
+stb harbor check -m @anthropic/claude-opus-4-6 -o "output-<task-name>-review.json" "<task-directory>"
+```
+
+For example:
+
+```bash
+stb harbor check -m @anthropic/claude-opus-4-6 -o "output-hmac-sha384-jwt-cli-review.json" "correction_review/85fd8686-8c1f-4b0d-a7dd-9e49f686ec20_submission/hmac-sha384-jwt-cli"
+```
+
+The task directory must be the extracted task package directory, quoted as one continuous shell argument. If the terminal display wraps the path onto a second visual line, treat that as visual wrapping only; do not insert an actual newline into the command.
+
 ### What Reviewers Should Check
 
 - Actual issue fixed: the correction addresses the root cause described by the eval output or discovered during reproduction.
@@ -258,6 +274,14 @@ When validating, check whether the correction can be reproduced from a clean env
 - Validation notes are specific enough for another reviewer to reproduce.
 
 If a validation command cannot be run, state that clearly in `revision_notes.md`, explain the blocker, and treat missing validation as a review issue unless the user explicitly accepts a static-only review.
+
+The required LLMaJ command is:
+
+```bash
+stb harbor check -m @anthropic/claude-opus-4-6 -o "output-<task-name>-review.json" "<task-directory>"
+```
+
+Use a repo-relative task directory such as `"correction_review/85fd8686-8c1f-4b0d-a7dd-9e49f686ec20_submission/hmac-sha384-jwt-cli"`. Keep the quoted task path as one argument.
 
 Do not run raw `docker build`, `docker run`, `docker exec`, or `docker compose` commands to execute task tests, oracle, or verifier. Use the supported wrapper commands when validation is requested.
 

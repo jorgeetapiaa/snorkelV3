@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md describes all the major behavior that the tests verify: init command, generate/verify/refresh/revoke token commands, key rotation, database migration, configuration updates, status, recovery, file paths, exact config structure, JWT claims (username, exp, jti, iat), HS384 algorithm, secret key permissions (0o600), database tables (tokens, revoked_tokens, schema_version), and backward compatibility after rotation. Tests check a subset of these (e.g., test_token_structure checks username/exp/jti but not iat, test_system_status checks some status keys). However, all behaviors the tests actually verify ARE described in the instruction. The tests do not verify anything that is not mentioned in instruction.md. The instruction specifies filenames, exact CLI syntax, exact output strings, and JSON schema keys. PASS because what tests verify is covered in instruction.md.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "Several explicit requirements in instruction.md are not tested: (1) the 'iat' claim in JWT tokens is not verified (test_token_structure checks username, exp, jti but not iat); (2) secret key minimum 48-byte length is not tested; (3) the status command's 'current_key_age_hours' and 'old_keys_count' keys are not asserted (test_system_status checks active_tokens, revoked_tokens, schema_version, config but not these two); (4) all exact initial config values are not fully checked (only database_schema_version and key_rotation_enabled are checked); (5) the 24-hour backward compatibility window for old keys is not tested; (6) recovery from database corruption is not tested (test just runs recover on a healthy system); (7) concurrent access handling is not tested (test_concurrent_operations runs sequential operations); (8) validation of invalid configuration changes is not tested. These are significant omissions of explicitly stated requirements.",
+      "outcome": "fail"
+    },
+    "informative_test_structure": {
+      "explanation": "The test file is well-organized with clear function names that describe what is being checked (test_system_initialization, test_cli_exists, test_generate_command, test_token_structure, test_token_uses_hs384_algorithm, etc.). Each test has a docstring or clear assertion messages. The tests are logically grouped and follow a natural progression from basic (initialization, CLI exists) to advanced (key rotation, migration, backward compatibility, concurrent operations). The structure is readable and maintainable.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task does not include the solution or tests in the Docker image at runtime - the Dockerfile only installs dependencies. The agent doesn't have access to the test file or solution during execution. The task requires the agent to build a functional system from scratch, and tests verify behavior dynamically (generating tokens, verifying them, rotating keys, etc.) rather than checking for static content. There are no external resources that leak answers, and the test behavior is non-trivial (actual JWT encoding/decoding with cryptographic verification). However, the solution/solve.sh contains the complete implementation which could potentially be accessible if mounted, but per the Harbor framework, solution/ and tests/ are not mounted into the agent container. PASS.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md explicitly defines: (1) the exact JSON schema for jwt_config.json with all keys and their initial values; (2) the exact JWT claims required (username, exp, jti, iat); (3) the exact keys required in the status JSON output (active_tokens, revoked_tokens, schema_version, current_key_age_hours, old_keys_count, config); (4) the database tables required (tokens, revoked_tokens, schema_version); (5) the exact output strings for commands (e.g., 'Valid', 'Invalid: <reason>', 'Token revoked successfully', 'Recovery completed - checked system integrity'). The schema is explicitly documented, not just implied by examples.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile pins all pip packages: PyJWT==2.8.0, pytest==8.4.1, pytest-json-ctrf==0.3.5. The base image python:3.11-slim is tagged to a specific minor version. The instruction also specifies PyJWT==2.8.0 as a constraint. No unpinned dependencies are present.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I reviewed all files for typos in filenames, paths, commands, and variable names. The instruction references /app/jwt_cli.py, /app/jwt_config.json, /app/secret.key, /app/jwt.db, /app/jwt.log, /app/old_keys.json - all consistent. Commands like 'jwt-cli init', 'jwt-cli rotate-keys', 'jwt-cli migrate-db' in the requirements section use 'jwt-cli' but the example usage section and tests use 'python /app/jwt_cli.py'. This is a stylistic inconsistency (jwt-cli is the conceptual command name, python /app/jwt_cli.py is the actual invocation) but not a typo that would cause failures - the tests correctly use 'python3 /app/jwt_cli.py'. No actual typos found that would cause failures.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only installs pip packages (PyJWT, pytest, pytest-json-ctrf) and sets WORKDIR and PYTHONPATH. It does not COPY tests/ or solution/ into the image. The tests are mounted at runtime by the Harbor framework.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "The Dockerfile installs pytest==8.4.1 and pytest-json-ctrf==0.3.5, which are test-only dependencies. These should ideally be installed in test.sh rather than baked into the Docker image that the agent uses. The agent only needs PyJWT==2.8.0 for its implementation. Installing test dependencies in the image means they are available to the agent during execution, which is unnecessary and slightly bloats the image, though it doesn't compromise the task integrity.",
+      "outcome": "fail"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution/solve.sh creates the full jwt_cli.py implementation programmatically (writing it via heredoc), then runs initialization and generates test tokens. While it uses 'cat > jwt_cli.py << EOF' to write the code, the code itself is a complete, functional implementation with proper JWT encoding/decoding, SQLite database operations, key rotation logic, argument parsing, etc. This demonstrates the steps an agent would take: creating the config file, writing the implementation, making it executable, and initializing the system. It does not simply echo pre-computed answers.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md explicitly mentions all files the agent must produce: /app/jwt_cli.py (main CLI tool), /app/jwt_config.json (configuration), /app/secret.key (secret key), /app/jwt.db (database), /app/jwt.log (logs), /app/old_keys.json (old keys storage). These are listed in the 'Files' section and throughout the requirements. The tests check for the existence and content of these files, and all filenames are clearly stated in the instruction.",
+      "outcome": "pass"
+    }
+  }
+}
