@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md thoroughly documents all hard constraints (15 of them), the output schema, input schemas, performance thresholds, scoring objectives, and feasibility tolerances. The tests verify all of these documented constraints. There is a minor discrepancy: the TestCompleteSolution class uses lower thresholds (zone_efficiency 0.50, rule_minimization 0.70, security_score 0.72, total_score 0.60) than what instruction.md specifies (0.65, 0.85, 0.75, 0.65). However, the individual TestScoreThresholds tests do match the instruction exactly, and TestCompleteSolution is more of an integration test with a lower bar. The instruction tells the agent to read scripts/model.py for exact scoring logic, which is provided in the environment. Overall, the behavior checked by the individual structural and threshold tests is explicitly described in instruction.md.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests comprehensively cover all hard constraints specified in instruction.md: complete host assignment, no duplicates, zone count limits, zone size limits with colocation tolerance, bandwidth limits, unique IDs, isolation rules, colocation rules, compliance separation, trust level consistency, firewall rule validity/limits, sensitivity gaps, communication requirements, protocol/action enums, and all four scoring thresholds plus total score. The sensitivity_isolation is documented as a soft constraint in the instruction and treated accordingly in tests (no failure for violating it). All important behavior from the instruction is tested.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "Tests are organized into clearly-named classes (TestInputIntegrity, TestStructuralValidity, TestIsolationConstraints, TestColocationConstraints, TestComplianceSeparation, TestSensitivityIsolation, TestCommunicationConstraints, TestTrustLevels, TestFirewallRuleValidity, TestScoreThresholds, TestCompleteSolution). Each test method has a descriptive docstring and provides informative assertion messages listing specific violations. The structure is logical, grouping related checks, and each test name clearly identifies what is being checked.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task implements strong anti-cheating measures: (1) The Dockerfile generates SHA256 checksums of input files and model.py into /checksums.txt (made read-only with chmod 444), and the TestInputIntegrity class verifies these checksums at test time to detect tampering. (2) Tests and solution are not copied into the Docker image. (3) The output directory is explicitly cleared during build. (4) The scoring script model.py is available to the agent for understanding (as stated in instructions), which is appropriate for the task. The checksums prevent an agent from modifying input data or the scoring model to cheat.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md provides exact JSON schemas for all input files (hosts.json, communications.json, policies.json, constraints.json) and the output file (segmentation.json) with explicit field types, enum values, and descriptions. The output schema clearly specifies zones array with zone_id, hosts, and trust_level (with exact enum values), and firewall_rules array with rule_id, source_zone, destination_zone, protocol (tcp|udp), port, and action (always 'allow'). This is normative, not merely an example.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The test.sh pins uv==0.9.18, pytest==8.4.1, and pytest-json-ctrf==0.3.5 with exact versions. The Dockerfile uses python:3.13-slim as the base image, which is a specific tag. No other external dependencies are needed. Pinning is adequate.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I examined all filenames, paths, commands, and variable names across all files. No typos were found that would cause failures or confusion. Paths are consistent (input_data/, output_data/segmentation.json, scripts/model.py). The oracle solver references constraints with comments that have minor inconsistencies with actual values (e.g., comments say 'max_zone_bandwidth=2000' while the file says 2000, which is correct). No problematic typos.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies task_file to /app/task_file (which contains input_data and scripts). It does not COPY the tests/ or solution/ directories. The comment explicitly states 'solution is mounted separately by Harbor'. The tests are run from /tests/ which is mounted at test time.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "Test-only dependencies (uv, pytest, pytest-json-ctrf) are installed in test.sh at test time via pip and uvx, not in the Dockerfile. The Docker image only has the base python:3.13-slim without any test framework pre-installed. This is properly isolated.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The oracle_solver.py does hardcode the zone assignments (host-to-zone mapping) based on pre-analyzed knowledge of the specific input data. However, it dynamically reads the communications.json data and programmatically generates firewall rules by iterating over all communication flows, checking which are cross-zone, deduplicating, and handling bidirectional flows. It reads all input files and builds host maps. While the zone assignment is pre-computed (which is common for oracle solutions that demonstrate feasibility), the firewall rule generation demonstrates the algorithmic process an agent would follow. The solution does not simply echo/cat a pre-built JSON file; it computes part of the answer. This is borderline but acceptable for an oracle solution \u2014 it demonstrates the approach while having pre-analyzed the constraint satisfaction problem for the assignment.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md clearly states: 'Write your solution to output_data/segmentation.json'. The tests check for the file at /app/task_file/output_data/segmentation.json, which matches where the instruction tells the agent to write it relative to the working directory (/app/task_file).",
+      "outcome": "pass"
+    }
+  }
+}

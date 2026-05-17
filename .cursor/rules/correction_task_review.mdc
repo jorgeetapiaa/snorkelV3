@@ -148,18 +148,20 @@ Final decision:
 
 ## Required Output
 
-Generate exactly one review artifact: `revision_notes.md`.
+Generate exactly one review artifact: revision_notes.md.
 
-Place it inside the reviewed task directory unless the user specifies another destination. Do not create `form_response.md`. Do not create a corrected zip. Do not modify any source task file.
+Place it inside the reviewed task directory unless the user specifies another destination. Do not create form_response.md. Do not create a corrected zip. Do not modify any source task file.
 
-`revision_notes.md` should follow the structured review style from the Terminus task review rule:
+revision_notes.md should follow the structured review style from the Terminus task review rule:
+
+Use plain reviewer prose. Do not wrap every path, filename, test name, command, identifier, or literal in inline backticks. Use inline code formatting only when it materially improves clarity, such as distinguishing an exact string from surrounding prose. Avoid polished LLM-style markdown such as bold labels, decorative emphasis, tables, long command blocks, or dense changelog-like formatting. Keep the required headings, but make the body read like direct review feedback.
 
 ```markdown
 # Review report: <task-name>
 
 Status: PASS, REQUEST CHANGES, or DECLINE.
 
-Task location: `<path>`
+Task location: <path>
 
 ## Summary
 
@@ -167,11 +169,11 @@ Two to four sentences describing what the task asks, what the correction attempt
 
 ## Blocking issues
 
-Numbered list of high-severity issues. For each issue include the file or component, problem, evidence, and required fix. Write `none` if there are no blocking issues.
+Numbered list of high-severity issues. For each issue include the file or component, problem, evidence, and required fix. Write none if there are no blocking issues.
 
 ## Medium / low findings
 
-List non-blocking concerns or cleanup requests. Write `none` if there are no medium or low findings.
+List non-blocking concerns or cleanup requests. Write none if there are no medium or low findings.
 
 ## Validation reviewed
 
@@ -222,13 +224,13 @@ Other
 <issue lead or none>
 ```
 
-In the Summary by category section, each issue lead must be on its own line. Put one to three concise prose sentences after the lead. If a category has no issues, write `none`.
+In the Summary by category section, each issue lead must be on its own line. Put one to three concise prose sentences after the lead. If a category has no issues, write none.
 
 ## Review Workflow
 
-1. Read the submitter's notes, including any existing `form_response.md`, reviewer comments, platform notes, or validation summaries.
-2. Read the eval output included with the task, usually in `README.md`. If no eval output is present, say so in `revision_notes.md`.
-3. Inspect the full corrected task package, including `instruction.md`, `task.toml`, `environment/`, `solution/`, `tests/`, assets, and any extra files.
+1. Read the submitter's notes, including any existing form_response.md, reviewer comments, platform notes, or validation summaries.
+2. Read the eval output included with the task, usually in README.md. If no eval output is present, say so in revision_notes.md.
+3. Inspect the full corrected task package, including instruction.md, task.toml, environment/, solution/, tests/, assets, and any extra files.
 4. Compare the eval output, submitter's claimed fixes, and actual file changes. Confirm the correction addresses the root cause rather than only the immediate symptom.
 5. Reproduce validation for every correction review. Run the oracle through the supported wrapper, then run the LLMaJ check. Use supported repository workflows, not raw Docker commands, for oracle or task verifier runs.
 6. Check for additional issues beyond the reported eval output.
@@ -507,11 +509,11 @@ Good revision feedback should look like:
 ```markdown
 Revision required before acceptance:
 
-1. `environment/Dockerfile` still does not copy `data/input.csv` into `/app/data/input.csv`. The oracle fails with `FileNotFoundError` when run from a clean build.
+1. environment/Dockerfile still does not copy data/input.csv into /app/data/input.csv. The oracle fails with FileNotFoundError when run from a clean build.
 
-2. `tests/test.sh` exits before writing the reward file when pytest fails. Update the test runner so the required reward output is always written.
+2. tests/test.sh exits before writing the reward file when pytest fails. Update the test runner so the required reward output is always written.
 
-3. The verifier expects `/app/output/result.json`, but the oracle writes `/app/result.json`. Align the implementation files without editing `instruction.md`.
+3. The verifier expects /app/output/result.json, but the oracle writes /app/result.json. Align the implementation files without editing instruction.md.
 
 Acceptance requirements:
 
@@ -531,9 +533,11 @@ Do not include a long changelog of every file inspected. Mention files only when
 
 When there are no issues, say that clearly and mention any residual validation gaps, such as validation not run locally.
 
+Use plain text for paths, test names, function names, commands, and literal values unless inline code formatting is genuinely needed to avoid ambiguity. Do not backtick every technical phrase. Do not use bold labels, tables, decorative separators, or fenced command blocks in revision notes unless the user specifically asks for them.
+
 ## Summary by Category Rules
 
-Every `revision_notes.md` must end with a "Summary by category" block.
+Every revision_notes.md must end with a "Summary by category" block.
 
 Use these exact headings in this order:
 
@@ -556,22 +560,22 @@ Validation and submission notes
 
 Other
 
-Under each category, write each issue with the issue lead on its own line followed by one to three concise sentences. If there are no issues, write `none`.
+Under each category, write each issue with the issue lead on its own line followed by one to three concise sentences. If there are no issues, write none.
 
 Category meanings:
 
 - Alignment > Instructions not tested: behavior promised by instructions but not verified.
 - Alignment > Excessive test coverage: behavior enforced by tests but not required by instructions.
-- Verifier: `tests/test.sh`, `tests/test_outputs.py`, reward handling, dependency setup, pytest invocation, and verifier correctness.
+- Verifier: tests/test.sh, tests/test_outputs.py, reward handling, dependency setup, pytest invocation, and verifier correctness.
 - Dockerfile: runtime setup, dependency pins, COPY paths, build context, tests or solution exposure, hidden answer exposure, and local-only files.
 - Task files and assets: missing, misplaced, stale, generated, cache, binary, fixture, archive, data, or path issues.
 - task.toml: metadata, timeout, syntax, and configuration issues.
-- Oracle solution: `solution/solve.sh` correctness, determinism, hardcoding, path use, and output generation.
+- Oracle solution: solution/solve.sh correctness, determinism, hardcoding, path use, and output generation.
 - Validation and submission notes: missing or failed oracle run, LLMaJ check, verifier run, reward file evidence, or insufficient notes.
 - Other: cleanup, typos, reviewer judgment, unfixable-task concerns, or issues outside the categories above.
 
 ## Static Review Boundaries
 
-Correction reviews require validation runs. Run the oracle through the supported wrapper and run the LLMaJ check before finalizing `revision_notes.md`. You may also read files, search the task package, inspect diffs, and reason about correctness.
+Correction reviews require validation runs. Run the oracle through the supported wrapper and run the LLMaJ check before finalizing revision_notes.md. You may also read files, search the task package, inspect diffs, and reason about correctness.
 
-Never alter task files during review. If you discover a needed fix, write it in `revision_notes.md` instead of applying it.
+Never alter task files during review. If you discover a needed fix, write it in revision_notes.md instead of applying it.

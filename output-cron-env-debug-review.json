@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md explicitly lists all the issues to fix: missing PATH/virtualenv in cron, percent expansion, relative paths, SSH key permissions (chmod 600), venv shebang, script executable, using python3 in cron entry, absolute paths, and logging to /app/logs/cron.log. It also specifies verifying that /app/logs/etl.log contains success messages. The tests check all of these: SSH key permissions (600), venv shebang, absolute paths in script, environment variables in cron, absolute paths in cron, etl.log with success message, script executable, cron command execution, and no unescaped percents. All tested behavior is described in the instruction.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The instruction specifies 9 fix items plus verification. The tests cover: SSH key permissions (test_ssh_key_permissions), venv shebang (test_script_uses_venv_shebang), absolute paths in script (test_script_uses_absolute_paths), PATH/HOME in cron (test_cron_job_has_proper_environment), absolute paths in cron (test_cron_job_uses_absolute_paths), etl.log with success message (test_etl_log_created), script executable (test_script_executable), cron command execution and cron.log creation (test_cron_command_execution), and percent safety (test_cron_command_has_no_unescaped_percent). All important behaviors from the instruction are tested.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The tests are well-organized as individual pytest functions with descriptive names (e.g., test_ssh_key_permissions, test_script_uses_venv_shebang) and docstrings explaining what each test checks. Helper functions are clearly separated at the top. The test.sh script has a clear sequential flow for setting up the test environment (install uv, create venv, install pytest, run tests).",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The .dockerignore excludes tests/ and solution.sh from the build context, preventing the agent from seeing them inside the container. The solution is not embedded in the environment. The task requires actual debugging work - inspecting files, understanding cron behavior, and making appropriate fixes. The etl_process.py has intentional bugs (relative paths, wrong shebang) and the cron job file has issues (missing env vars, no absolute paths, unescaped percents). There are no mutable external resources or network calls that leak answers.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "This task does not require structured data output (no JSON, CSV, DB schema, or API responses). The task involves fixing configuration files and scripts, then verifying logs are created. Not applicable.",
+      "outcome": "not_applicable"
+    },
+    "pinned_dependencies": {
+      "explanation": "In the Dockerfile: requests==2.32.3 and pandas==2.3.3 are pinned. In test.sh: pytest==8.4.1 is pinned, and uv is installed from a version-specific URL (0.7.13). The base image python:3.13-slim-bookworm is specific. apt packages (cron, openssh-client, rsync) are not pinned but that's acceptable per the criteria.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I reviewed all filenames, paths, commands, and variable names across all files. The paths are consistent (/app/data/input.csv, /app/logs, /app/.ssh/id_rsa, /app/venv/bin/python3, /etc/cron.d/etl-job) across instruction.md, tests, solution, Dockerfile, and environment files. No typos found.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The .dockerignore contains 'tests/', 'solution.sh', and 'run-tests.sh'. The Dockerfile only COPYs etl_process.py and etl-job into the image. Neither the tests/ directory nor solution/ directory are included in the Docker build.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "Test dependencies (pytest, uv) are installed at test runtime in test.sh, not in the Dockerfile. The Dockerfile only installs runtime dependencies (requests, pandas for the ETL script, and system packages cron/openssh-client/rsync). The test.sh script handles installing curl, uv, creating a test venv, and installing pytest.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution/solve.sh derives the answer through actual steps: chmod for SSH keys, sed commands to fix paths in etl_process.py, sed to update the shebang, chmod +x, writing a corrected cron file, restarting cron, and running the command to verify. It performs the actual debugging/fixing steps an agent would perform rather than just echoing the final answer.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction mentions all relevant file paths the agent must interact with: /etc/cron.d/etl-job, /app/etl_process.py, /app/.ssh/id_rsa, /app/data/input.csv, /app/venv/, /app/logs/cron.log, and /app/logs/etl.log. The tests check these same files, and all are explicitly stated in instruction.md.",
+      "outcome": "pass"
+    }
+  }
+}
