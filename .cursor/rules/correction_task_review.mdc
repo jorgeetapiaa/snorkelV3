@@ -40,16 +40,16 @@ Follow this sequence for every review:
 4. Read the eval output included with the task.
 5. Inspect the files changed by the submitter.
 6. Review `instruction.md` for context, but do not require or accept instruction edits.
-7. Build the task environment from scratch as part of the oracle run.
-8. Run the oracle solution through the supported wrapper for every correction review.
-9. Run the LLMaJ check after the oracle run for every correction review.
+7. Start the oracle run through the supported wrapper for every correction review; the task environment builds from scratch as part of this run.
+8. Start the LLMaJ check in parallel with the oracle run for every correction review. Do not wait for the oracle run to finish before launching LLMaJ.
+9. Collect and review both validation results before finalizing the review.
 10. Confirm the reward file is written.
 11. Check that the reported eval issue is fixed.
 12. Check the entire task package for consistency and reproducibility.
 
 ### LLMaJ Command
 
-Run the LLMaJ check from the repository root with `stb harbor check`, not `harbor tasks check` or any alternate command. Use this exact pattern:
+Run the LLMaJ check from the repository root with `stb harbor check`, not `harbor tasks check` or any alternate command. Launch it alongside the oracle run instead of waiting for oracle completion. Use this exact pattern:
 
 ```bash
 stb harbor check -m @anthropic/claude-opus-4-6 -o "output-<task-name>-review.json" "<task-directory>"
@@ -233,7 +233,7 @@ In the Summary by category section, each issue lead must be on its own line. Put
 3. Read the eval output included with the task, usually in README.md. If no eval output is present, say so in revision_notes.md.
 4. Inspect the full corrected task package, including instruction.md, task.toml, environment/, solution/, tests/, assets, and any extra files.
 5. Compare the eval output, submitter's claimed fixes, and actual file changes. Confirm the correction addresses the root cause rather than only the immediate symptom.
-6. Reproduce validation for every correction review. Run the oracle through the supported wrapper, then run the LLMaJ check. Use supported repository workflows, not raw Docker commands, for oracle or task verifier runs.
+6. Reproduce validation for every correction review. Start the oracle run through the supported wrapper and the LLMaJ check together, then wait for both to finish before deciding. Use supported repository workflows, not raw Docker commands, for oracle or task verifier runs.
 7. Check for additional issues beyond the reported eval output.
 8. Write `revision_notes.md` with a clear accept, request changes, or decline recommendation.
 
@@ -272,7 +272,7 @@ When validating, check whether the correction can be reproduced from a clean env
 - Oracle produces the required output files.
 - Verifier tests pass for the oracle output.
 - `tests/test.sh` writes the required reward file.
-- LLMaJ check was run after oracle success.
+- LLMaJ check was started alongside the oracle run, completed, and was reviewed together with the oracle result.
 - Dependencies and required assets are available from the task package, not hidden local state.
 - Validation notes are specific enough for another reviewer to reproduce.
 
@@ -577,6 +577,6 @@ Category meanings:
 
 ## Static Review Boundaries
 
-Correction reviews require validation runs. Run the oracle through the supported wrapper and run the LLMaJ check before finalizing revision_notes.md. You may also read files, search the task package, inspect diffs, and reason about correctness.
+Correction reviews require validation runs. Start the oracle run through the supported wrapper and the LLMaJ check together, without waiting for oracle completion before launching LLMaJ, and review both results before finalizing revision_notes.md. You may also read files, search the task package, inspect diffs, and reason about correctness.
 
 Never alter task files during review. If you discover a needed fix, write it in revision_notes.md instead of applying it.
