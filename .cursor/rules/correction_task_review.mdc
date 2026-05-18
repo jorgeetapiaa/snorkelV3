@@ -12,7 +12,7 @@ This is a review workflow, not a correction workflow. Do not alter the task pack
 ## Core Review Principles
 
 - Review the entire corrected task package, not just the issue mentioned in the eval output.
-- When the original task package is available, compare it against the corrected task uploaded by the submitter. Confirm that the correction addresses all issues without changing the task objective.
+- For fixable correction submissions, the first review action is to compare the original and corrected packages. Inspect the manifest and file-level diff between the two versions, then confirm the actual diff matches the changes described by the submitter.
 - When the user provides two zip files or two package paths in chat, you MUST compare the original and corrected packages before deciding. Verify they are the same task by comparing `instruction.md`, task identity/domain, expected inputs and outputs, package layout, metadata, tests, solution, Dockerfile, and assets. Do not rely on directory names alone. If the corrected package is an unrelated task, replaces the original objective, or rewrites broad areas unrelated to the claimed fix, this is a blocking issue and should normally be DECLINE.
 - The whole task must be valid before acceptance unless the submitter has deemed the task unresolvable under the no-instruction-edits rule and the reviewer agrees.
 - Treat the downloaded task package as the source of truth.
@@ -34,9 +34,9 @@ The whole task must be valid before acceptance unless the submitter has deemed t
 
 Follow this sequence for every review:
 
-1. Read the submitter's notes.
-2. Identify the original package and corrected package from the zip files or paths provided in chat.
-3. Compare the original and corrected packages before validation. Check file manifests, `instruction.md`, `task.toml`, `environment/`, `solution/`, `tests/`, assets, and any extra files so you know exactly what changed and whether those changes are scoped to the claimed correction.
+1. Identify the original package and corrected package from the zip files or paths provided in chat.
+2. For fixable submissions, compare the original and corrected packages before any validation. Check file manifests and the file-level diff across `instruction.md`, `task.toml`, `environment/`, `solution/`, `tests/`, assets, and any extra files so you know exactly what changed.
+3. Read the submitter's notes and confirm the actual diff matches the changes they described. Treat unexplained broad rewrites, objective changes, or unrelated edits as blocking unless the notes justify them and the task intent is preserved.
 4. Read the eval output included with the task.
 5. Inspect the files changed by the submitter.
 6. Review `instruction.md` for context, but do not require or accept instruction edits.
@@ -228,13 +228,14 @@ In the Summary by category section, each issue lead must be on its own line. Put
 
 ## Review Workflow
 
-1. Read the submitter's notes, including any existing form_response.md, reviewer comments, platform notes, or validation summaries.
-2. Read the eval output included with the task, usually in README.md. If no eval output is present, say so in revision_notes.md.
-3. Inspect the full corrected task package, including instruction.md, task.toml, environment/, solution/, tests/, assets, and any extra files.
-4. Compare the eval output, submitter's claimed fixes, and actual file changes. Confirm the correction addresses the root cause rather than only the immediate symptom.
-5. Reproduce validation for every correction review. Run the oracle through the supported wrapper, then run the LLMaJ check. Use supported repository workflows, not raw Docker commands, for oracle or task verifier runs.
-6. Check for additional issues beyond the reported eval output.
-7. Write `revision_notes.md` with a clear accept, request changes, or decline recommendation.
+1. Identify the original and corrected packages, then compare their manifests and file-level diff first for any fixable submission. Confirm the diff is scoped to the claimed correction and preserves the original task intent.
+2. Read the submitter's notes, including any existing form_response.md, reviewer comments, platform notes, or validation summaries, and check that the described changes match the diff between versions.
+3. Read the eval output included with the task, usually in README.md. If no eval output is present, say so in revision_notes.md.
+4. Inspect the full corrected task package, including instruction.md, task.toml, environment/, solution/, tests/, assets, and any extra files.
+5. Compare the eval output, submitter's claimed fixes, and actual file changes. Confirm the correction addresses the root cause rather than only the immediate symptom.
+6. Reproduce validation for every correction review. Run the oracle through the supported wrapper, then run the LLMaJ check. Use supported repository workflows, not raw Docker commands, for oracle or task verifier runs.
+7. Check for additional issues beyond the reported eval output.
+8. Write `revision_notes.md` with a clear accept, request changes, or decline recommendation.
 
 ## Review Outcomes
 
