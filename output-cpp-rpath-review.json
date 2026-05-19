@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md thoroughly describes all behaviors that the tests verify: microservice starts successfully, ldd shows no 'not found', libutils.so dependency chain resolves, RPATH contains /app/libs and /opt/crypto/lib, incorrect RPATH entries must be removed (/usr/local/lib, /usr/lib/x86_64-linux-gnu, /opt/lib), RPATH ordering (/opt/crypto/lib before /app/libs), health check passes, source files unchanged, binary rebuilt after Makefile changes, and no patchelf usage. The 'Success Criteria' section and 'Requirements' section explicitly cover every test that exists in test_outputs.py. The instruction even provides the exact rebuild commands.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests cover all major behaviors described in the instruction: microservice starts (test_microservice_starts), library resolution (test_libutils_resolves, test_libcrypto_utils_resolves, test_all_libraries_resolve), dependency chain (test_libutils_dependency_chain), RPATH correctness (test_rpath_contains_app_libs, test_rpath_contains_crypto_lib), incorrect entries removed (test_rpath_no_incorrect_entries, test_makefile_no_incorrect_rpath_flags), RPATH ordering (test_rpath_ordering), health check (test_health_check_passes), source files unchanged (test_source_files_unchanged), binary rebuilt (test_binary_rebuilt_after_makefile_change), no patchelf (test_no_patchelf_workaround), and Makefile has correct rpath flags (test_makefile_has_correct_rpath_flags). All important behaviors from the instruction are tested.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The test file is well organized with clear, descriptive function names and docstrings explaining what each test verifies. Tests are logically separated by concern (library resolution, RPATH content, RPATH ordering, health check, source integrity, rebuild verification, workaround detection). Each test has informative assertion messages that describe why a failure occurred. The structure is readable and maintainable.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task discourages shortcuts well: (1) tests check the binary's RPATH via readelf, so copying libraries to standard paths wouldn't pass the RPATH ordering test or the incorrect-entries tests; (2) the patchelf workaround test prevents binary patching; (3) source file integrity is checked; (4) binary rebuild timing is verified against Makefile modification time; (5) the Makefile expanded link command is checked via 'make -n -B'. The solution is in solution/ which is not copied into the image. The Dockerfile comments mention 'intentionally do NOT add rpath' which gives a hint but doesn't give away the full solution (RPATH ordering, removing incorrect entries, rebuilding libutils.so). This is acceptable since agents do see environment files.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "This task does not produce structured data output (JSON, CSV, API responses, DB schemas). The task involves fixing a C++ build configuration - outputs are binary artifacts and shell exit codes checked programmatically. Not applicable.",
+      "outcome": "not_applicable"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile uses python:3.13-slim as a pinned base image. apt packages (build-essential, g++, make, binutils, curl) are not pinned, which is acceptable per the criteria. In test.sh, uv is pinned to 0.9.5, pytest is pinned to 8.4.1, and pytest-json-ctrf is pinned to 0.3.5. All pip/Python dependencies are properly pinned.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I reviewed all filenames, paths, commands, and variable names across instruction.md, Dockerfile, Makefile, test_outputs.py, solve.sh, and health_check.sh. All paths are consistent (/app/microservice, /app/libs/libutils.so, /opt/crypto/lib/libcrypto_utils.so, /app/environment/). All variable and function names are correct. No typos found that could cause failures or confusion.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies source files (Makefile, microservice.cpp, libutils.cpp, libutils.h, libcrypto_utils.cpp, libcrypto_utils.h, health_check.sh) into the image. Neither the tests/ directory nor the solution/ directory is copied into the Docker image.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "Test dependencies (pytest, pytest-json-ctrf, curl for uv installation) are all installed in test.sh at verification time, not in the Dockerfile. The Dockerfile only installs build-time dependencies (build-essential, g++, make, binutils, curl). Python is in the base image (python:3.13-slim) which could be considered a test dependency since pytest needs it, but it's also the base image for running the environment. The curl in the Dockerfile is reasonable for the environment setup. This is acceptable.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution/solve.sh demonstrates a complete diagnostic and fix process: it runs ldd and readelf to diagnose, uses sed to modify the Makefile (removing incorrect RPATH entries and adding correct ones), rebuilds the microservice with make, rebuilds libutils.so with proper RPATH flags, and verifies the fix with ldd, readelf, and the health check. It derives the fix through logical steps rather than echoing a pre-computed answer.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "This task does not require the agent to produce output files for tests to check. The tests verify the state of existing files (/app/microservice binary, /app/libs/libutils.so, /app/environment/Makefile) that are already mentioned in the instruction. No separate output files need to be referenced.",
+      "outcome": "not_applicable"
+    }
+  }
+}

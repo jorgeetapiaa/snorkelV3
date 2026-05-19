@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md is extremely thorough. It specifies all input/output schemas with exact field names, types, and formats. It documents all 17 hard constraints, the scoring model with weights and thresholds, the performance thresholds table, additional constraints (pipeline diversity >=4, node diversity >=7, region-aware assignment >=85%, priority ordering, etc.), output filenames, and exact paths. The tests check all of these items. However, there is a notable discrepancy: the scoring model in sync_model_for_tests.py (which is the same as sync_model.py) enforces additional hard constraints that are NOT listed as hard constraints in instruction.md \u2014 specifically, coherence window as a hard constraint (Constraint 6 in the validation), staleness SLO as a hard constraint for critical/high (Constraint 7 with buffer), and strict region matching as a hard constraint (Constraint 8 - every mismatch is a violation). The instruction.md lists coherence window, staleness SLO, and region matching under 'Scoring Constraints' (soft), not under 'Hard Constraints'. Additionally, instruction.md says duration tolerance is 0.1 but the scoring model uses 0.01 tolerance. The instruction also doesn't mention the SLO_BUFFER_MINUTES = 1.0 that the scoring model applies. These hidden/stricter requirements could cause test failures for solutions that follow the instruction literally.",
+      "outcome": "fail"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests comprehensively cover: all hard constraints (data type compatibility, node storage/read capacity, dependency ordering, duration consistency, placement storage calculation, sync-placement matching, feature coverage, critical feature coverage, hot tier requirement, reliability requirement, cost budget, embedding placement, window tightness), performance thresholds (freshness, throughput efficiency, storage balance, pipeline load, coherence, total score), anti-cheating measures (pipeline diversity, node diversity, priority ordering, region-aware assignment), and input integrity (SHA256 checksums). The tests cover essentially all behavior described in the instruction.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The test file is well-organized with clear class-based grouping: TestComprehensiveValidation for hard constraints, TestPerformanceThresholds for scoring thresholds, TestAntiCheating for anti-gaming measures, and TestInputIntegrity for file integrity. Each test method has a clear docstring explaining what it checks. The helper functions and fixtures are cleanly separated at the top. Comments explain constraint numbers and what each section validates. Assertion messages are informative, showing actual vs expected values.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task has multiple anti-cheating measures: (1) SHA256 checksums verify input files haven't been modified, (2) the scoring model is provided in the environment for the agent to read (at /app/task_file/scripts/sync_model.py), not the test version, (3) tests check for pipeline diversity (>=4), node diversity (>=7), region-aware assignment (>=85%), and priority ordering, (4) the solution requires satisfying multiple competing objectives simultaneously, making hardcoding impractical, (5) performance thresholds require actual optimization rather than naive approaches, (6) tests/solution are not copied into the image. The scoring model IS available to the agent (which is appropriate - they need it to optimize), but the exact test thresholds and validation logic (which has stricter tolerances) is not visible to the agent at runtime.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md provides explicit, normative schema documentation for both input and output files. Each field is described with its type, format, and allowed values. The output schema section specifies exact field names, ID formats (SYN-XXXX, PLC-XXXX), sequentiality requirements, and calculation formulas (estimated_duration_minutes = size_mb / throughput_mb_per_minute + latency_minutes, allocated_storage_mb = size_mb * compression_ratio). Output constraints are clearly marked and numbered. The schema is not merely implied by examples \u2014 it is explicitly documented.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile pins pytest==8.4.1. Python 3.11-slim is specified as the base image. No other pip packages are installed. The task only uses Python standard library (json, os, math, collections, dataclasses) so no additional dependency pinning is needed. apt packages (bash) need not be pinned per the criteria.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "No typos found in filenames, paths, commands, or variable names that could cause failures or confusion. The paths referenced in instruction.md (/app/task_file/input_data/*, /app/task_file/output_data/*) match the Dockerfile COPY paths (task_file/input_data -> /app/task_file/input_data). The scoring model file paths are consistent. All field names across instruction, tests, and solution are consistent.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies task_file/input_data and task_file/scripts into the image. Neither tests/ nor solution/ directories are included in the Docker build. The test.sh script copies test files from /tests/ (which is mounted at test time), not baked in.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "pytest==8.4.1 is installed in the Dockerfile (image build), not in test.sh. The comment in the Dockerfile says 'Pre-install verifier dependencies so tests run offline', and the test.sh comment says 'All dependencies (pytest) are pre-installed in the Dockerfile so this runs offline.' While pytest is technically a test-only dependency that is baked into the image rather than installed in test.sh, this appears to be an intentional design choice for offline test execution. However, per the criterion, test-only dependencies should be installed in tests (e.g., test.sh), not baked into the image build.",
+      "outcome": "fail"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution is a full Python script implementing topological sorting (Kahn's algorithm), multi-criteria pipeline and node selection with scoring functions, cost budget tracking, dependency-aware scheduling, urgency prioritization, and iterative constraint satisfaction. It reads input files, processes them algorithmically, and produces output. It does not hardcode or echo a pre-computed answer.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md explicitly states the output file paths in the 'Goal' section: '/app/task_file/output_data/sync_schedule.jsonl' and '/app/task_file/output_data/placement_plan.jsonl'. These are also repeated in the 'Output Schema' section and the 'Deliverables' section at the end.",
+      "outcome": "pass"
+    }
+  }
+}

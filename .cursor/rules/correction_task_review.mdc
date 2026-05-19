@@ -13,6 +13,7 @@ This is a review workflow, not a correction workflow. Do not alter the task pack
 
 - Review the entire corrected task package, not just the issue mentioned in the eval output.
 - For fixable correction submissions, the first review action is to compare the original and corrected packages by checking the diff of ALL files between the two versions. Use that complete diff to confirm the actual changes match the corrector's notes and are scoped to the claimed fix.
+- When two correction package paths are provided and one ends with `submission_<date or timestamp>`, treat that timestamped `submission_...` path as the corrected version. For example, between `correction_review/ed5950c9-6da4-4158-842d-ed3ab0b6a65a_submission` and `correction_review/1ed09eb2-8e0c-4323-bfe1-8712ef6228b7_submission_2026-05-16T21_08_28.708Z`, the timestamped path is the corrected package.
 - When the user provides two zip files or two package paths in chat, you MUST compare the original and corrected packages before deciding. Verify they are the same task by comparing `instruction.md`, task identity/domain, expected inputs and outputs, package layout, metadata, tests, solution, Dockerfile, and assets. Do not rely on directory names alone. If the corrected package is an unrelated task, replaces the original objective, or rewrites broad areas unrelated to the claimed fix, this is a blocking issue and should normally be DECLINE.
 - The whole task must be valid before acceptance unless the submitter has deemed the task unresolvable under the no-instruction-edits rule and the reviewer agrees.
 - Treat the downloaded task package as the source of truth.
@@ -34,7 +35,7 @@ The whole task must be valid before acceptance unless the submitter has deemed t
 
 Follow this sequence for every review:
 
-1. Identify the original package and corrected package from the zip files or paths provided in chat.
+1. Identify the original package and corrected package from the zip files or paths provided in chat. If one package path ends with `submission_<date or timestamp>`, that timestamped path is the corrected version.
 2. For fixable submissions, compare the original and corrected packages before any validation by checking the diff of ALL files. Include file manifests, `instruction.md`, `task.toml`, `environment/`, `solution/`, `tests/`, assets, and every other added, removed, renamed, or modified file so you know exactly what changed.
 3. Read the corrector's notes and use the complete diff to confirm the changes match what they described. Treat unexplained broad rewrites, objective changes, or unrelated edits as blocking unless the notes justify them and the task intent is preserved.
 4. Read the eval output included with the task.
@@ -228,7 +229,7 @@ In the Summary by category section, each issue lead must be on its own line. Put
 
 ## Review Workflow
 
-1. Identify the original and corrected packages, then check the diff of ALL files first for any fixable submission. Include manifests and every added, removed, renamed, or modified file, and confirm the diff is scoped to the claimed correction and preserves the original task intent.
+1. Identify the original and corrected packages; if one package path ends with `submission_<date or timestamp>`, that timestamped path is the corrected version. Then check the diff of ALL files first for any fixable submission. Include manifests and every added, removed, renamed, or modified file, and confirm the diff is scoped to the claimed correction and preserves the original task intent.
 2. Read the corrector's notes, including any existing form_response.md, reviewer comments, platform notes, or validation summaries, and use the complete diff between versions to check that the described changes match the actual changes.
 3. Read the eval output included with the task, usually in README.md. If no eval output is present, say so in revision_notes.md.
 4. Inspect the full corrected task package, including instruction.md, task.toml, environment/, solution/, tests/, assets, and any extra files.

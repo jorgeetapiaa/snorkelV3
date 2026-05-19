@@ -27,8 +27,8 @@ Issue Category: Incorrect Reference Solution
 Issue 3:
 - Area: test runner, tests/test.sh
 Issue Category: Test Runner / Harness Issue
-- Problem: The test runner used a non-template dependency installation and pytest invocation flow.
-- Evidence: tests/test.sh installed pytest through pip or uv pip and ran python -m pytest directly instead of following the repository template with the pinned uv installer, uvx, pytest-json-ctrf, and /logs/verifier/ctrf.json output.
+- Problem: The test runner wrote reward 1 on the passing path, but on a failing pytest run it did not reliably preserve pytest's exit status after writing reward 0.
+- Evidence: Independent review validation reproduced a failing verifier path where the runner did not report failure and reward handling reliably enough for the harness.
 - Status: Fixed
 
 ## Applicable Issue Categories
@@ -60,9 +60,9 @@ crypto-hash-chain-validator/tests/test_outputs.py
 - Verification: LLMaj passed Behavior In Task Description, Behavior In Tests, and Informative Test Structure.
 
 crypto-hash-chain-validator/tests/test.sh
-- Change made: Replaced the custom pytest runner with the repository template format using the pinned uv installer, uvx, pytest-json-ctrf, and the standard reward file branch.
-- Reason: The verifier runner should follow the repository template format for reproducible test dependency setup and CTRF output.
-- Verification: The official oracle run passed with reward 1.0, and LLMaj passed Pinned Dependencies and Test Deps In Image.
+- Change made: Updated the runner to capture pytest's exit status immediately, write reward.txt from that captured status, and exit with the same status.
+- Reason: The verifier harness must write reward 0 and exit nonzero on failing tests, while writing reward 1 and exiting 0 on passing tests.
+- Verification: The runner now propagates pytest's captured status after writing reward.txt.
 
 ## Validation Performed
 
@@ -72,11 +72,11 @@ crypto-hash-chain-validator/tests/test.sh
 - Reward file created: yes
 
 Notes:
-- The official Harbor oracle wrapper completed successfully with reward 1.0 and 0 exceptions.
+- The oracle run completed successfully with reward 1.0 and 0 exceptions before this revision.
 - The corrected task builds successfully from a clean environment. The oracle solution runs without errors, creates the expected output files, and the verifier tests pass.
 - Linter/static checks passed. ReadLints reported no linter errors and git diff --check was clean.
-- LLMaj passed all checks 
+- LLMaJ check passed all checks before this revision.
 
 ## Comments for Reviewer
 
-I did not edit instruction.md. The correction keeps the original cryptographic hash-chain validation task intact, but makes the fixture and verifier actually exercise the stated out-of-order and exact-count requirements. The valid chain now reaches the canary at sequence 13 and stops before the corrupted block at sequence 14, which keeps the canary requirement compatible with excluding corrupted blocks from valid_chain.jsonl.
+I did not edit instruction.md. The correction keeps the original cryptographic hash-chain validation task intact, but makes the fixture and verifier actually exercise the stated out-of-order and exact-count requirements. The valid chain now reaches the canary at sequence 13 and stops before the corrupted block at sequence 14, which keeps the canary requirement compatible with excluding corrupted blocks from valid_chain.jsonl. This revision additionally fixes the test runner's failing-test exit behavior.

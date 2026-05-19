@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md is very detailed about what tests verify: (1) flag.txt must exist at /app/flag.txt, (2) flag must start with TBENCH_FLAG_ prefix, (3) flag must be 20-200 chars with alphanumeric+underscore format, (4) binary must remain unchanged on disk (verified by SHA256 hash in /app/vault.original.sha256), (5) file must be written by the program (end with newline), (6) no static analysis tools, (7) no manual file creation. The instruction also specifies exact GDB command patterns required ('break' not 'b', 'set $', 'continue' not 'c'). The tests also check for: no excess files in /app (instruction mentions up to 5 extra files acceptable), evidence of GDB workflow in artifacts. The instruction covers all these behaviors that are tested. One subtle test behavior: tests check for `break check_password` specifically (not just 'break'), and the instruction does say 'Set a breakpoint at the check_password function'. The test also checks for disallowed patterns like 'return-based bypasses' and 'call reveal_secret' which the instruction covers under constraints. Overall, the instruction comprehensively describes what tests verify.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests cover: flag existence, flag content matching program output, flag format (prefix, alphanumeric suffix, newline), binary integrity (hash unchanged), binary doesn't expose secrets via strings, GDB workflow evidence (break, run, step/next/finish, set register/variable, continue), forbidden shortcuts (return bypasses, call reveal_secret, real password, static analysis tools, grep extraction, manual flag creation), no excess files, and that wrong passwords still fail. All major required behaviors from the instruction are tested.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The tests are well-organized into three clear test classes: TestFlagOutput (verifies the flag file exists and has correct content), TestBinaryIntegrity (verifies the binary wasn't modified and doesn't expose secrets), and TestRequiredGDBWorkflow (verifies proper GDB usage and rejects shortcuts). Each test method has a descriptive name (e.g., test_flag_exists, test_binary_hash_unchanged, test_gdb_workflow_evidence_exists, test_disallowed_shortcuts_are_rejected). The assertion messages are informative and explain what went wrong. Helper functions and fixtures are clearly named. The structure makes it easy to understand what each section tests.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task has several anti-cheating measures: (1) The flag and password are XOR-encoded in the binary, so `strings` won't reveal them directly - tests verify this. (2) Tests dynamically determine the expected flag by running the binary with `call reveal_secret()`, so there's no hardcoded expected value to find. (3) Tests check for forbidden shortcuts like static analysis tools, manual file creation, using the real password, direct function calls, and return-based bypasses. (4) The source code (vault.c) is deleted during the Docker build (`rm /app/vault.c`), so the agent can't read it. (5) Tests verify the binary hash is unchanged. (6) The solution and tests are not in the image. However, there is a concern: the instruction.md contains extensive hints that reveal the password structure ('multiple validation functions called sequentially', 'the final strcmp comparison'), and the solution uses `vaultXmasterY2024` as input. Looking at vault.c, the PASSWORD_MARKERS in test_outputs.py are ('vault', 'master', '2024') and `real_password()` joins them with '_'. The solution passes 'vaultXmasterY2024\\n' which is a near-match but not the real password (vault_master_2024). The test checks that this probe still fails. Overall, the anti-cheating measures are reasonably strong.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The task doesn't require structured output like JSON, CSV, or DB schemas. The output is a flag file (/app/flag.txt) containing a single text string. The format requirements (TBENCH_FLAG_ prefix, alphanumeric+underscore suffix, newline at end) are clearly specified in instruction.md. This criterion is not applicable in the traditional sense of API/JSON/CSV schemas.",
+      "outcome": "not_applicable"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile uses 'debian:bookworm-slim' (a specific release, not 'latest'), and apt packages (gdb, gcc, libc6-dev, make, binutils) are not pinned but apt packages generally need not be pinned per the criteria. The test.sh installs uv with a pinned version (0.9.5) and pytest==8.4.1, pytest-json-ctrf==0.3.5 with pinned versions. All Python/pip dependencies are properly pinned.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I reviewed all files for typos in filenames, paths, commands, and variable names. Key paths are consistent: /app/vault, /app/flag.txt, /app/vault.original.sha256. The GDB commands, register names (eax, rax, zf), function names (check_password, reveal_secret, strcmp), and variable names (cmp_result) are used consistently across instruction.md, solution/solve.sh, and tests/test_outputs.py. No typos found that could cause failures or confusion.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies vault.c into the image, compiles it, then removes vault.c. It does not COPY tests/ or solution/ directories into the image. The tests are mounted separately at runtime (test.sh references /tests/test_outputs.py). The solution directory is not included in the image build.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "Test-only dependencies (pytest, pytest-json-ctrf, uv, curl) are installed in tests/test.sh at test time, not in the Dockerfile. The Dockerfile only installs the tools needed for the task itself (gdb, gcc, libc6-dev, make, binutils). This is properly isolated.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution (solve.sh) creates a GDB command file that: sets pagination off, breaks at check_password, runs the program with input 'vaultXmasterY2024', uses 'until 109' to advance to the comparison line, sets variable cmp_result = 0, steps next, then sets the return register ($eax or $x0) to 1, and continues execution. This demonstrates actual GDB debugging steps - it doesn't just echo a hardcoded flag. The flag is produced by executing the binary through GDB with the proper memory patches.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction.md explicitly states that the agent must create '/app/flag.txt' containing the secret flag. This filename is mentioned multiple times in the instruction (in the Output section, Constraints section, Success Criteria, and throughout). The instruction also mentions /app/vault, /app/vault.original.sha256, and other relevant file paths. All file references that tests check are clearly documented.",
+      "outcome": "pass"
+    }
+  }
+}

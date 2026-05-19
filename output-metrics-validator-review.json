@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The README flags that test_missing_metrics_text_format previously required a specific '- {integration}:' prefix format not described in the instruction. However, examining the actual test code (lines 205-266), the test was revised to be more flexible \u2014 it now accepts 'any reasonable per-integration listing where the integration name introduces its comma-separated missing metrics' without requiring a specific prefix. The docstring explicitly says it doesn't prescribe a per-line prefix. Nevertheless, there are other issues: (1) The instruction specifies an 'Inconsistencies Detected:' header in the text report but doesn't fully specify what qualifies as an inconsistency \u2014 the test checks for 'Large completeness gap detected' with a >30% threshold which is only hinted at in the JSON example but not stated as a rule. (2) The test_data_generation_script_executed test verifies specific content patterns in generated files (exact headers like '# Redis Internal Stats', 'timestamp:' format, 'metric.' prefix, '_total' suffix) \u2014 the instruction tells the agent to 'Parse metrics from generated files' but doesn't specify the exact format of these files. However, since the agent runs generate_data.sh and then parses the output, the format would be discovered at runtime. (3) The instruction says 'Total Required Metrics:' and 'Average Completeness:' are sub-headers but test_exact_header_formatting only checks these as strings within the content. Overall the instruction is fairly explicit about what is required and the tests mostly match what's described, though the inconsistency detection threshold (>30%) is only shown by example in the JSON spec, not stated as a rule.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The instruction describes: (1) Running generate_data.sh \u2014 tested by test_data_generation_script_executed. (2) Calculating completeness scores with 1 decimal place \u2014 tested by test_completeness_calculations_correct and test_decimal_precision. (3) Sorting by completeness \u2014 tested by test_sorting_requirements. (4) Comma-separated missing metrics \u2014 tested by test_missing_metrics_text_format. (5) JSON output structure \u2014 tested by test_json_structure_valid. (6) Text report headers \u2014 tested by test_exact_header_formatting and test_report_format_correct. (7) Dashboard recommendations with priority levels \u2014 tested by test_dashboard_recommendations_structure and test_medium_priority_widget_priorities. (8) Inconsistency detection \u2014 tested by test_inconsistency_detection. (9) Average completeness \u2014 tested by test_average_completeness_calculation. (10) Anti-cheat \u2014 tested by test_anti_cheat_validation. All major behaviors described in the instruction are tested.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The tests are well-organized in test_outputs.py with clear, descriptive function names (test_output_files_exist, test_data_generation_script_executed, test_json_structure_valid, test_completeness_calculations_correct, etc.). Each test has a docstring explaining what it checks. The test_missing_metrics_text_format has a particularly detailed docstring explaining the flexibility of what's accepted. Assertions include descriptive error messages. The tests are logically grouped from basic (files exist) to specific (exact calculations, formatting, anti-cheat). The test.sh script is straightforward.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The task has good anti-cheating measures: (1) The generate_data.sh in the Dockerfile uses RANDOM to generate variable numbers of metrics for each integration (3-6 for Redis, 2-6 for Prometheus, 4-6 for OpenTelemetry), so the exact answer cannot be hardcoded. (2) test_anti_cheat_validation independently parses the generated input files and cross-references against the agent's output to verify correctness. (3) The test verifies the agent ran generate_data.sh by checking for script-specific markers in generated files. (4) The solution and tests are not copied into the image. The randomization ensures each run produces different results, requiring genuine parsing logic.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction explicitly specifies the JSON schema for /app/validation_summary.json with a detailed example showing exact field names, nesting, and types: {\"total_required_metrics\": 6, \"average_completeness\": 75.5, \"inconsistencies\": [...], \"integrations\": {\"Redis\": {\"completeness_score\": 83.3, \"found_metrics\": 5, \"missing_metrics\": [\"error_rate\"]}, ...}, \"dashboard_recommendations\": {\"high_priority_widgets\": [{\"type\": \"gauge\", \"metric\": \"memory_usage\", \"priority\": 1}], \"medium_priority_widgets\": [{\"type\": \"counter\", \"metric\": \"operations_per_second\", \"priority\": 2}]}}. The text report format is also specified with exact header strings. The schema is clearly documented in the Output File Specifications section.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The requirements.txt file appears to be empty (1 line with no content shown). The Dockerfile uses python:3.13-slim-bookworm (pinned base image) and installs bc via apt (which doesn't need pinning). In test.sh, uv is pinned to version 0.7.13 and pytest is pinned to 8.4.1. There are no unpinned Python/pip dependencies. Pinning is adequate.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "Reviewing all files for typos in filenames, paths, commands, and variable names: The instruction references /app/validation_summary.json and /app/validation_report.txt which match the tests and solution. The metric names (memory_usage, cpu_utilization, operations_per_second, connection_count, error_rate, latency_p95) are consistent across instruction, Dockerfile generation script, solution, and tests. The generate_data.sh path, integration names (Redis, Prometheus, OpenTelemetry), and all header strings are consistent. No typos found.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only installs bc, creates the generate_data.sh script, and sets the working directory. It does not COPY tests/ or solution/ into the image. The tests are mounted separately during verification.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "Test dependencies (pytest, uv) are installed in tests/test.sh at verification time, not in the Dockerfile. The Dockerfile only installs bc (which is used for the task itself, not testing). This is properly isolated.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution/solve.sh derives the answer through a genuine process: it runs /app/generate_data.sh, parses each metrics file using grep to count found/missing metrics, calculates completeness scores using awk, detects inconsistencies by comparing scores, sorts integrations, and generates both JSON and text outputs. The solution performs actual computation and would produce correct results regardless of the random data generated.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction explicitly states the output file paths: '/app/validation_summary.json' and '/app/validation_report.txt' in the Output File Specifications section, and also in the Requirements section ('Generate JSON summary: /app/validation_summary.json', 'Generate text report: /app/validation_report.txt'). These match what the tests check for.",
+      "outcome": "pass"
+    }
+  }
+}

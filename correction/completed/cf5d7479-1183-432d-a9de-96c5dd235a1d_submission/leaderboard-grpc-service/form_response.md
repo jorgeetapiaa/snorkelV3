@@ -28,10 +28,17 @@ No README.md or other eval output file was present in the downloaded task packag
    Evidence: The initial LLMaJ check failed Pinned Dependencies and identified the unpinned protobuf package in tests/test.sh.
    Status: Fixed.
 
+4. Area: tests/test.sh
+   Issue Category: f. Test Runner / Harness Issue
+   Problem: The verifier wrote reward.txt based on pytest's result but did not exit with pytest's status, so failing verifier runs could return shell status 0.
+   Evidence: Independent review validation reproduced a failing pytest path where reward.txt contained 0 but tests/test.sh exited 0.
+   Status: Fixed.
+
 ## Select all applicable issue categories found
 
 - Test Design / Under-Specified Unit Tests
 - Incorrect Reference Solution
+- Test Runner / Harness Issue
 - Other
 
 ## Files changed
@@ -47,9 +54,9 @@ leaderboard-grpc-service/solution/solve.sh
 - Verification: The oracle run passed with reward 1.0 after the change.
 
 leaderboard-grpc-service/tests/test.sh
-- Change made: Pinned protobuf to protobuf==6.31.1.
-- Reason: The verifier dependency was previously unpinned, which caused the LLMaJ Pinned Dependencies check to fail.
-- Verification: The oracle run passed with reward 1.0 after the change, and the LLMaJ check passed Pinned Dependencies.
+- Change made: Pinned protobuf to protobuf==6.31.1 and changed the runner to capture pytest's exit status, write reward.txt from that status, then exit with the same status.
+- Reason: The verifier dependency was previously unpinned, and independent review found that failing verifier runs wrote reward 0 but still returned shell status 0.
+- Verification: The oracle run passed with reward 1.0 after the dependency-pin change; the runner now propagates pytest's captured status after writing reward.txt.
 
 ## Validation performed
 
@@ -66,4 +73,4 @@ Notes:
 
 ## Comments for Reviewer
 
-I did not edit instruction.md or rubrics.txt. tests/test.sh was changed only to pin the concrete unpinned protobuf dependency reported by LLMaJ; the existing runner structure was preserved.
+I did not edit instruction.md or rubrics.txt. tests/test.sh was changed only for the concrete verifier-runner issues: pinning the protobuf dependency reported by LLMaJ and propagating pytest's exit status after writing reward.txt. The existing runner structure was preserved.

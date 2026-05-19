@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md clearly covers all behavior verified by tests: output file path (/app/output/predictions.json), exact JSON schema (anomalous_nodes key with list of 12 unique integers 0-99), success criteria (75% recall and precision, at least 9/12 correct), query budget (25 queries), and the oracle API interface. Tests check structure, duplicates, recall, precision, budget compliance, and combined accuracy \u2014 all explicitly described in the instruction.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "Tests cover: output file existence, correct JSON structure (list of 12 ints in range 0-99), no duplicate node IDs, recall (\u22659/12 true anomalous nodes identified), precision (\u22659/12 predictions correct), and budget compliance (\u226425 queries via audit log). These match the requirements in the instruction. The instruction also mentions anomaly characteristics (clustering behavior, score distributions) which are properties of the data design rather than testable output behavior, so this is appropriate.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "Tests are well-organized in test_outputs.py with clearly named functions: test_output_structure, test_no_duplicates, test_recall, test_precision, test_budget_compliance, test_combined_accuracy. Each has a docstring explaining what it checks, and assertion messages include specific values and context (e.g., 'Got {len(true_positives)}/12 correct. Recall: {recall:.1%}'). Constants are defined at the top with explanatory comments.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "The ground truth anomalous nodes are embedded in the compiled bytecode (_oracle_impl.cpython-313.pyc) which the agent can easily decompile or load. An agent can trivially extract the answer by: (1) loading the bytecode module with importlib.machinery.SourcelessFileLoader and accessing _mod._CONFIG['anomalous_nodes'], or (2) using dis/marshal to decompile the .pyc file. Furthermore, the budget compliance test passes silently if no audit file exists, meaning an agent that extracts the answer directly and never calls query_node() would still pass all tests. While the source file is removed, the bytecode is fully accessible and the private _CONFIG dictionary is not obscured from module attribute access.",
+      "outcome": "fail"
+    },
+    "structured_data_schema": {
+      "explanation": "The instruction.md explicitly documents the output schema with a JSON example marked under 'Output Requirements': {\"anomalous_nodes\": [node_id1, node_id2, ..., node_id12]}. It also specifies constraints: 'The list must contain exactly 12 unique integer node IDs (0-99).' The Oracle API response schemas are also documented with exact return types.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile pins all pip packages: numpy==2.2.0, networkx==3.4.2, pytest==8.3.4. No unpinned Python dependencies exist.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "No typos found in filenames, paths, commands, variable names, or documentation across all files. The instruction references /app/data/graph.json, /app/oracle_api.py, /app/output/predictions.json which all match the Dockerfile setup and test expectations.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies 'data/' to /app/data/ and 'oracle_api.py' to /app/_oracle_impl.py. Neither the tests/ directory nor the solution/ directory are copied into the image.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "pytest==8.3.4 is installed in the Docker image (RUN pip install line), but pytest is only used by the test runner (tests/test.sh runs 'python3 -m pytest /tests/test_outputs.py'). This is a test-only dependency baked into the image rather than being installed in test.sh. The agent does not need pytest to complete the task.",
+      "outcome": "fail"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution implements a genuine algorithmic strategy: Phase 1 queries high-degree nodes (hubs), Phase 2 does greedy adaptive cluster expansion (re-ranking candidates by how many high-scoring queried neighbors they have), then selects from directly-queried high-scorers with graph propagation fallback for remaining slots. It uses the oracle API properly, respects the budget, and derives the answer through computation.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instruction explicitly states under 'Output Requirements': 'Write your results to /app/output/predictions.json' with the exact schema specified. This matches what tests check (OUTPUT_PATH = '/app/output/predictions.json').",
+      "outcome": "pass"
+    }
+  }
+}
