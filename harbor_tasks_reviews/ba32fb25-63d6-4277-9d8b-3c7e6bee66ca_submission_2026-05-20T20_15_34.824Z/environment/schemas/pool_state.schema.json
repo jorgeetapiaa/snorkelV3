@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "pool_state.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["current_size", "name", "now_ticks_final", "queue", "slots"],
+  "properties": {
+    "current_size": { "type": "integer", "minimum": 0 },
+    "name": { "type": "string" },
+    "now_ticks_final": { "type": "integer", "minimum": 0 },
+    "queue": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["enqueued_seq", "request_id", "ttl_ticks"],
+        "properties": {
+          "enqueued_seq": { "type": "integer", "minimum": 0 },
+          "request_id": { "type": "string" },
+          "ttl_ticks": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "slots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["expires_at", "occupant_id", "slot_id"],
+        "properties": {
+          "expires_at": { "type": ["integer", "null"], "minimum": 0 },
+          "occupant_id": { "type": ["string", "null"] },
+          "slot_id": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

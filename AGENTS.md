@@ -792,7 +792,7 @@ Metadata section:
 | --- | --- | --- |
 | `metadata.difficulty` | Yes | `easy`, `medium`, or `hard` |
 | `metadata.category` | Yes | One of the values in [Task category taxonomy](#task-category-taxonomy) below |
-| `metadata.tags` | Yes | 3-5 descriptive tags (array); use at most five tags per task |
+| `metadata.tags` | Yes | 3-6 descriptive tags (array); use at most six tags per task |
 | `metadata.codebase_size` | Informational (not required for grading) | Historical values: `small` (20+ files) or `large` (200+ files). Retained for reference only; reviewers should not block acceptance based on this field. |
 | `metadata.author_name` | Yes | Can be `anonymous` |
 | `metadata.author_email` | Yes | Can be `anonymous` |
