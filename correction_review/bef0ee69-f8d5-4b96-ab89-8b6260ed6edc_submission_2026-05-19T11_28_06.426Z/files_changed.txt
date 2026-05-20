@@ -1,0 +1,113 @@
+FILES CHANGED
+=============
+
+1. solution/solve.sh
+   What changed:
+     - The oracle previously computed a heredoc-only script and NEVER created
+       /app/financial_metrics.py. It now writes the required module to the exact
+       path /app/financial_metrics.py, then executes it as a script.
+     - Removed the `ta_2023` fetch and the
+       `avg_total_assets = (ta_2023 + ta_2024) / 2` intermediate.
+     - ROA            : `(ni_2024 / avg_total_assets) * 100` -> `(ni_2024 / ta_2024) * 100`
+     - Asset Turnover : `tr_2024 / avg_total_assets`         -> `tr_2024 / ta_2024`
+     - BVPS           : unchanged (`te_2024 / waso_2024`).
+     - results.txt now ends with a single trailing newline (instruction.md:
+       "Single newline at end of file").
+     - Added an explicit `test -f /app/results.txt` so the oracle fails loudly
+       if the required output is missing.
+   Why:
+     - instruction.md states the program "must exist at the exact path
+       /app/financial_metrics.py" and be "executable as a script". The old
+       oracle produced only results.txt via an inline heredoc and created no
+       module, so it did not demonstrate the task as written. It now produces
+       BOTH /app/financial_metrics.py and /app/results.txt.
+     - instruction.md specifies `ROA = (Net Income / Total Assets) * 100` for
+       "Period: Fiscal year 2024" -> 2024 Total Assets only. The previous oracle
+       used the average of 2023 and 2024 Total Assets, which is not what
+       instruction.md requires. With 2024-only assets,
+       ROA = 10792 / 87764 * 100 = 12.2966..., which rounds to 12.30.
+       Asset Turnover and BVPS round identically (0.74, 40.05) under both
+       formulas, so only ROA was affected.
+
+2. tests/test_outputs.py
+   What changed:
+     - test_expected_values_example: `expected = [12.32, 0.74, 40.05]`
+       -> `expected = [12.30, 0.74, 40.05]`; added a docstring showing the
+       per-instruction.md derivation of each value.
+     - Added test_financial_metrics_module_exists: asserts /app/financial_metrics.py
+       exists, is non-empty, and is syntactically valid Python (compile()).
+   Why:
+     - 12.32 was produced only by the incorrect average-assets formula. The
+       value that an agent following instruction.md literally produces is 12.30
+       (2024-only Total Assets), so the assertion now matches instruction.md.
+     - instruction.md emphatically requires /app/financial_metrics.py to exist
+       and be importable ("Missing files or different module names will cause
+       the evaluation to fail"); the rubric also rewards creating the module.
+       The verifier did not check this required behavior at all. The new test
+       adds focused coverage. It uses compile() rather than executing the module
+       because executing it requires the data-analysis libraries the agent
+       installs into its own environment and would re-run the analysis as an
+       import side effect; compile() still rejects missing/empty/garbage files
+       without being brittle.
+     - Anti-cheating coverage was re-verified: the verifier still rejects
+       hardcoded-wrong (12.32), empty, missing, garbage, and wrongly-rounded
+       results, and now also rejects a missing or empty financial_metrics.py.
+
+3. tests/test.sh
+   What changed:
+     - `uv run pytest /tests/test_outputs.py -rA`
+       -> `python -m pytest /tests/test_outputs.py -rA`
+     - Captured pytest's exit code immediately into `pytest_exit` and used that
+       variable for the reward branch instead of a bare `$?` two statements
+       later.
+     - Added `mkdir -p /logs/verifier` before writing reward.txt.
+     - Added `exit "$pytest_exit"` at the end so the harness sees pytest's real
+       status.
+     - Updated the stale "uses uv" comment.
+   Why:
+     - The pytest invocation must match how pytest is installed. pytest is now
+       installed into the image's system Python (see Dockerfile change #4), so
+       it is invoked with `python -m pytest`. `uv run` would require the uv
+       project/venv that is no longer created.
+     - Was the original `uv` invocation broken? Functionally it RAN for this
+       task (the test only imports pytest + pathlib, and `uv init && uv add
+       pytest==8.4.1` succeeds in the environment/ build context). However,
+       `uv init` scaffolds a project directly into /app: it creates .git/,
+       .gitignore, .python-version, README.md, main.py, pyproject.toml,
+       uv.lock, and .venv/. These are exactly the kind of extra meta/cache
+       artifacts (e.g. .python-version) that should not be present in the
+       agent's /app workspace, and they make /app diverge from the clean
+       workspace instruction.md describes. The pip + `python -m pytest` pair
+       installs pytest into system Python with zero scaffolding in /app, is
+       internally consistent, and the build works. This is why the pair was
+       adopted.
+     - The bare `$?` reward check was fragile; capturing the exit code on the
+       line immediately after pytest makes reward.txt reliably 1 on pass and 0
+       on fail, and exiting with pytest's status lets the harness see the real
+       result.
+
+4. environment/Dockerfile
+   What changed:
+     - Removed the duplicate `WORKDIR /app` line (it appeared twice).
+     - Removed the uv install step (`curl ... astral.sh/uv ... | sh`),
+       the `ENV PATH="/root/.local/bin:${PATH}"` line, and
+       `RUN uv init && uv add pytest==8.4.1`.
+     - Added `RUN pip install --no-cache-dir pytest==8.4.1` after `COPY . /app/`.
+   Why:
+     - See the uv discussion under change #3. `uv init` polluted the agent's
+       /app workspace with project scaffolding (.git/, .python-version,
+       pyproject.toml, uv.lock, .venv/, etc.). Installing pytest into the
+       image's system Python with pip keeps /app clean (only the data/ directory
+       and the financial_metrics.py the agent must create), removes the network
+       dependency on astral.sh, and is consistent with the
+       `python -m pytest` invocation in tests/test.sh. The clean build from
+       environment/ as the build context still passes.
+
+FILES NOT CHANGED
+=================
+- instruction.md            (byte-identical to origin; not editable in this workflow)
+- task.toml                 (valid TOML, runtime settings reasonable)
+- rubrics.txt               (unchanged)
+- environment/.dockerignore (unchanged; correctly excludes tests/ and solution)
+- environment/data/Caterpillar Balance Sheet.xlsx   (unchanged)
+- environment/data/Caterpillar Income Statement.xlsx (unchanged)
