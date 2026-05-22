@@ -15,10 +15,10 @@ When creating a task in the tasks/ directory, the following guidelines can be us
   3. Informative Test Docstrings: Ensure test cases have informative docstrings that describe which behavior they check.
   4. Anti-Cheating Measures: Evaluate if it's hard for the agent to cheat on the task (e.g., by editing data files, looking inside files for strings that represent solutions, training on the test set, etc.). Note that the tests and solution are NOT visible to the agent. Don't worry about non-randomized, static tests, since the agent can't see the tests.
   5. Structured Data Schema: If the agent produces structured data (e.g., it is tasked with building an API), check whether the exact schema is described in the task.yaml or a separate file.
-  6. Pinned Dependencies: If the task uses external dependencies, verify they are pinned for reproducibility. The `FROM` base image should use a digest (`image@sha256:...`) or another immutable reference. Pip (and other application) packages must have exact versions. System packages installed with `apt-get` should be pinned to specific versions. In `docker-compose.yaml`, pin every service `image:` the same way. Tool installers in `tests/test.sh` (e.g. uv) should use a pinned version in the URL where applicable. **Exception:** `curl` installed in `tests/test.sh` (to fetch the uv installer) does **not** need a version-pinned `apt-get` package.
+  6. Pinned Dependencies: If the task uses external dependencies, verify they are pinned for reproducibility. The `FROM` base image should use a digest (`image@sha256:...`) or another immutable reference. Pip, npm, Playwright, pytest, pytest-json-ctrf, and other application or verifier packages must have exact versions. System packages installed with `apt-get` should be pinned to specific versions. In `docker-compose.yaml`, pin every service `image:` the same way. Verifier scripts such as `tests/test.sh` must run offline and must not install or fetch dependencies with `apt-get`, `pip`, `npm`, `curl`, `uv`, `uvx`, or similar tools.
   7. Typos: Check for any typos. Look very closely at file and variable names, because these can be hard to catch.
   8. Tests or Solution in Image: Ensure the tests/ folder or solution file is NOT copied to the image. They should not be. The /tests folder is automatically copied over by the harness after the agent runs.
-  9. Test Dependencies in Image: Check that test-only dependencies are NOT installed in the image during the build process. They should be installed in tests/test.sh instead. However, if a dependency is also used by the solution or it could be expected to be used by the agent, then it's efficient to have dependencies in Dockerfile. Only warn if dependencies are obviously test related.
+  9. Test Dependencies in Image: Check that verifier dependencies are installed in the Docker image with exact pins, or shipped as local artifacts, so `tests/test.sh` can run fully offline. Do not copy the tests, solution, or ground-truth answers into the image.
   10. Hardcoded Solution: Verify the solution doesn't directly output or hard-code the final answer using commands like echo/cat without performing the steps an agent would need to compute it. Using echo/cat to write source files or scripts that are then executed is acceptable. This check should PASS when the solution demonstrates a sequence of commands (e.g., data processing, running code) that derives the answer, and FAIL when the solution simply prints or writes the final answer without computation.
   11. No Canary Markers: Canary markers (or canary strings) must not be present in any task files—including `instruction.md`, solution scripts, environment files, tests, and any other files in the task directory. These are typically indicators from older task skeletons that get passed as part of the prompt; we do not want them represented in the data.
   12. No Time-Based Assertions: Do not use elapsed-time assertions in tests (for example asserting sleeps, retry delay windows, or total runtime thresholds) because pass/fail should not depend on hardware or environment timing variability. Prefer deterministic behavioral assertions instead.
@@ -217,9 +217,9 @@ It tells the agent the exact project structure, exact library to use, exact buil
 
 Scattered bold markers draw attention to exact solution details. We should not be giving hints.
 
-### `tests/test.sh` and `tests/test_outputs.py` format
+### `tests/test.sh` and verifier test files format
 
-The `tests/test_outputs.py` file contains pytest tests that verify task completion. Good tests are the foundation of a quality task.
+Default tasks use `tests/test_outputs.py` for pytest tests that verify task completion. Milestone tasks use `steps/milestone_N/tests/test_mN.py` for milestone-scoped pytest tests. UI tasks use the UI verifier files under `tests/`, including unit specs, E2E specs, and npm configuration. Good tests are the foundation of a quality task.
 
 #### Getting Started
 
@@ -336,24 +336,23 @@ def test_special_characters():
 
 #### `tests/test.sh`
 
-The test runner script sets up dependencies, runs pytest, and writes a reward file. Pin Python packages passed to `uvx` with exact versions. Pin external installers (e.g. uv) via a versioned URL. Other system `apt-get` packages in this script should be pinned to specific versions (same as in the Dockerfile) where practical. **`curl` is exempt:** installing `curl` via `apt-get install -y curl` for the uv install step does not require a pinned Debian package version.
+The test runner script runs entirely offline, executes the verifier, writes `/logs/verifier/ctrf.json` when supported, writes a binary reward to `/logs/verifier/reward.txt`, and exits with the verifier status. Verifier dependencies belong in `environment/Dockerfile` with exact pins, or in local artifacts copied into the image. Do not install or fetch packages in `test.sh` with `apt-get`, `pip`, `npm`, `curl`, `uv`, `uvx`, Playwright installers, or equivalent commands.
 
-For non-milestone tasks `test.sh` lives at `tests/test.sh` and runs `pytest /tests/test_outputs.py`. For milestone tasks each milestone has its own runner at `steps/milestone_N/tests/test.sh` that runs the milestone-specific pytest file (e.g. `pytest /tests/test_mN.py`); the harness uploads the milestone's tests to `/tests/` in the container at run time.
+The actual `test.sh` file content differs by template. Do not collapse default, milestone, and UI tasks into one shared script. Start from the matching skeleton:
+
+- Default tasks: `template-task/Default_Task_Skeleton/tests/test.sh`
+- Milestone tasks: `template-task/Milestone_Task_Skeleton/milestone_template/steps/milestone_1/tests/test.sh`, `template-task/Milestone_Task_Skeleton/milestone_template/steps/milestone_2/tests/test.sh`, and the equivalent per-milestone file for later milestones
+- UI tasks: `template-task/UI_Task_Skeleton/tests/test.sh`
+
+For default non-milestone tasks, `tests/test.sh` runs the in-container pytest file at `/tests/test_outputs.py`:
 
 ```bash
 #!/bin/bash
 
-# Ensure reward.txt is created even on early exit/failure
-trap 'if [ ! -f /logs/verifier/reward.txt ]; then echo 0 > /logs/verifier/reward.txt; fi' EXIT
+# Verifier dependencies are installed in environment/Dockerfile.
+# Add task-specific verifier-only Python packages there, not here.
 
-# Install curl (no pinned version required — used only to fetch the uv installer)
-apt-get update
-apt-get install -y curl
-
-# Install uv (version pinned in URL)
-curl -LsSf https://astral.sh/uv/0.9.5/install.sh | sh
-
-source "$HOME/.local/bin/env"
+mkdir -p /logs/verifier
 
 # Check if we're in a valid working directory
 if [ "$PWD" = "/" ]; then
@@ -361,24 +360,88 @@ if [ "$PWD" = "/" ]; then
     exit 1
 fi
 
-# Don't change anything below this line except for adding additional Python dependencies, e.g., pandas
 # Run tests
-uvx \
-  -p 3.13 \
-  -w pytest==8.4.1 \
-  -w pytest-json-ctrf==0.3.5 \
-  # -w pandas==2.3.3 \
-  pytest --ctrf /logs/verifier/ctrf.json /tests/test_outputs.py -rA
+python -m pytest -o cache_dir=/tmp/pytest_cache \
+  --ctrf /logs/verifier/ctrf.json /tests/test_outputs.py -rA
+RC=$?
 
 # Produce reward file (REQUIRED)
-if [ $? -eq 0 ]; then
+if [ "$RC" -eq 0 ]; then
   echo 1 > /logs/verifier/reward.txt
 else
   echo 0 > /logs/verifier/reward.txt
 fi
+
+exit "$RC"
 ```
 
-Note: test dependencies should be installed in `tests/test.sh`, not in the Dockerfile. The script must produce `/logs/verifier/reward.txt` or `/logs/verifier/reward.json`.
+For milestone tasks, each milestone has its own runner at `steps/milestone_N/tests/test.sh`. Milestone scripts use `set -euo pipefail`, temporarily disable `set -e` while pytest runs so the return code can be captured, then re-enable it before writing reward and exiting. Each milestone runner points to its own in-container test file: milestone 1 uses `/tests/test_m1.py`, milestone 2 uses `/tests/test_m2.py`, and so on.
+
+```bash
+#!/bin/bash
+set -euo pipefail
+
+# Verifier dependencies are installed in environment/Dockerfile.
+# Add task-specific verifier-only Python packages there, not here.
+
+mkdir -p /logs/verifier
+
+set +e
+python -m pytest \
+    -o cache_dir=/tmp/pytest_cache \
+    --ctrf /logs/verifier/ctrf.json \
+    /tests/test_mN.py -rA
+RC=$?
+set -e
+
+if [ "$RC" -eq 0 ]; then
+  echo 1 > /logs/verifier/reward.txt
+else
+  echo 0 > /logs/verifier/reward.txt
+fi
+
+exit "$RC"
+```
+
+For UI tasks, verifier dependencies, npm packages, and the Playwright browser are installed in `environment/Dockerfile`. This script is intentionally different from the pytest runners: it copies `/tests` to a temp directory, links the preinstalled `node_modules`, runs both unit and E2E scripts, and passes only if both succeed:
+
+```bash
+#!/bin/bash
+set -e
+
+# Verifier dependencies and the Playwright browser are installed in
+# environment/Dockerfile. Do not install npm packages or Playwright here.
+
+mkdir -p /logs/verifier
+
+# Check if we're in a valid working directory
+if [ "$PWD" = "/" ]; then
+  echo "Error: No working directory set. Please set a WORKDIR in your Dockerfile before running this script."
+  exit 1
+fi
+
+rm -rf /tmp/ui-task-tests
+cp -R /tests /tmp/ui-task-tests
+cd /tmp/ui-task-tests
+ln -s /opt/ui-task-tests/node_modules node_modules
+export PATH="/opt/ui-task-tests/node_modules/.bin:$PATH"
+
+UNIT_EXIT=0
+E2E_EXIT=0
+npm run test || UNIT_EXIT=$?
+npm run test:e2e || E2E_EXIT=$?
+
+# Produce reward file (REQUIRED): pass only if both unit and E2E succeed
+if [ "$UNIT_EXIT" -eq 0 ] && [ "$E2E_EXIT" -eq 0 ]; then
+  echo 1 > /logs/verifier/reward.txt
+else
+  echo 0 > /logs/verifier/reward.txt
+fi
+
+[ "$UNIT_EXIT" -eq 0 ] && [ "$E2E_EXIT" -eq 0 ]
+```
+
+The script must produce `/logs/verifier/reward.txt` or `/logs/verifier/reward.json` on every normal verifier path. If you add helper scripts, keep the authoritative pass/fail signal in `test.sh`, keep execution offline, and use `/tests/...` paths because the harness uploads verifier files there at run time. Preserve the relevant template's control-flow style unless the task has a concrete reason to differ.
 
 #### Common Patterns
 
@@ -1181,12 +1244,12 @@ To implement milestones correctly, align across each of these components:
 
 2. Per-milestone verifiers (`steps/milestone_N/tests/`)
    - Each milestone has its own `tests/` directory containing:
-     - `test.sh` — the test runner. Runs pytest on the milestone's test file and writes `1` or `0` to `/logs/verifier/reward.txt`.
+     - `test.sh` — the offline test runner. Runs `python -m pytest` on the milestone's in-container test file, writes CTRF output to `/logs/verifier/ctrf.json`, and writes `1` or `0` to `/logs/verifier/reward.txt`.
      - `test_mN.py` — pytest assertions for milestone N, organized in a single `TestMilestoneN` class.
    - Scoring scope: `test_mN.py` must score only milestone N completion (not future milestones).
    - Deterministic checks: each milestone verifier must produce a pass/fail state.
    - Tolerate state left behind by previous milestones — do not assume a clean filesystem.
-   - At runtime the harness uploads the milestone's tests into the container at `/tests/`, so `test.sh` should invoke pytest against the in-container path (e.g. `pytest /tests/test_mN.py`), not the source path under `steps/`.
+   - At runtime the harness uploads the milestone's tests into the container at `/tests/`, so `test.sh` should invoke `python -m pytest` against the in-container path (e.g. `/tests/test_mN.py`), not the source path under `steps/`.
 
 3. Per-milestone oracle solutions (`steps/milestone_N/solution/`)
    - Each milestone has its own `solution/` directory containing:
