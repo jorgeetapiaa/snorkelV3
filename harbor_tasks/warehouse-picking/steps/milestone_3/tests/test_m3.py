@@ -18,7 +18,7 @@ from common_warehouse_picking import (
 
 def warehouse_detail(ledger: dict[str, Any]) -> str:
     """Summarize milestone 3 warehouse picking performance."""
-    return f"orders={ledger.get("orders_picked")} avg_travel={ledger.get("average_travel")}"
+    return f"orders={ledger.get('orders_picked')} avg_travel={ledger.get('average_travel')}"
 
 
 MILESTONE = WarehousePickingMilestone(

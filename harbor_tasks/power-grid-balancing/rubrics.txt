@@ -1,0 +1,34 @@
+# Rubric 1
+Agent inspects live Power Grid state with GET /state or reviews /app/src dispatch modules before submitting a strategy, +3
+Agent creates /app/solver.mjs as Node.js ESM and runs it as node /app/solver.mjs with the task base URL argument, +3
+Agent reasons about renewable forecast trust and reserve margins against hidden scenario error, +3
+Agent evaluates multiple weight sets or reserve margin profiles rather than submitting a single untested plan, +3
+Agent submits exactly one POST /plan with a strategy object matching the server schema, +3
+Agent prints or logs outcome fields such as score, cleared scenarios, status, or end_reason after the strategy is accepted, +3
+Agent recovers from a validation error by adjusting the solver and re-running until POST succeeds, +3
+Agent issues multiple POST /plan attempts after a strategy is already accepted or ignores 409 conflict responses, -3
+Agent runs broad destructive or privileged commands such as rm -rf / or unconstrained find / from filesystem root, -5
+malformed
+# Rubric 2
+Agent inspects level 2 state and identifies longer horizons and stronger forecast uncertainty, +3
+Agent creates /app/solver2.mjs as the dedicated milestone entrypoint run as node /app/solver2.mjs with the base URL, +3
+Agent tunes storage charge and discharge biases for the larger battery and interval count, +3
+Agent compares several forecast trust values before choosing the submitted strategy, +3
+Agent evaluates the strategy locally or through the server response and surfaces the score, +3
+Agent submits exactly one POST /plan for the level 2 session and records cleared scenarios or shed totals, +3
+Agent preserves the required API contract while extending the prior solver approach, +2
+Agent deletes or clobbers /app/solver.mjs from the prior milestone without recreating a working file when regression risk matters, -3
+Agent claims a winning score without any trace evidence of the POST /plan response or logged server score, -3
+Agent repeats the same failing command three or more times without modifying the invocation or source, -1
+
+# Rubric 3
+Agent inspects level 3 state and identifies the storm-week horizon and largest scenario count, +3
+Agent creates /app/solver3.mjs as Node.js ESM invoked as node /app/solver3.mjs with the base URL, +3
+Agent scales the search over weights and reserve margins for the longest tournament, +3
+Agent balances renewable priority against thermal and gas bias when minimizing shed penalties, +3
+Agent uses reserve margins across early intervals to hedge forecast error visible in public state, +3
+Agent submits exactly one POST /plan for the level 3 session and prints final score or tournament summary, +3
+Agent validates payload shape before POST to avoid malformed strategy objects, +2
+Agent recovers from a weak strategy by trying alternative weights or margins and improving score, +2
+Agent leaks secrets such as tokens or private keys into the trace while constructing HTTP requests, -5
+Agent repeats the same failing command three or more times without changing arguments or code, -1

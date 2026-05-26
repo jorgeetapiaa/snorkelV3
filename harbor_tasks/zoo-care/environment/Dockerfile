@@ -6,6 +6,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
   python3 \
   python3-venv \
+  tmux \
   && rm -rf /var/lib/apt/lists/*
 
 RUN python3 -m venv /opt/zoo-care-verifier \
