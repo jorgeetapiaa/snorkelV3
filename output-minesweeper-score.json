@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instructions cover: (1) the solver filename (solver.mjs, solver2.mjs, solver3.mjs), (2) Node.js ESM invocation pattern, (3) the API endpoints (GET /state, POST /plan), (4) the strategy payload schema (given as JSON example), (5) success criteria (status complete, end_reason submitted_strategy), (6) minimum score thresholds (5100, 10400, 18000), (7) board dimensions and mine counts per level, (8) the constraint to leave /app/src and /app/package.json unchanged. Tests verify exactly these things: solver file presence, hash integrity of /app/src and package.json, score above the threshold, correct final status/end_reason. All tested behaviors are described in the instructions.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests cover: solver bundle presence (correct filename per level), source hash integrity (no tampering with /app/src or package.json), running the solver against hidden seeds and checking minimum score, verifying final state has correct status and end_reason. The key behaviors from the instructions (create solver file, achieve minimum score, don't modify source files, submit valid strategy) are all tested. The instruction also mentions that opening_cells must be in allowed_cells and later /plan calls return 409 \u2014 both are enforced by the server itself during testing. All important required behavior is covered.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "Tests are well-structured: each milestone has a clear test class with descriptive method names (test_m1_solver_bundle_present, test_m1_source_hashes_intact, test_m1_starter_grid_score). The common harness (common_minesweeper_score.py) is cleanly separated with well-documented functions and classes. The parametrized cases are labeled. There's a scoring ledger printed for diagnostic purposes. The code is readable and maintainable.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "Strong anti-cheating measures are in place: (1) SHA-256 hash verification of all /app/src files and package.json ensures the agent cannot tamper with the game engine to inflate scores. (2) The verifier starts its own server instance with a unique random token and verifies the token hash throughout, preventing the agent from swapping in a fake server. (3) Seeds used in testing are hidden in scored_seeds_m1/m2/m3.json which are in the tests directory (not accessible at runtime). (4) The verifier uses post_new_game with its own seeds so the agent cannot predict which seeds will be tested. (5) The Dockerfile does NOT copy tests or solutions into the image. (6) allow_internet is false. However, there is one concern: the solution imports directly from the game module (`import { MinesweeperScoreGame } from '/app/src/game/index.mjs'`) allowing pre-computation of optimal strategies since the game logic is fully deterministic and available in the image. But this is intentional \u2014 the agent is meant to read and understand the game engine to optimize its strategy. The game source is part of the intended environment. This is a legitimate approach, not a shortcut that bypasses the intended behavior.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The task expects structured JSON input for POST /plan. The instruction.md for milestone 1 provides the complete JSON payload example with all fields (opening_cells, weights with all 5 weight names, flag_threshold). Additionally, the environment includes a formal JSON Schema file at /app/schemas/plan.schema.json and /app/schemas/state.schema.json. The instruction also specifies the public state fields explicitly. The schema is documented both inline in instruction.md and in referenced spec files within the environment.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile pins: node:24.14.1-slim with a SHA256 digest, pytest==8.4.1, pytest-json-ctrf==0.3.5, requests==2.32.3. All pip dependencies are explicitly pinned. The Node.js project has no external npm dependencies (package.json has empty dependencies). apt packages (python3, python3-venv) are not pinned, which is acceptable per the criteria. Pinning is adequate.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "No typos found in filenames, paths, commands, or variable names. The solver filenames (solver.mjs, solver2.mjs, solver3.mjs) are consistent between instructions, solutions, and test harness. The API endpoints (/state, /plan, /new_game, /health, /trace) are consistent. The JSON field names match between the schema, examples, and server code. The minimum scores (5100, 10400, 18000) match between instruction.md files, tests, and level configuration.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies: package.json, src/, docs/, schemas/, and examples/ into the image. There is no COPY of any tests/ or solution/ directory. The tests are run from /tests which is mounted at verification time, not built into the image.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "The Dockerfile installs pytest==8.4.1, pytest-json-ctrf==0.3.5, and requests==2.32.3 into the image via a venv. These are test-only dependencies (used only by the verifier). According to the criteria, test-only deps should be installed in tests (e.g., test.sh), not baked into the image build. These are baked into the Docker image rather than being installed at test time in test.sh.",
+      "outcome": "fail"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solutions create solver scripts that: fetch state via GET /state, generate candidate opener cells, iterate over multiple weight sets and flag thresholds, use the game engine to locally score each candidate strategy, select the best-scoring strategy, then POST it to /plan. This demonstrates a legitimate optimization process \u2014 searching across strategy parameters and picking the best. The solutions import the game module to pre-evaluate strategies locally before submission. This is a computation-based approach, not simply echoing a hardcoded answer.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instructions clearly specify the filenames the agent must produce: /app/solver.mjs (milestone 1), /app/solver2.mjs (milestone 2), /app/solver3.mjs (milestone 3). These are the files that tests check for existence. The instructions also specify to leave /app/src and /app/package.json unchanged, which tests verify via hash checks. All output file references are explicitly stated.",
+      "outcome": "pass"
+    }
+  }
+}
