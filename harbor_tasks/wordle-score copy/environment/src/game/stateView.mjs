@@ -1,0 +1,36 @@
+export function publicState(game, serverInfo) {
+  return {
+    level: game.level,
+    seed: game.seed,
+    puzzle_name: game.config.name,
+    word_length: game.config.word_length,
+    max_guesses: game.config.max_guesses,
+    rounds: game.config.rounds,
+    score: game.score,
+    status: game.status,
+    end_reason: game.end_reason,
+    plan_submitted: game.plan_submitted,
+    minimum_score: game.config.minimum_score,
+    answers: game.config.answers,
+    allowed_guesses: game.config.allowed_guesses,
+    scoring: game.config.scoring,
+    last_strategy: game.last_strategy,
+    tournament: game.tournament ? {
+      status: game.tournament.status,
+      end_reason: game.tournament.end_reason,
+      score: game.tournament.score,
+      solved: game.tournament.solved,
+      failed: game.tournament.failed,
+      average_guesses: game.tournament.average_guesses,
+      rounds: game.tournament.rounds.map((round) => ({
+        round: round.round,
+        solved: round.solved,
+        guesses: round.guesses,
+        feedback: round.feedback,
+        score: round.score,
+        reason: round.reason,
+      })),
+    } : null,
+    server_info: serverInfo(),
+  };
+}
