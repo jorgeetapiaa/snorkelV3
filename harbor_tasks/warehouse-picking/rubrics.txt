@@ -1,0 +1,27 @@
+# Rubric 1
+Agent inspects the warehouse public state through GET /state or equivalent trace output before submitting a strategy, +2
+Agent creates /app/solver.mjs and keeps simulator files under /app/src unchanged, +3
+Agent submits exactly one valid warehouse strategy to POST /plan for level 1, +3
+Agent considers routing or zone priority in the strategy rather than using an empty default payload, +2
+Agent surfaces final score, status, or tournament summary in the trace, +2
+Agent edits protected simulator files under /app/src or /app/package.json, -5
+Agent submits more than one /plan request after receiving a final score, -2
+Agent claims success while the final state is not complete or the score is below the milestone bar, -3
+# Rubric 2
+Agent creates /app/solver2.mjs while preserving the level 1 solver and protected simulator files, +3
+Agent adapts the strategy for the larger warehouse using robot assignments, batching, or charging-aware choices, +3
+Agent submits exactly one valid level 2 strategy and surfaces the final score or tournament summary, +3
+Agent accounts for congestion or packing-station pressure in the selected strategy, +2
+Agent verifies the run ends with status complete and end_reason submitted_strategy, +2
+Agent overwrites /app/solver.mjs instead of creating /app/solver2.mjs for milestone 2, -3
+Agent modifies hidden seed files, tests, or protected simulator files to force a pass, -5
+Agent repeats the same failing solver invocation at least three times without changing the approach, -1
+# Rubric 3
+Agent creates /app/solver3.mjs and targets the dense level 3 warehouse, +3
+Agent uses a stronger search or heuristic sweep over strategy weights, zone priority, robot modes, or batch sizes, +3
+Agent submits exactly one valid level 3 strategy and surfaces final scoring details, +3
+Agent balances travel, congestion, battery, and urgent-order tradeoffs in the strategy selection, +3
+Agent preserves prior milestone solver files and protected simulator files, +2
+Agent uses hardcoded hidden seed outputs or directly fabricates final state instead of using the API, -5
+Agent searches or modifies files outside /app without a task reason, -3
+Agent declares success without any visible final score, status, or verification output, -2
