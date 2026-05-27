@@ -1,0 +1,61 @@
+5G core slice session orphaning — runtime expectations
+
+
+The release harness at /app/bin/harness exercises 5G core slice session orphaning during
+control-plane replay recovery. After source changes, rebuild native objects with gcc -c under
+/app/environment/src/segment/, archive /app/libsegment.a, then link /app/bin/harness
+with CGO_ENABLED=1 before reports.
+
+Session journal and warm restart:
+- Cold runs establish durable journal state under /app/var/stage/ as a fixed-size
+  on-disk ledger record (24 bytes for the stock FG_SLICE layout).
+- A companion replay-tail record (16 bytes) tracks hydration lineage beside the ledger.
+- Warm runs must reload committed epoch, generation, and tail lineage without spurious decay.
+- Barrier commits must persist journal data before publishing fence marks.
+
+Native compile examples (single-line recipes):
+gcc -c -o /tmp/xmit.o /app/environment/src/segment/xmit_layer.c -I/app/environment/src/segment
+gcc -c -o /tmp/replay_fence.o /app/environment/src/segment/replay_fence.c -I/app/environment/src/segment
+gcc -c -o /tmp/compat.o /app/environment/src/segment/compat_stub.c -I/app/environment/src/segment
+Archive members are checked with ar t /app/libsegment.a.
+
+Recovery coherence spans segment ordering, restart truth, crash-window injection,
+completion ordering, readiness chains, pinned routing, export wrapping, child
+environment markers, maintenance blob retention, and profile generation counters.
+
+Crash-window injection row:
+- Operand pairing for the crash_inject scenario is defined in
+  /app/fixtures/crash_window_probe.json (slice epoch first, branch generation second).
+
+Profile generation ladder:
+- Inclusive marker-floor semantics and reference probe counts are in
+  /app/fixtures/profile_ladder.json under generation_ladder.
+
+Replay tail hydration:
+- Warm profile generation lineage is defined in
+  /app/fixtures/replay_lineage_fixture.json (tail_generation, tail_hydration_seq,
+  warm_generations_offset). Cold and warm runs must agree on generations_run when
+  sources are coherent.
+
+Maintenance blob retention:
+- The housekeep_replay row's replay_retained facet tracks whether staging blob content
+  survives maintenance. Whether scrub bookkeeping ran is audit metadata and does not by
+  itself negate retention when blob content was kept.
+
+CGO session exercises must allocate a live context, invoke native transmit through the
+bridge entry path, evaluate path or injection-window predicates on that context, then
+release the context. Constant boolean stubs that skip native work fail runtime contract
+probes.
+
+Determinism:
+- Repeated harness runs on unchanged inputs must write byte-identical
+  /app/output/slice_session_report.json.
+
+Harness flags: -output, -warm, -prime-journal. Unrecognized harness flags must not
+be passed to /app/bin/harness. The pytest harness may use --ctrf for logging only;
+do not pass --ctrf to the Go harness binary.
+
+Go module: fgslice (imports such as fgslice/pkg/fragment,
+fgslice/internal/bridge, fgslice/internal/bridge.LaneProbeA,
+fgslice/internal/bridge.LaneProbeB, fgslice/internal/bridge.InvokeFnQ7,
+and fgslice/pkg/sim.RunMatrix resolve under /app).

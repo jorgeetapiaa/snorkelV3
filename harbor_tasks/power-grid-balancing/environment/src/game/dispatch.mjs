@@ -9,7 +9,7 @@ function reserveForInterval(strategy, intervalIndex) {
   }
   const weights = strategy.weights || {};
   if (Number.isFinite(weights.reserve_margin)) return clamp(weights.reserve_margin, 0, 0.5);
-  return 0.12;
+  return 0;
 }
 
 function dispatchGenerator(generator, needMw, bias) {
@@ -23,14 +23,15 @@ export function dispatchInterval(cfg, interval, storageMwh, strategy, intervalIn
   const load = interval.load_mw;
   const actualRenew = interval.wind_actual_mw + interval.solar_actual_mw;
   const forecastRenew = interval.wind_forecast_mw + interval.solar_forecast_mw;
-  const trust = clamp(Number(weights.forecast_trust ?? 0.72), 0, 1);
-  const renewPriority = 1 + clamp(Number(weights.renewable_priority ?? 28), 0, 80) / 100;
+  const trust = clamp(Number(weights.forecast_trust ?? 0), 0, 1);
+  const renewPriority = 1 + clamp(Number(weights.renewable_priority ?? 0), 0, 80) / 100;
   const reserveMargin = reserveForInterval(strategy, intervalIndex);
-  const reserveBias = clamp(Number(weights.reserve_bias ?? 18), 0, 60) / 100;
+  const reserveBias = clamp(Number(weights.reserve_bias ?? 0), 0, 60) / 100;
 
-  const plannedRenew = forecastRenew * trust + actualRenew * (1 - trust);
-  let renewableMw = Math.min(actualRenew, plannedRenew * renewPriority);
-  renewableMw = Math.max(0, renewableMw - load * reserveMargin * reserveBias);
+  const plannedRenew = forecastRenew * trust;
+  let plannedHeadroom = plannedRenew * renewPriority;
+  plannedHeadroom = Math.max(0, plannedHeadroom - load * reserveMargin * reserveBias);
+  let renewableMw = Math.min(actualRenew, plannedHeadroom);
 
   let remainder = load - renewableMw;
   let storage = storageMwh;
@@ -39,13 +40,13 @@ export function dispatchInterval(cfg, interval, storageMwh, strategy, intervalIn
 
   const surplus = actualRenew - renewableMw;
   if (surplus > 0 && storage < cfg.storage.capacity_mwh) {
-    const chargeBias = clamp(Number(weights.storage_charge_bias ?? 8), 0, 40) / 10;
+    const chargeBias = clamp(Number(weights.storage_charge_bias ?? 0), 0, 40) / 10;
     chargeMw = Math.min(surplus * chargeBias, cfg.storage.max_charge_mw, cfg.storage.capacity_mwh - storage);
     storage += chargeMw * cfg.storage.efficiency;
   }
 
   if (remainder > 0 && storage > 0) {
-    const dischargeBias = clamp(Number(weights.storage_discharge_bias ?? 14), 0, 40) / 10;
+    const dischargeBias = clamp(Number(weights.storage_discharge_bias ?? 0), 0, 40) / 10;
     dischargeMw = Math.min(remainder, cfg.storage.max_discharge_mw, storage * dischargeBias);
     const delivered = dischargeMw * cfg.storage.efficiency;
     remainder -= delivered;

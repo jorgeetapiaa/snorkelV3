@@ -21,7 +21,7 @@ const LEVELS = {
     solar_swing_mw: 8,
     load_noise_mw: 3,
     forecast_error_scale: 0.2,
-    minimum_score: 5200,
+    minimum_score: 370000,
     storage: { capacity_mwh: 36, max_charge_mw: 14, max_discharge_mw: 16, initial_mwh: 18, efficiency: 0.92 },
     scoring: {
       balance_bonus: 42,
@@ -47,7 +47,7 @@ const LEVELS = {
     solar_swing_mw: 12,
     load_noise_mw: 5,
     forecast_error_scale: 0.26,
-    minimum_score: 11800,
+    minimum_score: 1100000,
     storage: { capacity_mwh: 58, max_charge_mw: 22, max_discharge_mw: 24, initial_mwh: 28, efficiency: 0.91 },
     scoring: {
       balance_bonus: 44,
@@ -73,7 +73,7 @@ const LEVELS = {
     solar_swing_mw: 16,
     load_noise_mw: 7,
     forecast_error_scale: 0.32,
-    minimum_score: 19800,
+    minimum_score: 2500000,
     storage: { capacity_mwh: 84, max_charge_mw: 30, max_discharge_mw: 32, initial_mwh: 40, efficiency: 0.9 },
     scoring: {
       balance_bonus: 46,

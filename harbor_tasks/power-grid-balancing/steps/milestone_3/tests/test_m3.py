@@ -23,7 +23,7 @@ def storm_week_detail(tournament: dict[str, Any]) -> str:
 
 MILESTONE = PowerGridMilestone(
     level=3,
-    minimum_score=19800,
+    minimum_score=2500000,
     seed_file="scored_seeds_m3.json",
     report_name="power_grid_m3",
     ledger_detail=storm_week_detail,

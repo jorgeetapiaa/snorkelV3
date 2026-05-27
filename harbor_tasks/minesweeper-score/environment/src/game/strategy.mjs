@@ -19,11 +19,11 @@ function cellScore(board, cell, revealed, strategy) {
   const clue = board.clues[cell];
   const isMine = board.mines.includes(cell);
   return (
-    (clue === 0 ? num(weights, "zero_bonus", 25) : num(weights, "number_bonus", 8) * (8 - clue))
-    + num(weights, "frontier_bonus", 10) * frontierCount(board, cell, revealed)
+    (clue === 0 ? num(weights, "zero_bonus", 0) : num(weights, "number_bonus", 0) * (8 - clue))
+    + num(weights, "frontier_bonus", 0) * frontierCount(board, cell, revealed)
     + edgeDistance(board, cell) * 2
-    - num(weights, "edge_penalty", 2) * (edgeDistance(board, cell) === 0 ? 1 : 0)
-    - num(weights, "risk_penalty", 80) * (isMine ? 1 : clue / 8)
+    - num(weights, "edge_penalty", 0) * (edgeDistance(board, cell) === 0 ? 1 : 0)
+    - num(weights, "risk_penalty", 0) * (isMine ? 1 : clue / 8)
   );
 }
 

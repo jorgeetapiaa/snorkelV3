@@ -23,7 +23,7 @@ def regional_grid_detail(tournament: dict[str, Any]) -> str:
 
 MILESTONE = PowerGridMilestone(
     level=2,
-    minimum_score=11800,
+    minimum_score=1100000,
     seed_file="scored_seeds_m2.json",
     report_name="power_grid_m2",
     ledger_detail=regional_grid_detail,

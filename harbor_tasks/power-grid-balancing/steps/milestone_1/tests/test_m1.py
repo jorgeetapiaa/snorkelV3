@@ -23,7 +23,7 @@ def valley_grid_detail(tournament: dict[str, Any]) -> str:
 
 MILESTONE = PowerGridMilestone(
     level=1,
-    minimum_score=5200,
+    minimum_score=370000,
     seed_file="scored_seeds_m1.json",
     report_name="power_grid_m1",
     ledger_detail=valley_grid_detail,
