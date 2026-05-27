@@ -1,5 +1,0 @@
-You're fixing a broken CDN request log ingestion service at /app/app. Edge nodes stream newline-delimited JSON records of content delivery requests; the service normalizes timestamps, aggregates cache performance stats by origin, and serves windowed and paged reports. Fix the code in place — entry points are CdnParser, Aggregator, and Reporter from app.parser.
-
-The parser gates each file with a companion whose name is the full log path with .cdn appended. A pre-existing companion causes parse_file to raise RuntimeError without modifying counters. The companion must be removed on every exit path, whether parsing completes normally, encounters bad input, or the file is missing. Blank lines are skipped silently. Malformed JSON lines are counted as errors and skipped. The "parsed" and "errors" counters in the snapshot returned by get_stats() must remain accurate when multiple threads parse concurrently, and the snapshot must be safe to hold without being affected by later counter changes. Rows yielded by parse_file carry UTC-normalized timestamps.
-
-Milestone 1 scope: parse_file locking and cleanup, malformed-line resilience, thread-safe counters.

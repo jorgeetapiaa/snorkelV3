@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["split_policy", "reserved_stock", "bulk_threshold", "bulk_discount_pct"],
+  "properties": {
+    "split_policy": {"type": "string", "enum": ["cheapest_first"]},
+    "reserved_stock": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["warehouse_id", "product_id", "reserved_qty"],
+        "properties": {
+          "warehouse_id": {"type": "string"},
+          "product_id": {"type": "string"},
+          "reserved_qty": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "bulk_threshold": {"type": "integer", "minimum": 1},
+    "bulk_discount_pct": {"type": "number", "minimum": 0, "maximum": 100}
+  }
+}

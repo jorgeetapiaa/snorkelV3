@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["allocations", "summary", "violations", "warehouse_utilization"],
+  "properties": {
+    "allocations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["bulk_discount_applied", "order_id", "product_id", "requested_qty", "shipments", "status", "total_cost"],
+        "properties": {
+          "bulk_discount_applied": {"type": "boolean"},
+          "order_id": {"type": "string"},
+          "product_id": {"type": "string"},
+          "requested_qty": {"type": "integer"},
+          "shipments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["cost_per_unit", "line_cost", "quantity", "warehouse_id"],
+              "properties": {
+                "cost_per_unit": {"type": "number"},
+                "line_cost": {"type": "number"},
+                "quantity": {"type": "integer"},
+                "warehouse_id": {"type": "string"}
+              }
+            }
+          },
+          "status": {"type": "string", "enum": ["fulfilled", "partial", "unfulfilled"]},
+          "total_cost": {"type": "number"}
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["fulfilled_count", "least_utilized_warehouse", "most_utilized_warehouse", "partial_count", "total_items_shipped", "total_orders", "total_shipping_cost", "unfulfilled_count"]
+    },
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["details", "order_id", "product_id", "type"]
+      }
+    },
+    "warehouse_utilization": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["allocated", "initial_stock", "remaining", "utilization_pct"]
+      }
+    }
+  }
+}

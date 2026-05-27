@@ -1,3 +1,0 @@
-in_window is inclusive on both bounds. stale_rate returns the fraction of STALE requests to total, 0.0 for empty input. top_origins(summaries, n) ranks by descending total_bytes_served with lexicographic tie-breaks on origin_id; returns a list of (origin_id, total_bytes_served) tuples; n=0 returns an empty list. query_events returns (rows, next_token) where next_token is None when no rows remain, or equals page_token plus the page size when more rows follow; it raises ValueError for a non-positive limit or a negative page_token.
-
-Milestone 4 scope: windowing, STALE rates, origin bandwidth leaderboard, cursor pagination contracts.

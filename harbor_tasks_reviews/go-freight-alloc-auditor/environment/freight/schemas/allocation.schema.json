@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Schema for a single allocation entry within the report",
+  "type": "object",
+  "required": ["bulk_discount_applied", "order_id", "product_id", "requested_qty", "shipments", "status", "total_cost"],
+  "properties": {
+    "bulk_discount_applied": {"type": "boolean"},
+    "order_id": {"type": "string", "pattern": "^ORD-[0-9]{3}$"},
+    "product_id": {"type": "string"},
+    "requested_qty": {"type": "integer", "minimum": 1},
+    "shipments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["cost_per_unit", "line_cost", "quantity", "warehouse_id"],
+        "properties": {
+          "cost_per_unit": {"type": "number", "minimum": 0},
+          "line_cost": {"type": "number", "minimum": 0},
+          "quantity": {"type": "integer", "minimum": 1},
+          "warehouse_id": {"type": "string"}
+        }
+      }
+    },
+    "status": {"type": "string", "enum": ["fulfilled", "partial", "unfulfilled"]},
+    "total_cost": {"type": "number", "minimum": 0}
+  }
+}

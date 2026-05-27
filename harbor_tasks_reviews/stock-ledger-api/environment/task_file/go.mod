@@ -1,5 +1,0 @@
-module stockledger
-
-go 1.22.12
-
-toolchain go1.22.12

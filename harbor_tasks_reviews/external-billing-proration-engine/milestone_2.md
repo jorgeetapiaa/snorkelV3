@@ -1,1 +1,0 @@
-Keep account version and history length in sync, ensure history versions are contiguous, make replay rebuild the same balance and version as live state, and return ordered backlog data from `connect()` and `reconnect()`.

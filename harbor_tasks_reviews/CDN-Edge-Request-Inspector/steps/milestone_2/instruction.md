@@ -1,3 +1,0 @@
-Timestamps in streamed rows must be UTC ISO-8601 with offset written as +00:00; sub-second precision is included only when non-zero. Any ISO-8601 offset must produce the correct UTC instant. Timestamps with no offset are treated as UTC. An absent or whitespace-only timestamp produces an empty string on the wire, and materialized requests for those rows use the UTC epoch. An absent, null, or blank origin_id field is materialized as "unknown-origin". A request is classified as a cache miss only when its cache_status is exactly "MISS"; a "BYPASS" cache_status is a distinct outcome.
-
-Milestone 2 scope: timestamp normalization, missing field anchoring, cache miss classification semantics.

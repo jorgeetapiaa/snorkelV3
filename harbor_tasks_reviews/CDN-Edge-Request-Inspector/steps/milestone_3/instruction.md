@@ -1,3 +1,0 @@
-by_origin(requests) groups requests by origin_id exactly (case-sensitive). OriginSnapshot contains: request_count, miss_count (MISS cache_status only), stale_count (STALE cache_status only), total_bytes_served, first/last timestamps, p95_ttfb_ms (95th percentile using nearest-rank), miss_rate (fraction of MISS requests to total), span_seconds (derived property: wall-clock seconds from first to last request). anchor_request_id comes from the earliest request; file order breaks ties.
-
-Milestone 3 scope: origin rollups, case-sensitive keys, p95 time-to-first-byte, cache miss counting, anchor attribution, duration bounds.
