@@ -457,6 +457,7 @@ Every review must end with a "Summary by category" block that re-states each iss
 - Under each category, list each distinct issue as a short item. The item lead is its own subheading line and must be followed by a line break before the prose body. The lead is the test name, or comma-separated test names if the same issue covers multiple tests. For categories that are not test-driven, for example Dockerfile or task.toml, the lead line is the file or section name instead of a test name. After the lead line, write one to three short sentences of prose describing the issue.
 - Under Alignment, always include the two subheading lines "Instructions not tested" and "Excessive test coverage" in that order, with no numbering. Put "none" under a subheading when that subsection has no issues.
 - Never inline the lead with the body on a single line. The lead always sits on its own line as a subheading. The next line begins the prose. Separate consecutive issues in the same category with a blank line between them.
+- Force a Markdown hard line break on every lead line by appending exactly two trailing spaces to the end of the lead, then a newline, then the prose body on the next line. Markdown collapses a single newline between two non-blank lines into a soft break that renders as one paragraph, which inlines the lead with the body. The two trailing spaces convert that into a hard break so the lead renders on its own visible line above the prose. This applies to every lead line in every category, including comma-separated multi-lead lines and file or section name leads. Do not also blank-line-separate the lead from its prose, since that would create two paragraphs instead of one item.
 - Use simple human language. Keep body prose concise and avoid decorative punctuation such as em dashes, semicolons, rhetorical question marks, and exclamation marks.
 - Write technical references in plain text in both lead lines and body prose, including file paths, directory paths, command names, endpoint paths, JSON keys, diagnostic codes, env vars, and literal values. Do not wrap them in inline code, and do not spell out path punctuation as words like slash, dot, dash, or underscore.
 - Do not use bullet markers, numbered lists, tables, inline code, or bold or italic styling inside the summary body.
@@ -465,10 +466,12 @@ Every review must end with a "Summary by category" block that re-states each iss
 
 ### Lead-Line Layout Examples
 
-Good, lead on its own line and prose on the next lines:
+In the fenced examples below, every lead line must end with two trailing spaces, even though those spaces are invisible to the eye. The two spaces are required because they are the Markdown hard-line-break marker; without them, the rendered output inlines the lead with the prose. When emitting a review, type the lead, type a space, type another space, then press enter. Do not strip trailing whitespace from lead lines.
+
+Good, lead on its own line and prose on the next lines, lead ends with two trailing spaces:
 
 ```
-test_regional_monthly_report
+test_regional_monthly_report  
 Half-up rounding to two decimals is stated. Outputs are asserted as strings with two fractional digits everywhere. The prompt never says money and percentage columns must always print trailing zeros in CSV, which matches reported formatting friction.
 ```
 
@@ -478,27 +481,34 @@ Bad, lead inlined with the body on a single line:
 test_regional_monthly_report Half-up rounding to two decimals is stated. Outputs are asserted as strings with two fractional digits everywhere. The prompt never says money and percentage columns must always print trailing zeros in CSV, which matches reported formatting friction.
 ```
 
-Good, multiple tests sharing one issue, comma-separated on the lead line and prose on the next line:
+Bad, lead and body on separate source lines but lead is missing the two trailing spaces, which collapses to one paragraph in rendered Markdown:
 
 ```
-test_a, test_b
+test_regional_monthly_report
+Half-up rounding to two decimals is stated. Outputs are asserted as strings with two fractional digits everywhere. The prompt never says money and percentage columns must always print trailing zeros in CSV, which matches reported formatting friction.
+```
+
+Good, multiple tests sharing one issue, comma-separated on the lead line ending with two trailing spaces and prose on the next line:
+
+```
+test_a, test_b  
 Short prose describing the shared issue.
 ```
 
-Good, multiple distinct issues under the same category, each with its own lead line and a blank line separating them:
+Good, multiple distinct issues under the same category, each with its own lead line ending in two trailing spaces and a blank line separating them:
 
 ```
-test_a
+test_a  
 Short prose describing issue A.
 
-test_b
+test_b  
 Short prose describing issue B.
 ```
 
-Good, technical references use plain text rather than inline code or spelled-out punctuation:
+Good, technical references use plain text rather than inline code or spelled-out punctuation, lead ends with two trailing spaces:
 
 ```
-environment/examples/sample_decisions.json
+environment/examples/sample_decisions.json  
 The sample rows match environment/data/events.json, not environment/examples/minimal_events.json. Regenerate the sample outputs from the minimal inputs.
 ```
 
@@ -543,18 +553,20 @@ Other
 
 ### Worked Example
 
+Every lead line ends with two trailing spaces, the Markdown hard line break. Those spaces are invisible in this source but are present and required.
+
 Summary by category
 
 Alignment
 
 Instructions not tested
 
-test_regional_monthly_report
+test_regional_monthly_report  
 Half-up rounding to two decimals is stated. Outputs are asserted as strings with two fractional digits everywhere. The prompt never says money and percentage columns must always print trailing zeros in CSV, which matches reported formatting friction.
 
 Excessive test coverage
 
-test_regional_monthly_report, test_second_dataset_prevents_fixture_hardcoding
+test_regional_monthly_report, test_second_dataset_prevents_fixture_hardcoding  
 The verifier assumes the regional CSV header name is avg_discount_pct. The instruction lists the field as gross-revenue-weighted avg_discount_pct, which reads like a long literal header. Align wording so the required header token matches tests, or relax tests to accept the long header.
 
 Verifier
@@ -602,6 +614,7 @@ Unless the user explicitly asks you to run infrastructure:
 
 ## Changelog
 
+- 2026-05-26: Required two trailing spaces on every Summary by category lead line so the rendered Markdown places the lead on its own visible line above the prose. Without the trailing spaces, plain Markdown collapses the single newline between the lead and the prose into a soft line break that inlines the two as one paragraph. Updated the Formatting Rules, every Lead-Line Layout example, and the Worked Example to reflect the convention. A new Bad example calls out the missing-trailing-spaces failure mode explicitly.
 - 2026-05-26: Narrowed verifier review guidance to the actual high-severity criteria: reward assignment, same oracle and agent logic, offline runtime with baked dependencies, binary reward, instruction alignment, and correctness checking. Template drift in `test.sh`, including WORKDIR guard presence, pytest invocation style, cache settings, or shell option differences, is not a valid issue by itself.
 - 2026-05-22: Historical note: verifier guidance was previously template-specific. Current guidance above supersedes template-shape checks and treats task skeletons as acceptable examples, not mandatory formats.
 - 2026-05-20: Updated Summary by category formatting so Alignment uses standalone unnumbered subheadings, Instructions not tested and Excessive test coverage. Clarified that summary technical references should be plain text, not inline code, and that issue leads must remain on separate lines from their body text.

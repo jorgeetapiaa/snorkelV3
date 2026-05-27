@@ -1,0 +1,102 @@
+{
+  "endpoints": {
+    "GET /api/health": {
+      "response": {
+        "status": "ok"
+      }
+    },
+    "GET /api/notaries": {
+      "query_params": [
+        "page",
+        "limit",
+        "doc_category",
+        "search"
+      ],
+      "response": {
+        "notaries": [
+          {
+            "id": "int",
+            "name": "string",
+            "commission_no": "string",
+            "doc_category": "string",
+            "service_fee": "float",
+            "available_slots": "int",
+            "years_commissioned": "int",
+            "created_at": "datetime",
+            "updated_at": "datetime",
+            "max_daily_slots": "int"
+          }
+        ],
+        "page": "int",
+        "limit": "int"
+      }
+    },
+    "GET /api/notaries/{id}": {
+      "response": {
+        "id": "int",
+        "name": "string",
+        "commission_no": "string",
+        "doc_category": "string",
+        "service_fee": "float",
+        "available_slots": "int",
+        "years_commissioned": "int",
+        "created_at": "datetime",
+        "updated_at": "datetime",
+        "max_daily_slots": "int"
+      }
+    },
+    "POST /api/notaries": {
+      "response_status": 201
+    },
+    "PUT /api/notaries/{id}": {
+      "request": "partial update \u2014 omitted fields keep current values"
+    },
+    "DELETE /api/notaries/{id}": {
+      "response_status": 204,
+      "response_body": "empty"
+    },
+    "GET /api/appointments": {
+      "response": {
+        "appointments": [
+          {
+            "id": "int",
+            "notary_id": "int",
+            "notary_name": "string",
+            "client_name": "string",
+            "status": "string",
+            "created_at": "datetime",
+            "units": "int",
+            "due_date": "string"
+          }
+        ]
+      },
+      "behavior": "Returns every appointment regardless of status (active and returned). Each row must include notary_name joined from the notaries table by notary_id."
+    },
+    "GET /api/appointments/{id}": {
+      "response": {
+        "id": "int",
+        "notary_id": "int",
+        "notary_name": "string",
+        "client_name": "string",
+        "status": "string",
+        "created_at": "datetime",
+        "units": "int",
+        "due_date": "string"
+      },
+      "behavior": "Includes notary_name joined from the notaries table by notary_id (must equal the actual notary name, not a placeholder)."
+    },
+    "POST /api/appointments": {
+      "response_status": 201,
+      "notes": "Decrements available_slots. Due date is 5 days from creation."
+    },
+    "PATCH /api/appointments/{id}/return": {
+      "notes": "Increments available_slots. Returning already-returned returns 409."
+    }
+  },
+  "notes": {
+    "pagination": "1-indexed page, default page=1, limit=10; results ordered by ID ascending",
+    "search": "Substring match on name",
+    "availability": "Fails with 409 when available_slots < requested units",
+    "new_resource": "available_slots must equal max_daily_slots for newly created resources"
+  }
+}
