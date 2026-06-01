@@ -1,0 +1,24 @@
+PETAL Practice Sample
+=====================
+
+This directory ships a single-shard practice diagnostic-format file at
+practice_shard.sdf and its per-step fingerprint at practice_state_fingerprint.csv.
+Both follow the binary and CSV layouts documented in /app/data/petal_layout.txt.
+
+Use the practice corpus to verify your interval detection and pair-partition
+derivation before you commit to a result on the full corpus.
+
+Expected discovery on the practice file (the canonical partition for the rewired
+fabric):
+
+  interval near step 100  pair_code 0
+  interval near step 200  pair_code 1
+  interval near step 300  pair_code 2
+  interval near step 350  pair_code 3
+
+Treat the partition you recover on this practice file as the labeling that must
+extend to the full corpus. If your derivation assigns a different pair_code to
+the interval near step 100, revisit how you select co-moving streams and how
+you sort and assign codes before generating /app/output/m3.json. The four
+pairs you recover here are the same four pairs that persist across every
+interval and every shard in the full corpus.
