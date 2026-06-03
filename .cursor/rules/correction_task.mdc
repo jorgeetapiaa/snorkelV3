@@ -284,25 +284,25 @@ Run the full validation flow required by the project. Record what you ran and th
 
 ## **Required Post-Fix Workflow**
 
-After making corrections, always complete this sequence before final submission notes:
+After making corrections, always complete this workflow before final submission notes:
 
-1. Run the oracle through the supported wrapper, not raw Docker. Use the repository command pattern from AGENTS.md:
+1. Run the oracle and the LLMaJ check in sync (kick both off together), not one strictly after the other. The oracle runs through the supported wrapper, not raw Docker, and the LLMaJ check uses the same model and output-file pattern as the current correction workflow. Launch them in the same batch so they run concurrently:
 
 ```
 ./scripts_bash/harbor-run-auto-increment.sh --agent oracle --path correction/<submission_dir>/<task_name> --job-name oracle-<task_name>-correction
 ```
 
-2. Run the LLMaJ check after the oracle passes. Use the same model and output-file pattern as the current correction workflow:
-
 ```
 stb harbor check -m @anthropic/claude-opus-4-6 -o output-<task_name>-correction.json correction/<submission_dir>/<task_name>
 ```
 
-3. Only after the oracle and LLMaJ are passing, create `form_response.md` inside the task directory. Do not include `form_response.md` in the corrected task zip.
+Do not gate the LLMaJ check on the oracle passing first; run both in sync and then review the results of each. If either the oracle or the LLMaJ check fails, fix the underlying issue and re-run both in sync again.
+
+2. Only after both the oracle and LLMaJ are passing, create `form_response.md` inside the task directory. Do not include `form_response.md` in the corrected task zip.
 
 When writing `form_response.md`, use the terms "oracle run" and "LLMaJ check" in validation notes. Do not use the phrases "official Harbor oracle wrapper" or "Harbor quality checks" in `form_response.md`.
 
-4. Provide the user with a zip command, but do not run it. The zip filename should append `_corrected` to the original submission directory name, and the archive should contain the actual task folder as its top-level subfolder. Example:
+3. Provide the user with a zip command, but do not run it. The zip filename should append `_corrected` to the original submission directory name, and the archive should contain the actual task folder as its top-level subfolder. Example:
 
 ```
 cd /home/aleja/snorkel-tb-tasks/correction/<submission_dir> && \
@@ -453,7 +453,7 @@ You’ll then upload your corrected task. **Please add ‘_corrected’ to the e
 
 - **For example: ...optimization_corrected.zip**
 
-You’ll then run the Fast Static checks on the platform. In local correction work, also run the LLMaJ check with `stb harbor check -m @anthropic/claude-opus-4-6` after the oracle passes. Once the oracle and LLMaJ are passing, create `form_response.md` in the task directory and fill out the following fields:
+You’ll then run the Fast Static checks on the platform. In local correction work, run the LLMaJ check with `stb harbor check -m @anthropic/claude-opus-4-6` in sync with the oracle run (kick both off together rather than gating LLMaJ on the oracle passing first). Once both the oracle and LLMaJ are passing, create `form_response.md` in the task directory and fill out the following fields:
 
 **Files changed:**
 
