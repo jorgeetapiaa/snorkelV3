@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md for milestone 1 clearly describes: the solver filename (/app/solver.mjs), invocation method (node /app/solver.mjs <base_url>), the API endpoints (GET /state, POST /wave, POST /augment), the augment payload schema ({\"choice\": 0}), the constraint to leave /app/src and /app/package.json unchanged, that the run is pre-started, and the minimum score threshold (10000). The instruction references /app/docs for mechanics/augments/scoring details. Tests verify: solver bundle presence, source hash integrity, the solver running against hidden seeds and achieving \u226510000 score with status 'complete'. The instructions cover all behaviors the tests check. Milestones 2 and 3 similarly document the filename (solver2.mjs, solver3.mjs), level number, score thresholds, and the constraint to preserve prior files. The tests check score thresholds, file integrity, and solver existence \u2014 all documented in instructions.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The instructions specify: (1) create a solver file at specific paths, (2) don't modify /app/src or package.json, (3) achieve minimum score thresholds, (4) use the HTTP API correctly. Tests verify: solver bundle presence (test_m1_solver_bundle_present), source hash integrity ensuring no modification (test_m1_source_hashes_intact), and that running the solver against multiple seeds achieves the score threshold with 'complete' status (test_m1_backyard_score parametrized). This comprehensively covers the described behavior. The tests also verify the server wasn't swapped/restarted and the run was initialized only once \u2014 these are reasonable anti-tampering checks consistent with the instruction to not modify the server.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "Tests are well-structured with clear class organization (TestMilestone1/2/3), descriptive test method names (test_m1_solver_bundle_present, test_m1_source_hashes_intact, test_m1_backyard_score), docstrings explaining each test's purpose, and a shared common module (common_zombie_survival.py) that encapsulates the full verification logic with named functions (assert_frozen_hashes, assert_solver_bundle, verify_zombie_survival_case, run_zombie_survival_case). The ledger printing provides a readable summary. The code is maintainable and clearly organized.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "Strong anti-cheating measures are in place: (1) SHA-256 hash verification of all source files ensures the agent cannot tamper with the simulator to inflate scores, (2) the verifier starts its own fresh server instance with a random secret token and verifies the token throughout, preventing the agent from pre-computing results or swapping the server, (3) the test seeds (scored_seeds_m1.json etc.) are kept in the tests/ directory which the agent doesn't see at runtime, (4) the verifier confirms new_game_count == 1 to prevent re-initialization, (5) solver is run as a subprocess against the verifier's server on a random port, so the agent cannot know the port in advance. The game engine source is available to the agent (in /app/src) which is intentional \u2014 the agent needs to understand mechanics to write a good solver. The seeds are hidden and the simulation is deterministic, so the agent must write a genuinely good solver.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The task expects structured API interaction. The augment choice payload is explicitly shown in instruction.md as {\"choice\": 0} with the constraint that choice is 0, 1, or 2 indexing the pending_offers array. Additionally, full JSON schemas exist in /app/schemas/action.schema.json and /app/schemas/state.schema.json, and the API documentation is in /app/docs/API.md \u2014 all available to the agent at runtime. The schema is explicit and normative.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile pins: node:24.14.1-slim with a SHA256 digest hash, pytest==8.4.1, pytest-json-ctrf==0.3.5, and requests==2.32.3. All Python/pip dependencies are version-pinned. The Node.js application has no npm dependencies (empty dependencies in package.json). Apt packages (python3, python3-venv, tmux) are not pinned which is acceptable per the criteria.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I reviewed all filenames, paths, commands, and variable names across all files. No typos were found. File references are consistent (solver.mjs, solver2.mjs, solver3.mjs match between instructions, tests, and solutions). Paths like /app/src, /app/docs, /app/package.json are used consistently throughout.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The Dockerfile only copies: package.json, src/, docs/, schemas/, and examples/ into the image. There is no COPY instruction for any tests/ or solution/ directories. Tests and solutions live in the steps/ directory structure and are not included in the Docker build.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "The Dockerfile installs pytest==8.4.1, pytest-json-ctrf==0.3.5, and requests==2.32.3 in the image build. These are test-only dependencies \u2014 pytest and pytest-json-ctrf are used exclusively by the test runner (test.sh \u2192 python -m pytest), and requests is used by the test harness (common_zombie_survival.py) to communicate with the server during verification. These should be installed in test.sh rather than baked into the image, as they serve no purpose for the agent's runtime environment.",
+      "outcome": "fail"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution scripts (solve1.sh, solve2.sh, solve3.sh) write complete solver programs that implement the full game loop: fetching state via HTTP, simulating future waves with rollout projections, evaluating augment choices, and driving the wave-augment loop until completion. The solvers import the game engine modules and perform actual computation (rollout simulation with priority-based augment selection). They do not hardcode any final scores or pre-computed answers.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instructions clearly state the output file the agent must produce: '/app/solver.mjs' (milestone 1), '/app/solver2.mjs' (milestone 2), '/app/solver3.mjs' (milestone 3). These are the files that tests check for existence and execute. No other output files are expected by the tests beyond these solver scripts.",
+      "outcome": "pass"
+    }
+  }
+}

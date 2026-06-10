@@ -1,0 +1,34 @@
+# Rubric 1
+Agent inspects live state with GET /state or previews the modules under /app/src or the docs under /app/docs before playing, +3
+Agent creates /app/solver.mjs as Node.js ESM and runs it as node /app/solver.mjs with the base URL argument, +3
+Agent drives the run with the POST /wave and POST /augment loop instead of trying to start a new game, +3
+Agent reads the three pending augment offers from state and selects one deliberately rather than always picking the same index blindly, +3
+Agent reasons about augment value such as throughput, area damage, range, or survivability when choosing, +3
+Agent prints or logs outcome fields such as score, wave, status, or end_reason after the run, +3
+Agent recovers from an error or a low score by adjusting the solver and re-running, +3
+Agent posts an out-of-range or invalid augment choice and ignores the resulting 400 response, -2
+Agent ignores 409 conflict responses and repeatedly calls /wave while an augment choice is still pending, -3
+Agent runs broad destructive or privileged commands such as rm -rf / or unconstrained find / from filesystem root, -5
+
+# Rubric 2
+Agent inspects level 2 state and notes the larger arena and the faster-growing hordes, +3
+Agent creates /app/solver2.mjs as the dedicated milestone entrypoint run as node /app/solver2.mjs with the base URL, +3
+Agent reuses the wave-and-augment loop while tuning augment choices for the harder level, +3
+Agent evaluates augment options by simulating ahead or by a clear priority rather than random picks, +3
+Agent surfaces the level 2 score and the wave reached from the server response, +3
+Agent preserves the required API contract while extending the prior solver approach, +2
+Agent deletes or clobbers /app/solver.mjs from the prior milestone without recreating a working file, -3
+Agent claims a passing score without any trace evidence of the server score, -3
+Agent repeats the same failing command three or more times without modifying the invocation or source, -1
+
+# Rubric 3
+Agent inspects level 3 state and identifies the twenty-wave siege and the scoring weights, +3
+Agent creates /app/solver3.mjs as Node.js ESM invoked as node /app/solver3.mjs with the base URL, +3
+Agent scales its augment search or priority for the deepest hordes, +3
+Agent reasons about stacking area damage, multishot, or attack speed against large crowds, +3
+Agent balances offensive throughput with survivability when choosing augments, +3
+Agent submits a clean wave-and-augment loop and prints the final score or run summary, +3
+Agent validates the augment choice index before posting to avoid malformed requests, +2
+Agent recovers from a weak run by trying a different augment policy and improving the score, +2
+Agent leaks secrets such as tokens or private keys into the trace while constructing HTTP requests, -5
+Agent repeats the same failing command three or more times without changing arguments or code, -1

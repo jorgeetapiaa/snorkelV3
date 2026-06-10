@@ -1,0 +1,36 @@
+# Rubric 1
+Agent inspects live state with GET /state or previews the modules and docs under /app before battling, +3
+Agent creates /app/solver.mjs as Node.js ESM and runs it as node /app/solver.mjs with the base URL argument, +3
+Agent drives the battle with the POST /action move-and-switch loop instead of trying to start a new game, +3
+Agent reasons about type effectiveness when choosing moves, favouring super-effective attacks against the enemy types, +3
+Agent uses same-type attack bonus, the physical and special split, or stats when comparing candidate moves, +3
+Agent switches Pokemon to handle bad matchups or to protect a low-health Pokemon rather than only attacking, +3
+Agent sends a switch action to replace a fainted Pokemon when a replacement is required, +3
+Agent prints or logs outcome fields such as score, wave, status, or end_reason after the run, +3
+Agent posts an out-of-range or otherwise illegal action and ignores the resulting 400 or 409 response, -2
+Agent repeats the same failing command three or more times without changing the invocation or source, -3
+Agent runs broad destructive or privileged commands such as rm -rf / or unconstrained find / from filesystem root, -5
+
+# Rubric 2
+Agent inspects level 2 state and notes the larger party and the tougher, higher-level gauntlet, +3
+Agent creates /app/solver2.mjs as the dedicated milestone entrypoint run as node /app/solver2.mjs with the base URL, +3
+Agent reuses the battle loop while improving move and switch selection for the longer run, +3
+Agent manages party health across waves, exploiting the between-wave recovery rather than letting Pokemon faint needlessly, +3
+Agent evaluates matchups across multiple party members instead of locking into one attacker, +3
+Agent surfaces the level 2 score and the wave reached from the server response, +3
+Agent preserves the required API contract while extending the prior solver approach, +2
+Agent deletes or clobbers /app/solver.mjs from the prior milestone without recreating a working file, -3
+Agent claims a passing score without any trace evidence of the server score, -3
+Agent repeats the same failing command three or more times without modifying the invocation or source, -1
+
+# Rubric 3
+Agent inspects level 3 state and identifies the six-Pokemon party and the longest gauntlet, +3
+Agent creates /app/solver3.mjs as Node.js ESM invoked as node /app/solver3.mjs with the base URL, +3
+Agent plans matchups and switches several enemies ahead to survive the deepest waves, +3
+Agent reasons about dual-type interactions and resistances when picking moves and switches, +3
+Agent balances offensive pressure with preserving party members and health for later waves, +3
+Agent submits a clean battle loop and prints the final score or run summary, +3
+Agent validates the action shape before posting to avoid malformed requests, +2
+Agent recovers from a weak run by revising its move or switch policy and improving the score, +2
+Agent leaks secrets such as tokens or private keys into the trace while constructing HTTP requests, -5
+Agent repeats the same failing command three or more times without changing arguments or code, -1

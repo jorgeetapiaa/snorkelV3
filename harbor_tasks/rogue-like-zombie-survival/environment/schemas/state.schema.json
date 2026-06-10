@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Zombie Survival Public State",
+  "type": "object",
+  "required": ["level", "seed", "wave", "status", "score", "player", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "arena_radius": { "type": "number" },
+    "wave_count": { "type": "integer" },
+    "wave": { "type": "integer" },
+    "status": { "type": "string", "enum": ["ready", "active", "complete"] },
+    "end_reason": { "type": ["string", "null"], "enum": ["player_died", "cleared_all_waves", null] },
+    "score": { "type": "number" },
+    "minimum_score": { "type": "number" },
+    "player": {
+      "type": "object",
+      "required": ["max_hp", "hp", "abilities"],
+      "properties": {
+        "max_hp": { "type": "number" },
+        "hp": { "type": "number" },
+        "bonus_dmg": { "type": "number" },
+        "bonus_aps": { "type": "number" },
+        "bonus_range": { "type": "number" },
+        "abilities": { "type": "object" },
+        "next_wave_stats": { "type": "object" }
+      }
+    },
+    "pending_offers": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "required": ["choice", "id"],
+        "properties": {
+          "choice": { "type": "integer" },
+          "id": { "type": "string" },
+          "kind": { "type": "string" },
+          "label": { "type": "string" }
+        }
+      }
+    },
+    "last_wave": { "type": ["object", "null"] },
+    "server_info": { "type": "object" }
+  }
+}
