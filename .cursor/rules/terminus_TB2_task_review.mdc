@@ -150,10 +150,93 @@ Not required for grading, informational only: `metadata.codebase_size`. Historic
 - No privileged Docker, dangerous capabilities, or docker.sock mounts: High.
 - `docker-compose` does not clobber Harbor reserved mounts, `/logs/artifacts/`, `/logs/verifier/`, `/tests/`, `/solution/`: High.
 - Pin niche apt package versions: Low. Common apt packages do not need to block acceptance solely for missing pins.
-- Pin base image with digest: Low in portal terms, but this repo strongly prefers digest or another immutable reference.
+- Pin every FROM base image by digest with `@sha256:<digest>`, in every stage including builder stages. This is the `check_pinned_images` CI gate and a hard blocker now, not a preference. Any FROM line lacking `@sha256` fails: High.
+- Final runtime base image must be a sanctioned canonical image from the published list, or carry a credible written justification when non-canonical. The `check_sanctioned_base_images` gate enforces this; a non-canonical base with a missing, vague, or boilerplate justification is blocked. See the canonical list under Dockerfile And Image Requirements below: High.
+- Build context size: `environment/` must be at most 100 MiB total, with no single file over 50 MiB. This is the `check_build_context_size` CI gate: High.
+- tmux and asciinema must be installed in the runtime image. The agent session cannot start without both, and missing either yields no verifier output at all: High.
 - Avoid Dockerfile or build-script heredocs for large inline scripts: Low.
 
 `AGENTS.md` in this repo: `FROM` should use digest or immutable reference. Pin application packages exactly.
+
+#### Dockerfile And Image Requirements
+
+Terminal-Bench task images must be reproducible (same source builds the same image over time and systems), cacheable (common layers shared across tasks), lazy-pull friendly (startup-critical files reachable without pulling the whole image), auditable (digest-pinned, labeled, secret-free), complete (run with no network access), siloed (no leaked solutions or tests), and resourced (declare CPU, memory, storage in `task.toml`). The portal Dockerfile & Image Best Practices page is the canonical reference; the highlights and severities below are what reviewers enforce.
+
+CI enforcement summary. Three Dockerfile checks block by default:
+
+- `check_pinned_images`: every FROM image must be digest-pinned with `@sha256:<digest>`: High.
+- `check_sanctioned_base_images`: the final runtime base image must be a sanctioned canonical image or explicitly exempt with a credible justification: High once the canonical list ships (see below).
+- `check_build_context_size`: `environment/` must be at most 100 MiB total, with no single file over 50 MiB: High.
+
+The remaining Dockerfile checks warn by default, but a warning check can still emit a structural error when a required file such as `environment/` or `environment/Dockerfile` is missing.
+
+Digest pinning. Every FROM line, in every stage including builder stages, must use an immutable `@sha256:` digest. Floating tags such as `latest`, or a bare `python:3.13-slim-bookworm` with no digest, fail `check_pinned_images`. A readable tag may accompany the digest, but the digest is the source of truth. Flag any unpinned FROM: High.
+
+Canonical / sanctioned base images. Going forward each language or purpose has one canonical base image the task should build from, so the dataset stops fragmenting across many slightly different images (different tags, registries, patch versions) and cache hit rates and verifier startup improve. The final runtime stage, what agents and verifiers actually run in, is the stage that is checked; builder stages may use task-appropriate toolchain images. The canonical list collapses minor version variants into one entry per family (for example the Go entry covers 1.21 through 1.26 plus alpine/bullseye/bookworm). This requirement is separate from digest pinning: pinning by digest is still required, and on top of that the image itself should be the canonical one for the language.
+
+The canonical list is published on the project website and is the authoritative set of allowed base images; the entries below mirror it. `check_sanctioned_base_images` is a hard gate: a non-canonical final runtime base image without a credible justification is blocked. Digests are updated deliberately, in reviewable commits, so if a digest looks stale confirm against the current project website list before flagging.
+
+Canonical base images (use the exact digest-pinned reference whenever possible; the list collapses minor version variants into one entry per family):
+
+Language runtimes:
+
+- Python: `public.ecr.aws/docker/library/python:3.13-slim-bookworm@sha256:01f42367a0a94ad4bc17111776fd66e3500c1d87c15bbd6055b7371d39c124fb` (covers 3.10/3.11/3.12/3.13, slim and non-slim).
+- Node.js: `public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:f3a68cf41a855d227d1b0ab832bed9749469ef38cf4f58182fb8c893bc462383` (covers 18/20/22/24, slim and non-slim).
+- Go: `public.ecr.aws/docker/library/golang:1.24-bookworm@sha256:1a6d4452c65dea36aac2e2d606b01b4a029ec90cc1ae53890540ce6173ea77ac` (covers 1.21 through 1.26, alpine/bullseye/bookworm).
+- Rust: `public.ecr.aws/docker/library/rust:1.85-slim@sha256:9f841bbe9e7d8e37ceb96ed907265a3a0df7f44e3737d0b100e7907a679acb36` (covers 1.75 through 1.95, slim and non-slim, bullseye).
+- Java (JDK): `public.ecr.aws/docker/library/eclipse-temurin:21-jdk-jammy@sha256:25d1276565738d3c805e632a4542c3a7598866ef967f4def6544c15de3a74b14` (covers Java 17/21 jdk-jammy/noble).
+- C / C++ (GCC): `public.ecr.aws/docker/library/gcc:13-bookworm@sha256:930f2ebe239275fa67226654cb79273ea34eee672ae61c8a39f689c37fb7ac5c` (covers GCC 12/13/14/15).
+- Ruby: `public.ecr.aws/docker/library/ruby:3.3-slim-bookworm@sha256:e76733e94b3a5893e4a141024ef3a583dc10781dc24becebf74f9c9f9a33e3df` (covers 3.2/3.3/3.4, slim and non-slim).
+
+Build tools and SDKs:
+
+- Maven: `public.ecr.aws/docker/library/maven:3.9.9-eclipse-temurin-21@sha256:3a4ab3276a087bf276f79cae96b1af04f53731bec53fb2e651aca79e4b10211e` (covers Maven + temurin-17/21).
+
+Distro bases (for minimal or custom images):
+
+- Debian: `public.ecr.aws/docker/library/debian:bookworm-slim@sha256:4724b8cc51e33e398f0e2e15e18d5ec2851ff0c2280647e1310bc1642182655d` (covers bookworm/bullseye/12.x slim).
+- Ubuntu: `public.ecr.aws/docker/library/ubuntu:24.04@sha256:0d39fcc8335d6d74d5502f6df2d30119ff4790ebbb60b364818d5112d9e3e932` (covers 22.04/24.04/jammy).
+
+Non-canonical base acceptance gate:
+
+- Canonical base from the list above: passes, no justification needed.
+- Non-canonical base with a present, credible justification in a Dockerfile comment or the task `README.md`: passes, surfaced to reviewers for judgment.
+- Non-canonical base with an empty, missing, or boilerplate justification: blocked, High.
+
+A reviewer may reject a non-canonical base when the justification is missing, vague, or matches an existing canonical entry, meaning the canonical image would have worked. Acceptable justifications name a real reason, for example a runtime the list does not cover, a full JRE-plus-system-libraries setup the JDK-only canonical image lacks, a brand-new language not yet in the list (Zig, Crystal, etc.), or distro-specific behavior a Debian-derived canonical image cannot reproduce.
+
+What a good canonical base-image family provides, so reviewers know what a non-canonical base must replicate: shell utilities the harness requires (tmux, asciinema), observability tooling where required, standard CA certificates and locale configuration, common verifier and runtime bootstrap tools, and a pinned package-manager baseline.
+
+Reporting sanctioned base image findings. When you flag a `check_sanctioned_base_images` violation, where the final runtime base image is non-canonical, including the right family but the wrong registry path or wrong tag such as a Docker Hub image instead of the published `public.ecr.aws/docker/library/...` reference, use this fixed shape so the contributor gets a consistent, copy-pasteable target. The lead line is exactly "environment/Dockerfile FROM line". The body opens by naming the image the runtime stage currently uses and contrasting it with the sanctioned canonical reference for that language, quoting the canonical image with its full registry path and digest verbatim from the list above. The body then closes with the two constant sentences, reproduced verbatim including both links: "Your task must use a canonical base image and use the full registry path exactly as published in the canonical list: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1781204312159079" and "You can find the appropriate base images here: https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/creating-tasks/dockerfile-best-practices". Only the description of the current image and the named canonical reference change per task; the two closing sentences and their links are constant.
+
+Example finding body:
+
+environment/Dockerfile FROM line
+Runtime image uses Docker Hub rust 1.78 bookworm with digest pin, not the sanctioned canonical image public.ecr.aws/docker/library/rust:1.85-slim@sha256:9f841bbe9e7d8e37ceb96ed907265a3a0df7f44e3737d0b100e7907a679acb36  Your task must use a canonical base image and use the full registry path exactly as published in the canonical list: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1781204312159079 You can find the appropriate base images here: https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/creating-tasks/dockerfile-best-practices
+
+This wrapper appears in both the detailed Dockerfile finding above in the Blocking issues section and the Dockerfile entry in the Summary by category block, with the lead line "environment/Dockerfile FROM line" ending in two trailing spaces in the Summary so the lead renders above the prose.
+
+Build context size. `environment/` total must be at most 100 MiB, with no single file over 50 MiB (`check_build_context_size`): High. Oversized contexts usually mean a checked-in dataset, archive, or build output that should be trimmed, generated at build time, or fetched into the image during build rather than committed.
+
+Reproducibility. Pin language dependencies with lockfiles: `requirements.txt` with exact versions or `uv.lock` / `poetry.lock`, `package-lock.json` / `pnpm-lock.yaml` / `yarn.lock`, `Cargo.lock`, `go.mod` and `go.sum`, and pinned Maven/Gradle locks where possible. Pin downloaded binaries by version and checksum; an unpinned `curl | sh` install, for example piping `astral.sh/uv/install.sh` straight to `sh`, is a reproducibility violation: Medium, escalating to High when it fetches task payloads or unversioned artifacts. Avoid build steps that embed wall-clock time, random paths, hostnames, usernames, or other nondeterministic output.
+
+Offline completeness. The image must contain everything the agent run and verifier step need, because `allow_internet = false` blocks the network. In particular, tmux and asciinema must be installed in the runtime image or the agent session cannot start and there is no verifier output at all: High. All package downloads, wheels, npm packages, Maven artifacts, Cargo registry state, reference binaries, and fixtures happen at build time. The Oracle must pass with the network disabled.
+
+Agent-visible vs verifier-only assets. Do not copy `solution/` or hidden tests into the runtime image, do not store expected outputs in writable agent paths, and do not let the verifier derive ground truth from files the agent can modify. Public fixtures may be baked in; hidden verifier assets stay isolated. This overlaps the existing "image does not bake in solution or tests" High criterion.
+
+Image hygiene and structure (warn-by-default, Low unless it breaks reproducibility or offline completeness):
+
+- Order layers least-volatile to most-volatile: OS and runtime deps, then manifests, then dependency install, then source. Avoid blanket COPY . /app unless the directory is minimal and `.dockerignore` is strict.
+- Consolidate apt into one transaction per stage, never run `apt-get upgrade`, use `--no-install-recommends`, and remove `/var/lib/apt/lists/*` in the same layer that runs `apt-get install`.
+- Use multi-stage builds to keep build toolchains out of the runtime image, except when the task itself requires the agent to compile or build code.
+- Non-trivial tasks should include a `.dockerignore` that excludes `.git`, caches, virtualenvs, build outputs, editor files, credentials, `solution/`, and `tests/`.
+- Store source as files on disk via COPY, not Dockerfile heredocs, and extract archives at build time instead of shipping opaque tarballs the snapshotter cannot lazy-load.
+- Use metadata-preserving COPY (`COPY --chmod` / `--chown` for the few files that need it) instead of recursive `chmod -R` or `chown -R` across `/app`.
+- Keep startup-critical files (entrypoints, instructions, small runtime scripts, dependency metadata, small first-command fixtures) in earlier, smaller layers; push large optional assets later.
+- Do not ship `.git`, `.env`, credentials, SSH keys, package or compiler caches, unused build tools, or large unused datasets.
+- OpenContainers audit labels (`org.opencontainers.image.source`, `revision`, `created`, `version`, `licenses`) are encouraged for downstream auditing: Low.
+
+Resources. `task.toml` `[environment]` must declare realistic `cpus`, `memory_mb`, and `storage_mb` sized from real agent runs, with build and timeouts bounded, and the Oracle must pass within those limits. Optional keys `docker_flags`, `gpus`, and `gpu_types` may appear when the task needs them.
 
 #### Environment File Content And Naming Policy
 
@@ -232,20 +315,25 @@ When multiple environment files have hidden instructions, group them into one fi
 
 Each bullet must begin with a literal hyphen-space marker ("- "), one bullet per line, so the contributor can copy and paste the list directly. Do not render the bullets as a prose run, as numbered items, or with any other marker character; use the literal "-" character.
 
+The bullet list must be set off as its own Markdown block: put exactly one blank line between the constant opening sentence and the first bullet, and exactly one blank line between the last bullet and the constant closing Slack-link line. These blank lines are required, not optional. Without the blank line before the first bullet, CommonMark renderers drop the hyphen markers and fold the bullets into the preceding paragraph as a prose run. Without the blank line after the last bullet, the closing Slack-link line is absorbed into the last bullet as a lazy continuation and the two render on one line. The blank lines guarantee the markers render and the closing line sits on its own line.
+
 Example layout for a finding body:
 
 hidden instructions in environment/docs/fixture-catalog.md
 This environment file contains additional instructions not specified in instructions.md, including:
+
 - The exact file-discovery algorithm shape
 - The exact replay ordering prohibition
 - The exact stream-ID comparison prohibition
 - The exact SQLite persistence gap
+
 Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989
 
 Example layout when multiple files are grouped into one finding:
 
 hidden instructions in environment/app/README.md, environment/app/docs/dependency-governance-handbook.md, and environment/app/docs/dot_style.md
 These environment files contains additional instructions not specified in instructions.md, including:
+
 - The exact verifier hook label for seed_inventory.js
 - The exact verifier rebuild and PK randomization behavior
 - The exact milestone numbering for the migrate subcommand
@@ -253,6 +341,7 @@ These environment files contains additional instructions not specified in instru
 - The exact byte-exact verifier recomputation claim for graph.dot
 - The exact verifier PK rewrite rationale for natural-key reads
 - The exact verifier byte-for-byte graph.dot comparison claim
+
 Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989
 
 Where the bullet list appears:
@@ -279,6 +368,8 @@ If the same offending file produces multiple distinct Instructions in Environmen
 #### Verifier Review Boundaries
 
 Do not flag `test.sh` merely because it diverges from a skeleton template. Missing a WORKDIR guard, using `pytest` instead of `python -m pytest`, omitting `cache_dir`, not using `set -euo pipefail`, or using different shell control flow is not itself a valid issue. Only flag verifier behavior when it violates one of the criteria above.
+
+Do not recommend exiting `test.sh` with the captured pytest return code. Capturing the pytest exit code and exiting with it, for example saving `RC=$?` and ending the script with `exit "$RC"`, breaks the platform's static checks on `test.sh`. Reviewers must stop suggesting changes like "capture the pytest rc and exit with it after assigning the reward", "propagate the pytest exit code", or "add exit with the captured rc after reward assignment". The authoritative pass/fail signal is `/logs/verifier/reward.txt`, which `test.sh` writes as 1 on success and 0 on failure; that reward write is what matters, not the script's own exit status. Treat a `test.sh` that assigns the reward but does not re-exit with the captured pytest code as correct, and never raise it as an issue.
 
 #### Test-Harness Contract Leakage
 
@@ -424,6 +515,10 @@ High-signal rejects:
 11. No oracle-proximity performance thresholds. Do not require agents to land within a few percent of oracle scores on optimizations.
 12. No test-harness contract leakage. `instruction.md` and agent-visible source must not document or branch on verifier-only env vars or headers such as `SNORKEL_TASK_VERIFIER` or `X-Snorkel-Verifier-*`. Drive verification through realistic inputs the agent would naturally implement.
 13. Do not flag `test.sh` for template drift alone. Shell style, WORKDIR guard presence, pytest invocation spelling, cache settings, and `set -euo pipefail` usage are reviewable only when they cause one of the verifier criteria above to fail.
+14. Digest-pin every FROM with `@sha256`, in every stage (`check_pinned_images`). Unpinned or floating-tag base images are blocking.
+15. Keep the `environment/` build context at or below 100 MiB total with no single file over 50 MiB (`check_build_context_size`).
+16. Final runtime base image must be the sanctioned canonical image for the language, or carry a credible justification when non-canonical (`check_sanctioned_base_images`). A missing, vague, or boilerplate justification on a non-canonical base is blocking.
+17. Install tmux and asciinema in the runtime image. Missing either breaks every agent run with no verifier output.
 
 ---
 
@@ -538,7 +633,7 @@ Every review must end with a "Summary by category" block that re-states each iss
 - Force a Markdown hard line break on every lead line by appending exactly two trailing spaces to the end of the lead, then a newline, then the prose body on the next line. Markdown collapses a single newline between two non-blank lines into a soft break that renders as one paragraph, which inlines the lead with the body. The two trailing spaces convert that into a hard break so the lead renders on its own visible line above the prose. This applies to every lead line in every category, including comma-separated multi-lead lines and file or section name leads. Do not also blank-line-separate the lead from its prose, since that would create two paragraphs instead of one item.
 - Use simple human language. Keep body prose concise and avoid decorative punctuation such as em dashes, semicolons, rhetorical question marks, and exclamation marks.
 - Write technical references in plain text in both lead lines and body prose, including file paths, directory paths, command names, endpoint paths, JSON keys, diagnostic codes, env vars, and literal values. Do not wrap them in inline code, and do not spell out path punctuation as words like slash, dot, dash, or underscore.
-- Do not use bullet markers, numbered lists, tables, inline code, or bold or italic styling inside the summary body. The single exception is the Instructions in Environment category, whose prose body must include a short bullet list enumerating the specific items in the environment file the agent is effectively being instructed about, formatted per Reporting Instructions In Environment Findings under environment review. No other category is allowed to use bullets in its Summary body.
+- Do not use bullet markers, numbered lists, tables, inline code, or bold or italic styling inside the summary body. The single exception is the Instructions in Environment category, whose prose body must include a short bullet list enumerating the specific items in the environment file the agent is effectively being instructed about, formatted per Reporting Instructions In Environment Findings under environment review. That list must be set off with a blank line before the first bullet and a blank line after the last bullet so the hyphen markers render and the closing Slack-link line stays on its own line. No other category is allowed to use bullets in its Summary body.
 - The summary must never contain the word AGENTS or the string AGENTS.md. Refer to the canonical reference as "the project rules" or "the task authoring rules" if you need to mention it at all.
 - If a category has no issues, write the single word: none.
 
@@ -621,7 +716,7 @@ Other
 - Alignment > Instructions not tested: behavior the instruction promises but no test verifies. Lead with the relevant test name or names. If the gap is in the instruction text rather than a single test, lead with the closest related test name.
 - Alignment > Excessive test coverage: behavior the tests enforce that the instruction never says or implies. Lead with the test name or names doing the over-enforcement.
 - Verifier: actual verifier issues only: `reward.txt` not assigned on normal success and failure paths, oracle and agent runs validated with different logic, runtime dependency installs or network fetches in `test.sh`, non-binary rewards, tests that are not aligned with instructions, and tests that check only format rather than correctness. Do not flag template drift by itself, such as missing WORKDIR guard, different pytest invocation style, missing cache settings, shell option differences, or other harmless control-flow differences. Lead with the `test.sh` path or the offending verifier file.
-- Dockerfile: issues in `environment/Dockerfile`, unpinned base image or packages, baking tests or solution into the image, privileged or unsafe operations, network fetches of task data. Lead with the Dockerfile path or the offending stanza name.
+- Dockerfile: issues in `environment/Dockerfile`, FROM lines not digest-pinned with `@sha256` (`check_pinned_images`), a non-canonical final runtime base image without a credible justification (`check_sanctioned_base_images`), an `environment/` build context over 100 MiB total or any single file over 50 MiB (`check_build_context_size`), unpinned application packages or downloaded binaries, missing tmux or asciinema in the runtime image, baking tests or solution into the image, privileged or unsafe operations, and network fetches of task data. Lead with the Dockerfile path or the offending stanza name. For a `check_sanctioned_base_images` violation specifically, use the fixed wrapper from Reporting Sanctioned Base Image Findings under environment review: the lead line "environment/Dockerfile FROM line", a body that names the current runtime image and the sanctioned canonical reference for that language with its full registry path and digest, and the two constant closing sentences with the canonical-list Slack link and the dockerfile-best-practices portal link reproduced verbatim.
 - Environment files: issues with the rest of `environment/`, including missing assets, wrong file mode, accidental inclusion of solutions or tests, build context leaks, AI-specific filenames such as `CLAUDE.md` or `skills.md` that should be renamed to a realistic project filename, and improper LICENSE inclusion. Small or minimal codebases should not ship a LICENSE. Large codebases sourced outside the provided repos must use MIT, Apache 2.0, or BSD. Lead with the file path.
 - Instructions in Environment: cases where the environment folder contains additional instructions to the agent that should live in `instruction.md` instead. Schema definitions, function signatures, table layouts, API documentation, README files, and partial implementations the agent is supposed to extend are fine because they describe the WHAT. Long, formal spec files such as `ARBITRATION-SPEC.md`, `INVARIANTS.md`, `AUDIT-FORMAT.md`, or contract documents are also legitimate environment context when `instruction.md` still reads concisely on its own and the docs function as pre-existing domain context the agent works against, ideally pointed to from `instruction.md` the way an engineer would reference checked-in specs, the `task_metadata` pattern. They cross the line into a disguised long instruction when the prompt only makes sense after parsing the docs cover to cover, or when the docs are the requirements list with no concise instruction summary, in which case ask the contributor to either absorb a slim summary into `instruction.md` or condense the docs heavily. Step-by-step walkthroughs, prescriptive TODO lists, hints, implementation plans, and any text that gives the agent the HOW are not allowed and must be removed. Authority-elevating wording in environment files also belongs here, see the Authority-Elevating Wording In Environment Files section under environment review for the full pattern list. The most common forms to flag are precedence claims such as "this document is the binding contract" or "where instruction.md and SPEC.md disagree, SPEC.md wins", direct file-name references to harness or prompt artifacts such as `instruction.md`, `task.toml`, `tests/`, `solution/`, the test runner, or the verifier, internal task names appearing in titles or headers, agent-directed second-person phrasing such as "you must" or "your binary must", cross-file precedence clauses that only make sense in the harness-and-prompt frame, and task-specific operational directives addressed to the agent such as "do not mutate /app/data or /app/config", "do not modify anything under /app/dpaudit/", "place your compiled binary at /app/build/foo", or "write your output to /app/result.json", which belong in `instruction.md` so the prompt stays the single contract. Documenting verifier-only contracts such as `SNORKEL_TASK_VERIFIER` or `X-Snorkel-Verifier-*` headers anywhere the agent can read it also belongs here when the leakage is in an environment file rather than `instruction.md`. Required actions and steps the agent must perform must remain in `instruction.md`. Whenever this category fires, both the matching detailed finding above in the Blocking issues or Medium and low findings section and the Summary by category entry for this category must use the fixed wrapper from Reporting Instructions In Environment Findings: a lead line of exactly "hidden instructions in <path>", the constant opening sentence "This environment file contains additional instructions not specified in instructions.md, including:", a short bullet list enumerating the specific items in the environment file that the agent is effectively being instructed about, and the constant closing line "Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989". When multiple environment files offend, group them into one entry whose lead line lists every path comma-separated with "and" before the last, and whose opening sentence becomes "These environment files contains additional instructions not specified in instructions.md, including:", followed by one combined bullet list. Only the paths and the bullets change per task; the first and last sentences are constant. Each bullet is one line that begins with a literal hyphen-space marker ("- "), a noun phrase optionally followed by a brief parenthetical, typically led by "The exact", so the list copies and pastes cleanly. This is the single category whose Summary by category body is allowed to contain bullet markers; the general no-bullets rule for Summary bodies still applies to every other category. Lead with "hidden instructions in <path>", naming the offending environment file, or the grouped multi-path lead when several files offend.
 - task.toml: configuration problems, missing required fields, missing or incorrect `[environment] allow_internet = false`, wrong category, milestone tasks using top-level verifier or agent blocks instead of steps blocks, `number_of_milestones` mismatch, wrong step names, undocumented blocks or keys such as a `[rubric]` / `[[rubric.criteria]]` table that must be removed, and `workdir` set in a non-milestone task or missing from a milestone task. Lead with the field or block name.
@@ -663,10 +758,12 @@ Instructions in Environment
 
 hidden instructions in environment/docs/fixture-catalog.md  
 This environment file contains additional instructions not specified in instructions.md, including:
+
 - The exact file-discovery algorithm shape
 - The exact replay ordering prohibition
 - The exact stream-ID comparison prohibition
 - The exact SQLite persistence gap
+
 Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989
 
 task.toml
@@ -698,6 +795,10 @@ Unless the user explicitly asks you to run infrastructure:
 
 ## Changelog
 
+- 2026-06-15: Required blank lines around the Instructions in Environment bullet list so it renders correctly. The fixed wrapper must now put one blank line between the constant opening sentence "This environment file contains additional instructions not specified in instructions.md, including:" and the first bullet, and one blank line between the last bullet and the constant closing line "Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989". Without the leading blank line, CommonMark drops the hyphen markers and folds the bullets into the preceding paragraph as a prose run; without the trailing blank line, the closing Slack-link line is absorbed into the last bullet as a lazy continuation and they render on one line. Updated the Reporting Instructions In Environment Findings rule text, both example layouts, the Summary by category bullet-exception formatting rule, and the Worked Example.
+- 2026-06-15: Added a Reporting Sanctioned Base Image Findings fixed wrapper for `check_sanctioned_base_images` violations. Findings now use the lead line "environment/Dockerfile FROM line", a body that names the current runtime image and contrasts it with the sanctioned canonical reference (full registry path and digest), and two constant closing sentences: "Your task must use a canonical base image and use the full registry path exactly as published in the canonical list: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1781204312159079" and "You can find the appropriate base images here: https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/creating-tasks/dockerfile-best-practices". The wrapper appears in both the detailed Dockerfile finding and the Summary by category Dockerfile entry. Updated the Dockerfile Summary-by-category meaning to point at it.
+- 2026-06-15: Added a Verifier Review Boundaries rule that reviewers must stop recommending `test.sh` exit with the captured pytest return code. Capturing the pytest exit code and re-exiting with it (for example `RC=$?` then `exit "$RC"`) breaks the platform's static checks on `test.sh`, so suggestions like "propagate the pytest exit code" or "add exit with the captured rc after reward assignment" are no longer valid. The authoritative pass/fail signal is the `/logs/verifier/reward.txt` write (1 on success, 0 on failure), not the script exit status.
+- 2026-06-15: Added a Dockerfile And Image Requirements subsection under environment review capturing the new image-quality policy. Three CI checks now block by default: `check_pinned_images` (every FROM digest-pinned with `@sha256` in every stage, High), `check_build_context_size` (`environment/` at most 100 MiB total and no single file over 50 MiB, High), and `check_sanctioned_base_images` (final runtime base image must be a canonical sanctioned image or carry a credible justification when non-canonical, High). Recorded the published canonical base-image list with digests for Python, Node.js, Go, Rust, Java (JDK), C/C++ (GCC), Ruby, Maven, Debian, and Ubuntu, the non-canonical justification acceptance gate, and what a good canonical base-image family provides (tmux, asciinema, CA certs, locale, bootstrap tooling, pinned package-manager baseline). The canonical-image requirement is separate from digest pinning, which is still required on its own. Promoted digest pinning from Low to High, added that tmux and asciinema must be installed in the runtime image (High, else agent runs produce no verifier output), and folded in reproducibility (lockfiles, version-and-checksum-pinned binaries, no unpinned curl | sh), multi-stage builds, apt consolidation, `.dockerignore`, files-not-heredocs, metadata-preserving COPY, lazy-pull layering, OpenContainers audit labels, and explicit `task.toml` resource sizing. Updated the Dockerfile Summary-by-category meaning and the Scenario Checklist accordingly.
 - 2026-06-09: Standardized the Instructions in Environment finding format into a fixed wrapper. Every such finding, in both the detailed section and the Summary by category block, now uses a lead line of exactly "hidden instructions in <path>", a constant opening sentence "This environment file contains additional instructions not specified in instructions.md, including:", the existing one-line "The exact" bullet list, and a constant closing line "Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989". Only the path and the bullets change per task; the first and last sentences are constant and reproduced verbatim. Each bullet must begin with a literal hyphen-space marker ("- "), one per line, so the list copies and pastes cleanly. When multiple environment files offend, they are grouped into one finding: the lead line lists every path comma-separated with "and" before the last, the opening sentence becomes "These environment files contains additional instructions not specified in instructions.md, including:", and one combined bullet list covers all files. Updated the Reporting Instructions In Environment Findings example layout, the Instructions in Environment category meaning, and the Worked Example to show the wrapper.
 - 2026-06-09: Closed several recurring misses surfaced by a milestone-task review. Added instruction-styling criteria flagging obviously LLM-generated prompts (verbose or hype filler, decorative markdown, bold-label runs, synthetic "You are an expert" framing) and the no-inline-backtick rule with a JSON-fence-only exception, both Medium and escalating with other failures. Added a `task.toml` rule that the file must contain no undocumented sections or keys, the most common offender being an embedded `[rubric]` / `[[rubric.criteria]]` block, which must be removed because rubrics are not configured in `task.toml`. Added a `workdir` placement rule: `[environment].workdir` belongs only in milestone tasks and must not appear in non-milestone tasks. Added a milestone "too many solve files" regression: each milestone `solution/` holds only `solve.sh` plus its single matching `solveN.sh`, and shipping copies of earlier milestones' `solveX.sh` or chaining them in the wrapper is a High-severity layout violation. Extended the environment-doc patterns to flag milestone or harness-structure framing inside agent-visible docs (for example "Batch session (milestone 2)") and spec docs that have become the instruction while per-milestone prompts are terse stubs. Updated the Summary by category meanings for task.toml, Milestones and Instructions, and Other accordingly.
 - 2026-05-27: Closed a recurring miss on Instructions in Environment by expanding the rule's pattern coverage. Task-specific operational directives now explicitly include positive imperatives such as "Build /app/foo as a bar", "Implement the foo service to do bar", "Create a binary at /app/build/foo", "Write the result to /app/result.json", and "Compile sources under /app/src/", alongside the original "do not" examples. Added a new Voice And Addressee Test For Environment Docs subsection that gives reviewers a concrete first-sentence test: identify the subject and verb of the opening sentence (and the first sentence of each major section); a system or component subject with a descriptive verb is domain-spec voice and passes, a directive verb addressing the implementer or an implied "you" subject is implementer-directed voice and fails. The first sentence is usually decisive, so a spec that opens "Build X as a Y" is a disguised instruction even if the body is otherwise descriptive. Use the voice-and-addressee test first on any agent-visible env doc, then enumerate any additional patterns from Authority-Elevating Wording In Environment Files in one combined Instructions in Environment finding.

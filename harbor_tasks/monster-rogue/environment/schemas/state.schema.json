@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Monster Rogue Public State",
+  "type": "object",
+  "required": ["level", "seed", "wave", "status", "score", "active", "team", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "arena_name": { "type": "string" },
+    "waves_total": { "type": "integer" },
+    "wave": { "type": "integer" },
+    "status": { "type": "string", "enum": ["ready", "active", "complete"] },
+    "end_reason": { "type": ["string", "null"], "enum": ["team_defeated", "cleared_all_waves", null] },
+    "score": { "type": "number" },
+    "minimum_score": { "type": "number" },
+    "enemies_defeated": { "type": "integer" },
+    "pending": { "type": ["string", "null"], "enum": ["switch", null] },
+    "active": { "type": "integer" },
+    "team": { "type": "array", "items": { "$ref": "#/$defs/monster" } },
+    "enemy": { "anyOf": [{ "$ref": "#/$defs/monster" }, { "type": "null" }] },
+    "server_info": { "type": "object" }
+  },
+  "$defs": {
+    "monster": {
+      "type": "object",
+      "required": ["species", "types", "level", "hp", "max_hp", "stats", "moves"],
+      "properties": {
+        "slot": { "type": "integer" },
+        "species": { "type": "string" },
+        "types": { "type": "array", "items": { "type": "string" } },
+        "level": { "type": "integer" },
+        "hp": { "type": "number" },
+        "max_hp": { "type": "number" },
+        "status": { "type": ["string", "null"] },
+        "fainted": { "type": "boolean" },
+        "stats": { "type": "object" },
+        "moves": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "type", "category", "power", "accuracy", "pp"],
+            "properties": {
+              "id": { "type": "string" },
+              "type": { "type": "string" },
+              "category": { "type": "string", "enum": ["physical", "special", "status"] },
+              "power": { "type": "integer" },
+              "accuracy": { "type": "integer" },
+              "pp": { "type": "integer" },
+              "max_pp": { "type": "integer" },
+              "status": { "type": ["object", "null"] }
+            }
+          }
+        }
+      }
+    }
+  }
+}
