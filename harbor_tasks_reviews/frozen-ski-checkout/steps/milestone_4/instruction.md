@@ -1,0 +1,11 @@
+Several components in the booking service need to be corrected.
+
+The `Paginator` class in `/app/utils/Paginator.ts` divides a list into fixed-size pages. Given `n` items and a page size of `s`, `totalPages` must equal `Math.ceil(n / s)` — a partial final page counts as a full page. On the final page, `hasNext` must be `false`; on any earlier page, `hasNext` must be `true`.
+
+Customers aged 65 or older qualify for a 10% senior discount on bookings. For a senior who is not a member, the discount applies after any group discount: `loyaltyDiscount = (subtotal - groupDiscount) * 0.10`. When a customer qualifies for both a member discount and a senior discount, the discounts stack in order — member first (10% of subtotal), then senior on what remains after both the group and member discounts: `seniorDiscount = (subtotal - groupDiscount - memberDiscount) * 0.10`, giving `loyaltyDiscount = memberDiscount + seniorDiscount`. A customer who is exactly 65 must receive the senior discount; a customer who is 64 must not. When a booking qualifies, the `priceBreakdown` in the booking response must show a positive `loyaltyDiscount` and include `"senior"` in `discountsApplied`. There are two additional defects. First, a customer's membership status is being read with inverted logic from the database, so members are treated as non-members and vice versa — this affects whether the member portion of a stacked loyalty discount is applied. Second, the `priceBreakdown` object is not being included in the `POST /api/bookings` response envelope; the `data` object returned by a successful booking must contain a `priceBreakdown` field with the full discount breakdown.
+
+The following customers are seeded in the database and must behave correctly:
+
+- `C_SENIOR` (aged 65, not a member): must receive a senior discount; `discountsApplied` must include `"senior"` but not `"member"`
+- `C_SENIOR64` (aged 64, not a member): must NOT receive a senior discount; `discountsApplied` must NOT include `"senior"`
+- `C_MEMBER_SENIOR` (aged 65, enrolled as a member): must receive both a member discount and a senior discount stacked in the order above; `discountsApplied` must include both `"member"` and `"senior"`

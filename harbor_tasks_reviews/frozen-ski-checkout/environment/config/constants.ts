@@ -1,0 +1,31 @@
+export const BOOKING_CONSTANTS = {
+  MAX_TICKETS_PER_CUSTOMER: 8,
+  HOLD_TTL_SECONDS: 300,
+  DEBOUNCE_WINDOW_SECONDS: 30,
+} as const;
+
+export const PRICING_CONSTANTS = {
+  GROUP_DISCOUNT_THRESHOLD: 4,
+  GROUP_DISCOUNT_RATE: 0.18,
+  LOYALTY_DISCOUNT_RATE: 0.1,
+  TAX_RATE: 0.05,
+  VIP_PRICE: 200,
+  PREMIUM_PRICE: 130,
+  REGULAR_PRICE: 70,
+  PEAK_MULTIPLIER: 1.2,
+  PEAK_START_HOUR: 18,
+  PEAK_END_HOUR: 22,
+} as const;
+
+export const REFUND_CONSTANTS = {
+  FULL_REFUND_HOURS: 24,
+  PARTIAL_REFUND_HOURS: 72,
+  PARTIAL_RATE: 0.5,
+} as const;
+
+export const LOYALTY_TIER_RANK: Record<string, number> = {
+  standard: 0,
+  silver: 1,
+  gold: 2,
+  platinum: 3,
+};

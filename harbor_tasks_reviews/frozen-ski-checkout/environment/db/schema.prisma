@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Venue {
+  id           String   @id @default(cuid())
+  name         String
+  street       String
+  city         String
+  state        String
+  zip          String
+  maxOccupancy Int
+  sections     String   @default("[]")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Event {
+  id           String   @id @default(cuid())
+  venueId      String
+  name         String
+  scheduledAt  DateTime
+  status       String   @default("scheduled")
+  restrictions String   @default("{}")
+  vipPrice     Float    @default(25.0)
+  premiumPrice Float    @default(18.0)
+  regularPrice Float    @default(12.0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Customer {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  age           Int
+  street        String   @default("")
+  city          String   @default("")
+  state         String   @default("")
+  zip           String   @default("")
+  loyaltyTier   String   @default("standard")
+  isMember      Boolean  @default(false)
+  status        String   @default("active")
+  ticketHistory String   @default("{}")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Booking {
+  id                      String   @id @default(cuid())
+  customerId              String
+  eventId                 String
+  seatIds                 String   @default("[]")
+  totalPrice              Float
+  hasCancellationCoverage Boolean  @default(false)
+  nonRefundableAmount     Float    @default(0)
+  discountsApplied        String   @default("[]")
+  status                  String   @default("pending")
+  statusHistory           String   @default("[]")
+  payments                String   @default("[]")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+model WaitlistEntry {
+  id          String   @id @default(cuid())
+  customerId  String
+  eventId     String
+  loyaltyTier String   @default("standard")
+  position    Int
+  joinedAt    DateTime @default(now())
+
+  @@unique([customerId, eventId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  eventType String
+  entityId  String
+  actorId   String
+  payload   String   @default("{}")
+  timestamp DateTime @default(now())
+
+  @@index([entityId])
+  @@index([eventType])
+}
+
+model PriceLock {
+  id        String   @id @default(cuid())
+  bookingId String   @unique
+  breakdown String   @default("{}")
+  lockedAt  DateTime @default(now())
+}
