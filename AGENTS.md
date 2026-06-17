@@ -336,7 +336,7 @@ def test_special_characters():
 
 #### `tests/test.sh`
 
-The test runner script runs entirely offline, executes the verifier, writes `/logs/verifier/ctrf.json` when supported, writes a binary reward to `/logs/verifier/reward.txt`, and exits with the verifier status. Verifier dependencies belong in `environment/Dockerfile` with exact pins, or in local artifacts copied into the image. Do not install or fetch packages in `test.sh` with `apt-get`, `pip`, `npm`, `curl`, `uv`, `uvx`, Playwright installers, or equivalent commands.
+The test runner script runs entirely offline, executes the verifier, writes `/logs/verifier/ctrf.json` when supported, and writes a binary reward to `/logs/verifier/reward.txt`. The reward block is the canonical end of the script: Harbor reads pass/fail from `/logs/verifier/reward.txt` (1 on success, 0 on failure), not from the script's own exit status. Do not add a trailing `exit "$RC"` (or `exit $?`) after the reward block — the `check_test_sh` gate enforces the canonical shape and a trailing exit after the reward block fails CI. Verifier dependencies belong in `environment/Dockerfile` with exact pins, or in local artifacts copied into the image. Do not install or fetch packages in `test.sh` with `apt-get`, `pip`, `npm`, `curl`, `uv`, `uvx`, Playwright installers, or equivalent commands.
 
 The actual `test.sh` file content differs by template. Do not collapse default, milestone, and UI tasks into one shared script. Start from the matching skeleton:
 
@@ -344,66 +344,71 @@ The actual `test.sh` file content differs by template. Do not collapse default, 
 - Milestone tasks: `template-task/Milestone_Task_Skeleton/milestone_template/steps/milestone_1/tests/test.sh`, `template-task/Milestone_Task_Skeleton/milestone_template/steps/milestone_2/tests/test.sh`, and the equivalent per-milestone file for later milestones
 - UI tasks: `template-task/UI_Task_Skeleton/tests/test.sh`
 
-For default non-milestone tasks, `tests/test.sh` runs the in-container pytest file at `/tests/test_outputs.py`:
+For default non-milestone tasks, `tests/test.sh` runs the in-container pytest file at `/tests/test_outputs.py`. The reward block must be the final statement — do not append a trailing `exit "$RC"` after it:
 
 ```bash
 #!/bin/bash
+set -uo pipefail
 
 # Verifier dependencies are installed in environment/Dockerfile.
 # Add task-specific verifier-only Python packages there, not here.
-
-mkdir -p /logs/verifier
 
 # Check if we're in a valid working directory
 if [ "$PWD" = "/" ]; then
     echo "Error: No working directory set. Please set a WORKDIR in your Dockerfile before running this script."
-    exit 1
+    mkdir -p /logs/verifier
+    echo 0 > /logs/verifier/reward.txt
+    exit 0
 fi
 
-# Run tests
+mkdir -p /logs/verifier
+
+# Run tests (pytest and pytest-json-ctrf are pre-installed in the Docker image)
 python -m pytest -o cache_dir=/tmp/pytest_cache \
   --ctrf /logs/verifier/ctrf.json /tests/test_outputs.py -rA
-RC=$?
 
-# Produce reward file (REQUIRED)
-if [ "$RC" -eq 0 ]; then
+# Produce reward file (REQUIRED) — this block is the canonical end of the script
+if [ $? -eq 0 ]; then
   echo 1 > /logs/verifier/reward.txt
 else
   echo 0 > /logs/verifier/reward.txt
 fi
-
-exit "$RC"
 ```
 
-For milestone tasks, each milestone has its own runner at `steps/milestone_N/tests/test.sh`. Milestone scripts use `set -euo pipefail`, temporarily disable `set -e` while pytest runs so the return code can be captured, then re-enable it before writing reward and exiting. Each milestone runner points to its own in-container test file: milestone 1 uses `/tests/test_m1.py`, milestone 2 uses `/tests/test_m2.py`, and so on.
+The `check_test_sh` gate accepts two reward-block shapes: `if [ $? -eq 0 ]` immediately after pytest (shown above), or a captured variable `rc=$?` on the line immediately after pytest, immediately followed by `if [ "$rc" -eq 0 ]`. Do not place a comment or blank line between the `rc=$?` capture and the `if`, and do not add any statement (including `exit`) after the closing `fi`.
+
+For milestone tasks, each milestone has its own runner at `steps/milestone_N/tests/test.sh`. Each milestone runner points to its own in-container test file: milestone 1 uses `/tests/test_m1.py`, milestone 2 uses `/tests/test_m2.py`, and so on. The reward block is again the last statement; do not exit with the captured pytest status:
 
 ```bash
 #!/bin/bash
-set -euo pipefail
+set -uo pipefail
 
 # Verifier dependencies are installed in environment/Dockerfile.
 # Add task-specific verifier-only Python packages there, not here.
 
+# Check if we're in a valid working directory
+if [ "$PWD" = "/" ]; then
+    echo "Error: No working directory set. Please set a WORKDIR in your Dockerfile before running this script."
+    mkdir -p /logs/verifier
+    echo 0 > /logs/verifier/reward.txt
+    exit 0
+fi
+
 mkdir -p /logs/verifier
 
-set +e
 python -m pytest \
     -o cache_dir=/tmp/pytest_cache \
     --ctrf /logs/verifier/ctrf.json \
     /tests/test_mN.py -rA
-RC=$?
-set -e
 
-if [ "$RC" -eq 0 ]; then
+if [ $? -eq 0 ]; then
   echo 1 > /logs/verifier/reward.txt
 else
   echo 0 > /logs/verifier/reward.txt
 fi
-
-exit "$RC"
 ```
 
-For UI tasks, verifier dependencies, npm packages, and the Playwright browser are installed in `environment/Dockerfile`. This script is intentionally different from the pytest runners: it copies `/tests` to a temp directory, links the preinstalled `node_modules`, runs both unit and E2E scripts, and passes only if both succeed:
+For UI tasks, verifier dependencies, npm packages, and the Playwright browser are installed in `environment/Dockerfile`. This script is intentionally different from the pytest runners: it copies `/tests` to a temp directory, links the preinstalled `node_modules`, runs both unit and E2E scripts, and passes only if both succeed. The `check_test_sh` canonical reward-block shape (no trailing `exit "$RC"`) applies to the pytest runners above; the UI runner instead ends on its combined unit-and-E2E pass expression, which is the intended exception:
 
 ```bash
 #!/bin/bash
@@ -980,53 +985,90 @@ The Dockerfile sets up the task environment. It must be placed in the `environme
 Your Dockerfile should be located at `environment/Dockerfile`:
 
 ```dockerfile
-# Pin the base image (digest preferred — see "Pin dependencies and the base image")
-FROM python:3.11-slim@sha256:<digest>
+# Final runtime stage must use a sanctioned canonical base image, digest-pinned.
+FROM public.ecr.aws/docker/library/python:3.13-slim-bookworm@sha256:01f42367a0a94ad4bc17111776fd66e3500c1d87c15bbd6055b7371d39c124fb
 
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    git \
-    curl \
+# Install system dependencies in one transaction. tmux and asciinema are
+# REQUIRED in the runtime image, or the agent session cannot start.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        asciinema \
+        ca-certificates \
+        git \
+        tmux \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python dependencies (PIN VERSIONS!)
-RUN pip install --no-cache-dir \
-    numpy==1.26.4 \
-    pandas==2.1.0 \
-    requests==2.31.0
+# Install Python dependencies from a hash-pinned lockfile (reproducible).
+COPY requirements.lock /tmp/requirements.lock
+RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements.lock \
+    && rm /tmp/requirements.lock
 
-# Copy task files
+# Copy task files (narrow COPYs; rely on a strict .dockerignore)
 COPY app/ /app/
 
 # Set up environment
 ENV PYTHONPATH=/app
 ```
 
-Replace the example `sha256` digest with one from the registry for the image you choose (`docker manifest inspect` or the image page on Docker Hub).
-This example uses Python, but the same rules apply to other stacks: choose a slim, pinned base image that matches the task language or runtime (for example, `node:20-slim@sha256:...` for Node.js tasks).
+Use the exact digest-pinned reference from the sanctioned canonical base-image list (see Key Principle 1). The final runtime stage is what agents and verifiers run in and is checked by CI; builder stages may use task-appropriate toolchain images. This example uses Python, but the same rules apply to other stacks: pick the canonical image for the task language or runtime (for example, the canonical `public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:...` for Node.js tasks).
 
 #### Key Principles
 
 ##### 1. Pin dependencies and the base image
 
-**Base image:** The `FROM` line is a dependency too. Pin it with a **digest** (`image@sha256:...`) or another **immutable** reference. Floating tags (including many `major.minor` tags that get rebuilt) can change system libraries and tools without you editing the Dockerfile.
+**Base image (digest pinning):** The `FROM` line is a dependency too. Pin **every** `FROM` line, in **every** stage (including builder stages), with an immutable `@sha256:<digest>`. A readable tag may accompany the digest, but the digest is the source of truth. Floating tags such as `latest` or a bare `python:3.13-slim-bookworm` fail the `check_pinned_images` CI gate.
 
-**Application packages:** Every pip dependency must have an exact version:
+**Base image (sanctioned canonical images):** The final runtime stage must use a sanctioned canonical base image from the list below, or carry a credible written justification (in a Dockerfile comment or the task `README.md`) when a non-canonical base is genuinely required. A non-canonical base with a missing, vague, or boilerplate justification is blocked by the `check_sanctioned_base_images` gate. Use the exact digest-pinned reference and full `public.ecr.aws/docker/library/...` registry path; the list collapses minor version variants into one entry per family.
+
+| Canonical reference | Family | Covers |
+| --- | --- | --- |
+| `public.ecr.aws/docker/library/python:3.13-slim-bookworm@sha256:01f42367a0a94ad4bc17111776fd66e3500c1d87c15bbd6055b7371d39c124fb` | Python | 3.10/3.11/3.12/3.13, slim and non-slim |
+| `public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:f3a68cf41a855d227d1b0ab832bed9749469ef38cf4f58182fb8c893bc462383` | Node.js | 18/20/22/24, slim and non-slim |
+| `public.ecr.aws/docker/library/golang:1.24-bookworm@sha256:1a6d4452c65dea36aac2e2d606b01b4a029ec90cc1ae53890540ce6173ea77ac` | Go | 1.21–1.26, alpine/bullseye/bookworm |
+| `public.ecr.aws/docker/library/rust:1.85-slim@sha256:9f841bbe9e7d8e37ceb96ed907265a3a0df7f44e3737d0b100e7907a679acb36` | Rust | 1.75–1.95, slim and non-slim, bullseye |
+| `public.ecr.aws/docker/library/eclipse-temurin:21-jdk-jammy@sha256:25d1276565738d3c805e632a4542c3a7598866ef967f4def6544c15de3a74b14` | Java (JDK) | 17/21 jdk-jammy/noble |
+| `public.ecr.aws/docker/library/gcc:13-bookworm@sha256:930f2ebe239275fa67226654cb79273ea34eee672ae61c8a39f689c37fb7ac5c` | C / C++ (GCC) | 12/13/14/15 |
+| `public.ecr.aws/docker/library/ruby:3.3-slim-bookworm@sha256:e76733e94b3a5893e4a141024ef3a583dc10781dc24becebf74f9c9f9a33e3df` | Ruby | 3.2/3.3/3.4, slim and non-slim |
+| `public.ecr.aws/docker/library/maven:3.9.9-eclipse-temurin-21@sha256:3a4ab3276a087bf276f79cae96b1af04f53731bec53fb2e651aca79e4b10211e` | Maven | Maven + temurin-17/21 |
+| `public.ecr.aws/docker/library/debian:bookworm-slim@sha256:4724b8cc51e33e398f0e2e15e18d5ec2851ff0c2280647e1310bc1642182655d` | Debian | bookworm/bullseye/12.x slim |
+| `public.ecr.aws/docker/library/ubuntu:24.04@sha256:0d39fcc8335d6d74d5502f6df2d30119ff4790ebbb60b364818d5112d9e3e932` | Ubuntu | 22.04/24.04/jammy |
+
+**Application packages (reproducible, hash-pinned):** Pin language dependencies with lockfiles, not just inline version pins. Inline `==` pins only freeze your direct dependencies — transitive deps are still resolved at build time, so the same Dockerfile can produce different images on different days. Prefer a lockfile with hashes:
 
 ```dockerfile
-# Good — pip pins
+# Good — lockfile with hashes (freezes transitive deps too)
+COPY requirements.lock /tmp/requirements.lock
+RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements.lock
+
+# Acceptable — exact inline pins (direct deps only; CI warns about transitive drift)
 RUN pip install numpy==1.26.4
 
-# Bad — unpinned pip
+# Bad — unpinned
 RUN pip install numpy
 RUN pip install numpy>=1.0
 ```
 
-**Note:** System packages (`apt-get`) should be pinned to specific versions.
+Generate the lock with a resolver, for example `uv pip compile --generate-hashes requirements.in -o requirements.lock`. Use the equivalent lockfile for other stacks (`package-lock.json`/`pnpm-lock.yaml`/`yarn.lock`, `Cargo.lock`, `go.mod` + `go.sum`, pinned Maven/Gradle locks). Pin downloaded binaries by version and checksum; never pipe `curl | sh` for unversioned artifacts.
 
-If you use **`docker-compose.yaml`**, pin **every** service `image:` the same way (digest or immutable tag), not only the image built from your Dockerfile.
+**Note:** System packages (`apt-get`) should be pinned to specific versions where practical.
+
+**Build context size:** `environment/` must be at most 100 MiB total, with no single file over 50 MiB (`check_build_context_size`). Generate or fetch large datasets at build time instead of committing them.
+
+If you use **`docker-compose.yaml`**, pin **every** service `image:` the same way (digest plus the sanctioned reference), not only the image built from your Dockerfile.
+
+##### 1a. Install tmux and asciinema in the runtime image
+
+`tmux` and `asciinema` must both be installed in the final runtime image. The harness uses them to start and record the agent session; if either is missing, every agent run fails with no verifier output. Install them in the same apt transaction as other system packages with `--no-install-recommends`.
+
+##### 1b. Use a strict `.dockerignore`
+
+All non-trivial tasks must include a `.dockerignore` in the build context (`environment/`). It must exclude `.git`, caches and bytecode (`__pycache__/`, `*.pyc`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`), build outputs (`target/`, `dist/`, `build/`), virtualenvs (`.venv/`, `venv/`), `node_modules/`, editor/OS junk, credentials (`.env`), and `solution/` and `tests/`. Prefer narrow `COPY src/ src/` over `COPY . .`.
+
+##### 1c. Keep build tools out of the runtime image
+
+Use multi-stage builds whenever the Dockerfile compiles or bundles artifacts (`cargo build`, `go build`, `mvn package`, `npm ci && npm run build`, C/C++ builds, etc.). Builder stages may use task-appropriate toolchain images; the final runtime stage should stay lean. Toolchains in the final image are acceptable only when the task itself requires the agent to compile or build code.
 
 ##### 2. Never Copy Solution or Tests
 
@@ -1177,7 +1219,12 @@ Your Dockerfile will be validated:
 
 | Check | Purpose |
 | --- | --- |
-| `pinned_dependencies` | Pip packages have versions |
+| `check_pinned_images` | Every `FROM` is digest-pinned with `@sha256:` (blocking) |
+| `check_sanctioned_base_images` | Final runtime base image is sanctioned/canonical or has a credible justification (blocking) |
+| `check_build_context_size` | `environment/` at most 100 MiB total, no file over 50 MiB (blocking) |
+| `check_dockerignore` | `.dockerignore` present with the required exclusions |
+| `check_test_sh` | `test.sh` ends with the canonical reward block, no trailing exit, no network installs |
+| `pinned_dependencies` | Pip packages have versions (lockfile + hashes preferred; inline `==` warns on transitive drift) |
 | `tests_or_solution_in_image` | No solution/tests copied |
 | `check_dockerfile_references` | No forbidden file references |
 | `check_privileged_containers` | No privileged mode |

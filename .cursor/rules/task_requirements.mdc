@@ -1,0 +1,119 @@
+---
+description: Hard requirements for authoring Terminus Edition 2 (Harbor) tasks
+globs: harbor_tasks/**/*
+alwaysApply: false
+---
+# Terminus Edition 2 Task Requirements
+
+Author-facing requirements for building Terminal Bench Edition 2 (Harbor) tasks under `harbor_tasks/`. This rule states what a task must satisfy to pass CI and review. For the full authoring guide and examples, see `AGENTS.md` at the repository root; for reviewer severity and report format, see the Terminus Edition 2 Task Reviewer rule. When this rule and `AGENTS.md` diverge, prefer the stricter requirement and the CI gate names listed here.
+
+## 1. Task layout
+
+Pick the layout that matches the task type. Required files must exist; forbidden files must not.
+
+Default (non-milestone, `number_of_milestones = 0`):
+
+- `instruction.md` — agent-facing prompt (Markdown).
+- `task.toml` — config/metadata, schema version `2.0`, with top-level `[verifier]` and `[agent]` blocks.
+- `environment/` — Docker build context; `environment/Dockerfile` is the entrypoint.
+- `solution/solve.sh` — oracle entrypoint.
+- `tests/test.sh` + `tests/test_outputs.py` — verifier runner and pytest file (UI tasks use the UI verifier files under `tests/`).
+
+Milestone (multi-step, `number_of_milestones > 0`): no top-level `instruction.md`, `tests/`, or `solution/`. Everything is per-milestone under `steps/`:
+
+- `task.toml` — one `[[steps]]` block per milestone; no top-level `[verifier]` or `[agent]`.
+- `environment/` — shared across all milestones.
+- `steps/milestone_N/instruction.md`, `steps/milestone_N/tests/{test.sh,test_mN.py}`, `steps/milestone_N/solution/{solve.sh,solveN.sh}`.
+
+Hard rules: milestone directories are named `milestone_1`, `milestone_2`, … `milestone_N` (snake_case, sequential, no gaps) matching `[[steps]].name`; `metadata.number_of_milestones` equals the number of `[[steps]]` blocks; no `milestones.md` or `milestone_X.md` at the task root.
+
+## 2. task.toml
+
+- Top level: `version = "2.0"`.
+- `[metadata]`: `author_name`, `author_email`, `category` (exactly one taxonomy value: `system-administration`, `build-and-dependency-management`, `data-processing`, `games`, `software-engineering`, `machine-learning`, `debugging`, `security`, `scientific-computing`), `subcategories`, `difficulty` (`easy`/`medium`/`hard`), `number_of_milestones`, `languages`, `tags` (3–6), `expert_time_estimate_min`, `junior_time_estimate_min`.
+- `[environment]`: `build_timeout_sec`, `cpus`, `memory_mb`, `storage_mb`, and `allow_internet = false` (required; missing or `true` is a blocking failure). `workdir` belongs only in milestone tasks (omit it in non-milestone tasks).
+- Timeouts: non-milestone tasks use top-level `[verifier].timeout_sec` and `[agent].timeout_sec`; milestone tasks use `[steps.verifier].timeout_sec` and `[steps.agent].timeout_sec` inside each `[[steps]]` block.
+- Strict key allowlist: do not add undocumented keys or blocks. No `[rubric]` / `[[rubric.criteria]]` (rubrics live in a separate `rubrics.txt` only). `gpus`, `gpu_types`, and `docker_flags` are allowed only when the task genuinely needs them; otherwise remove them.
+- Conditional: `custom_docker_compose = true` when a `docker-compose.yaml` exists; `is_multi_container = true` for multi-container tasks.
+
+## 3. instruction.md styling
+
+- Concise (one short intro plus requirements), well specified, interesting, and unique. State the WHAT (requirements), never the HOW (no hints, no stepwise solution walkthrough).
+- Use absolute paths (`/app/...`, `/data/...`). Do not include the internal task name. Do not include canary strings.
+- No inline backtick code spans and minimal decorative markdown. The only permitted grave-accent use is a single fenced block whose language tag is `json`. Write paths, env vars, commands, and identifiers as plain text.
+- Read like a human engineer wrote it, not an LLM (no "You are an expert…", no hype filler, no nested bullet trees or tables as section dividers).
+- Do not leak test-harness internals: no verifier-only env vars, headers, ports, or "when this flag is set" contracts (for example `SNORKEL_TASK_VERIFIER` or `X-Snorkel-Verifier-*`). Drive verification through realistic inputs the agent would naturally implement.
+- Every requirement in `instruction.md` must have a corresponding test, and every behavior the tests enforce must be described in `instruction.md`.
+
+## 4. Tests and verifier
+
+- Use Python `pytest`. Do not swap in JUnit, Jest, `go test`, etc.; drive those systems from pytest when needed.
+- Run fully offline. `test.sh` must not use `apt-get`, `pip install`, `npm install`, `curl`, `wget`, `git clone`, `uv`, `uvx`, Playwright installers, or any networked setup. All verifier dependencies (pytest, plugins, browser drivers, wheels, npm packages, fixtures) are baked into the image at build time. Local-only installs from preloaded wheels (`pip install --no-index -f /opt/wheels ...`) are acceptable.
+- Binary reward only: write exactly `1` (pass) or `0` (fail) to `/logs/verifier/reward.txt`. No partial credit.
+- Same logic for oracle and agent: no branches that validate the oracle differently.
+- Test behavior, not implementation: run the program and assert outputs/state; do not grep source for patterns. Avoid brittle full-file string equality, order-dependent tests, fixed-RNG assumptions, and wall-clock/latency assertions.
+
+Canonical `test.sh` shape (`check_test_sh` enforces this). The reward block is the final statement — no trailing `exit` after it. Two accepted reward-block forms: `if [ $? -eq 0 ]` immediately after pytest, or `rc=$?` on the line immediately after pytest immediately followed by `if [ "$rc" -eq 0 ]` (no comment/blank line between the capture and the `if`).
+
+```bash
+#!/bin/bash
+set -uo pipefail
+
+if [ "$PWD" = "/" ]; then
+    echo "Error: No working directory set. Please set a WORKDIR in your Dockerfile before running this script."
+    mkdir -p /logs/verifier
+    echo 0 > /logs/verifier/reward.txt
+    exit 0
+fi
+
+mkdir -p /logs/verifier
+
+python -m pytest -o cache_dir=/tmp/pytest_cache --ctrf /logs/verifier/ctrf.json /tests/test_outputs.py -rA
+if [ $? -eq 0 ]; then
+    echo 1 > /logs/verifier/reward.txt
+else
+    echo 0 > /logs/verifier/reward.txt
+fi
+```
+
+Milestone runners are identical in shape but target `/tests/test_mN.py`. UI tasks are the exception: they run unit + E2E and end on a combined pass expression rather than the pytest reward block.
+
+## 5. Oracle solution
+
+- `solution/solve.sh` (or per-milestone `steps/milestone_N/solution/solve.sh` calling `solveN.sh`) must honestly solve the task as specified, demonstrating the process rather than echoing hardcoded answers.
+- Deterministic and offline: no unseeded randomness, no sleep/retry races, no network fetches of task payloads.
+- Each `solveN.sh` is scoped to its own milestone only; the wrapper `solve.sh` invokes only that milestone's `solveN.sh`. Do not ship copies of earlier milestones' scripts or chain them.
+
+## 6. Dockerfile and image
+
+- Digest-pin every `FROM`, in every stage (`check_pinned_images`). Floating tags or bare tags fail CI.
+- The final runtime stage must use a sanctioned canonical base image (`check_sanctioned_base_images`), using the exact digest and full `public.ecr.aws/docker/library/...` path. A non-canonical base needs a credible written justification (Dockerfile comment or `README.md`); a missing/vague/boilerplate justification is blocked. Canonical references:
+  - Python: `public.ecr.aws/docker/library/python:3.13-slim-bookworm@sha256:01f42367a0a94ad4bc17111776fd66e3500c1d87c15bbd6055b7371d39c124fb`
+  - Node.js: `public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:f3a68cf41a855d227d1b0ab832bed9749469ef38cf4f58182fb8c893bc462383`
+  - Go: `public.ecr.aws/docker/library/golang:1.24-bookworm@sha256:1a6d4452c65dea36aac2e2d606b01b4a029ec90cc1ae53890540ce6173ea77ac`
+  - Rust: `public.ecr.aws/docker/library/rust:1.85-slim@sha256:9f841bbe9e7d8e37ceb96ed907265a3a0df7f44e3737d0b100e7907a679acb36`
+  - Java (JDK): `public.ecr.aws/docker/library/eclipse-temurin:21-jdk-jammy@sha256:25d1276565738d3c805e632a4542c3a7598866ef967f4def6544c15de3a74b14`
+  - C / C++ (GCC): `public.ecr.aws/docker/library/gcc:13-bookworm@sha256:930f2ebe239275fa67226654cb79273ea34eee672ae61c8a39f689c37fb7ac5c`
+  - Ruby: `public.ecr.aws/docker/library/ruby:3.3-slim-bookworm@sha256:e76733e94b3a5893e4a141024ef3a583dc10781dc24becebf74f9c9f9a33e3df`
+  - Maven: `public.ecr.aws/docker/library/maven:3.9.9-eclipse-temurin-21@sha256:3a4ab3276a087bf276f79cae96b1af04f53731bec53fb2e651aca79e4b10211e`
+  - Debian: `public.ecr.aws/docker/library/debian:bookworm-slim@sha256:4724b8cc51e33e398f0e2e15e18d5ec2851ff0c2280647e1310bc1642182655d`
+  - Ubuntu: `public.ecr.aws/docker/library/ubuntu:24.04@sha256:0d39fcc8335d6d74d5502f6df2d30119ff4790ebbb60b364818d5112d9e3e932`
+- Install `tmux` and `asciinema` in the runtime image. Missing either breaks every agent run with no verifier output.
+- Offline completeness: the image must contain everything the agent run and verifier need (`allow_internet = false` blocks runtime network). Build-time downloads are fine; runtime downloads are not.
+- Reproducibility: pin transitive dependencies with a lockfile and hashes (`pip install --require-hashes --no-deps -r requirements.lock`, generated via `uv pip compile --generate-hashes` or equivalent; `Cargo.lock`, `go.sum`, `package-lock.json`, etc. for other stacks). Inline `==` pins only freeze direct deps and warn on transitive drift. Pin downloaded binaries by version and checksum; never `curl | sh` an unversioned artifact.
+- Build context: `environment/` at most 100 MiB total, no single file over 50 MiB (`check_build_context_size`).
+- Provide a strict `.dockerignore` (`check_dockerignore`) excluding `.git`, caches/bytecode, build outputs, virtualenvs, `node_modules/`, editor/OS junk, credentials, and `solution/`/`tests/`. Prefer narrow `COPY src/ src/` over `COPY . .`.
+- Use multi-stage builds to keep toolchains out of the runtime image, unless the task requires the agent to compile or build code.
+- apt hygiene: one transaction per stage, `--no-install-recommends`, no `apt-get upgrade`, and `rm -rf /var/lib/apt/lists/*` in the same layer.
+- Never bake `solution/`, hidden tests, or ground-truth answers into the image; do not store expected outputs in agent-writable paths. No privileged mode, dangerous capabilities, or `docker.sock` mounts.
+- Store source as files via `COPY` (no large Dockerfile heredocs); extract archives at build time rather than shipping opaque tarballs.
+
+## 7. Milestones
+
+- Each `steps/milestone_N/instruction.md` contains only that milestone's prompt with no spoilers for later milestones; `milestone_1` carries the overall task intro.
+- `test_mN.py` scores only milestone N (a single `TestMilestoneN` class) and tolerates state left by earlier milestones; `test.sh` runs pytest against the in-container path `/tests/test_mN.py`.
+- Milestones build on a shared filesystem; later milestones must reset any state they require rather than assuming a clean tree. Ensure milestone N+1 cannot pass if milestone N was not completed.
+
+## 8. Cleanliness
+
+Do not commit caches or artifacts: `__pycache__/`, `*.pyc`/`*.pyo`, `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`, `.coverage`, `htmlcov/`, compiled binaries, `target/`/`dist/`/`build/`, `node_modules/`, `vendor/`, `.vscode/`, `.idea/`, `.DS_Store`, `Thumbs.db`, swap files, or local logs/recordings. Minimal/small codebases should not ship a `LICENSE`; large externally-sourced codebases must use MIT, Apache 2.0, or BSD.

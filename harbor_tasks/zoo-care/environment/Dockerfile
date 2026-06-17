@@ -15,11 +15,10 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Bake verifier dependencies into the image so tests/test.sh runs with no network.
-RUN python3 -m venv /opt/verifier-venv \
-    && /opt/verifier-venv/bin/pip install --no-cache-dir \
-        pytest==8.4.1 \
-        pytest-json-ctrf==0.3.5 \
-        requests==2.32.3
+RUN python3 -m venv /opt/verifier-venv
+COPY requirements.lock /tmp/requirements.lock
+RUN /opt/verifier-venv/bin/pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements.lock \
+    && rm /tmp/requirements.lock
 ENV PATH="/opt/verifier-venv/bin:${PATH}"
 
 RUN mkdir -p /app/runtime /app/src
