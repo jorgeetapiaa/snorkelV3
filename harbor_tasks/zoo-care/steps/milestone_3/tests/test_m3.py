@@ -24,12 +24,28 @@ def zoo_detail(tournament: dict[str, Any]) -> str:
     )
 
 
+# Submitting this shipped sample plan unchanged is rejected so a static replay of
+# /app/examples/minimal-plan.json cannot clear the milestone without optimization.
+SAMPLE_PLAN_STRATEGY = {
+    "habitat_priority": ["savanna", "jungle", "wetland", "arctic"],
+    "keeper_assignments": {"keeper": "feed_first", "vet": "health_first", "guide": "guest_first"},
+    "weights": {
+        "health_penalty": 30,
+        "cleanliness_penalty": 24,
+        "guest_bonus": 20,
+        "vip_guest_bonus": 30,
+        "feed_bonus": 14,
+    },
+    "rotation_batch_size": 2,
+}
+
 MILESTONE = ZooCareMilestone(
     level=3,
     minimum_score=14200,
     seed_file="scored_seeds_m3.json",
     report_name="zoo_care_m3",
     ledger_detail=zoo_detail,
+    forbidden_strategy=SAMPLE_PLAN_STRATEGY,
 )
 CASES = MILESTONE.cases()
 ROWS: list[dict[str, Any]] = []
@@ -58,5 +74,5 @@ class TestMilestone3:
 
     @pytest.mark.parametrize("case", CASES, ids=lambda item: str(item["label"]))
     def test_m3_holiday_weekend_score(self, case: dict[str, int | str]) -> None:
-        """Verify the holiday weekend clears the milestone 3 score bar."""
+        """Verify the holiday weekend clears the score bar with an optimized strategy that is not the unmodified sample plan."""
         verify_zoo_care_case(MILESTONE, case, ROWS)

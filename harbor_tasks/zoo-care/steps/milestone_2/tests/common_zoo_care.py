@@ -123,6 +123,19 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+def canonical_strategy(strategy: dict[str, Any] | None) -> str:
+    """Normalize a submitted strategy for order-insensitive comparison."""
+    data = strategy or {}
+    weights = data.get("weights") or {}
+    normalized = {
+        "habitat_priority": list(data.get("habitat_priority") or []),
+        "keeper_assignments": dict(data.get("keeper_assignments") or {}),
+        "weights": {str(key): float(value) for key, value in weights.items()},
+        "rotation_batch_size": data.get("rotation_batch_size"),
+    }
+    return json.dumps(normalized, sort_keys=True)
+
+
 @dataclass(frozen=True)
 class ZooCareMilestone:
     """Milestone-specific verifier configuration."""
@@ -132,6 +145,7 @@ class ZooCareMilestone:
     seed_file: str
     report_name: str
     ledger_detail: Callable[[dict[str, Any]], str]
+    forbidden_strategy: dict[str, Any] | None = None
 
     def cases(self) -> list[dict[str, int | str]]:
         """Return labeled hidden-seed cases for pytest parametrization."""
@@ -334,6 +348,13 @@ def verify_zoo_care_case(
     state = run_zoo_care_case(milestone, case)
     score = int(state.get("score", -(10**9)))
     assert_frozen_hashes()
+    if milestone.forbidden_strategy is not None:
+        submitted = state.get("last_strategy")
+        assert submitted is not None, f"final state is missing last_strategy for {label}"
+        assert canonical_strategy(submitted) != canonical_strategy(milestone.forbidden_strategy), (
+            f"submitted strategy for {label} matches the unmodified sample plan; "
+            "inspect the run and submit your own optimized strategy"
+        )
     assert state.get("status") == EXPECTED_STATUS, (
         f"expected status {EXPECTED_STATUS!r} for {label}"
     )

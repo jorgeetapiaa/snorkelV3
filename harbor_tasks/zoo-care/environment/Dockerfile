@@ -1,13 +1,30 @@
-FROM node:24.14.1-slim@sha256:b506e7321f176aae77317f99d67a24b272c1f09f1d10f1761f2773447d8da26c
+FROM public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:f3a68cf41a855d227d1b0ab832bed9749469ef38cf4f58182fb8c893bc462383
 
 ENV NODE_ENV=production
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-  tmux \
-  && rm -rf /var/lib/apt/lists/*
+# tmux and asciinema are required for the harness to start an agent session.
+# python3 plus the pinned packages below run the offline verifier (tests/test.sh).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        asciinema \
+        ca-certificates \
+        python3 \
+        python3-venv \
+        tmux \
+    && rm -rf /var/lib/apt/lists/*
+
+# Bake verifier dependencies into the image so tests/test.sh runs with no network.
+RUN python3 -m venv /opt/verifier-venv \
+    && /opt/verifier-venv/bin/pip install --no-cache-dir \
+        pytest==8.4.1 \
+        pytest-json-ctrf==0.3.5 \
+        requests==2.32.3
+ENV PATH="/opt/verifier-venv/bin:${PATH}"
 
 RUN mkdir -p /app/runtime /app/src
+
+# Project manifest first, then source and supporting assets (least to most volatile).
 COPY package.json /app/package.json
 COPY src /app/src
 COPY docs /app/docs

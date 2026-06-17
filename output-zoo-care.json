@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md for each milestone covers: the file to create (solver.mjs, solver2.mjs, solver3.mjs), the invocation pattern (node /app/solver.mjs <base_url>), the API endpoints (GET /state, POST /plan), the 409 behavior on repeated plan submissions, the strategy payload schema (inline in milestone 1, referenced to /app/schemas/plan.schema.json in milestones 2-3), the constraint that habitat names must be in allowed_habitats, the success criteria (status=complete, end_reason=submitted_strategy), and the minimum score required. The tests verify: solver file existence, source hash integrity (i.e., /app/src and package.json unchanged), that the strategy achieves the minimum score, and that status/end_reason match. All these behaviors are described in the instructions. The milestone 3 instruction also explicitly warns that the sample plan is rejected unchanged, matching the forbidden_strategy check in the test. One minor observation: the test verifies /new_game returns 409 on second call, but this is internal to the verifier's own initialization, not something the agent needs to implement. PASS.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The instructions describe: creating a solver file, not modifying /app/src or package.json, using GET /state, submitting ONE strategy via POST /plan, achieving a minimum score, and having status=complete with end_reason=submitted_strategy. The tests verify all of these: solver bundle presence (test_m*_solver_bundle_present), source hash integrity (test_m*_source_hashes_intact), the score threshold, status, and end_reason (verify_zoo_care_case). The tests actually run the solver against a live server instance with different seeds and check the score bar. Milestone 3 additionally checks that the submitted strategy is not the unmodified sample plan, which is described in the instruction. All specified behavior is tested.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "The tests are well-organized. There's a common harness (common_zoo_care.py) with clear class names (ZooCareServer, ZooCareMilestone), and utility functions (assert_frozen_hashes, assert_solver_bundle, verify_zoo_care_case). Each milestone has its own test file (test_m1.py, test_m2.py, test_m3.py) with a named test class (TestMilestone1/2/3) and descriptive test method names (test_m1_solver_bundle_present, test_m1_source_hashes_intact, test_m1_morning_safari_score). Parametrized cases are used with clear IDs. A ledger fixture prints results at the end. Assert messages are informative. The structure is highly readable and maintainable.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "Several anti-cheating measures are in place: (1) The .dockerignore explicitly excludes solution/ and tests/ directories from the image. (2) The verifier starts its own server instance with a unique random token and checks the token hash in responses to prevent server replacement. (3) SHA-256 hash checks on all /app/src files and package.json prevent tampering with the game engine. (4) The verifier runs the solver against multiple hidden seeds (scored_seeds_m*.json) that are only in the tests directory, not accessible to the agent. (5) The test server is initialized by the verifier with new_game_count checks to ensure no reinitialization. (6) Milestone 3 blocks submission of the unmodified sample plan. (7) The game logic is deterministic but the hidden guest waves (defined by the test seeds) are not known to the agent in advance. The agent has access to the game source code at /app/src, which it can read to understand the scoring algorithm, but this is the intended challenge\u2014the agent must analyze the code and optimize strategy parameters. This is legitimate problem-solving, not a shortcut.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The task expects structured JSON output (strategy payload) submitted via POST /plan. Milestone 1 provides the full schema inline in instruction.md with a complete JSON example showing the exact structure. Milestones 2 and 3 explicitly reference /app/schemas/plan.schema.json which contains a formal JSON Schema definition. The schema file clearly defines required fields (habitat_priority, weights, rotation_batch_size), types, and constraints. This is adequate documentation of the expected schema.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile pins all Python dependencies with exact versions: pytest==8.4.1, pytest-json-ctrf==0.3.5, requests==2.32.3. The Node.js base image is pinned by digest (@sha256:f3a68cf41a855d227d1b0ab832bed9749469ef38cf4f58182fb8c893bc462383). The application has no runtime npm dependencies (empty dependencies in package.json). Apt packages (asciinema, ca-certificates, python3, python3-venv, tmux) are not pinned, which is acceptable per the criteria. Pinning is adequate.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I reviewed all filenames, paths, commands, and variable names across all files. The solver filenames match between instructions (solver.mjs, solver2.mjs, solver3.mjs), test code (solver_filename function), and solutions. API endpoint names are consistent (/state, /plan, /new_game, /health, /trace). JSON field names are consistent across the schema, instructions, and code. No typos found that could cause failures or confusion.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The .dockerignore file explicitly lists 'solution/' and 'tests/' on the last two lines, excluding them from the Docker build context. The Dockerfile only COPYs package.json, src, docs, schemas, and examples \u2014 never tests or solution directories. Tests and solutions are not included in the runtime image.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "The Dockerfile installs pytest==8.4.1, pytest-json-ctrf==0.3.5, and requests==2.32.3 into /opt/verifier-venv. These are test-only dependencies (used by the verifier tests). The Dockerfile comment says 'Bake verifier dependencies into the image so tests/test.sh runs with no network.' Since the environment has allow_internet=false, test dependencies must be available at test time without network access. Installing them into the image is the standard approach when network is disabled during verification. The test.sh scripts use /opt/verifier-venv/bin/python to run tests, confirming these are isolated to the verifier venv. This is a pragmatic choice given the no-network constraint, and the dependencies are isolated in a separate venv, not polluting the agent's runtime.",
+      "outcome": "pass"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solution scripts (solve1.sh, solve2.sh, solve3.sh) each generate a solver JavaScript file that: (1) connects to the server via the base_url argument, (2) fetches the current state with GET /state, (3) iterates over multiple combinations of habitat priorities, weight sets, keeper assignments, and rotation batch sizes, (4) scores each combination using the game engine locally (importing ZooCareGame), (5) selects the best-scoring strategy, and (6) submits it via POST /plan. This is a genuine algorithmic search process, not a hardcoded answer. The strategies explored vary by milestone (more options in milestone 3), demonstrating an actual optimization process.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instructions explicitly state the output filenames the agent must produce: '/app/solver.mjs' (milestone 1), '/app/solver2.mjs' (milestone 2), '/app/solver3.mjs' (milestone 3). The invocation commands are also explicitly stated (e.g., 'node /app/solver.mjs <base_url>'). The task doesn't require the agent to produce output files that tests read from disk \u2014 instead the tests run the solver and check the server state. All relevant filenames are mentioned in the instructions.",
+      "outcome": "pass"
+    }
+  }
+}
