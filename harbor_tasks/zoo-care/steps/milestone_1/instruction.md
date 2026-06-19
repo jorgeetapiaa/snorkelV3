@@ -25,4 +25,4 @@ Public state includes level, seed, species, species_summary, keepers, feed_stati
 
 Habitat names must be in allowed_habitats. Passing runs end with status complete and end_reason submitted_strategy.
 
-For this milestone, implement /app/solver.mjs for level 1. It has a small morning safari with 3 keepers, 10 species, short guest waves, and needs a score of at least 3200.
+For this milestone, implement /app/solver.mjs for level 1. It has a small morning safari with 3 keepers, 10 species, short guest waves, and needs a score of at least 3200. The sample plan at /app/examples/minimal-plan.json is only a format illustration; submitting it unchanged is rejected, so tune and submit your own strategy.
