@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Gladiator Arena Public State",
+  "type": "object",
+  "required": ["level", "seed", "bout", "status", "score", "active", "troupe", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "arena_name": { "type": "string" },
+    "bouts_total": { "type": "integer" },
+    "bout": { "type": "integer" },
+    "status": { "type": "string", "enum": ["active", "complete"] },
+    "end_reason": { "type": ["string", "null"], "enum": ["troupe_defeated", "cleared_all_bouts", null] },
+    "score": { "type": "number" },
+    "minimum_score": { "type": "number" },
+    "scoring": { "type": "object" },
+    "opponents_defeated": { "type": "integer" },
+    "pending": { "type": ["string", "null"], "enum": ["switch", null] },
+    "active": { "type": "integer" },
+    "troupe": { "type": "array", "items": { "$ref": "#/$defs/fighter" } },
+    "opponent": { "anyOf": [{ "$ref": "#/$defs/fighter" }, { "type": "null" }] },
+    "server_info": { "type": "object" }
+  },
+  "$defs": {
+    "fighter": {
+      "type": "object",
+      "required": ["id", "armor", "signature", "level", "hp", "max_hp", "stamina", "max_stamina", "stats", "techniques"],
+      "properties": {
+        "slot": { "type": "integer" },
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "armor": { "type": "string", "enum": ["light", "medium", "heavy"] },
+        "signature": { "type": "string", "enum": ["slash", "pierce", "blunt"] },
+        "level": { "type": "integer" },
+        "hp": { "type": "number" },
+        "max_hp": { "type": "number" },
+        "stamina": { "type": "number" },
+        "max_stamina": { "type": "number" },
+        "ko": { "type": "boolean" },
+        "stats": { "type": "object" },
+        "techniques": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "weapon", "power", "accuracy", "stamina_cost"],
+            "properties": {
+              "id": { "type": "string" },
+              "weapon": { "type": "string", "enum": ["slash", "pierce", "blunt"] },
+              "power": { "type": "integer" },
+              "accuracy": { "type": "integer" },
+              "stamina_cost": { "type": "integer" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+Northstar build-matrix resolver. The shipped implementation is incomplete and produces incorrect cross-target plans. Use `python /app/buildmatrix.py --help` for the CLI. The SQLite database and release handbook are immutable task inputs.
