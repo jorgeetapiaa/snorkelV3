@@ -1,0 +1,9 @@
+# Auto-Battler Arena Simulator
+
+This repository contains a small HTTP simulator for a deterministic auto-battler gauntlet. Between rounds you draft a squad from a rolling shop, manage gold and experience, and lock in a board of units; each round that board then auto-fights an enemy squad with no further input. Losing a round costs life; the run ends when life reaches zero or every round is cleared.
+
+A round splits into a planning phase and a combat phase. During planning you buy units from the shop, sell units, move units between the bench and the board, reroll the shop, and buy experience to raise your level (which raises the board cap and the odds of higher-tier units). Buying a third copy of the same unit at the same star fuses it into a higher star. When you end the round the engine resolves combat deterministically from the two boards, applies life loss on a defeat, grants income and a fresh shop, and advances.
+
+The simulator is deterministic for a given level, seed, and sequence of actions: the shop offered at every position and the enemy squad for every round are keyed to their position rather than drawn from a consumed stream, and combat itself runs without random rolls, so a run is fully reproducible and a planner can replay any line of play without drift. A run is driven over the HTTP API. Runtime logs are diagnostic and the HTTP responses are the authoritative state.
+
+The source under src/ is organised as follows: src/server.mjs is the HTTP layer, src/game/levels.mjs holds the per-level configuration and economy, src/game/combat.mjs is the turn-resolution engine and the battle simulator, src/game/stats.mjs holds the star scaling and synergy formulas, src/game/shop.mjs generates shop offers, src/game/data holds the unit roster and the trait synergy table, and src/game/index.mjs builds and runs a gauntlet.

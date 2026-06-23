@@ -10,11 +10,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   tmux \
   && rm -rf /var/lib/apt/lists/*
 
+COPY requirements.lock /tmp/requirements.lock
 RUN python3 -m venv /opt/power-dispatch-verifier \
-  && /opt/power-dispatch-verifier/bin/pip install --no-cache-dir \
-    pytest==8.4.1 \
-    pytest-json-ctrf==0.3.5 \
-    requests==2.32.3
+  && /opt/power-dispatch-verifier/bin/pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements.lock \
+  && rm /tmp/requirements.lock
 
 ENV PATH="/opt/power-dispatch-verifier/bin:${PATH}"
 

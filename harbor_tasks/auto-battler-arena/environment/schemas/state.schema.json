@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Auto-Battler Arena Public State",
+  "type": "object",
+  "required": ["level", "seed", "round", "status", "score", "health", "gold", "roster", "shop", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "arena_name": { "type": "string" },
+    "rounds_total": { "type": "integer" },
+    "round": { "type": "integer" },
+    "status": { "type": "string", "enum": ["active", "complete"] },
+    "end_reason": { "type": ["string", "null"], "enum": ["eliminated", "survived_all_rounds", null] },
+    "score": { "type": "number" },
+    "minimum_score": { "type": "number" },
+    "scoring": { "type": "object" },
+    "health": { "type": "number" },
+    "gold": { "type": "number" },
+    "shop_level": { "type": "integer" },
+    "xp": { "type": "integer" },
+    "xp_to_next": { "type": ["integer", "null"] },
+    "board_cap": { "type": "integer" },
+    "fielded_count": { "type": "integer" },
+    "streak": { "type": "integer" },
+    "wins": { "type": "integer" },
+    "roll_cost": { "type": "integer" },
+    "xp_cost": { "type": "integer" },
+    "roster": { "type": "array", "items": { "$ref": "#/$defs/unit" } },
+    "shop": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/unit" }, { "type": "null" }] } },
+    "player_synergies": { "type": "object" },
+    "enemy": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["round", "units"],
+          "properties": {
+            "round": { "type": "integer" },
+            "units": { "type": "array", "items": { "$ref": "#/$defs/unit" } },
+            "synergies": { "type": "object" }
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+    "server_info": { "type": "object" }
+  },
+  "$defs": {
+    "unit": {
+      "type": "object",
+      "required": ["id", "cost", "role", "origin", "class", "star", "stats"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "cost": { "type": "integer" },
+        "role": { "type": "string", "enum": ["front", "back"] },
+        "origin": { "type": "string" },
+        "class": { "type": "string" },
+        "star": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "fielded": { "type": "boolean" },
+        "stats": {
+          "type": "object",
+          "required": ["hp", "attack", "armor", "speed"],
+          "properties": {
+            "hp": { "type": "integer" },
+            "attack": { "type": "integer" },
+            "armor": { "type": "integer" },
+            "speed": { "type": "integer" }
+          }
+        }
+      }
+    }
+  }
+}
