@@ -1,5 +1,5 @@
-Add /app/solver2.mjs for the same zoo care simulator. Keep /app/src and /app/package.json unchanged, inspect GET /state, and submit ONE strategy with POST /plan. Later /plan calls return 409.
+Add /app/solver2.mjs for the same zoo care simulator. A seeded level 2 tournament is initialized before the solver is invoked as: node /app/solver2.mjs <base_url>. The same base URL is also exported in the TASK_BASE_URL environment variable, so read the URL from the first command-line argument and fall back to TASK_BASE_URL rather than hardcoding a host or port. Keep /app/src and /app/package.json unchanged, inspect GET /state, and submit ONE strategy with POST /plan. Later /plan calls return 409.
 
 The strategy payload shape is defined at /app/schemas/plan.schema.json. Habitat names must be in allowed_habitats. Passing runs end with status complete and end_reason submitted_strategy.
 
-For this milestone, level 2 has a busier afternoon with 5 keepers, more species variety, heavier VIP and school-group pressure, and needs a score of at least 7200. The sample plan at /app/examples/minimal-plan.json is only a format illustration; submitting it unchanged is rejected, so tune and submit your own strategy.
+For this milestone, level 2 has a busier afternoon with 5 keepers, more species variety, heavier VIP and school-group pressure, and needs a score of at least 3300. The sample plan at /app/examples/minimal-plan.json is only a format illustration; it does not clear the bar and submitting it unchanged is rejected, so tune and submit your own strategy.

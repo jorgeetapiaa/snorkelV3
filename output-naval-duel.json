@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "behavior_in_task_description": {
+      "explanation": "The instruction.md files clearly describe what the tests verify: (1) the agent must create /app/solver.mjs (m1), /app/solver2.mjs (m2), /app/solver3.mjs (m3), (2) invoked as `node /app/solverN.mjs <base_url>`, (3) leave /app/src and /app/package.json unchanged, (4) the run must end with status 'complete', (5) achieve minimum scores (4200, 9000, 16000 respectively), (6) the seeded run is already started so use GET /state not /new_game. The tests check all of these: solver bundle presence, hash integrity of source files, completion status, and score thresholds. The API shape and action schema are documented explicitly in instruction.md and referenced docs/schemas. All test behaviors align with what's described.",
+      "outcome": "pass"
+    },
+    "behavior_in_tests": {
+      "explanation": "The tests verify: solver entrypoint file exists, source hashes are intact (files unchanged), the run reaches 'complete' status, and the score meets the minimum bar. The instructions describe creating the solver file, not modifying source/package.json, ending with complete status, and achieving minimum score. All important specified behavior is tested. The tests don't check specific strategy choices (crew management, gage usage, etc.), but those are means to achieve the score threshold rather than independently verifiable outputs. The rubrics.txt describes rubric-based scoring for qualitative evaluation.",
+      "outcome": "pass"
+    },
+    "informative_test_structure": {
+      "explanation": "Tests are well-organized: each milestone has its own test_mN.py with clearly named test classes (TestMilestone1/2/3), and test methods are descriptively named (test_m1_solver_bundle_present, test_m1_source_hashes_intact, test_m1_blockade_score). The common_naval_duel.py shared harness is cleanly factored with docstrings explaining each function's role. The parametrized cases are clearly labeled. A ledger report is printed for debugging. The structure is clear and maintainable.",
+      "outcome": "pass"
+    },
+    "anti_cheating_measures": {
+      "explanation": "Strong anti-cheating measures are in place: (1) The .dockerignore excludes tests/ and solution/ from the image, so the agent cannot see test seeds or solution code. (2) The verifier spins up its own server instance with a unique random token and verifies the token hash in responses, preventing the agent from replacing the server. (3) The hash manifest checks ensure the agent hasn't modified the simulator source code. (4) The verifier asserts new_game_count==1, preventing re-initialization. (5) The seeds used for testing are hidden in test files not visible to the agent. (6) The game is deterministic but requires genuine strategic play to reach the score threshold. (7) The verifier checks that the server process is still running after the solver finishes. The game source code is visible to the agent in /app/src (needed to understand mechanics), but it cannot be trivially exploited since the verifier runs its own server instance.",
+      "outcome": "pass"
+    },
+    "structured_data_schema": {
+      "explanation": "The task expects structured JSON for the action payload. The exact schema is documented both in instruction.md (showing the action payload example with type and index fields, and describing all four action types), in /app/schemas/action.schema.json (a formal JSON Schema), and in /app/schemas/state.schema.json (the full state schema). These schema files are shipped in the Docker image and accessible to the agent at /app/schemas/. The instruction explicitly states the action payload shape and references the schemas directory.",
+      "outcome": "pass"
+    },
+    "pinned_dependencies": {
+      "explanation": "The Dockerfile pins all Python packages: pytest==8.4.1, pytest-json-ctrf==0.3.5, requests==2.32.3. The Node.js base image is pinned to a specific SHA256 digest (node:22-bookworm-slim@sha256:f3a68cf41a855d227d1b0ab832bed9749469ef38cf4f58182fb8c893bc462383). The package.json has no npm dependencies. Apt packages (asciinema, python3, python3-venv, tmux) are not pinned, but the criterion states apt packages generally need not be pinned. All relevant dependencies are adequately pinned.",
+      "outcome": "pass"
+    },
+    "typos": {
+      "explanation": "I reviewed filenames, paths, commands, variable names, and references across all files. No typos found. The solver filenames (solver.mjs, solver2.mjs, solver3.mjs) are consistently referenced between instructions, tests, and solutions. Paths like /app/src, /app/docs, /app/schemas are consistent. The API endpoints (/state, /action, /new_game, /health, /trace) are spelled consistently throughout.",
+      "outcome": "pass"
+    },
+    "tests_or_solution_in_image": {
+      "explanation": "The .dockerignore file explicitly excludes 'solution/' and 'tests/' directories. The Dockerfile only copies package.json, src/, docs/, schemas/, and examples/ into the image. Tests and solutions are not included in the runtime build.",
+      "outcome": "pass"
+    },
+    "test_deps_in_image": {
+      "explanation": "The Dockerfile installs pytest==8.4.1, pytest-json-ctrf==0.3.5, and requests==2.32.3 into a venv at /opt/naval-duel-verifier. These are test-only dependencies (used by the verifier's test_mN.py files) that are baked into the image rather than installed at test time in test.sh. The test.sh scripts directly invoke pytest without installing anything. This is a FAIL because test-only deps (pytest, pytest-json-ctrf, requests for the test harness) are installed in the image build rather than being isolated to the test execution step.",
+      "outcome": "fail"
+    },
+    "hardcoded_solution": {
+      "explanation": "The solutions create solver files that contain full algorithmic implementations: they import the game engine (buildRun, resolveTurn), build a local mirror of the game state, enumerate legal actions, evaluate positions using heuristic scoring (hull, crew, weather gage), run rollout simulations to compare action outcomes, and drive the game loop by choosing the best action each turn and posting it to the server. This is a genuine computational process, not a hardcoded answer.",
+      "outcome": "pass"
+    },
+    "file_reference_mentioned": {
+      "explanation": "The instructions explicitly state the required output files: '/app/solver.mjs' for milestone 1, '/app/solver2.mjs' for milestone 2, and '/app/solver3.mjs' for milestone 3. These are the files that tests check for existence. No other output files are expected by the tests.",
+      "outcome": "pass"
+    }
+  }
+}

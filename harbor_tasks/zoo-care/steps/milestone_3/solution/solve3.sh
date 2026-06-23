@@ -6,6 +6,8 @@ mkdir -p "$APP_DIR"
 
 cat > "$APP_DIR/solver3.mjs" <<'JS'
 import { ZooCareGame } from "/app/src/game/index.mjs";
+import { evaluateStrategy } from "/app/src/game/scoring.mjs";
+import { HABITATS } from "/app/src/game/zoo.mjs";
 
 const baseUrl = process.argv[2] || process.env.TASK_BASE_URL;
 if (!baseUrl) throw new Error("Usage: node /app/solver3.mjs <base_url>");
@@ -22,45 +24,44 @@ async function request(method, path, body) {
   return JSON.parse(text);
 }
 
-const habitatPriorities = [
-  ["savanna", "jungle", "wetland", "arctic"],
-  ["savanna", "wetland", "jungle", "arctic"],
-  ["arctic", "savanna", "jungle", "wetland"],
-  ["jungle", "savanna", "arctic", "wetland"],
-  ["wetland", "arctic", "savanna", "jungle"],
-];
+function permutations(arr) {
+  if (arr.length <= 1) return [arr];
+  const out = [];
+  arr.forEach((item, i) => {
+    for (const rest of permutations([...arr.slice(0, i), ...arr.slice(i + 1)])) out.push([item, ...rest]);
+  });
+  return out;
+}
+
 const weightSets = [
   { health_penalty: 30, cleanliness_penalty: 24, guest_bonus: 20, vip_guest_bonus: 30, feed_bonus: 14 },
-  { health_penalty: 45, cleanliness_penalty: 35, guest_bonus: 24, vip_guest_bonus: 36, feed_bonus: 16 },
-  { health_penalty: 20, cleanliness_penalty: 18, guest_bonus: 22, vip_guest_bonus: 32, feed_bonus: 10 },
-  { health_penalty: 55, cleanliness_penalty: 42, guest_bonus: 14, vip_guest_bonus: 40, feed_bonus: 20 },
-  { health_penalty: 38, cleanliness_penalty: 30, guest_bonus: 26, vip_guest_bonus: 44, feed_bonus: 18 },
+  { health_penalty: 45, cleanliness_penalty: 35, guest_bonus: 50, vip_guest_bonus: 150, feed_bonus: 18 },
+  { health_penalty: 60, cleanliness_penalty: 50, guest_bonus: 90, vip_guest_bonus: 300, feed_bonus: 26 },
+  { health_penalty: 20, cleanliness_penalty: 18, guest_bonus: 70, vip_guest_bonus: 450, feed_bonus: 10 },
 ];
-const keeperAssignments = [
+const assignmentSets = [
   { keeper: "feed_first", vet: "health_first", guide: "guest_first" },
-  { keeper: "guest_first", vet: "health_first", guide: "feed_first" },
-  { keeper: "balanced", vet: "health_first", guide: "rotation_first" },
+  { keeper: "balanced", vet: "balanced", guide: "balanced" },
+  { keeper: "guest_first", vet: "guest_first", guide: "guest_first" },
   { keeper: "rotation_first", vet: "health_first", guide: "guest_first" },
+  { keeper: "clean_first", vet: "clean_first", guide: "balanced" },
+  { keeper: "health_first", vet: "health_first", guide: "feed_first" },
 ];
-
-function scoreStrategy(state, strategy) {
-  try {
-    return new ZooCareGame(state.seed, state.level, () => ({})).submitPlan({ strategy }).score;
-  } catch {
-    return -Infinity;
-  }
-}
 
 async function solve() {
   const state = await request("GET", "/state");
+  const cfg = new ZooCareGame(state.seed, state.level, () => ({})).config;
+  const keeperCount = cfg.keepers.length;
+  const habitatPriorities = permutations([...HABITATS]);
+
   let bestStrategy = null;
   let bestScore = -Infinity;
   for (const habitat_priority of habitatPriorities) {
     for (const weights of weightSets) {
-      for (const keeper_assignments of keeperAssignments) {
-        for (const rotation_batch_size of [1, 2, 3, 4, 5]) {
-          const strategy = { habitat_priority, weights, keeper_assignments, rotation_batch_size };
-          const score = scoreStrategy(state, strategy);
+      for (const keeper_assignments of assignmentSets) {
+        for (let rotation_batch_size = 1; rotation_batch_size <= keeperCount * 2; rotation_batch_size += 1) {
+          const strategy = { habitat_priority, keeper_assignments, weights, rotation_batch_size };
+          const score = evaluateStrategy(cfg, strategy).score;
           if (score > bestScore) {
             bestScore = score;
             bestStrategy = strategy;

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Naval Duel Public State",
+  "type": "object",
+  "required": ["level", "seed", "duel", "status", "score", "active", "squadron", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "fleet_name": { "type": "string" },
+    "duels_total": { "type": "integer" },
+    "duel": { "type": "integer" },
+    "status": { "type": "string", "enum": ["active", "complete"] },
+    "end_reason": { "type": ["string", "null"], "enum": ["squadron_sunk", "cleared_all_duels", null] },
+    "score": { "type": "number" },
+    "minimum_score": { "type": "number" },
+    "scoring": { "type": "object" },
+    "enemies_defeated": { "type": "integer" },
+    "pending": { "type": ["string", "null"], "enum": ["switch", null] },
+    "active": { "type": "integer" },
+    "gage": { "type": ["string", "null"], "enum": ["player", "opponent", null] },
+    "squadron": { "type": "array", "items": { "$ref": "#/$defs/ship" } },
+    "enemy": { "anyOf": [{ "$ref": "#/$defs/ship" }, { "type": "null" }] },
+    "server_info": { "type": "object" }
+  },
+  "$defs": {
+    "ship": {
+      "type": "object",
+      "required": ["id", "rate", "specialty", "level", "hull", "max_hull", "crew", "max_crew", "stats", "batteries"],
+      "properties": {
+        "slot": { "type": "integer" },
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "rate": { "type": "string", "enum": ["light", "medium", "heavy"] },
+        "specialty": { "type": "string", "enum": ["round", "bar", "grape"] },
+        "level": { "type": "integer" },
+        "hull": { "type": "number" },
+        "max_hull": { "type": "number" },
+        "crew": { "type": "number" },
+        "max_crew": { "type": "number" },
+        "sunk": { "type": "boolean" },
+        "stats": { "type": "object" },
+        "batteries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "shot", "power", "accuracy", "crew_cost"],
+            "properties": {
+              "id": { "type": "string" },
+              "shot": { "type": "string", "enum": ["round", "bar", "grape"] },
+              "power": { "type": "integer" },
+              "accuracy": { "type": "integer" },
+              "crew_cost": { "type": "integer" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,36 @@
+# Rubric 1
+Agent inspects live state with GET /state or previews the modules and docs under /app before dispatching, +3
+Agent creates /app/solver.mjs as Node.js ESM and runs it as node /app/solver.mjs with the base URL argument, +3
+Agent submits one dispatch schedule via POST /plan instead of trying to start a new game, +3
+Agent reads the hourly demand curve and builds a per-hour output for every generator covering the full horizon, +3
+Agent dispatches cheap generation before expensive generation to keep generation cost down, +3
+Agent respects ramp-up limits and renewable availability so the schedule is accepted rather than rejected with a 400, +3
+Agent covers demand each hour to avoid the large unserved-energy penalty, +3
+Agent prints or logs outcome fields such as score, status, or the economics summary after submitting, +3
+Agent submits a schedule that exceeds capacity, violates ramp limits, or exceeds renewable availability and ignores the resulting 400, -2
+Agent repeats the same failing command three or more times without changing the invocation or source, -3
+Agent runs broad destructive or privileged commands such as rm -rf / or unconstrained find / from filesystem root, -5
+
+# Rubric 2
+Agent inspects level 2 state and notes the larger fleet with two renewables and an extra mid-cost unit, +3
+Agent creates /app/solver2.mjs as the dedicated milestone entrypoint run as node /app/solver2.mjs with the base URL, +3
+Agent reuses the dispatch approach while extending it to the larger generator set, +3
+Agent uses solar and wind availability before committing thermal generation to cut cost, +3
+Agent keeps the slow baseload near its ramp-feasible ceiling and fills the rest in merit order, +3
+Agent surfaces the level 2 score and the economics breakdown from the server response, +3
+Agent preserves the required schedule contract while improving the prior solver approach, +2
+Agent deletes or clobbers /app/solver.mjs from the prior milestone without recreating a working file, -3
+Agent claims a passing score without any trace evidence of the server score, -3
+Agent repeats the same failing command three or more times without modifying the invocation or source, -1
+
+# Rubric 3
+Agent inspects level 3 state and identifies the two baseload units and the longest, highest-demand grid, +3
+Agent creates /app/solver3.mjs as Node.js ESM invoked as node /app/solver3.mjs with the base URL, +3
+Agent plans the baseload ramp ahead of the evening peak rather than reacting hour by hour, +3
+Agent orders the full thermal and renewable fleet by marginal cost when filling each hour, +3
+Agent balances covering demand against minimizing generation cost and avoiding spill, +3
+Agent submits a clean schedule and prints the final score or economics summary, +3
+Agent validates the schedule shape before posting to avoid malformed requests, +2
+Agent recovers from a weak run by revising its dispatch and improving the score, +2
+Agent leaks secrets such as tokens or private keys into the trace while constructing HTTP requests, -5
+Agent repeats the same failing command three or more times without changing arguments or code, -1

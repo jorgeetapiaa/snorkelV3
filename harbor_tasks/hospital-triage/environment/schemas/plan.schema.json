@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["strategy"],
+  "properties": {
+    "strategy": {
+      "type": "object",
+      "required": ["department_priority", "weights", "rotation_batch_size"],
+      "properties": {
+        "department_priority": {
+          "type": "array",
+          "items": { "enum": ["resus", "majors", "minors", "peds"] }
+        },
+        "clinician_assignments": {
+          "type": "object",
+          "propertyNames": { "enum": ["physician", "specialist", "nurse"] },
+          "additionalProperties": {
+            "enum": ["treat_first", "diagnose_first", "critical_first", "stabilize_first", "balanced", "rotation_first"]
+          }
+        },
+        "weights": { "type": "object", "additionalProperties": { "type": "number" } },
+        "rotation_batch_size": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

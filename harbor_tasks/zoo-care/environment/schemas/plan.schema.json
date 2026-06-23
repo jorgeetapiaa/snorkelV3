@@ -7,8 +7,17 @@
       "type": "object",
       "required": ["habitat_priority", "weights", "rotation_batch_size"],
       "properties": {
-        "habitat_priority": { "type": "array", "items": { "type": "string" } },
-        "keeper_assignments": { "type": "object", "additionalProperties": { "type": "string" } },
+        "habitat_priority": {
+          "type": "array",
+          "items": { "enum": ["savanna", "jungle", "wetland", "arctic"] }
+        },
+        "keeper_assignments": {
+          "type": "object",
+          "propertyNames": { "enum": ["keeper", "vet", "guide"] },
+          "additionalProperties": {
+            "enum": ["feed_first", "clean_first", "guest_first", "health_first", "balanced", "rotation_first"]
+          }
+        },
         "weights": { "type": "object", "additionalProperties": { "type": "number" } },
         "rotation_batch_size": { "type": "integer", "minimum": 1 }
       }

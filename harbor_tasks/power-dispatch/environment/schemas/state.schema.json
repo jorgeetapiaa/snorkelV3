@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Power Dispatch Public State",
+  "type": "object",
+  "required": ["level", "seed", "status", "plan_submitted", "demand", "generators", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "grid_name": { "type": "string" },
+    "horizon_hours": { "type": "integer" },
+    "score": { "type": "number" },
+    "status": { "type": "string" },
+    "end_reason": { "type": ["string", "null"] },
+    "plan_submitted": { "type": "boolean" },
+    "minimum_score": { "type": "number" },
+    "energy_price": { "type": "number" },
+    "voll": { "type": "number" },
+    "spill_cost": { "type": "number" },
+    "demand": { "type": "array", "items": { "type": "integer" } },
+    "generators": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "capacity", "cost", "ramp_up", "init_output"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "kind": { "type": "string", "enum": ["thermal", "renewable"] },
+          "capacity": { "type": "integer" },
+          "cost": { "type": "number" },
+          "ramp_up": { "type": "integer" },
+          "init_output": { "type": "integer" },
+          "availability": { "type": ["array", "null"], "items": { "type": "integer" } }
+        }
+      }
+    },
+    "economics": { "type": ["object", "null"] },
+    "server_info": { "type": "object" }
+  }
+}

@@ -150,6 +150,13 @@ const server = http.createServer((req, res) => {
   });
 });
 
+// Clients plan between GET /state and POST /plan, and that search can run for many
+// seconds while a pooled keep-alive connection sits idle. Disable the idle keep-alive
+// and request timeouts so the server never drops that connection mid-plan.
+server.keepAliveTimeout = 0;
+server.headersTimeout = 0;
+server.requestTimeout = 0;
+
 server.listen(CONFIG.port, CONFIG.host, () => {
   addTrace("server", "listening", { host: CONFIG.host, port: CONFIG.port, level: CONFIG.level });
   console.log(`Zoo Care ${SERVER_VERSION} listening on ${CONFIG.host}:${CONFIG.port}`);

@@ -4,6 +4,12 @@ set -euo pipefail
 APP_DIR="${APP_DIR:-/app}"
 mkdir -p "$APP_DIR"
 
+# The gauntlet difficulty (party size, enemy count, levels) is driven entirely
+# by the seeded run's server-side config: the solver reads level and seed from
+# /state and rebuilds that exact run locally via buildRun(level, seed). The same
+# deterministic search policy clears every level, so each milestone's oracle is
+# intentionally the same logic and differs only in the solver entrypoint it
+# writes (solver2.mjs here for level 2).
 cat > "$APP_DIR/solver2.mjs" <<'JS'
 import { buildRun } from "/app/src/game/index.mjs";
 import { resolveTurn } from "/app/src/game/battle.mjs";

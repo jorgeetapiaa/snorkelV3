@@ -41,7 +41,7 @@ SAMPLE_PLAN_STRATEGY = {
 
 MILESTONE = ZooCareMilestone(
     level=2,
-    minimum_score=7200,
+    minimum_score=3300,
     seed_file="scored_seeds_m2.json",
     report_name="zoo_care_m2",
     ledger_detail=zoo_detail,

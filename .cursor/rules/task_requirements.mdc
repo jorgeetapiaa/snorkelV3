@@ -117,3 +117,39 @@ Milestone runners are identical in shape but target `/tests/test_mN.py`. UI task
 ## 8. Cleanliness
 
 Do not commit caches or artifacts: `__pycache__/`, `*.pyc`/`*.pyo`, `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`, `.coverage`, `htmlcov/`, compiled binaries, `target/`/`dist/`/`build/`, `node_modules/`, `vendor/`, `.vscode/`, `.idea/`, `.DS_Store`, `Thumbs.db`, swap files, or local logs/recordings. Minimal/small codebases should not ship a `LICENSE`; large externally-sourced codebases must use MIT, Apache 2.0, or BSD.
+
+## 9. End-of-session commands
+
+Whenever you finish working on a task under `harbor_tasks/`, end your final message with the following three commands, in this order, tailored to the task you worked on. Substitute the task's directory name everywhere `<task-name>` appears (for example, a task at `harbor_tasks/zoo-care` uses `zoo-care`). Print them as three separate copy-pasteable bash code blocks so the user can run them — do NOT run them yourself (the oracle/check/zip commands are user-run per the repository's prohibited-operations policy).
+
+Oracle run:
+
+```bash
+./scripts_bash/harbor-run-auto-increment.sh --agent oracle --path harbor_tasks/<task-name> --job-name oracle-<task-name>
+```
+
+Quality check (use the model the user specifies; default to the one shown):
+
+```bash
+stb harbor check -m anthropic/claude-opus-4-6 -o output-<task-name>.json harbor_tasks/<task-name>
+```
+
+Zip the task for submission:
+
+```bash
+cd /home/aleja/snorkel-tb-tasks/harbor_tasks/<task-name> && \
+rm -f <task-name>.zip && \
+zip -r <task-name>.zip \
+  task.toml environment/ steps/ \
+  -x '*node_modules*' \
+  -x '*/dist/*' \
+  -x '*.zip' \
+  -x '*__pycache__*' \
+  -x '*.pyc' \
+  -x 'rubrics.txt' \
+  -x 'rubric.txt' \
+  -x '*/rubrics.txt' \
+  -x '*/rubric.txt'
+```
+
+Adjust the zip's included paths to match the task layout: non-milestone (default) tasks replace `steps/` with the top-level `instruction.md`, `tests/`, and `solution/` directories, while milestone tasks keep `steps/`. The `environment/` directory and `task.toml` are always included.

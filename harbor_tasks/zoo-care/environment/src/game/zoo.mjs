@@ -105,7 +105,7 @@ export function buildGuestWaves(base, species, seed) {
         habitat: animal.habitat,
         party_size: partySize,
         vip,
-        viewing_slot: vip ? 1 : 2 + Math.floor(rng() * 3),
+        viewing_slot: vip ? 1 : 2 + Math.floor(rng() * 2),
         channel: vip && rng() < 0.5 ? "school_group" : "general",
       };
     });

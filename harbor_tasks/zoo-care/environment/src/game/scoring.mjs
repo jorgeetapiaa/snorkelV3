@@ -33,13 +33,15 @@ function playWave(cfg, wave, strategy) {
   let healthNeglectEvents = 0;
   let lateEvents = 0;
 
+  const groupSize = Math.max(1, Math.min(batchSize, cfg.keepers.length));
+
   ordered.forEach((visit, index) => {
     const species = speciesById.get(visit.species_id);
     const keeper = chooseKeeper(cfg.keepers, visit, species, keeperLoads, strategy);
     const feed = chooseFeedStation(cfg.feed_stations, species, keeper, strategy);
     const clean = chooseCleanStation(cfg.clean_stations, species, keeper, strategy);
     const vet = chooseVetClinic(cfg.vet_clinics, species, strategy);
-    const slot = Math.floor(index / Math.max(1, Math.min(batchSize, cfg.keepers.length)));
+    const slot = Math.floor(index / groupSize);
     const feedKey = `${slot}:${feed.id}`;
     const cleanKey = `${slot}:${clean.id}`;
     const vetKey = vet ? `${slot}:${vet.id}` : null;
@@ -56,17 +58,21 @@ function playWave(cfg, wave, strategy) {
       + habitatDistance(feed, clean)
       + (vet ? habitatDistance(clean, vet) : 0)
       + habitatDistance(vet ?? clean, cfg.guest_plaza);
-    const feedDoneSlot = slot + species.feed_slots - 1;
-    const careStartSlot = slot + feedCongestion + cleanCongestion + (species.needs_vet ? vetCongestion : 0);
-    const neglectSlots = Math.max(0, careStartSlot - feedDoneSlot);
-    const neglected = neglectSlots > species.health_slots ? 1 : 0;
-    const viewingSlot = careStartSlot + species.clean_slots + (species.needs_vet ? species.health_slots : 0);
-    const late = visit.vip && viewingSlot > visit.viewing_slot ? 1 : 0;
+    // A visit only earns its bonuses if a keeper reaches it before its patience
+    // deadline. The slot a visit lands in is driven by where the strategy orders
+    // it and how the rotation batches keepers, and congestion pushes that start
+    // later, so on-time service is what the submitted strategy actually controls.
+    const startSlot = slot + feedCongestion + cleanCongestion + (species.needs_vet ? vetCongestion : 0);
+    const onTime = startSlot <= visit.viewing_slot;
+    const late = onTime ? 0 : 1;
+    const neglected = !species.needs_vet || onTime
+      ? 0
+      : (startSlot - visit.viewing_slot > species.health_slots ? 1 : 0);
     const visitScore = (
       visit.party_size * cfg.scoring.care_bonus
-      + (visit.vip && !late ? cfg.scoring.vip_bonus : 0)
-      + (visit.channel === "school_group" && !late ? cfg.scoring.guest_bonus : 0)
-      + cfg.scoring.satisfaction_bonus
+      + (onTime ? cfg.scoring.on_time_bonus : 0)
+      + (onTime && visit.vip ? cfg.scoring.vip_bonus : 0)
+      + (onTime && visit.channel === "school_group" ? cfg.scoring.guest_bonus : 0)
       - travel * cfg.scoring.travel_cost
       - feedCongestion * cfg.scoring.feed_congestion_penalty
       - cleanCongestion * cfg.scoring.cleanliness_penalty
@@ -75,7 +81,7 @@ function playWave(cfg, wave, strategy) {
     );
     score += visitScore;
     hosted += visit.party_size;
-    vipOnTime += visit.vip && !late ? 1 : 0;
+    vipOnTime += visit.vip && onTime ? 1 : 0;
     travelTotal += travel;
     feedCongestionEvents += feedCongestion;
     cleanCongestionEvents += cleanCongestion;
