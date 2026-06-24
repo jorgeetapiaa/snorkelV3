@@ -118,7 +118,30 @@ Milestone runners are identical in shape but target `/tests/test_mN.py`. UI task
 
 Do not commit caches or artifacts: `__pycache__/`, `*.pyc`/`*.pyo`, `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`, `.coverage`, `htmlcov/`, compiled binaries, `target/`/`dist/`/`build/`, `node_modules/`, `vendor/`, `.vscode/`, `.idea/`, `.DS_Store`, `Thumbs.db`, swap files, or local logs/recordings. Minimal/small codebases should not ship a `LICENSE`; large externally-sourced codebases must use MIT, Apache 2.0, or BSD.
 
-## 9. End-of-session commands
+## 9. Submission explanations (explanations.txt)
+
+Every task under `harbor_tasks/` must include a plain-text `explanations.txt` at the task root answering three platform-specific prompts. These fields are filled into the submission platform before sending; they are platform-side only and must never be copied into the image, shown to the agent, or used by the verifier (so they are exempt from the no-hints rule that governs `instruction.md`).
+
+- Difficulty Explanation: why this task is hard for humans and agents to solve.
+- Solution Explanation: the high-level approach and key insights behind the solution.
+- Verification Explanation: how the tests verify correctness.
+
+Write about four concise sentences per prompt, focused on the high level. Match the "Summary by category" prose style from the Terminus Edition 2 Task Reviewer rule: simple human language, plain-text technical references (no inline backticks), and no decorative punctuation such as em dashes, semicolons, rhetorical question marks, or exclamation marks. Keep each explanation natural and specific to the task: avoid jargon or unnatural phrasing (for example "stochastic simulation"), do not close the Difficulty Explanation with a line that just restates that the task is hard or names who it is hard for (saying it is difficult is enough), and do not spend a Verification Explanation sentence on the generic binary 0 or 1 reward that every task already uses. Layout, with one blank line between sections:
+
+```text
+Difficulty Explanation:
+<about four concise sentences, high level>
+
+Solution Explanation:
+<about four concise sentences, high level>
+
+Verification Explanation:
+<about four concise sentences, high level>
+```
+
+One `explanations.txt` per task (covering all milestones for milestone tasks). Like `rubrics.txt`, it is a platform-side artifact and is excluded from the submission zip.
+
+## 10. End-of-session commands
 
 Whenever you finish working on a task under `harbor_tasks/`, end your final message with the following three commands, in this order, tailored to the task you worked on. Substitute the task's directory name everywhere `<task-name>` appears (for example, a task at `harbor_tasks/zoo-care` uses `zoo-care`). Print them as three separate copy-pasteable bash code blocks so the user can run them — do NOT run them yourself (the oracle/check/zip commands are user-run per the repository's prohibited-operations policy).
 
@@ -149,7 +172,9 @@ zip -r <task-name>.zip \
   -x 'rubrics.txt' \
   -x 'rubric.txt' \
   -x '*/rubrics.txt' \
-  -x '*/rubric.txt'
+  -x '*/rubric.txt' \
+  -x 'explanations.txt' \
+  -x '*/explanations.txt'
 ```
 
 Adjust the zip's included paths to match the task layout: non-milestone (default) tasks replace `steps/` with the top-level `instruction.md`, `tests/`, and `solution/` directories, while milestone tasks keep `steps/`. The `environment/` directory and `task.toml` are always included.

@@ -5,7 +5,7 @@ APP_DIR="${APP_DIR:-/app}"
 mkdir -p "$APP_DIR"
 
 cat > "$APP_DIR/solver2.mjs" <<'JS'
-import { PowerDispatchGame } from "/app/src/game/index.mjs";
+import { PowerDispatchGame } from "/opt/power-dispatch/src/game/index.mjs";
 
 const baseUrl = process.argv[2] || process.env.TASK_BASE_URL;
 if (!baseUrl) throw new Error("Usage: node /app/solver2.mjs <base_url>");

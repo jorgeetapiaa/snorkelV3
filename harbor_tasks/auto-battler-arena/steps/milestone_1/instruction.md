@@ -11,6 +11,6 @@ The depth is in the draft and the economy: three copies of the same unit at the 
 }
 ```
 
-The seeded run is already started, so the solver should read /state rather than starting a new game. Passing runs end with status complete.
+The seeded run is already started: before your solver runs, the harness calls POST /new_game once with a hidden seed that you cannot see or choose, so the solver should read /state rather than starting a new game. Calling /new_game yourself returns a conflict against the active run and never reseeds it to a seed of your choosing, so your solver must play whatever hidden seed it is handed. Passing runs end with status complete.
 
 For this milestone, implement /app/solver.mjs for level 1, a twelve-round gauntlet starting at board level 2. Draft, level, and field well enough that the final score reported in /state is at least 1500.

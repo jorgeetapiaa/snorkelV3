@@ -17,9 +17,9 @@ RUN python3 -m venv /opt/power-dispatch-verifier \
 
 ENV PATH="/opt/power-dispatch-verifier/bin:${PATH}"
 
-RUN mkdir -p /app/runtime /app/src
-COPY package.json /app/package.json
-COPY src /app/src
+RUN mkdir -p /app/runtime /opt/power-dispatch
+COPY package.json /opt/power-dispatch/package.json
+COPY src /opt/power-dispatch/src
 COPY docs /app/docs
 COPY schemas /app/schemas
 COPY examples /app/examples

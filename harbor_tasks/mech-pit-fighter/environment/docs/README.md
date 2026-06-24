@@ -1,0 +1,9 @@
+# Mech Pit Fighter Simulator
+
+This repository contains a small HTTP simulator for a deterministic battlemech tournament gauntlet. A lance of mechs fights a sequence of enemy mechs one bout at a time. Each turn the active mech either fires one of its weapons, vents to shed heat and reboot, twists to present fresh armor, or rotates a fresh mech into the pit, and the enemy responds with its own choice.
+
+Gunnery couples a heat economy to initiative and a two-layer hull to defense. Every weapon spikes heat when fired; heat dissipates a little each turn, but crossing the heat cap forces a shutdown where the mech can only vent or be benched. Running hot also lowers effective gyro, so a cool mech is quicker on the trigger. Damage lands on a mech's armor facing first and only spills into structure once the armor is stripped; venting and twisting both guard for the round, and twisting also restores armor, while structure only repairs between bouts. A small weapon-versus-chassis triangle decides damage multipliers and a mech's specialty weapon class adds a targeting-computer bonus.
+
+The simulator is deterministic for a given level, seed, and sequence of actions: every accuracy check, damage roll, and critical hit is keyed to its position in the bout rather than drawn from a consumed stream, so a run is fully reproducible. A run is driven over the HTTP API. Runtime logs are diagnostic and the HTTP responses are the authoritative state.
+
+The source under src/ is organised as follows: src/server.mjs is the HTTP layer, src/game/levels.mjs holds the per-level configuration, src/game/combat.mjs is the turn-resolution engine, src/game/stats.mjs holds the stat, heat, and damage formulas, src/game/data holds the weapon-chassis chart, weapon catalogue, and mech roster, and src/game/index.mjs builds and runs a gauntlet.

@@ -37,6 +37,35 @@ When a Harbor task is run through automated quality checks (for example `harbor 
 
 In both cases the goal is a tight match between what the prompt promises and what the verifier enforces, with the smallest possible edit surface.
 
+### Submission explanations (explanations.txt)
+
+Every submission now includes three short explanation fields that the author fills out before sending. These are platform-specific only: they live on the submission platform and are never copied into the Docker image, shown to the agent, or used by the verifier. To make the platform fields easy to fill, each task under `harbor_tasks/` must include a plain-text file named `explanations.txt` at the task root that answers the three prompts below. The whole exercise should take about five minutes or less.
+
+The three prompts are:
+
+- Difficulty Explanation: describe in your own words why this task is hard for humans and agents to solve.
+- Solution Explanation: describe your high-level approach to the task and the key insights behind your solution.
+- Verification Explanation: explain how your tests are verifying correctness.
+
+Write about four concise sentences for each, focused on the high level rather than fine detail. Match the wording style used by the "Summary by category" block in the Terminus Edition 2 Task Reviewer rule: simple human language, plain-text technical references (no inline backticks around paths, env vars, commands, or identifiers), and no decorative punctuation such as em dashes, semicolons, rhetorical question marks, or exclamation marks. Because `explanations.txt` is platform-only and never reaches the agent, it may freely describe the solution approach; it is not held to the no-hints rule that governs `instruction.md`.
+
+Keep each explanation natural and specific to this task, and do not pad it with boilerplate. Avoid unnatural or jargon phrasing (for example "stochastic simulation"); write the way you would explain the task to another engineer. The Difficulty Explanation should describe what is actually hard and does not need a closing line that just restates that the task is hard or names who it is hard for, since saying it is difficult is enough and there is no need to enumerate humans and agents. The Verification Explanation should describe what is task-specific about how correctness is checked and must not spend a sentence on the generic binary 0 or 1 reward, which every task already uses by default.
+
+Use this layout, with one blank line between each section:
+
+```text
+Difficulty Explanation:
+<about four concise sentences, high level>
+
+Solution Explanation:
+<about four concise sentences, high level>
+
+Verification Explanation:
+<about four concise sentences, high level>
+```
+
+`explanations.txt` lives at the task root for both non-milestone and milestone tasks (one file per task, covering the whole task across all milestones). Like `rubrics.txt`, it is a platform-side artifact and should not be packaged into the submission zip.
+
 ### Instructions file format
 
 #### Instruction Prompt Styling

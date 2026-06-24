@@ -483,6 +483,23 @@ When platform artifacts exist, on the task viewer:
 - If the agent fails, determine whether failure is fair, good task discrimination, versus broken env or tests.
 - Read analysis and debug panes when available.
 
+### 11. Review Submission Explanations
+
+Every submission now carries three platform-specific explanation fields, captured locally in an `explanations.txt` file at the task root. These are not shown to the agent, baked into the image, or used by the verifier, so they are exempt from the no-hints rule. Grade them as part of the review:
+
+- Difficulty Explanation: states in the author's own words why the task is hard for humans and agents to solve.
+- Solution Explanation: describes the high-level approach and the key insights behind the solution.
+- Verification Explanation: explains how the tests verify correctness.
+
+Each field should be about four concise sentences focused on the high level, and should match the "Summary by category" prose style: simple human language, plain-text technical references, and no decorative punctuation. Flag the following:
+
+- `explanations.txt` is missing entirely, or one of the three prompts is unanswered: Medium.
+- An explanation is a one-line stub, generic boilerplate that could apply to any task, or plainly contradicts the actual task, tests, or solution: Medium.
+- An explanation is well off the roughly four-sentence target (a single sentence, or many paragraphs of filler) or uses heavy decorative markdown rather than the plain prose style: Low.
+- An explanation uses unnatural or jargon phrasing (for example "stochastic simulation"), closes the Difficulty Explanation with a line that only restates that the task is hard or names who it is hard for ("tough for humans and agents alike"), or spends a Verification Explanation sentence on the generic binary 0 or 1 reward that every task already uses by default: Low.
+
+Because the file is platform-only and never reaches the agent, do not flag it for describing the solution approach in detail; that is the point of the Solution Explanation. Report explanation issues under the new Explanations category in the Summary by category block, leading with the field name (Difficulty Explanation, Solution Explanation, or Verification Explanation) or with explanations.txt when the whole file is missing.
+
 ---
 
 ## Common Issues To Flag
@@ -755,6 +772,8 @@ Oracle solution
 
 Milestones and Instructions
 
+Explanations
+
 Other
 
 ### Category Meanings
@@ -768,6 +787,7 @@ Other
 - task.toml: configuration problems, missing required fields, missing or incorrect `[environment] allow_internet = false`, wrong category, milestone tasks using top-level verifier or agent blocks instead of steps blocks, `number_of_milestones` mismatch, wrong step names, undocumented blocks or keys such as a `[rubric]` / `[[rubric.criteria]]` table that must be removed, stray `[environment]` hardware or passthrough keys such as `gpus`, `gpu_types`, or `docker_flags` on a task that does not need them, any other key outside the strict documented allowlist, and `workdir` set in a non-milestone task or missing from a milestone task. Lead with the field or block name.
 - Oracle solution: problems with `solve.sh` or `solveN.sh`, hardcoded answers, unseeded randomness, network fetches, missing milestone scope, oracle that does not actually solve the task as specified. Lead with the script path.
 - Milestones and Instructions: structural milestone problems including layout violations, leaky milestones, spoilers across milestones, extra or duplicated solve scripts inside one milestone's `solution/` such as a copied earlier-milestone `solveX.sh` or a wrapper that chains prior milestones, and the rule that each per-milestone `instruction.md` must contain only that milestone's prompt with `milestone_1` carrying the overall task intro. Lead with the milestone name or the offending file.
+- Explanations: issues with the three platform-specific submission explanation fields captured in `explanations.txt` at the task root: the file is missing, a prompt is unanswered, an explanation is a stub or generic boilerplate, an explanation contradicts the actual task, tests, or solution, or an explanation is badly off length or styled. Also flag redundant or unnatural prose: jargon phrasing such as "stochastic simulation", a Difficulty Explanation closer that only restates that the task is hard or names who it is hard for such as "tough for humans and agents alike", and a Verification Explanation sentence that describes the generic binary 0 or 1 reward every task already uses rather than what is task-specific. The three prompts are Difficulty Explanation (why the task is hard for humans and agents), Solution Explanation (high-level approach and key insights), and Verification Explanation (how the tests verify correctness), each about four concise sentences of plain prose. These fields are platform-only and never reach the agent, so do not flag them for describing the solution. Lead with the field name or with explanations.txt when the whole file is missing.
 - Other: anything else that does not fit the categories above, including LLM-generated or over-styled instruction prose and excessive inline backticks in instruction.md, cleanliness, repository hygiene, naming, typos, etc. Lead with the file name, for example instruction.md, when the issue is prompt styling. When flagging test-harness or verifier contract leakage in instruction.md, describe the concrete content the agent should not see, such as grading fixtures, scoring-time behavior, or verifier-only env vars, rather than using internal labels like harness leakage.
 
 ### Worked Example
@@ -817,6 +837,10 @@ Milestones and Instructions
 
 none
 
+Explanations
+
+none
+
 Other
 
 none
@@ -834,6 +858,8 @@ Unless the user explicitly asks you to run infrastructure:
 
 ## Changelog
 
+- 2026-06-24: Refined the submission explanation guidance toward natural, non-redundant prose. Explanations should be about four concise sentences focused on the high level, avoid jargon or unnatural phrasing such as "stochastic simulation", not close the Difficulty Explanation with a line that only restates that the task is hard or names who it is hard for such as "tough for humans and agents alike", and not spend a Verification Explanation sentence on the generic binary 0 or 1 reward every task already uses by default. Added these as a Low-severity review flag in step 11 and to the Explanations category meaning.
+- 2026-06-24: Added review coverage for the three platform-specific submission explanation fields, captured locally in an explanations.txt file at the task root: Difficulty Explanation (why the task is hard for humans and agents), Solution Explanation (high-level approach and key insights), and Verification Explanation (how the tests verify correctness). Added review workflow step 11 grading these fields, with a missing file or unanswered prompt as Medium, a stub, generic, or contradictory explanation as Medium, and badly off-length or over-styled prose as Low. Added a new Explanations category to the Summary by category required list, its category meaning, and a "none" entry in the Worked Example. These fields are platform-only, never reach the agent, and are exempt from the no-hints rule, so they may describe the solution in detail. This is an addition; no existing steps were removed.
 - 2026-06-23: Added a Stub Instruction Plus Normative Doc Set Is A Violation By Default subsection under environment review, making it the standard for the most common relocated-requirements pattern. A thin instruction.md that only points the agent at a behavior register or normative doc set, while those docs carry the requirements the verifier enforces, is an Instructions in Environment violation by default at High severity, even when each individual doc reads like clean WHAT-style schema or contract documentation. The required fix is to move the requirements into instruction.md so the prompt stands on its own, or, when the requirement set is too large for one concise prompt, convert the task into a milestone task and split the requirements across each per-milestone instruction.md.
 - 2026-06-23: Added a fixed Summary by category format for tests/test.sh issues. Any Verifier finding whose offending file is tests/test.sh (or a milestone steps/milestone_N/tests/test.sh) must now have a Summary body that is a brief one-sentence description of the issue immediately followed by the exact sentence "Simplify this file to match the skeleton task:  https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1780345630266519". Updated the Verifier category meaning under Category Meanings.
 - 2026-06-17: Cleaned up Instructions in Environment jargon across the rule file. Renamed Voice And Addressee Test to Documentation Realism Test with concrete pass or fail criteria. Added Contributor-Facing Language For Instructions In Environment applying to all review output, not just Summary. Replaced internal pattern names in detection sections with plain-language descriptions. Extended the same plain-language rule to Other and instruction.md test-harness findings.

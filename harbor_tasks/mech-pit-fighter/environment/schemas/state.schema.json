@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mech Pit Fighter Public State",
+  "type": "object",
+  "required": ["level", "seed", "bout", "status", "score", "active", "lance", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "arena_name": { "type": "string" },
+    "bouts_total": { "type": "integer" },
+    "bout": { "type": "integer" },
+    "status": { "type": "string", "enum": ["active", "complete"] },
+    "end_reason": { "type": ["string", "null"], "enum": ["lance_wrecked", "cleared_all_bouts", null] },
+    "score": { "type": "number" },
+    "minimum_score": { "type": "number" },
+    "scoring": { "type": "object" },
+    "enemies_defeated": { "type": "integer" },
+    "pending": { "type": ["string", "null"], "enum": ["switch", null] },
+    "active": { "type": "integer" },
+    "lance": { "type": "array", "items": { "$ref": "#/$defs/mech" } },
+    "enemy": { "anyOf": [{ "$ref": "#/$defs/mech" }, { "type": "null" }] },
+    "server_info": { "type": "object" }
+  },
+  "$defs": {
+    "mech": {
+      "type": "object",
+      "required": ["id", "class", "specialty", "level", "structure", "max_structure", "armor", "max_armor", "heat", "max_heat", "stats", "weapons"],
+      "properties": {
+        "slot": { "type": "integer" },
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "class": { "type": "string", "enum": ["light", "medium", "heavy"] },
+        "specialty": { "type": "string", "enum": ["ballistic", "energy", "missile"] },
+        "level": { "type": "integer" },
+        "structure": { "type": "number" },
+        "max_structure": { "type": "number" },
+        "armor": { "type": "number" },
+        "max_armor": { "type": "number" },
+        "heat": { "type": "number" },
+        "max_heat": { "type": "number" },
+        "shutdown": { "type": "boolean" },
+        "destroyed": { "type": "boolean" },
+        "stats": { "type": "object" },
+        "weapons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "class", "damage", "accuracy", "heat"],
+            "properties": {
+              "id": { "type": "string" },
+              "class": { "type": "string", "enum": ["ballistic", "energy", "missile"] },
+              "damage": { "type": "integer" },
+              "accuracy": { "type": "integer" },
+              "heat": { "type": "integer" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

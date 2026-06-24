@@ -1,0 +1,3 @@
+Add /app/solver3.mjs for the final mech pit gauntlet. Keep using the same HTTP API and action payload shape from the earlier milestones, and leave /app/src and /app/package.json unchanged.
+
+This solver targets level 3, a sixteen-bout grand arena fought with a full lance of five against the strongest enemies. Plan matchups and switches several bouts ahead, balance heat against firepower, protect structure with armor twists, exploit the between-bout repairs, and keep your mechs alive deep into the gauntlet so the run ends with status complete and the final score reported in /state is at least 16000.

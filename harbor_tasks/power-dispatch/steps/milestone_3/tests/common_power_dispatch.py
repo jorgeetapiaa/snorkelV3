@@ -17,8 +17,9 @@ import requests
 
 TEST_DIR = Path(os.environ.get("TEST_DIR", "/tests"))
 APP_DIR = Path(os.environ.get("APP_DIR", "/app"))
-PACKAGE_PATH = APP_DIR / "package.json"
-SRC_ROOT = APP_DIR / "src"
+SIM_ROOT = Path(os.environ.get("SIM_ROOT", "/opt/power-dispatch"))
+PACKAGE_PATH = SIM_ROOT / "package.json"
+SRC_ROOT = SIM_ROOT / "src"
 GAME_PATH = SRC_ROOT / "game" / "index.mjs"
 SERVER_PATH = SRC_ROOT / "server.mjs"
 EXPECTED_HASH_PATH = TEST_DIR / "expected_hashes.json"
@@ -54,7 +55,7 @@ def _sha256_file(path: Path) -> str:
 
 def _source_inventory() -> dict[str, str]:
     inventory = {
-        str(path.relative_to(APP_DIR)).replace("\\", "/"): _sha256_file(path)
+        str(path.relative_to(SIM_ROOT)).replace("\\", "/"): _sha256_file(path)
         for path in sorted(SRC_ROOT.rglob("*.mjs"))
     }
     inventory["package.json"] = _sha256_file(PACKAGE_PATH)
