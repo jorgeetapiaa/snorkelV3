@@ -1,0 +1,9 @@
+# Tower Defense Commander Simulator
+
+This repository contains a small HTTP simulator for a deterministic tower-defense gauntlet. Waves of creeps walk a fixed lane from start to end; between waves you spend gold to build towers on fixed slots, upgrade them, or sell them, and then send the next wave. A creep that reaches the end of the lane leaks and costs lives. The run ends when lives reach zero or every wave is cleared.
+
+A round splits into a build phase and a wave phase. During the build phase you place a tower of any catalogue type on an empty slot, upgrade a tower in place, or sell one for a partial refund. When you send the wave the engine resolves it deterministically: creeps spawn at intervals and march down the lane while every tower fires at creeps within its range, dealing damage modified by a damage-type-versus-armor triangle, with some towers hitting an area or slowing what they hit. Kills pay bounty gold, leaks cost lives, and between waves you collect income with interest.
+
+The simulator is deterministic for a given level, seed, and sequence of actions: each wave's creep composition is keyed to its position rather than drawn from a consumed stream, and combat itself runs without random rolls, so a run is fully reproducible and a planner can replay any wave against any set of towers without drift. A run is driven over the HTTP API. Runtime logs are diagnostic and the HTTP responses are the authoritative state.
+
+The source under src/ is organised as follows: src/server.mjs is the HTTP layer, src/game/levels.mjs holds the per-level configuration and economy, src/game/combat.mjs is the wave simulator and the turn-resolution engine, src/game/stats.mjs holds the tower scaling and cost formulas, src/game/data holds the damage-type chart, the creep catalogue, and the tower catalogue, and src/game/index.mjs builds the lane, slots, and wave schedule.

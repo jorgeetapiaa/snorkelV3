@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tower Defense Commander Public State",
+  "type": "object",
+  "required": ["level", "seed", "wave", "status", "score", "lives", "gold", "slots", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "map_name": { "type": "string" },
+    "waves_total": { "type": "integer" },
+    "wave": { "type": "integer" },
+    "status": { "type": "string", "enum": ["active", "complete"] },
+    "end_reason": { "type": ["string", "null"], "enum": ["overrun", "held_the_line", null] },
+    "score": { "type": "number" },
+    "minimum_score": { "type": "number" },
+    "scoring": { "type": "object" },
+    "lives": { "type": "number" },
+    "gold": { "type": "number" },
+    "path_length": { "type": "integer" },
+    "waves_cleared": { "type": "integer" },
+    "kills_total": { "type": "integer" },
+    "leaks_total": { "type": "integer" },
+    "base_income": { "type": "integer" },
+    "interest_div": { "type": "integer" },
+    "interest_cap": { "type": "integer" },
+    "slots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["index", "position", "tower"],
+        "properties": {
+          "index": { "type": "integer" },
+          "position": { "type": "number" },
+          "tower": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": ["type", "level", "damage_type", "damage", "range"],
+                "properties": {
+                  "type": { "type": "string" },
+                  "level": { "type": "integer" },
+                  "damage_type": { "type": "string" },
+                  "damage": { "type": "number" },
+                  "range": { "type": "number" },
+                  "cooldown": { "type": "number" },
+                  "splash": { "type": "number" },
+                  "slow": { "type": "number" },
+                  "slow_ticks": { "type": "number" },
+                  "upgrade_cost": { "type": ["integer", "null"] },
+                  "sell_value": { "type": "integer" }
+                }
+              },
+              { "type": "null" }
+            ]
+          }
+        }
+      }
+    },
+    "tower_catalog": { "type": "object" },
+    "next_wave": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["wave", "creeps"],
+          "properties": {
+            "wave": { "type": "integer" },
+            "boss": { "type": "boolean" },
+            "total": { "type": "integer" },
+            "creeps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["type", "count", "hp", "armor"],
+                "properties": {
+                  "type": { "type": "string" },
+                  "count": { "type": "integer" },
+                  "hp": { "type": "integer" },
+                  "armor": { "type": "string" },
+                  "speed": { "type": "number" },
+                  "bounty": { "type": "integer" },
+                  "leak": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+    "waves_remaining": { "type": "integer" },
+    "creep_codex": { "type": "object" },
+    "server_info": { "type": "object" }
+  }
+}

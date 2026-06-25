@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tower Defense Commander Actions",
+  "oneOf": [
+    {
+      "title": "new_game",
+      "type": "object",
+      "required": ["seed"],
+      "properties": {
+        "seed": { "type": "integer", "minimum": 0, "maximum": 2147483647 }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "build",
+      "type": "object",
+      "required": ["type", "slot", "tower"],
+      "properties": {
+        "type": { "const": "build" },
+        "slot": { "type": "integer", "minimum": 0, "maximum": 63 },
+        "tower": { "type": "string", "enum": ["arrow", "cannon", "arcane", "frost", "ballista"] }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "upgrade_or_sell",
+      "type": "object",
+      "required": ["type", "slot"],
+      "properties": {
+        "type": { "type": "string", "enum": ["upgrade", "sell"] },
+        "slot": { "type": "integer", "minimum": 0, "maximum": 63 }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "start",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "start" }
+      },
+      "additionalProperties": false
+    }
+  ]
+}
