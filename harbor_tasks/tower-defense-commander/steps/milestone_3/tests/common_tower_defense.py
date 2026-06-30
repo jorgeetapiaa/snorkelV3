@@ -276,7 +276,6 @@ class TowerDefenseServer:
 def _run_solver(level: int, base_url: str) -> None:
     solver = solver_path(level)
     env = os.environ.copy()
-    env["TASK_BASE_URL"] = base_url
     completed = subprocess.run(
         ["node", str(solver), base_url],
         capture_output=True,

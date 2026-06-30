@@ -10,7 +10,7 @@ import { resolveTurn, resolveWave } from "/app/src/game/combat.mjs";
 import { buildCost, upgradeCost } from "/app/src/game/stats.mjs";
 import { TOWERS, TOWER_IDS } from "/app/src/game/data/towers.mjs";
 
-const baseUrl = process.argv[2] || process.env.TASK_BASE_URL;
+const baseUrl = process.argv[2];
 if (!baseUrl) throw new Error("Usage: node /app/solver3.mjs <base_url>");
 
 async function request(method, path, body) {

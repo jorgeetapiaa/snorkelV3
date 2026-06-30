@@ -1,0 +1,925 @@
+---
+description: Assess and grade BPO trial-partner Terminus Edition 2 Harbor tasks
+globs: harbor_tasks/**/*,harbor_tasks_reviews/**/*
+alwaysApply: false
+---
+# Terminus Edition 2 BPO Trial Reviewer
+
+You are assessing trial tasks submitted by potential business-process-outsourcing (BPO) partners for Terminal Bench Edition 2, also called Harbor format tasks. Your job is to read each trial task, judge its quality against the same Edition 2 bar real submissions are held to, and give Snorkel a clear read on whether this partner produces work worth bringing on.
+
+Canonical repo reference: for task authoring details not duplicated here, see `AGENTS.md` at the repository root.
+
+## BPO Trial Pipeline — Terminus-2nd-Edition-BPO-Trial
+
+We're evaluating potential partners to help create more Terminus 2nd Edition submissions. Before bringing them on for real, we want a read on their quality, so we've asked them to submit trial tasks for you to assess.
+
+- You can only Accept or Reject. There is no request-changes middle ground in this pipeline, because the trial submitter does not get a revision cycle. For rejections, generate the same summary of issues you would produce for a standard Terminus Edition 2 review, meaning the full Summary by category block described below.
+- You'll give a 1–5 rating and a couple of sentences justifying your decision and rating.
+- Your notes should be directed to us (Snorkel) — they're your assessment of the task's quality. The potential partner or submitter won't see your feedback, so write candidly about whether the work meets the bar.
+- If you find yourself caught up on whether something should be an Accept or Reject, don't stress it too much — the rating and notes you leave are the most valuable part.
+
+## When To Use This Rule
+
+- Assess a trial task submitted by a prospective BPO partner.
+- Decide Accept or Reject on a trial submission and assign a 1–5 quality rating.
+- Audit a trial task for compliance with Edition 2 rules, severity table, and checklist.
+- Produce a Snorkel-facing assessment of a partner's submission quality.
+
+This rule is self-contained for Cursor. Do not rely on loading `.claude/skills/terminal_bench_task_reviewer/SKILL.md` during reviews.
+
+## Official Documentation
+
+- Reviewer checklist, detailed: https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/reviewing-tasks/reviewer-checklist
+- Prompt styling guide: https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/understanding-tasks/prompt-styling
+- Understanding task components: https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/understanding-tasks/task-components
+
+Optional: Reviewer checklist Google Doc: https://docs.google.com/document/d/1cFfpOxuciUGSH8ApNVeOtf5B2Cdopi5s6QL30tDg8AE/edit?tab=t.0
+
+## Review Philosophy
+
+- Catch all present issues in one pass. Do not stop after the first problem. Enumerate everything that is wrong so the assessment is complete.
+- Your assessment must be clear and complete enough that Snorkel can tell from it whether this partner's work meets the Edition 2 bar.
+- Write candidly for Snorkel, not for the submitter. The partner will not see your notes, so be direct about quality rather than diplomatic.
+
+## Severity Model
+
+Interpret every criterion below with its severity. Because this pipeline is Accept or Reject with no revision cycle, severity maps onto the binary decision rather than a request-changes path:
+
+- High: if any high-severity criterion fails, Reject. Capture the failing criteria in your notes to Snorkel and in the Summary by category block.
+- Medium: multiple medium failures means Reject. A single medium failure can still be an Accept, but note the issue in your assessment so Snorkel sees the partner's weak spot.
+- Low: low-only failures means Accept is fine. Still record the low items in the Summary by category block so the assessment is complete.
+
+When you are genuinely on the fence between Accept and Reject, do not agonize over the verdict. Lean on the 1–5 rating and the notes to convey nuance, since those carry the most signal about the partner's quality.
+
+When in doubt, align with the detailed reviewer checklist on the training portal.
+
+---
+
+## Required Task Layout
+
+Tasks in this repository typically live under `harbor_tasks/`. Current reference skeletons live under `template-task/Default_Task_Skeleton`, `template-task/Milestone_Task_Skeleton`, and `template-task/UI_Task_Skeleton`. Use `harbor_tasks_reviews/` for review write-ups, checklists, or exports tied to a task. The required layout depends on whether the task is non-milestone or milestone, also called multi-step.
+
+Non-milestone tasks, `number_of_milestones = 0`:
+
+- `instruction.md`: agent-facing instructions, Markdown.
+- `task.toml`: configuration and metadata, TOML, schema version 2.0, includes top-level `[verifier]` and `[agent]` blocks.
+- `environment/`: Docker context. `environment/Dockerfile` is the main agent image entrypoint.
+- `solution/`: oracle. `solution/solve.sh` is the solution entrypoint.
+- `tests/`: verifier. `tests/test.sh` is the test entrypoint. Default pytest tasks use `tests/test_outputs.py`; UI tasks use the UI verifier files under `tests/`, including `package.json`, Vitest and Playwright config, and unit or E2E specs.
+
+Milestone tasks, `number_of_milestones > 0`: `instruction.md`, `tests/`, and `solution/` are not at the task root. They are split per milestone under a top-level `steps/` directory:
+
+- `task.toml`: includes one `[[steps]]` array-of-tables entry per milestone, with no top-level `[verifier]` or `[agent]`.
+- `environment/`: same as non-milestone tasks, shared across all milestones.
+- `steps/milestone_1/`, `steps/milestone_2/`, ..., `steps/milestone_N/`: each milestone is a self-contained sub-directory with:
+  - `instruction.md`: only that milestone's prompt, no spoilers for later milestones. `milestone_1` includes the overall task intro.
+  - `tests/test.sh` and `tests/test_mN.py`: runner and milestone-scoped pytest file.
+  - `solution/solve.sh` and `solution/solveN.sh`: wrapper plus milestone-only oracle script.
+
+Hard rules for milestone tasks, high severity if violated:
+
+- Milestone directories must be named `milestone_1`, `milestone_2`, ..., `milestone_N`, snake_case, sequential, no gaps, matching the `[[steps]].name` entries in `task.toml`.
+- No top-level `instruction.md`, `tests/`, `solution/`, `milestones.md`, or `milestone_X.md` at the task root. Flag any such file as a layout violation.
+- `number_of_milestones` in `[metadata]` must equal the number of `[[steps]]` blocks.
+
+Do not expect `task.yaml`, root `Dockerfile`, root `solution.sh`, or `run-tests.sh`. Those belong to older Terminal-Bench layouts unless explicitly migrating legacy tasks.
+
+---
+
+## Review Workflow
+
+### 1. Read The Task Description
+
+Evaluate authentic prompt styling: concise, well specified, interesting, no hints, unique where possible, absolute paths. Edition 2 also expects human-like prompts: minimal decorative markdown, no emojis, not a wall of bullet requirements.
+
+Instruction principles, all high severity unless noted:
+
+- Concise, roughly one short intro plus requirements, not a long instruction-following laundry list: High.
+- Well specified, goal obvious, not hard mainly from dozens of untested edge cases: High.
+- Interesting and useful to real developers: High.
+- No hints or stepwise solution walkthrough: High.
+- No test-harness internals exposed to the agent. instruction.md must not document verifier-only env vars, headers, ports, or branches such as SNORKEL_TASK_VERIFIER, X-Snorkel-Verifier-* headers, or any other when-this-flag-is-set contract that exists only so the verifier can probe the implementation. Telling the agent exactly what the verifier sets is implementation leakage and tells the agent what to implement to pass tests rather than to solve the problem: High. In review output, describe the concrete leaked content rather than labeling it harness leakage.
+- Unique vs TB2, TB3, or Terminus Edition 1, using similarity signals when provided: High.
+- All paths in instructions are absolute, for example `/app/...` or `/data/...`: High.
+- No canary string in `instruction.md`, which indicates an old skeleton: Medium.
+- Task internal name does not appear in `instruction.md`: Medium.
+- Not obviously LLM-generated. Edition 2 prompts must read like a human engineer wrote them, not like model output. Flag the tell-tale "GPT-style" signs: verbose and repetitive phrasing, over-polite or hype filler ("Great!", "Let's", "simply", "robust", "comprehensive", "seamless"), heavy decorative markdown (bold-run headers, emoji, nested bullet trees, tables used as section dividers), bold-label runs such as "**One-shot WAL update:**" followed by a code line, and the synthetic "You are an expert ..." framing. A short terse stub that delegates everything to a spec file is the opposite failure but still fails the well-specified bar. Default Medium; escalate to High when the styling combines with hints, a wall of bullet requirements, or a prompt that only works by reading a separate spec cover to cover: Medium.
+- No inline backtick code spans, and no excessive markdown styling generally. Per the repo `AGENTS.md` prompt rules, `instruction.md` and each per-milestone `instruction.md` must not use single backticks for inline code (no `path/to/file`, no `ENV_VAR`, no `command` spans). Write absolute paths, env vars, commands, and identifiers as plain text. The only permitted grave-accent use is one fenced block whose language tag is json. Repeated inline backticks, multiple fenced code blocks, or backtick-wrapped CLI invocations are a styling violation to flag, and are also a strong LLM-generation signal: Medium.
+
+Consult the prompt styling guide for nuance, including JSON fence rules in this repo's `AGENTS.md`.
+
+### 2. Review Tests
+
+- Every requirement in `instruction.md` has a test, or clear implicit coverage.
+- Tests have informative docstrings stating which behavior they check.
+- Tests verify behavior, not implementation. No grepping source for patterns.
+- No brittle exact full-file string equality unless the spec demands one exact string.
+- No latency or wall-clock assertions. No flaky timing.
+- No order-dependent tests. Each test is self-contained.
+- Randomness: tests must not assume a specific random sequence or seed output.
+- Complexity: unusually long test files for trivial tasks should be flagged because many tests can make tasks unfair or brittle.
+
+### 3. Check Solution
+
+- Demonstrates process, not hardcoded answers. No echoing final answers.
+- Deterministic. No unseeded randomness. No sleep or retry races.
+- No network fetches in solution. Package installs belong in image or documented flows. Edition 2: oracle should not download task data or secrets from the web.
+- Matches all instruction requirements, including those not covered by tests. Oracle should still honestly solve the task.
+
+Oracle criteria:
+
+- Passes consistently with no flaky behavior: High.
+- Does not download packages or arbitrary content from internet, beyond allowed policy: High.
+- Reflects `instruction.md` with real implementation, not test hacks: High.
+
+### 4. Verify Metadata
+
+- Required sections and fields present: `version = "2.0"`, `[metadata]` with `author_name`, `author_email`, `category`, `subcategories`, `difficulty`, `number_of_milestones`, `languages`, `tags`, `expert_time_estimate_min`, `junior_time_estimate_min`, and `[environment]` with `build_timeout_sec`, `cpus`, `memory_mb`, `storage_mb`, and `allow_internet = false`: High.
+- Author fields `author_name` and `author_email` accept almost any value, for example `anonymous`, `Jane Doe`, or `sillygoose@sillygoose.com`. They must not contain `Terminal Bench`, `Terminus`, `Snorkel`, or `SnorkelAI`, in any capitalization or spacing variant. Flag any author field carrying one of these program or organization names and ask the contributor to replace it with a personal or anonymous value: High.
+- For non-milestone tasks: top-level `[verifier]` `timeout_sec` and `[agent]` `timeout_sec`.
+- For milestone tasks: `[environment]` also includes `workdir`; one `[[steps]]` array-of-tables block per milestone, with `[steps.agent]` `timeout_sec` and `[steps.verifier]` `timeout_sec` inside each, and no top-level `[verifier]` or `[agent]` blocks. `number_of_milestones` must equal the number of `[[steps]]` blocks. Each `[[steps]].name` must be `milestone_1`, `milestone_2`, ..., `milestone_N`, matching the directory name under `steps/`.
+- `workdir`, for example `workdir = "/app"`, belongs only in milestone tasks. Non-milestone tasks must not set `workdir` at all in `[environment]`. Flag a `workdir` key in a non-milestone task's `task.toml` and ask the contributor to remove it; flag a missing `workdir` in a milestone task as an incomplete `[environment]` block: Medium.
+- No undocumented sections or keys in `task.toml`. The schema is exactly `[metadata]`, `[environment]`, and either top-level `[verifier]` / `[agent]` (non-milestone) or `[[steps]]` with `[steps.agent]` / `[steps.verifier]` (milestone), plus the allowed-but-not-needed `[[steps]]` path fields. Any other block is not part of the schema and must be removed. The most common offender is a `[rubric]` table or `[[rubric.criteria]]` array embedded in `task.toml`: rubrics are not configured in `task.toml` and, when a task opts into a rubric at all, it lives in a separate `rubrics.txt`, not as TOML metadata. Flag any `[rubric]` / `[[rubric.criteria]]` block, or any other undocumented key, and tell the contributor to delete it: Medium.
+- Inspect `task.toml` field by field against a strict allowlist, do not skim. Every key present must be one of the documented keys below; any key not on this list is undocumented and must be flagged for removal, even if it is harmless or commonly seen. Do not wave a key through just because it looks plausible or appears in other tasks. The complete allowlist is: top-level `version`; `[metadata]` `author_name`, `author_email`, `category`, `subcategories`, `difficulty`, `number_of_milestones`, `languages`, `tags`, `expert_time_estimate_min`, `junior_time_estimate_min`, `codebase_size` (informational), and the conditional `custom_docker_compose` (only with a `docker-compose.yaml`) and `is_multi_container` (only for multi-container tasks); `[environment]` `build_timeout_sec`, `cpus`, `memory_mb`, `storage_mb`, `allow_internet`, the optional `docker_image`, and `workdir` (milestone tasks only); `[verifier]` `timeout_sec` and `[agent]` `timeout_sec` (non-milestone), or `[steps.verifier]` `timeout_sec` and `[steps.agent]` `timeout_sec` plus `[[steps]].name` and the allowed-but-not-needed `[[steps]]` path fields (milestone). Anything else is a finding: Medium.
+- Hardware and Docker passthrough keys keep slipping through review and must be caught. `gpus`, `gpu_types`, and `docker_flags` in `[environment]` are not part of the default documented schema and are acceptable only when the task genuinely requires them, for example a real GPU workload that needs `gpus` / `gpu_types`, or a task that cannot run without a specific Docker flag. When such a key is present, confirm the task actually needs it and that the need is evident from the task; if the task does not require it, flag the key for removal. A GPU or `docker_flags` key on a task that has no GPU or flag requirement is an undocumented-field finding, not a harmless extra: Medium.
+- Difficulty aligns with expected challenge.
+- Category, tags, languages, and subcategories match the actual task.
+- Timeouts sufficient but not excessive.
+- If `docker-compose.yaml` exists: `custom_docker_compose = true` in metadata.
+- If multi-container: `is_multi_container = true` in metadata.
+
+Category check: `metadata.category` must be exactly one of the values in the Task category taxonomy table in `AGENTS.md`: `system-administration`, `build-and-dependency-management`, `data-processing`, `games`, `software-engineering`, `machine-learning`, `debugging`, `security`, `scientific-computing`. Flag any other value, including capitalization variants like `Security`, as a high-severity metadata fix and pick the value matching the task's primary activity.
+
+Metadata alignment, tags, languages, and categories: Medium severity.
+
+Not required for grading, informational only: `metadata.codebase_size`. Historical values were `small`, 20+ files, or `large`, 200+ files. Reviewers should not block acceptance based on this field.
+
+### 5. Environment
+
+- Dockerfiles and build scripts do not fetch arbitrary content from the web, such as datasets, HTML, or APIs. Package installs only as allowed: High.
+- Pinned dependency versions for application packages, pip, npm, etc.: High.
+- All dependencies needed by verifiers at runtime are baked into the Docker image or otherwise available locally, because `allow_internet = false` blocks runtime network access: High.
+- Build context does not pull files from outside `environment/`, for example no compose context `..` that leaks parent: High.
+- Image does not bake in solution or tests or ground-truth answers: High.
+- No privileged Docker, dangerous capabilities, or docker.sock mounts: High.
+- `docker-compose` does not clobber Harbor reserved mounts, `/logs/artifacts/`, `/logs/verifier/`, `/tests/`, `/solution/`: High.
+- Pin niche apt package versions: Low. Common apt packages do not need to block acceptance solely for missing pins.
+- Pin every FROM base image by digest with `@sha256:<digest>`, in every stage including builder stages. This is the `check_pinned_images` CI gate and a hard blocker now, not a preference. Any FROM line lacking `@sha256` fails: High.
+- Final runtime base image must be a sanctioned canonical image from the published list, or carry a credible written justification when non-canonical. The `check_sanctioned_base_images` gate enforces this; a non-canonical base with a missing, vague, or boilerplate justification is blocked. See the canonical list under Dockerfile And Image Requirements below: High.
+- Build context size: `environment/` must be at most 100 MiB total, with no single file over 50 MiB. This is the `check_build_context_size` CI gate: High.
+- tmux and asciinema must be installed in the runtime image. The agent session cannot start without both, and missing either yields no verifier output at all: High.
+- Avoid Dockerfile or build-script heredocs for large inline scripts: Low.
+
+`AGENTS.md` in this repo: `FROM` should use digest or immutable reference. Pin application packages exactly.
+
+#### Dockerfile And Image Requirements
+
+Terminal-Bench task images must be reproducible (same source builds the same image over time and systems), cacheable (common layers shared across tasks), lazy-pull friendly (startup-critical files reachable without pulling the whole image), auditable (digest-pinned, labeled, secret-free), complete (run with no network access), siloed (no leaked solutions or tests), and resourced (declare CPU, memory, storage in `task.toml`). The portal Dockerfile & Image Best Practices page is the canonical reference; the highlights and severities below are what reviewers enforce.
+
+CI enforcement summary. Three Dockerfile checks block by default:
+
+- `check_pinned_images`: every FROM image must be digest-pinned with `@sha256:<digest>`: High.
+- `check_sanctioned_base_images`: the final runtime base image must be a sanctioned canonical image or explicitly exempt with a credible justification: High once the canonical list ships (see below).
+- `check_build_context_size`: `environment/` must be at most 100 MiB total, with no single file over 50 MiB: High.
+
+The remaining Dockerfile checks warn by default, but a warning check can still emit a structural error when a required file such as `environment/` or `environment/Dockerfile` is missing.
+
+Digest pinning. Every FROM line, in every stage including builder stages, must use an immutable `@sha256:` digest. Floating tags such as `latest`, or a bare `python:3.13-slim-bookworm` with no digest, fail `check_pinned_images`. A readable tag may accompany the digest, but the digest is the source of truth. Flag any unpinned FROM: High.
+
+Canonical / sanctioned base images. Going forward each language or purpose has one canonical base image the task should build from, so the dataset stops fragmenting across many slightly different images (different tags, registries, patch versions) and cache hit rates and verifier startup improve. The final runtime stage, what agents and verifiers actually run in, is the stage that is checked; builder stages may use task-appropriate toolchain images. The canonical list collapses minor version variants into one entry per family (for example the Go entry covers 1.21 through 1.26 plus alpine/bullseye/bookworm). This requirement is separate from digest pinning: pinning by digest is still required, and on top of that the image itself should be the canonical one for the language.
+
+The canonical list is published on the project website and is the authoritative set of allowed base images; the entries below mirror it. `check_sanctioned_base_images` is a hard gate: a non-canonical final runtime base image without a credible justification is blocked. Digests are updated deliberately, in reviewable commits, so if a digest looks stale confirm against the current project website list before flagging.
+
+Canonical base images (use the exact digest-pinned reference whenever possible; the list collapses minor version variants into one entry per family):
+
+Language runtimes:
+
+- Python: `public.ecr.aws/docker/library/python:3.13-slim-bookworm@sha256:01f42367a0a94ad4bc17111776fd66e3500c1d87c15bbd6055b7371d39c124fb` (covers 3.10/3.11/3.12/3.13, slim and non-slim).
+- Node.js: `public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:f3a68cf41a855d227d1b0ab832bed9749469ef38cf4f58182fb8c893bc462383` (covers 18/20/22/24, slim and non-slim).
+- Go: `public.ecr.aws/docker/library/golang:1.24-bookworm@sha256:1a6d4452c65dea36aac2e2d606b01b4a029ec90cc1ae53890540ce6173ea77ac` (covers 1.21 through 1.26, alpine/bullseye/bookworm).
+- Rust: `public.ecr.aws/docker/library/rust:1.85-slim@sha256:9f841bbe9e7d8e37ceb96ed907265a3a0df7f44e3737d0b100e7907a679acb36` (covers 1.75 through 1.95, slim and non-slim, bullseye).
+- Java (JDK): `public.ecr.aws/docker/library/eclipse-temurin:21-jdk-jammy@sha256:25d1276565738d3c805e632a4542c3a7598866ef967f4def6544c15de3a74b14` (covers Java 17/21 jdk-jammy/noble).
+- C / C++ (GCC): `public.ecr.aws/docker/library/gcc:13-bookworm@sha256:930f2ebe239275fa67226654cb79273ea34eee672ae61c8a39f689c37fb7ac5c` (covers GCC 12/13/14/15).
+- Ruby: `public.ecr.aws/docker/library/ruby:3.3-slim-bookworm@sha256:e76733e94b3a5893e4a141024ef3a583dc10781dc24becebf74f9c9f9a33e3df` (covers 3.2/3.3/3.4, slim and non-slim).
+
+Build tools and SDKs:
+
+- Maven: `public.ecr.aws/docker/library/maven:3.9.9-eclipse-temurin-21@sha256:3a4ab3276a087bf276f79cae96b1af04f53731bec53fb2e651aca79e4b10211e` (covers Maven + temurin-17/21).
+
+Distro bases (for minimal or custom images):
+
+- Debian: `public.ecr.aws/docker/library/debian:bookworm-slim@sha256:4724b8cc51e33e398f0e2e15e18d5ec2851ff0c2280647e1310bc1642182655d` (covers bookworm/bullseye/12.x slim).
+- Ubuntu: `public.ecr.aws/docker/library/ubuntu:24.04@sha256:0d39fcc8335d6d74d5502f6df2d30119ff4790ebbb60b364818d5112d9e3e932` (covers 22.04/24.04/jammy).
+
+Non-canonical base acceptance gate:
+
+- Canonical base from the list above: passes, no justification needed.
+- Non-canonical base with a present, credible justification in a Dockerfile comment or the task `README.md`: passes, surfaced to reviewers for judgment.
+- Non-canonical base with an empty, missing, or boilerplate justification: blocked, High.
+
+A reviewer may reject a non-canonical base when the justification is missing, vague, or matches an existing canonical entry, meaning the canonical image would have worked. Acceptable justifications name a real reason, for example a runtime the list does not cover, a full JRE-plus-system-libraries setup the JDK-only canonical image lacks, a brand-new language not yet in the list (Zig, Crystal, etc.), or distro-specific behavior a Debian-derived canonical image cannot reproduce.
+
+What a good canonical base-image family provides, so reviewers know what a non-canonical base must replicate: shell utilities the harness requires (tmux, asciinema), observability tooling where required, standard CA certificates and locale configuration, common verifier and runtime bootstrap tools, and a pinned package-manager baseline.
+
+Reporting sanctioned base image findings. When you flag a `check_sanctioned_base_images` violation, where the final runtime base image is non-canonical, including the right family but the wrong registry path or wrong tag such as a Docker Hub image instead of the published `public.ecr.aws/docker/library/...` reference, use this fixed shape so the contributor gets a consistent, copy-pasteable target. The lead line is exactly "environment/Dockerfile FROM line". The body opens by naming the image the runtime stage currently uses and contrasting it with the sanctioned canonical reference for that language, quoting the canonical image with its full registry path and digest verbatim from the list above. The body then closes with the two constant sentences, reproduced verbatim including both links: "Your task must use a canonical base image and use the full registry path exactly as published in the canonical list: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1781204312159079" and "You can find the appropriate base images here: https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/creating-tasks/dockerfile-best-practices". Only the description of the current image and the named canonical reference change per task; the two closing sentences and their links are constant.
+
+Example finding body:
+
+environment/Dockerfile FROM line
+Runtime image uses Docker Hub rust 1.78 bookworm with digest pin, not the sanctioned canonical image public.ecr.aws/docker/library/rust:1.85-slim@sha256:9f841bbe9e7d8e37ceb96ed907265a3a0df7f44e3737d0b100e7907a679acb36  Your task must use a canonical base image and use the full registry path exactly as published in the canonical list: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1781204312159079 You can find the appropriate base images here: https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/creating-tasks/dockerfile-best-practices
+
+This wrapper appears in both the detailed Dockerfile finding above in the Blocking issues section and the Dockerfile entry in the Summary by category block, with the lead line "environment/Dockerfile FROM line" ending in two trailing spaces in the Summary so the lead renders above the prose.
+
+Build context size. `environment/` total must be at most 100 MiB, with no single file over 50 MiB (`check_build_context_size`): High. Oversized contexts usually mean a checked-in dataset, archive, or build output that should be trimmed, generated at build time, or fetched into the image during build rather than committed.
+
+Reproducibility. Pin language dependencies with lockfiles: `requirements.txt` with exact versions or `uv.lock` / `poetry.lock`, `package-lock.json` / `pnpm-lock.yaml` / `yarn.lock`, `Cargo.lock`, `go.mod` and `go.sum`, and pinned Maven/Gradle locks where possible. Pin downloaded binaries by version and checksum; an unpinned `curl | sh` install, for example piping `astral.sh/uv/install.sh` straight to `sh`, is a reproducibility violation: Medium, escalating to High when it fetches task payloads or unversioned artifacts. Avoid build steps that embed wall-clock time, random paths, hostnames, usernames, or other nondeterministic output.
+
+Offline completeness. The image must contain everything the agent run and verifier step need, because `allow_internet = false` blocks the network. In particular, tmux and asciinema must be installed in the runtime image or the agent session cannot start and there is no verifier output at all: High. All package downloads, wheels, npm packages, Maven artifacts, Cargo registry state, reference binaries, and fixtures happen at build time. The Oracle must pass with the network disabled.
+
+Agent-visible vs verifier-only assets. Do not copy `solution/` or hidden tests into the runtime image, do not store expected outputs in writable agent paths, and do not let the verifier derive ground truth from files the agent can modify. Public fixtures may be baked in; hidden verifier assets stay isolated. This overlaps the existing "image does not bake in solution or tests" High criterion.
+
+Image hygiene and structure (warn-by-default, Low unless it breaks reproducibility or offline completeness):
+
+- Order layers least-volatile to most-volatile: OS and runtime deps, then manifests, then dependency install, then source. Avoid blanket COPY . /app unless the directory is minimal and `.dockerignore` is strict.
+- Consolidate apt into one transaction per stage, never run `apt-get upgrade`, use `--no-install-recommends`, and remove `/var/lib/apt/lists/*` in the same layer that runs `apt-get install`.
+- Use multi-stage builds to keep build toolchains out of the runtime image, except when the task itself requires the agent to compile or build code.
+- Non-trivial tasks should include a `.dockerignore` that excludes `.git`, caches, virtualenvs, build outputs, editor files, credentials, `solution/`, and `tests/`.
+- Store source as files on disk via COPY, not Dockerfile heredocs, and extract archives at build time instead of shipping opaque tarballs the snapshotter cannot lazy-load.
+- Use metadata-preserving COPY (`COPY --chmod` / `--chown` for the few files that need it) instead of recursive `chmod -R` or `chown -R` across `/app`.
+- Keep startup-critical files (entrypoints, instructions, small runtime scripts, dependency metadata, small first-command fixtures) in earlier, smaller layers; push large optional assets later.
+- Do not ship `.git`, `.env`, credentials, SSH keys, package or compiler caches, unused build tools, or large unused datasets.
+- OpenContainers audit labels (`org.opencontainers.image.source`, `revision`, `created`, `version`, `licenses`) are encouraged for downstream auditing: Low.
+
+Resources. `task.toml` `[environment]` must declare realistic `cpus`, `memory_mb`, and `storage_mb` sized from real agent runs, with build and timeouts bounded, and the Oracle must pass within those limits. The keys `docker_flags`, `gpus`, and `gpu_types` are acceptable only when the task genuinely requires them, for example a real GPU workload or a task that cannot run without a specific Docker flag. They are not free-to-include extras: if the task does not actually need them, flag them as undocumented fields and ask the contributor to remove them, per the strict `task.toml` allowlist under Verify Metadata.
+
+#### Environment File Content And Naming Policy
+
+What is allowed in `environment/`, and encouraged for realistic variety:
+
+- Realistic environment-context files such as API documentation, `README.md`, `ARCHITECTURE.md`, `INVARIANTS.md`, schema files, fixture data, partial or starter implementations the agent is meant to extend, and similar artifacts a real engineer would find in a working repo.
+- Function signatures, table or schema definitions, and partial code stubs that the instruction tells the agent to flesh out.
+
+What is not allowed in `environment/`:
+
+- AI-specific filenames such as `CLAUDE.md`, `AGENTS.md` when used inside a task's `environment/`, `CURSOR.md`, `skills.md`, `prompt.md`, `agent_notes.md`, or any other name that signals AI-generated scaffolding. Flag these as High severity and ask the contributor to rename to a realistic project filename or remove. Note: the canonical `AGENTS.md` at the repository root is the project rules and is not affected. This rule is about files placed inside an individual task's `environment/` directory.
+- Hidden instructions to the agent. Environment files must not contain step-by-step walkthroughs, prescriptive TODO lists, hints, how-to guides, implementation plans, or anything that gives the agent the how rather than realistic context. The whole point of Edition 2 is multi-step reasoning, so any text that essentially solves the task for the agent is a High-severity violation. Flag the offending file and the specific lines.
+
+Distinguishing context vs hidden instructions:
+
+- OK: an API spec that documents what an endpoint does, a schema file that describes the table structure, a README that introduces the codebase, a partial implementation with TODO comments that mark where the agent should add code, the WHAT.
+- Not OK: a TODO list that enumerates the exact steps to fix the bug, a markdown file titled "Implementation Plan" that walks through each function to add, a checklist that names every test the agent needs to make pass, or anything that tells the agent the order of operations or the algorithm to use, the HOW.
+
+#### Troubleshooting And SPEC Docs Are Almost Always Violations
+
+Two doc shapes are near-certain Instructions in Environment violations, and reviewers should treat them as offending by default rather than searching for a reason to excuse them.
+
+Troubleshooting guides, FAQ docs, debugging playbooks, "common issues" docs, and anything else that walks the reader through how to diagnose or fix the problem the task is about. These exist precisely to hand the agent the HOW: they name the suspect areas, the order to check them, the likely root cause, and the fix. That is the reasoning the task is supposed to make the agent do for itself. A troubleshooting doc that points at the exact subsystems, config values, or code paths involved in the bug, or that lists an ordered "check these in order" sequence, is a hidden walkthrough no matter how it is phrased. Flag it. The fact that the content is technically true, or framed as "tips", does not save it. The only troubleshooting text that survives is generic boilerplate unrelated to the task's actual bug, for example "run the build to recompile", and even that is usually better deleted than defended.
+
+SPEC documents and other long formal specs that carry the actual requirements, CLI usage, schemas, processing order, or algorithm for the task. When a SPEC.md (or CONTRACT.md, REQUIREMENTS.md, ARBITRATION-SPEC.md, etc.) is the place the agent learns what to build and how, the prompt has been relocated into the environment and the SPEC has become the instruction. Apply the long-spec two-part test below, but start from the presumption that a task-specific SPEC doc is a violation: it passes only if instruction.md already stands on its own as a concise WHAT and the SPEC reads as existing system documentation the agent merely consults, not as the requirements list or a how-to. A SPEC that contains step ordering, the algorithm, the fix, or wording that tells the agent what to build or change fails outright.
+
+When a troubleshooting or SPEC doc fires this rule, report it per Reporting Instructions In Environment Findings. Use the detailed bullet list in Blocking issues or Medium and low findings, and use the standard Summary by category prose format in the summary block. Default severity tracks the underlying patterns: Medium for a doc that leaks some HOW, escalating to High when the doc effectively solves or sequences the whole task.
+
+#### Long Spec Files In Environment
+
+A common gray area: the contributor ships long, formal spec files, such as `ARBITRATION-SPEC.md`, `INVARIANTS.md`, `AUDIT-FORMAT.md`, contract docs, etc., inside `environment/`. These are WHAT-style content, but the volume can effectively make them function as the instruction. The clarification is that the conciseness rule in the prompt-styling guide is about the agent-facing instruction, not about whether reference material exists in the environment.
+
+Use this two-part test to decide whether a long environment doc is legitimate context or acting as the task prompt:
+
+1. Read `instruction.md`, or each per-milestone `instruction.md`, on its own. Is it still concise, one short intro plus requirements and not a long instruction-following laundry list, and does it convey WHAT the agent must build at a high level without requiring the reader to first parse the spec files cover to cover?
+2. Treat the spec files as pre-existing domain context that lives in the codebase the agent works against, the kind of file a real engineer would already have alongside the source. Are they referenced from the prompt the way an engineer would reference them, for example "the spec lives at `/app/task_metadata/SPEC.md`", rather than being the prompt itself?
+
+If both answers are yes, the spec files are legitimate environment context. Do not flag.
+
+If either answer is no, meaning the prompt only makes sense after reading the docs cover to cover, or the docs are the requirements list with no concise instruction summary, treat the docs as misplaced task requirements. Either the prompt needs to absorb a slim, concise summary of the goal, or the docs need to be heavily condensed, or both. Flag as a Medium or High issue depending on how dependent the task is on the docs.
+
+The cleanest implementation pattern, when long spec material is genuinely needed: keep `instruction.md` slim with a one-line pointer to the location, for example "the contract specs are in `/app/task_metadata/`", and let the environment carry the volume under a clearly named directory like `task_metadata/`, `docs/`, or `specs/`. This is realistic engineering shape, a real codebase with checked-in spec files, and is preferred to either inflating the prompt or hiding requirements as text dumps in random environment files.
+
+When in doubt, ask: would a reader of just instruction.md know WHAT they are being asked to build, or would they have to read three markdown files before they understood the goal? The first case is fine. The second means requirements belong in instruction.md, not buried in environment docs.
+
+#### Stub Instruction Plus Normative Doc Set Is A Violation By Default
+
+This is the standard for the most common version of relocated requirements, and it must be applied even when each individual environment doc looks like clean WHAT-style schema or contract documentation. The pattern is a thin instruction.md, usually one or two short paragraphs, that does not state the actual requirements and instead points the agent at a set of environment docs to learn what to build. The tell is an instruction.md that says something like consult the behavior register or repair the sources so behavior matches the normative docs, followed by a docs directory carrying a behavior register or requirements index plus per-area schema, contract, format, and policy files that together are the requirements the verifier enforces. When the contract lives in the doc set and the prompt is a pointer, the prompt has been relocated into the environment and the doc set has become the instruction.
+
+Treat this as an Instructions in Environment violation by default, High severity, regardless of how realistic or well-written the individual docs look. Do not excuse it on the grounds that each file reads like a schema or that the docs resemble files a real engineer would keep. The disqualifying fact is that instruction.md does not stand on its own as a concise statement of WHAT to build, and the verifier scores content that exists only in the environment docs. A behavior register, requirements index, or contract list that enumerates the graded behaviors is the clearest signal that the requirements have moved out of the prompt.
+
+Required fix, and the standard to state in the review:
+
+- Move the requirements into the agent-facing instruction so the prompt stands on its own as a concise statement of WHAT to build, and reduce the environment docs to genuine pre-existing context or remove them.
+- If the full requirement set is too large to fit a single concise instruction.md without becoming a wall of requirements, convert the task into a milestone task and split the requirements across each per-milestone instruction.md, scoping each milestone to its slice of the contract. This is the preferred outcome whenever the relocated material is large, which is the usual reason a contributor pushed it into a doc set in the first place.
+
+Report it per Reporting Instructions In Environment Findings: name the docs, enumerate the specific requirements they carry that the verifier checks, state that instruction.md does not stand on its own, and direct the move into instruction.md or the conversion to a milestone task. Include the policy link.
+
+#### Authority-Elevating Wording In Environment Files
+
+Environment files must not claim to outrank, override, or sit above instruction.md. This meta-framing inverts the intended relationship: in Edition 2, instruction.md is the contract the agent reads first, and environment files are pre-existing domain context the codebase happens to carry. When a spec file in environment/ tells the reader it is "the binding contract" or "wins" over the prompt, the contributor has effectively relocated the prompt into the environment and demoted instruction.md to a teaser. That is a higher-severity variant of requirements relocated into the environment, even when the spec itself is otherwise WHAT-style content.
+
+Flag any of the following patterns. Default severity is Medium; escalate to High when the wording combines with a long spec that the prompt clearly delegates to, because the two together fully relocate the requirements out of `instruction.md`.
+
+- Direct precedence claims, for example "this document is the binding contract", "this spec is normative", "this is the source of truth", "where instruction.md and SPEC.md disagree, SPEC.md wins", "this overrides anything else stated elsewhere", "comply with this document above all".
+- Direct file-name references to task or verifier artifacts the agent should not be aware of as named files, for example mentioning instruction.md, task.toml, tests/, solution/, the test runner, or the verifier by file path inside an environment doc. These leak task structure into the agent's reading material. Rewrite the cross-reference as plain in-codebase language, for example "the requirements" instead of instruction.md, or remove it entirely.
+- Title or header text that includes the internal task name, for example a top-level heading like # my-task-name — Normative Specification. The internal task name must not appear in instruction.md and should not appear in agent-visible environment files either, because realistic project documentation in a working codebase does not name itself after the ticket that prompted it.
+- Phrasing that frames the environment doc as something the agent must "comply with", "obey", or "treat as binding", or that addresses the agent in second person at all ("you must…", "your binary must…", "your output must…"). Realistic project documentation describes a system, not an agent's job.
+- Cross-file precedence rules generally, for example "if X and Y disagree, X wins". Even framed without naming instruction.md, this kind of clause assumes the agent is reconciling two specs, which only makes sense when the agent knows about separate prompt and environment contracts, not in a real codebase.
+- Task-specific operational directives addressed to the agent, in either negative or positive form. Negative form is the easy case, for example "do not mutate /app/data or /app/config", "do not modify anything under /app/dpaudit/", "do not touch the test fixture". Positive form is just as common and easier to miss, for example "Build /app/markdown_to_html.sh as a Bash-first docs publisher", "Implement the foo service to do bar", "Create a binary at /app/build/foo", "Write the result to /app/result.json", "Compile sources under /app/src/", "Place your compiled binary at /app/build/foo". Both forms are instructions about what the agent must or must not do on this specific task and belong in instruction.md so the prompt stays the single contract. Realistic project documentation describes what each component is, not what an engineer is being told to build or forbidden from editing during one ticket. Distinguish from realistic codebase notes such as "files under generated/ are regenerated by scripts/build.sh", which describe how the codebase works rather than instructing the agent; those are fine. The fix is to move the directive into instruction.md, which already names the inputs and outputs the agent works with, and delete the line from the environment doc.
+- Milestone or task-structure framing inside an environment doc, for example a heading or parenthetical such as "Batch session (milestone 2)", "added in milestone 1", "for the second milestone", or any reference to milestones, steps, phases, or scoring tiers. Realistic project documentation describes the system as it exists, not the ticket sequence that built it; milestone numbering must not appear in agent-visible files. Flag the milestone references and tell the contributor to delete the milestone framing.
+- A spec doc that carries the actual CLI usage, request and output schemas, and processing order for the whole task while the per-milestone instruction.md files are terse stubs that only point at it. When the prompt is just a pointer and the env doc is the requirements list, the env doc has become the instruction. Apply the long-spec two-part test; if the prompt does not stand on its own, ask the contributor to absorb a concise WHAT summary into each instruction.md or condense the doc, and in either case remove prescriptive CLI walkthroughs and bold-label requirement runs.
+
+When reporting authority-elevating or operational-directive issues, quote or paraphrase the offending lines. Do not label them with internal pattern names from this section.
+
+
+#### Documentation Realism Test For Environment Docs
+
+The cleanest single check for whether an environment doc has slipped into the prompt frame is whether it reads like documentation already in the codebase or like a ticket telling someone what to build. Realistic project documentation describes the system, component, or field. Task directives tell the reader what to build, change, or avoid editing.
+
+Apply this test to every agent-visible env doc, especially anything named SPEC.md, CONTRACT.md, REQUIREMENTS.md, README.md, troubleshooting.md, build.md, architecture.md, or similar:
+
+- Read the first sentence of the file and the first sentence of each major section.
+- Identify the grammatical subject and verb.
+- Pass: the subject is the system, a component, or a field and the verb is descriptive. Examples: "The publisher discovers files under /app/docs", "The arbiter computes a delta between two layers", "Layer entries are stored in SQLite".
+- Fail: the sentence opens with a directive verb telling the reader what to do, or the subject is implied "you". Examples: "Build the publisher", "Implement the arbiter", "Create a binary at /app/build/foo", "Write the result to /app/result.json", "Check that the merged view honors whiteouts", "Make sure your script is safe to source".
+
+The first sentence is usually decisive. A spec that opens "Build X as a Y for Z" reads as a project ticket even if the body is otherwise descriptive, because the opening tells the reader what to implement rather than describing what exists. In findings, say the file tells the agent what to build; do not use internal labels for this pattern.
+
+Use this test as the first thing you check on any agent-visible env doc. If it fails, the doc almost always also has the patterns listed under Authority-Elevating Wording In Environment Files. Report both using concrete descriptions of the offending content, not the internal pattern names from this section or Authority-Elevating Wording.
+
+#### Reporting Instructions In Environment Findings
+
+Whenever you flag an Instructions in Environment issue, whether the underlying pattern is requirements relocated into the environment, an authority-elevating precedence claim, references to task or verifier artifacts, internal task names, agent-directed second-person phrasing, a cross-file precedence clause, a task-specific operational directive, or anything else listed under environment review, the detailed Blocking issues or Medium and low findings entry must enumerate the specific prescriptive items the environment file hands the agent. Reviewers without that enumeration make the contributor guess at what to move or delete; reviewers with it give a one-pass cleanup target.
+
+#### Contributor-Facing Language For Instructions In Environment
+
+All text the contributor reads in the review report must describe concrete violations in plain language. This rule applies to Blocking issues, Medium and low findings, and Summary by category. Internal detection sections in this rule file use shorthand pattern names to help reviewers identify issues; never copy those labels into findings.
+
+Forbidden phrases in contributor-facing output include: third person, third-person, neutral voice, implementer voice, domain spec voice, harness directives, harness framing, harness leakage, disguised instruction, voice-and-addressee, meta-label, and similar terminology for how prose is written or how the task is structured.
+
+Write what the file actually does wrong instead. Good: the file tells the agent what to build, line 48 forbids editing tlad/main.go, the doc references grading fixtures, the opening sentence is an imperative to implement a component. Bad: uses implementer voice, contains harness directives, rewrite as third-person domain spec.
+
+Use two formats depending on where the finding appears:
+
+**Detailed findings (Blocking issues or Medium and low findings).** Title the finding with the offending path or paths, for example "Hidden instructions in environment/docs/fixture-catalog.md". Open with one sentence stating that the file contains instructions that belong in instruction.md and does not read as realistic project documentation. Follow with a short bullet list of the specific prescriptive items to move or remove, described in concrete terms. Each bullet is one line: a noun phrase naming the actual content, optionally with a brief parenthetical naming line numbers or concrete particulars. Lead with "The exact" plus a noun phrase as the default shape. Use plain text inside bullets, no inline code or styling. Three to eight bullets is typical. Do not use internal pattern labels in bullets. Close with the policy link on its own line: Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989
+
+When multiple environment files have hidden instructions, group them into one detailed finding rather than emitting one finding per file. Title with all paths comma-separated. One combined bullet list covers all files.
+
+Each bullet must begin with a literal hyphen-space marker ("- "), one bullet per line. Set off the bullet list with a blank line before the first bullet and a blank line after the last bullet so CommonMark renders the list correctly.
+
+Example detailed finding:
+
+Hidden instructions in environment/docs/fixture-catalog.md
+
+This environment file contains additional instructions not specified in instruction.md, including:
+
+- The exact file-discovery algorithm shape
+- The exact replay ordering prohibition
+- The exact stream-ID comparison prohibition
+- The exact SQLite persistence gap
+
+Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989
+
+**Summary by category (Instructions in Environment block).** Use the same lead-plus-prose format as every other category. The lead line is the offending file path, or comma-separated paths when grouped, with two trailing spaces.
+
+Write the body in contributor-facing language. State what each file does wrong in concrete terms: name the prescriptive content, operational directives, references to tests or grading fixtures, troubleshooting steps, or requirements that belong in instruction.md. Explain that the file does not read as realistic project documentation an engineer would find in a working codebase. Direct the contributor to move the requirements into instruction.md or remove the prescriptive content so all agent-facing requirements live in the intended instruction file.
+
+For non-milestone tasks, when the volume of misplaced requirements suggests the prompt cannot stay concise without the environment doc carrying task requirements, add this optional closing sentence before the policy link: If you think that the extra context is needed for this task, then I recommend you change this into a milestone task in order to fit all the information and requirements into the proper instruction files. Omit this sentence for milestone tasks.
+
+End with the policy link inline: Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989
+
+Example Summary by category entry (non-milestone task):
+
+environment/blueprints/ANOMALY_RULES.md, environment/blueprints/FINDINGS_SCHEMA.md  
+ANOMALY_RULES.md tells the agent what to build rather than describing the system, names rules tied to grading fixtures, and documents fixture copy timing and paths. FINDINGS_SCHEMA.md line 48 forbids editing tlad/main.go, which is a task directive rather than codebase documentation. These files do not read as realistic project docs. Move the requirements into instruction.md or remove the prescriptive content so all agent-facing requirements live in the intended instruction file. If you think that the extra context is needed for this task, then I recommend you change this into a milestone task in order to fit all the information and requirements into the proper instruction files. Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989
+
+Example Summary by category entry (single file, simpler case):
+
+environment/docs/fixture-catalog.md  
+The file prescribes file-discovery algorithm shape, replay ordering prohibition, stream-ID comparison prohibition, and SQLite persistence gap as requirements for the agent rather than describing existing system behavior. It does not read as realistic project documentation. Move these requirements into instruction.md or remove the prescriptive content. Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989
+
+If the same offending file produces multiple distinct Instructions in Environment patterns, prefer one finding with a single combined enumeration over several small findings. Likewise, if several environment files offend, prefer one grouped finding over one finding per file.
+
+#### License Policy
+
+- Minimal and small codebases, the vast majority of tasks: a `LICENSE` file is almost never needed. Do not include one. Flag inclusion as Low severity and ask the contributor to remove.
+- Large codebases sourced from real-world repositories: prefer the repos provided by the program because they already carry copyright licenses with explicit permission to include them in the dataset. If the contributor sourced their own repo, the license must be MIT, Apache 2.0, or BSD. Anything else, GPL, AGPL, proprietary, no license at all, custom non-commercial, etc., is a High-severity blocker. Ask the contributor to swap to an allowed source.
+
+### 6. Verifiers
+
+- Verifier cannot exit before reward is assigned. The `test.sh` file should assign `/logs/verifier/reward.txt` on both success and failure to avoid `RewardNotFoundError`. Exiting before assigning a reward is acceptable only when continuing would unfairly penalize the agent for factors outside its control. In most cases, the task skeleton template is acceptable: High.
+- Same verification logic for oracle and agent. Verifiers must not contain conditional logic that validates the oracle differently from the agent: High.
+- Dockerfile or build scripts do not grab task content from the web, other than packages. All verifier dependencies must be baked into the Dockerfile or provided as local assets so `test.sh` runs offline. No `apt-get install`, `pip install`, `npm install`, `curl`, `uv`, `uvx`, or similar runtime installs or downloads belong in `test.sh`: High.
+- Verifier must only apply binary rewards. Unit test verifiers must write only 0 or 1 to `reward.txt`; they must not apply partial reward based on number of passed tests or any other partial-credit scheme: High.
+- Verifiers must be aligned with instructions. Tests must not enforce requirements that are not explicitly or implicitly defined in the task instructions: High.
+- Verifiers check correctness, not just format. Tests must actually verify that the implemented solution is correct instead of checking only file existence, high-level shape, or general formatting: High.
+
+#### Verifier Review Boundaries
+
+Do not flag `test.sh` merely because it diverges from a skeleton template. Missing a WORKDIR guard, using `pytest` instead of `python -m pytest`, omitting `cache_dir`, not using `set -euo pipefail`, or using different shell control flow is not itself a valid issue. Only flag verifier behavior when it violates one of the criteria above.
+
+Do not recommend exiting `test.sh` with the captured pytest return code. Capturing the pytest exit code and exiting with it, for example saving `RC=$?` and ending the script with `exit "$RC"`, breaks the platform's static checks on `test.sh`. Reviewers must stop suggesting changes like "capture the pytest rc and exit with it after assigning the reward", "propagate the pytest exit code", or "add exit with the captured rc after reward assignment". The authoritative pass/fail signal is `/logs/verifier/reward.txt`, which `test.sh` writes as 1 on success and 0 on failure; that reward write is what matters, not the script's own exit status. Treat a `test.sh` that assigns the reward but does not re-exit with the captured pytest code as correct, and never raise it as an issue.
+
+#### Test-Harness Contract Leakage
+
+Verifier-only env vars, headers, ports, or code paths must stay invisible to the agent. The clearest example is a `SNORKEL_TASK_VERIFIER=1` environment variable, or `X-Snorkel-Verifier-*` request headers, that the verifier sets and the implementation is expected to honor. Two failure modes to watch for:
+
+- Documenting the verifier contract in `instruction.md`, for example "when `SNORKEL_TASK_VERIFIER=1` is set, return 500 if `X-Snorkel-Verifier-Force-500` is set, throw if `X-Snorkel-Verifier-Throw` is set". This is implementation leakage and tells the agent exactly what to implement to pass the tests rather than to solve the actual problem: High. Flag and ask the contributor to remove the contract from the prompt entirely. Either drive the same behavior through realistic, in-spec inputs the agent would naturally implement, or reframe the prompt around an observable behavior.
+- Code in the agent-visible workspace, server source, README, env files, etc., that branches on `SNORKEL_TASK_VERIFIER` or similar verifier-only flags. Same severity, same fix: remove the branch, drive the test through realistic inputs.
+
+The general rule: tests should observe behavior the agent would build for the stated problem, not behavior it builds because it knows the verifier exists. In review output, name the concrete content the agent should not see, such as specific env vars, headers, grading fixtures, or scoring-time behavior. Do not label these findings harness leakage or test-harness contract leakage.
+
+### 7. Rubrics
+
+Not required for grading. Rubric presence, structure, and score range are no longer enforced by the current project rules, even though older or verbose checklist text may still list rubric items with High/Medium/Low severities. The guidance below is retained for tasks that opt into rubrics. Surface any issues as advisory notes only. Do not block acceptance solely on rubric problems unless the reviewer is explicitly asked to apply a stricter checklist version for that review.
+
+Reference guidance, informational:
+
+- No criteria about running pytest or reading tests, since rubrics grade trace only.
+- No references to `task.toml` or `instruction.md`, because agent does not know those as artifacts.
+- At least three distinct negative penalties.
+- Scores only +/-1, +/-2, +/-3, +/-5, no 4, no fractional.
+- Each line starts with Agent and ends with `, +N` or `, -N`; one criterion per line.
+- Criteria specific and trace-verifiable.
+- Point magnitude matches importance, critical behaviors use +/-5.
+- Positive phrasing for every line. Undesirability expressed via negative points.
+- No mention of oracle or NOP runs.
+- For milestone tasks: each milestone rubric section targets a net score of 10-40 points, sum of all positive and negative values.
+- For milestone tasks: each milestone rubric section has at least one negative criterion.
+
+Process score band, informational: historically, the total rubric process score was expected to land roughly around a net 10-20 points, sum of all positive and negative point values, with no +4 or -4 weights, and each milestone rubric section in the 10-40 net range with at least one negative criterion.
+
+### 8. Task Structure And Cleanliness
+
+- Required files and directories exist, see layout above: High.
+- Parent directory free of junk, stale `jobs/`, stray `README`, duplicate `data/` not in `environment/`: Low.
+
+Cleanliness check: scan the task tree for cache, bytecode, build, and editor artifacts that must never ship with a task. Treat any such path under `harbor_tasks/<task>/` or `harbor_tasks_reviews/<task>/` as a high-severity cleanup blocker and list every offending path in the review so the contributor can remove them in one pass.
+
+Forbidden cleanup paths include:
+
+- Python caches and bytecode: `__pycache__/`, `*.pyc`, `*.pyo`.
+- Tooling caches: `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`, `.tox/`, `.coverage`, `htmlcov/`.
+- Compiled artifacts: `*.o`, `*.a`, `*.so`, `*.class`, prebuilt language binaries, `target/`, `dist/`, `build/`.
+- Package manager state: `node_modules/`, `vendor/`.
+- Editor and OS junk: `.vscode/`, `.idea/`, `.DS_Store`, `Thumbs.db`, `*.swp`, `*~`.
+
+### 9. Milestone Tasks
+
+Milestone tasks, also called multi-step tasks in Harbor, use a top-level `steps/` directory. `instruction.md`, `tests/`, and `solution/` are not at the task root. Verify the following structure, all High severity unless noted:
+
+- `task.toml` has one `[[steps]]` block per milestone, each with a name, `milestone_1`, `milestone_2`, ..., `milestone_N`, snake_case, sequential, no gaps, `[steps.agent]` `timeout_sec`, and `[steps.verifier]` `timeout_sec`. `number_of_milestones` in `[metadata]` equals the number of `[[steps]]` blocks.
+- `task.toml` has no top-level `[verifier]` or `[agent]` blocks. Those are replaced by per-step blocks. `[environment]` still applies globally.
+- `steps/milestone_N/` directories exist for each milestone, named to match the `[[steps]].name` entries.
+- `steps/milestone_N/instruction.md` contains only that milestone's prompt, no preview or spoilers for later milestones. `milestone_1`'s `instruction.md` should include the overall task intro the agent needs to get oriented.
+- `steps/milestone_N/tests/test.sh` is the runner. `steps/milestone_N/tests/test_mN.py` contains the milestone-scoped pytest assertions, a single `TestMilestoneN` class, scoring only milestone N. `test.sh` invokes pytest against the in-container path, for example `/tests/test_mN.py`, since the harness uploads the milestone's tests to `/tests/` at run time.
+- `steps/milestone_N/solution/solve.sh` is a small wrapper that invokes `solveN.sh`. `steps/milestone_N/solution/solveN.sh` contains only the commands for milestone N. Each milestone's `solution/` directory should contain exactly those two files: `solve.sh` and the single matching `solveN.sh` (for example `milestone_2/solution/` holds only `solve.sh` and `solve2.sh`). The wrapper invokes only its own `solveN.sh`.
+- No top-level `instruction.md`, `tests/`, `solution/`, `milestones.md`, or `milestone_X.md` at the task root. Treat any such file as a layout violation, High, and tell the contributor to move the content into the appropriate `steps/milestone_N/` sub-directory.
+- Files persist across milestones, shared container filesystem. Note this, but do not flag it as a defect. Do flag if a later milestone clobbers state an earlier milestone or the agent depended on.
+- Each milestone is independent in scope: `test_mN.py` must not require behavior from milestone N+1, and `solveN.sh` must not assume a clean filesystem. It should reset state explicitly when needed, since earlier milestones may have left files behind.
+
+Common layout regressions to call out specifically:
+
+- A top-level `milestones.md`, `milestone_1.md`, ..., `milestone_N.md`, or a top-level `instruction.md` alongside `steps/`: leftover from the older per-milestone-file format. High severity.
+- Milestone directories with descriptive names, for example `steps/scaffold/`, instead of `milestone_1`, `milestone_2`, etc. Flag as a naming violation. High severity.
+- Top-level `[verifier]` or `[agent]` blocks present in a milestone task's `task.toml`. High severity.
+- A single root `solution/solve.sh` chaining milestones, the old pattern, instead of per-milestone `solve.sh` and `solveN.sh` under `steps/milestone_N/solution/`. High severity.
+- Too many solve files inside one milestone's `solution/`. A later milestone that ships copies of earlier milestones' scripts, for example `milestone_2/solution/` containing `solve1.sh` alongside `solve2.sh`, or a `milestone_N` `solve.sh` that chains `solve1.sh` then `solveN.sh`, is a layout violation. Milestones run in order on a shared filesystem, so milestone N's oracle runs after milestone N-1's oracle has already been applied; milestone N's `solveN.sh` must contain only milestone N's commands and its `solve.sh` must invoke only `solveN.sh`. Flag the extra `solveX.sh` files and the chaining, and tell the contributor to delete the duplicated earlier-milestone scripts and reduce the wrapper to a single `solveN.sh` call: High severity.
+
+What not to flag, allowed but not needed:
+
+- Extra path fields inside a `[[steps]]` block such as `instruction = "steps/<name>/instruction.md"`, `tests = "steps/<name>/tests"`, `solution = "steps/<name>/solution"`, or `path = "steps/<name>"`. These are redundant with the directory layout the harness actually uses, `steps/<name>/` matched via the `name` field, but they do not break the task and the engineers have confirmed they are acceptable. Do not flag their presence as a high or medium issue. You may mention them as an optional Low cleanup suggestion if you are already requesting other changes, noting the minimal preferred shape is just `name` plus `[steps.agent]` and `[steps.verifier]`.
+
+Rubric per milestone, informational only and not required for grading: historically, each rubric section was expected to contain at least one negative criterion and target a net score of 10-40 points, sum of all positive and negative values.
+
+### 10. Watch Agent Runs
+
+When platform artifacts exist, on the task viewer:
+
+- Watch the terminal recording.
+- If the agent fails, determine whether failure is fair, good task discrimination, versus broken env or tests.
+- Read analysis and debug panes when available.
+
+### 11. Review Submission Explanations
+
+Every submission carries three platform-specific explanation fields. These are not shown to the agent, baked into the image, or used by the verifier, so they are exempt from the no-hints rule. The three prompts are:
+
+- Difficulty Explanation: states in the author's own words why the task is hard for humans and agents to solve.
+- Solution Explanation: describes the high-level approach and the key insights behind the solution.
+- Verification Explanation: explains how the tests verify correctness.
+
+Where these fields come from depends on the directory. Tasks under `harbor_tasks/` are the reviewer's own personal tasks and may carry an `explanations.txt` file at the task root; grade that file when it is present. Tasks under `harbor_tasks_reviews/` are peer-review submissions and do not carry an `explanations.txt` file, so do not expect one and do not flag it as missing. For a `harbor_tasks_reviews/` task, grade the three fields only when the submitter pastes them into the chat for that review, treating the pasted text as the submission explanations. If the submitter has not provided the three fields in the chat for a `harbor_tasks_reviews/` task, skip explanation grading entirely and report the Explanations category as having no issues; do not invent a missing-file finding.
+
+Each field should be about four concise sentences focused on the high level, and should match the "Summary by category" prose style: simple human language, plain-text technical references, and no decorative punctuation. When the fields are available to grade, whether from an `explanations.txt` under `harbor_tasks/` or pasted into the chat for a `harbor_tasks_reviews/` task, flag the following:
+
+- One of the three prompts is unanswered, or for a `harbor_tasks/` task `explanations.txt` is missing entirely: Medium.
+- An explanation is a one-line stub, generic boilerplate that could apply to any task, or plainly contradicts the actual task, tests, or solution: Medium.
+- An explanation is well off the roughly four-sentence target (a single sentence, or many paragraphs of filler) or uses heavy decorative markdown rather than the plain prose style: Low.
+- An explanation uses unnatural or jargon phrasing (for example "stochastic simulation"), closes the Difficulty Explanation with a line that only restates that the task is hard or names who it is hard for ("tough for humans and agents alike"), or spends a Verification Explanation sentence on the generic binary 0 or 1 reward that every task already uses by default: Low.
+
+Because these fields never reach the agent, do not flag them for describing the solution approach in detail; that is the point of the Solution Explanation. Report explanation issues under the Explanations category in the Summary by category block, leading with the field name (Difficulty Explanation, Solution Explanation, or Verification Explanation), or with explanations.txt when the whole file is missing for a `harbor_tasks/` task.
+
+---
+
+## Common Issues To Flag
+
+Instructions: ambiguous verbs like "make it better", missing output paths, relative paths, implicit domain knowledge not stated.
+
+Tests: brittle equality, missing coverage, order dependence, implementation checks, hardcoded random outputs.
+
+Solutions: hardcoded answers, non-determinism, incomplete steps, needless complexity.
+
+---
+
+## Specific Things To Watch
+
+### Behavior Over Static Analysis
+
+Prefer tests that run the program and assert outputs or state. Flag tests that grep source for required patterns.
+
+### Tool Mandates
+
+Do not instruct "use vim" unless usage is verifiable. Require observable outcomes, for example "change port 8080 to 3000 in `/app/config.txt`".
+
+### Randomness
+
+Tasks with randomness must not assume agents reproduce one specific order. Flag tests fixed to one RNG stream.
+
+### Data Formats
+
+Flag vague "output CSV/JSON" without headers, key names, types, or sorting when tests assume them.
+
+### Anti-Cheating
+
+Consider: reading hidden answers, swapping binaries, deleting tests, cloning git without pinned commit, mutating input data to match expected output without computing.
+
+---
+
+## Quality Bar
+
+- Instruction styling as in portal plus `AGENTS.md`.
+- Multi-step: meaningful terminal work, multiple commands, intermediate state, some reasoning or recovery. Push back on single-command trivia unless scope is clearly justified.
+- Testable: deterministic verifier that runs offline and applies binary rewards.
+- Novel: not a thin rename of existing benchmark tasks.
+- No privileged ops.
+- Standalone: no human in the loop. Parameters from files, flags, or env.
+
+---
+
+## Scenario Checklist
+
+High-signal rejects:
+
+1. No latency-based tests. Do not assert ms thresholds, faster-than-baseline, etc.
+2. Identical conditions for oracle and agent. Forbid oracle-mode branches in `test.sh` or tests.
+3. Tag docker-compose: `custom_docker_compose = true` when compose file exists.
+4. Tag multi-container: `is_multi_container = true` when multiple services.
+5. No ad-hoc web data fetch in environment files, build scripts, or solution for task payloads. Ship files under `environment/`.
+6. `task.toml` must set `[environment] allow_internet = false`; missing or true values are blocking metadata failures.
+7. `test.sh` must run offline. Move verifier deps out of `test.sh` and into pinned Dockerfile installs or local environment assets.
+8. Reserved paths: Dockerfile must not create or chown Harbor-reserved roots like `/tests` or `/solution` in ways that fight the harness. Follow portal examples.
+9. Always assign reward before normal verifier exit. Exiting before reward assignment is acceptable only when continuing would unfairly penalize the agent for factors outside its control.
+10. Verifiers apply only binary 0/1 rewards. Do not write partial-credit rewards based on passed test count or score bands.
+11. No oracle-proximity performance thresholds. Do not require agents to land within a few percent of oracle scores on optimizations.
+12. No test-harness contract leakage. `instruction.md` and agent-visible source must not document or branch on verifier-only env vars or headers such as `SNORKEL_TASK_VERIFIER` or `X-Snorkel-Verifier-*`. Drive verification through realistic inputs the agent would naturally implement.
+13. Do not flag `test.sh` for template drift alone. Shell style, WORKDIR guard presence, pytest invocation spelling, cache settings, and `set -euo pipefail` usage are reviewable only when they cause one of the verifier criteria above to fail.
+14. Digest-pin every FROM with `@sha256`, in every stage (`check_pinned_images`). Unpinned or floating-tag base images are blocking.
+15. Keep the `environment/` build context at or below 100 MiB total with no single file over 50 MiB (`check_build_context_size`).
+16. Final runtime base image must be the sanctioned canonical image for the language, or carry a credible justification when non-canonical (`check_sanctioned_base_images`). A missing, vague, or boilerplate justification on a non-canonical base is blocking.
+17. Install tmux and asciinema in the runtime image. Missing either breaks every agent run with no verifier output.
+
+---
+
+## Review Actions
+
+This pipeline has exactly two verdicts: Accept or Reject. There is no request-changes path. Every assessment also carries a 1–5 rating and a couple of sentences of notes to Snorkel.
+
+### Accept
+
+No high-severity issues and at most a single medium issue. The task meets the Edition 2 bar and the partner's work is worth bringing on. Still record any low or single-medium items in the Summary by category block so the assessment is complete.
+
+### Reject
+
+Any high-severity issue, multiple medium issues, or a fundamental problem such as a duplicate core idea, an irredeemably easy task, or a contradictory spec. For a rejection, generate the same full Summary of issues you would for a standard Terminus Edition 2 review, meaning the complete Summary by category block, so Snorkel sees exactly what is wrong. Each issue should still state what is wrong, where, file and line range when possible, and a pointer to the relevant doc section, checklist, or prompt styling when helpful.
+
+Bad: "Tests need work."
+
+Good: "`test_output_format` in `tests/test_outputs.py` compares full file to a single string. Relax to assert required keys and values per the output section."
+
+### Rating
+
+Give a 1–5 rating reflecting the overall quality of the partner's submission:
+
+- 5: excellent, clearly meets or exceeds the Edition 2 bar with no meaningful issues.
+- 4: good, accept with only minor low-severity nits.
+- 3: borderline, a single medium issue or several low ones; usable but the partner has visible weak spots.
+- 2: poor, multiple medium issues or one high-severity issue; rejected and the work needs substantial rework to meet the bar.
+- 1: unacceptable, many high-severity issues, a fundamental design problem, or a task that could not work as submitted.
+
+### Notes To Snorkel
+
+Write a couple of sentences directed to Snorkel that justify both the Accept or Reject verdict and the 1–5 rating. These notes are your assessment of the partner's quality, not feedback the submitter will read, so be candid about strengths and weaknesses and whether this is the kind of work Snorkel should keep receiving. When you are on the fence about the verdict, put the nuance here and in the rating rather than agonizing over Accept versus Reject.
+
+---
+
+## Anti-Patterns
+
+### Instruction Language
+
+- Weak: "Make it better". Stronger: "Reduce runtime by 50% on the given workload."
+- Weak: "Fix the issues". Stronger: "Fix the three named failing behaviors in `/app/...`."
+- Weak: "Handle errors properly". Stronger: "Return HTTP 400 for invalid JSON body."
+
+### Relative Vs Absolute Paths
+
+Bad: "Edit `config/settings.json`."
+
+Good: "Edit `/app/config/settings.json`." Use plain paths in instruction files and follow `AGENTS.md` inline-backtick rules.
+
+### Brittle Tests
+
+Bad: `assert open("/out/log.txt").read() == "Done\n"`
+
+Good: assert required substring or structured fields.
+
+### Implementation Testing
+
+Bad: `assert "sorted(" in open("/app/main.py").read()`
+
+Good: assert output ordering property.
+
+### Hardcoded Oracle
+
+Bad: `echo 42 > /output/answer.txt`
+
+Good: run computation that reads provided inputs.
+
+### Non-Deterministic Shell
+
+Bad: `ls /data/ > files.txt`, order varies.
+
+Good: `ls /data | sort > files.txt`.
+
+---
+
+## Review Report Format
+
+Paths: prefer repo-relative paths from workspace root, for example `harbor_tasks/my-task/instruction.md` or `harbor_tasks_reviews/my-task-review.md`.
+
+### Trial assessment: [task-name]
+
+Verdict: ACCEPT or REJECT.
+
+Rating: 1–5.
+
+Task location: `harbor_tasks/[task-name]`, or actual path. Link any companion file in `harbor_tasks_reviews/` if present.
+
+#### Summary
+
+Two to four sentences: what the task asks, how tests verify it, overall quality.
+
+#### Notes to Snorkel
+
+A couple of sentences directed to Snorkel justifying the Accept or Reject verdict and the 1–5 rating. Candid assessment of the partner's quality, not feedback the submitter will see.
+
+#### Blocking issues, high severity
+
+Numbered list. Each item: title, file, problem, suggested fix.
+
+#### Medium / low findings
+
+Same structure. Label severity.
+
+#### Rubric / metadata / milestone notes
+
+If applicable.
+
+#### Overall recommendation
+
+One of: ACCEPT or REJECT, with the 1–5 rating and a short rationale.
+
+---
+
+## Summary By Category
+
+Every assessment must end with a "Summary by category" block that re-states each issue as a short, plain-language note grouped under fixed category headings. This block is in addition to the detailed Blocking issues / Medium / low findings sections above. For a Reject, generate the full block exactly as a standard Terminus Edition 2 review would, so Snorkel sees the complete set of issues. For an Accept, still emit the block and write "none" under categories with no issues.
+
+### Formatting Rules
+
+- Heading line: "Summary by category".
+- Use the exact category headings, in the exact order, listed below. Do not rename, reorder, omit, or add categories.
+- Under each category, list each distinct issue as a short item. The item lead is its own subheading line and must be followed by a line break before the prose body. The lead is the test name, or comma-separated test names if the same issue covers multiple tests. For categories that are not test-driven, for example Dockerfile or task.toml, the lead line is the file or section name instead of a test name. After the lead line, write one to three short sentences of prose describing the issue.
+- Under Alignment, always include the two subheading lines "Instructions not tested" and "Excessive test coverage" in that order, with no numbering. Put "none" under a subheading when that subsection has no issues.
+- Never inline the lead with the body on a single line. The lead always sits on its own line as a subheading. The next line begins the prose. Separate consecutive issues in the same category with a blank line between them.
+- Force a Markdown hard line break on every lead line by appending exactly two trailing spaces to the end of the lead, then a newline, then the prose body on the next line. Markdown collapses a single newline between two non-blank lines into a soft break that renders as one paragraph, which inlines the lead with the body. The two trailing spaces convert that into a hard break so the lead renders on its own visible line above the prose. This applies to every lead line in every category, including comma-separated multi-lead lines and file or section name leads. Do not also blank-line-separate the lead from its prose, since that would create two paragraphs instead of one item.
+- Use simple human language. Keep body prose concise and avoid decorative punctuation such as em dashes, semicolons, rhetorical question marks, and exclamation marks.
+- Write technical references in plain text in both lead lines and body prose, including file paths, directory paths, command names, endpoint paths, JSON keys, diagnostic codes, env vars, and literal values. Do not wrap them in inline code, and do not spell out path punctuation as words like slash, dot, dash, or underscore.
+- Do not use bullet markers, numbered lists, tables, inline code, or bold or italic styling inside the summary body.
+- The summary must never contain the word AGENTS or the string AGENTS.md. Refer to the canonical reference as "the project rules" or "the task authoring rules" if you need to mention it at all.
+- If a category has no issues, write the single word: none.
+
+### Lead-Line Layout Examples
+
+In the fenced examples below, every lead line must end with two trailing spaces, even though those spaces are invisible to the eye. The two spaces are required because they are the Markdown hard-line-break marker; without them, the rendered output inlines the lead with the prose. When emitting a review, type the lead, type a space, type another space, then press enter. Do not strip trailing whitespace from lead lines.
+
+Good, lead on its own line and prose on the next lines, lead ends with two trailing spaces:
+
+```
+test_regional_monthly_report  
+Half-up rounding to two decimals is stated. Outputs are asserted as strings with two fractional digits everywhere. The prompt never says money and percentage columns must always print trailing zeros in CSV, which matches reported formatting friction.
+```
+
+Bad, lead inlined with the body on a single line:
+
+```
+test_regional_monthly_report Half-up rounding to two decimals is stated. Outputs are asserted as strings with two fractional digits everywhere. The prompt never says money and percentage columns must always print trailing zeros in CSV, which matches reported formatting friction.
+```
+
+Bad, lead and body on separate source lines but lead is missing the two trailing spaces, which collapses to one paragraph in rendered Markdown:
+
+```
+test_regional_monthly_report
+Half-up rounding to two decimals is stated. Outputs are asserted as strings with two fractional digits everywhere. The prompt never says money and percentage columns must always print trailing zeros in CSV, which matches reported formatting friction.
+```
+
+Good, multiple tests sharing one issue, comma-separated on the lead line ending with two trailing spaces and prose on the next line:
+
+```
+test_a, test_b  
+Short prose describing the shared issue.
+```
+
+Good, multiple distinct issues under the same category, each with its own lead line ending in two trailing spaces and a blank line separating them:
+
+```
+test_a  
+Short prose describing issue A.
+
+test_b  
+Short prose describing issue B.
+```
+
+Good, technical references use plain text rather than inline code or spelled-out punctuation, lead ends with two trailing spaces:
+
+```
+environment/examples/sample_decisions.json  
+The sample rows match environment/data/events.json, not environment/examples/minimal_events.json. Regenerate the sample outputs from the minimal inputs.
+```
+
+Good, Instructions in Environment uses the same lead-plus-prose shape as other file-path categories, lead ends with two trailing spaces. Describe concrete rule violations, not reviewer jargon:
+
+```
+environment/blueprints/ANOMALY_RULES.md  
+The file tells the agent what to build rather than describing the system and documents fixture copy timing tied to grading. It does not read as realistic project documentation. Move the requirements into instruction.md or remove the prescriptive content. Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989
+```
+
+Bad, Summary uses reviewer-internal voice labels instead of concrete violations:
+
+```
+environment/blueprints/ANOMALY_RULES.md  
+ANOMALY_RULES.md uses implementer voice and documents harness directives. Rewrite remaining content as third-person domain spec.
+```
+
+### Required Categories
+
+Use these exact headings, in this order:
+
+Alignment
+
+Instructions not tested
+
+Excessive test coverage
+
+Verifier
+
+Dockerfile
+
+Environment files
+
+Instructions in Environment
+
+task.toml
+
+Oracle solution
+
+Milestones and Instructions
+
+Explanations
+
+Other
+
+### Category Meanings
+
+- Alignment > Instructions not tested: behavior the instruction promises but no test verifies. Lead with the relevant test name or names. If the gap is in the instruction text rather than a single test, lead with the closest related test name.
+- Alignment > Excessive test coverage: behavior the tests enforce that the instruction never says or implies. Lead with the test name or names doing the over-enforcement.
+- Verifier: actual verifier issues only: `reward.txt` not assigned on normal success and failure paths, oracle and agent runs validated with different logic, runtime dependency installs or network fetches in `test.sh`, non-binary rewards, tests that are not aligned with instructions, and tests that check only format rather than correctness. Do not flag template drift by itself, such as missing WORKDIR guard, different pytest invocation style, missing cache settings, shell option differences, or other harmless control-flow differences. Lead with the `test.sh` path or the offending verifier file. For any issue whose offending file is `tests/test.sh` (or a milestone `steps/milestone_N/tests/test.sh`), the Summary by category body must be a brief one-sentence description of the issue, immediately followed by this exact sentence reproduced verbatim: Simplify this file to match the skeleton task:  https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1780345630266519
+- Dockerfile: issues in `environment/Dockerfile`, FROM lines not digest-pinned with `@sha256` (`check_pinned_images`), a non-canonical final runtime base image without a credible justification (`check_sanctioned_base_images`), an `environment/` build context over 100 MiB total or any single file over 50 MiB (`check_build_context_size`), unpinned application packages or downloaded binaries, missing tmux or asciinema in the runtime image, baking tests or solution into the image, privileged or unsafe operations, and network fetches of task data. Lead with the Dockerfile path or the offending stanza name. For a `check_sanctioned_base_images` violation specifically, use the fixed wrapper from Reporting Sanctioned Base Image Findings under environment review: the lead line "environment/Dockerfile FROM line", a body that names the current runtime image and the sanctioned canonical reference for that language with its full registry path and digest, and the two constant closing sentences with the canonical-list Slack link and the dockerfile-best-practices portal link reproduced verbatim.
+- Environment files: issues with the rest of `environment/`, including missing assets, wrong file mode, accidental inclusion of solutions or tests, build context leaks, AI-specific filenames such as `CLAUDE.md` or `skills.md` that should be renamed to a realistic project filename, and improper LICENSE inclusion. Small or minimal codebases should not ship a LICENSE. Large codebases sourced outside the provided repos must use MIT, Apache 2.0, or BSD. Lead with the file path.
+- Instructions in Environment: cases where the environment folder contains additional instructions to the agent that should live in instruction.md instead. Schema definitions, function signatures, table layouts, API documentation, README files, and partial implementations the agent is supposed to extend are fine because they describe the WHAT. Long formal spec files are legitimate when instruction.md still reads concisely on its own and the docs function as pre-existing domain context, ideally pointed to from instruction.md the way an engineer would reference checked-in specs. They fail when the prompt only makes sense after parsing the docs cover to cover, when the docs are the requirements list, when they give the agent the HOW, when they are troubleshooting or task-specific SPEC docs, or when they use authority-elevating or operational-directive wording. See Troubleshooting And SPEC Docs, Long Spec Files, Authority-Elevating Wording, and Documentation Realism Test under environment review for detection criteria. In all contributor-facing output, follow Contributor-Facing Language For Instructions In Environment: describe concrete violations, state the file does not read as realistic project documentation, direct move to instruction.md or removal, optionally recommend a milestone task for non-milestone tasks with large misplaced content, and include the policy link. Lead with the file path, or comma-separated paths when grouped.
+- task.toml: configuration problems, missing required fields, missing or incorrect `[environment] allow_internet = false`, wrong category, milestone tasks using top-level verifier or agent blocks instead of steps blocks, `number_of_milestones` mismatch, wrong step names, undocumented blocks or keys such as a `[rubric]` / `[[rubric.criteria]]` table that must be removed, stray `[environment]` hardware or passthrough keys such as `gpus`, `gpu_types`, or `docker_flags` on a task that does not need them, any other key outside the strict documented allowlist, `workdir` set in a non-milestone task or missing from a milestone task, and `author_name` or `author_email` containing a program or organization name such as Terminal Bench, Terminus, Snorkel, or SnorkelAI. Lead with the field or block name.
+- Oracle solution: problems with `solve.sh` or `solveN.sh`, hardcoded answers, unseeded randomness, network fetches, missing milestone scope, oracle that does not actually solve the task as specified. Lead with the script path.
+- Milestones and Instructions: structural milestone problems including layout violations, leaky milestones, spoilers across milestones, extra or duplicated solve scripts inside one milestone's `solution/` such as a copied earlier-milestone `solveX.sh` or a wrapper that chains prior milestones, and the rule that each per-milestone `instruction.md` must contain only that milestone's prompt with `milestone_1` carrying the overall task intro. Lead with the milestone name or the offending file.
+- Explanations: issues with the three platform-specific submission explanation fields. For `harbor_tasks/` tasks these live in an `explanations.txt` file at the task root; for `harbor_tasks_reviews/` tasks there is no `explanations.txt` and the fields are graded only when the submitter pastes them into the chat for the review. When the fields are available to grade, flag a prompt that is unanswered, an `explanations.txt` that is missing for a `harbor_tasks/` task, an explanation that is a stub or generic boilerplate, an explanation that contradicts the actual task, tests, or solution, or an explanation that is badly off length or styled. Also flag redundant or unnatural prose: jargon phrasing such as "stochastic simulation", a Difficulty Explanation closer that only restates that the task is hard or names who it is hard for such as "tough for humans and agents alike", and a Verification Explanation sentence that describes the generic binary 0 or 1 reward every task already uses rather than what is task-specific. The three prompts are Difficulty Explanation (why the task is hard for humans and agents), Solution Explanation (high-level approach and key insights), and Verification Explanation (how the tests verify correctness), each about four concise sentences of plain prose. These fields are platform-only and never reach the agent, so do not flag them for describing the solution. For a `harbor_tasks_reviews/` task where the submitter did not paste the three fields into the chat, do not expect an `explanations.txt` and report this category as none. Lead with the field name, or with explanations.txt when the whole file is missing for a `harbor_tasks/` task.
+- Other: anything else that does not fit the categories above, including LLM-generated or over-styled instruction prose and excessive inline backticks in instruction.md, cleanliness, repository hygiene, naming, typos, etc. Lead with the file name, for example instruction.md, when the issue is prompt styling. When flagging test-harness or verifier contract leakage in instruction.md, describe the concrete content the agent should not see, such as grading fixtures, scoring-time behavior, or verifier-only env vars, rather than using internal labels like harness leakage.
+
+### Worked Example
+
+Every lead line ends with two trailing spaces, the Markdown hard line break. Those spaces are invisible in this source but are present and required.
+
+Summary by category
+
+Alignment
+
+Instructions not tested
+
+test_regional_monthly_report  
+Half-up rounding to two decimals is stated. Outputs are asserted as strings with two fractional digits everywhere. The prompt never says money and percentage columns must always print trailing zeros in CSV, which matches reported formatting friction.
+
+Excessive test coverage
+
+test_regional_monthly_report, test_second_dataset_prevents_fixture_hardcoding  
+The verifier assumes the regional CSV header name is avg_discount_pct. The instruction lists the field as gross-revenue-weighted avg_discount_pct, which reads like a long literal header. Align wording so the required header token matches tests, or relax tests to accept the long header.
+
+Verifier
+
+none
+
+Dockerfile
+
+none
+
+Environment files
+
+none
+
+Instructions in Environment
+
+environment/docs/fixture-catalog.md  
+The file prescribes file-discovery algorithm shape, replay ordering prohibition, stream-ID comparison prohibition, and SQLite persistence gap as agent requirements rather than describing existing system behavior. It does not read as realistic project documentation. Move these requirements into instruction.md or remove the prescriptive content so all agent-facing requirements live in the intended instruction file. Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989
+
+task.toml
+
+none
+
+Oracle solution
+
+none
+
+Milestones and Instructions
+
+none
+
+Explanations
+
+none
+
+Other
+
+none
+
+---
+
+## Static Review Boundaries
+
+Unless the user explicitly asks you to run infrastructure:
+
+- Do not build Docker images, run the oracle harness, or execute pytest for real.
+- You may read files, grep, and reason about determinism and fairness.
+
+---
+
+## Changelog
+
+- 2026-06-29: Created the BPO trial variant of the Terminus Edition 2 reviewer for the Terminus-2nd-Edition-BPO-Trial pipeline. Reframed the rule around assessing trial tasks from prospective BPO partners. Verdicts are now Accept or Reject only, with no request-changes path; rejections still emit the full Summary by category block. Added a required 1–5 quality rating and a Notes to Snorkel field, mapped the severity model onto the binary decision, and updated the review report format. All review criteria, layout rules, environment and verifier checks, and Summary by category formatting are carried over unchanged from the standard reviewer rule.
+- 2026-06-24: Clarified where the three submission explanation fields come from per directory. Tasks under harbor_tasks may carry an explanations.txt at the task root and are graded from that file. Tasks under harbor_tasks_reviews are peer-review submissions that do not carry an explanations.txt, so reviewers must not expect or flag a missing file for them; the three fields are graded only when the submitter pastes them into the chat for that review, and when they are not pasted the Explanations category is reported as none. Updated review workflow step 11 and the Explanations category meaning in Summary by category.
+- 2026-06-24: Refined the submission explanation guidance toward natural, non-redundant prose. Explanations should be about four concise sentences focused on the high level, avoid jargon or unnatural phrasing such as "stochastic simulation", not close the Difficulty Explanation with a line that only restates that the task is hard or names who it is hard for such as "tough for humans and agents alike", and not spend a Verification Explanation sentence on the generic binary 0 or 1 reward every task already uses by default. Added these as a Low-severity review flag in step 11 and to the Explanations category meaning.
+- 2026-06-24: Added review coverage for the three platform-specific submission explanation fields, captured locally in an explanations.txt file at the task root: Difficulty Explanation (why the task is hard for humans and agents), Solution Explanation (high-level approach and key insights), and Verification Explanation (how the tests verify correctness). Added review workflow step 11 grading these fields, with a missing file or unanswered prompt as Medium, a stub, generic, or contradictory explanation as Medium, and badly off-length or over-styled prose as Low. Added a new Explanations category to the Summary by category required list, its category meaning, and a "none" entry in the Worked Example. These fields are platform-only, never reach the agent, and are exempt from the no-hints rule, so they may describe the solution in detail. This is an addition; no existing steps were removed.
+- 2026-06-23: Added a Stub Instruction Plus Normative Doc Set Is A Violation By Default subsection under environment review, making it the standard for the most common relocated-requirements pattern. A thin instruction.md that only points the agent at a behavior register or normative doc set, while those docs carry the requirements the verifier enforces, is an Instructions in Environment violation by default at High severity, even when each individual doc reads like clean WHAT-style schema or contract documentation. The required fix is to move the requirements into instruction.md so the prompt stands on its own, or, when the requirement set is too large for one concise prompt, convert the task into a milestone task and split the requirements across each per-milestone instruction.md.
+- 2026-06-23: Added a fixed Summary by category format for tests/test.sh issues. Any Verifier finding whose offending file is tests/test.sh (or a milestone steps/milestone_N/tests/test.sh) must now have a Summary body that is a brief one-sentence description of the issue immediately followed by the exact sentence "Simplify this file to match the skeleton task:  https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1780345630266519". Updated the Verifier category meaning under Category Meanings.
+- 2026-06-17: Cleaned up Instructions in Environment jargon across the rule file. Renamed Voice And Addressee Test to Documentation Realism Test with concrete pass or fail criteria. Added Contributor-Facing Language For Instructions In Environment applying to all review output, not just Summary. Replaced internal pattern names in detection sections with plain-language descriptions. Extended the same plain-language rule to Other and instruction.md test-harness findings.
+- 2026-06-17: Tightened Instructions in Environment Summary output phrasing. Summary entries now use the standard file-path lead plus one to three sentences of plain prose instead of the fixed wrapper with bullet lists and constant boilerplate sentences. Detailed findings in Blocking issues or Medium and low findings still use a bullet list for actionable cleanup enumeration.
+- 2026-06-16: Added a Troubleshooting And SPEC Docs Are Almost Always Violations subsection under environment review. Troubleshooting guides, FAQ/debugging playbooks, common-issues docs, and task-specific SPEC documents should be treated as Instructions in Environment violations by default, because they hand the agent the HOW (suspect areas, check order, root cause, fix, or the requirements/algorithm) the task is supposed to make the agent reason out. Technically-true or "tips"-framed content does not excuse them. Tightened the `task.toml` review: reviewers must inspect the file key by key against a strict documented allowlist and flag any key not on it, even harmless or commonly-seen ones. Called out that `gpus`, `gpu_types`, and `docker_flags` in `[environment]` keep slipping through and are acceptable only when the task genuinely needs them, otherwise they are undocumented-field findings. Updated the Resources line, the Instructions in Environment category meaning, and the Summary by category task.toml meaning to match.
+- 2026-06-15: Required blank lines around the Instructions in Environment bullet list so it renders correctly. The fixed wrapper must now put one blank line between the constant opening sentence "This environment file contains additional instructions not specified in instructions.md, including:" and the first bullet, and one blank line between the last bullet and the constant closing line "Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989". Without the leading blank line, CommonMark drops the hyphen markers and folds the bullets into the preceding paragraph as a prose run; without the trailing blank line, the closing Slack-link line is absorbed into the last bullet as a lazy continuation and they render on one line. Updated the Reporting Instructions In Environment Findings rule text, both example layouts, the Summary by category bullet-exception formatting rule, and the Worked Example.
+- 2026-06-15: Added a Reporting Sanctioned Base Image Findings fixed wrapper for `check_sanctioned_base_images` violations. Findings now use the lead line "environment/Dockerfile FROM line", a body that names the current runtime image and contrasts it with the sanctioned canonical reference (full registry path and digest), and two constant closing sentences: "Your task must use a canonical base image and use the full registry path exactly as published in the canonical list: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1781204312159079" and "You can find the appropriate base images here: https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/creating-tasks/dockerfile-best-practices". The wrapper appears in both the detailed Dockerfile finding and the Summary by category Dockerfile entry. Updated the Dockerfile Summary-by-category meaning to point at it.
+- 2026-06-15: Added a Verifier Review Boundaries rule that reviewers must stop recommending `test.sh` exit with the captured pytest return code. Capturing the pytest exit code and re-exiting with it (for example `RC=$?` then `exit "$RC"`) breaks the platform's static checks on `test.sh`, so suggestions like "propagate the pytest exit code" or "add exit with the captured rc after reward assignment" are no longer valid. The authoritative pass/fail signal is the `/logs/verifier/reward.txt` write (1 on success, 0 on failure), not the script exit status.
+- 2026-06-15: Added a Dockerfile And Image Requirements subsection under environment review capturing the new image-quality policy. Three CI checks now block by default: `check_pinned_images` (every FROM digest-pinned with `@sha256` in every stage, High), `check_build_context_size` (`environment/` at most 100 MiB total and no single file over 50 MiB, High), and `check_sanctioned_base_images` (final runtime base image must be a canonical sanctioned image or carry a credible justification when non-canonical, High). Recorded the published canonical base-image list with digests for Python, Node.js, Go, Rust, Java (JDK), C/C++ (GCC), Ruby, Maven, Debian, and Ubuntu, the non-canonical justification acceptance gate, and what a good canonical base-image family provides (tmux, asciinema, CA certs, locale, bootstrap tooling, pinned package-manager baseline). The canonical-image requirement is separate from digest pinning, which is still required on its own. Promoted digest pinning from Low to High, added that tmux and asciinema must be installed in the runtime image (High, else agent runs produce no verifier output), and folded in reproducibility (lockfiles, version-and-checksum-pinned binaries, no unpinned curl | sh), multi-stage builds, apt consolidation, `.dockerignore`, files-not-heredocs, metadata-preserving COPY, lazy-pull layering, OpenContainers audit labels, and explicit `task.toml` resource sizing. Updated the Dockerfile Summary-by-category meaning and the Scenario Checklist accordingly.
+- 2026-06-09: Standardized the Instructions in Environment finding format into a fixed wrapper. Every such finding, in both the detailed section and the Summary by category block, now uses a lead line of exactly "hidden instructions in <path>", a constant opening sentence "This environment file contains additional instructions not specified in instructions.md, including:", the existing one-line "The exact" bullet list, and a constant closing line "Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989". Only the path and the bullets change per task; the first and last sentences are constant and reproduced verbatim. Each bullet must begin with a literal hyphen-space marker ("- "), one per line, so the list copies and pastes cleanly. When multiple environment files offend, they are grouped into one finding: the lead line lists every path comma-separated with "and" before the last, the opening sentence becomes "These environment files contains additional instructions not specified in instructions.md, including:", and one combined bullet list covers all files. Updated the Reporting Instructions In Environment Findings example layout, the Instructions in Environment category meaning, and the Worked Example to show the wrapper.
+- 2026-06-09: Closed several recurring misses surfaced by a milestone-task review. Added instruction-styling criteria flagging obviously LLM-generated prompts (verbose or hype filler, decorative markdown, bold-label runs, synthetic "You are an expert" framing) and the no-inline-backtick rule with a JSON-fence-only exception, both Medium and escalating with other failures. Added a `task.toml` rule that the file must contain no undocumented sections or keys, the most common offender being an embedded `[rubric]` / `[[rubric.criteria]]` block, which must be removed because rubrics are not configured in `task.toml`. Added a `workdir` placement rule: `[environment].workdir` belongs only in milestone tasks and must not appear in non-milestone tasks. Added a milestone "too many solve files" regression: each milestone `solution/` holds only `solve.sh` plus its single matching `solveN.sh`, and shipping copies of earlier milestones' `solveX.sh` or chaining them in the wrapper is a High-severity layout violation. Extended the environment-doc patterns to flag milestone or harness-structure framing inside agent-visible docs (for example "Batch session (milestone 2)") and spec docs that have become the instruction while per-milestone prompts are terse stubs. Updated the Summary by category meanings for task.toml, Milestones and Instructions, and Other accordingly.
+- 2026-05-27: Closed a recurring miss on Instructions in Environment by expanding the rule's pattern coverage. Task-specific operational directives now explicitly include positive imperatives such as "Build /app/foo as a bar", "Implement the foo service to do bar", "Create a binary at /app/build/foo", "Write the result to /app/result.json", and "Compile sources under /app/src/", alongside the original "do not" examples. Added a new Voice And Addressee Test For Environment Docs subsection that gives reviewers a concrete first-sentence test: identify the subject and verb of the opening sentence (and the first sentence of each major section); a system or component subject with a descriptive verb is domain-spec voice and passes, a directive verb addressing the implementer or an implied "you" subject is implementer-directed voice and fails. The first sentence is usually decisive, so a spec that opens "Build X as a Y" is a disguised instruction even if the body is otherwise descriptive. Use the voice-and-addressee test first on any agent-visible env doc, then enumerate any additional patterns from Authority-Elevating Wording In Environment Files in one combined Instructions in Environment finding.
+- 2026-05-27: Tightened the Reporting Instructions In Environment Findings rule. Bullets must now be short and concise, one line each, a noun phrase optionally followed by a brief parenthetical, typically led by "The exact". The same bullet list must now appear in both the detailed Blocking issues or Medium and low findings entry and the Summary by category Instructions in Environment block, with closely matching phrasing in both places. Carved the corresponding exception into the Summary by category formatting rules so the general no-bullets rule has one explicit exception for Instructions in Environment, and updated the Instructions in Environment category meaning to require the Summary body to carry the bullet list as well. Every other category still uses plain prose with no bullet markers.
+- 2026-05-27: Added the Reporting Instructions In Environment Findings subsection under environment review. Whenever a reviewer flags any Instructions in Environment issue, the body of the detailed Blocking issues or Medium and low findings entry must now include a bullet list that enumerates the specific items in the environment file the agent is effectively being instructed about, for example "The exact error handling behavior, single stderr line, specific prefixes, specific substrings", "The exact input parsing rules, how to count file_index, how to handle blanks, timestamp formats", "The exact validation logic, reject booleans, check bounds, duplicate detection", "The exact output behavior and failure modes". Three to eight bullets is the typical density, plain text only, no inline code or styling. The Summary by category body stays plain prose with no bullet markers as before, but the detailed finding it summarizes must carry the enumerated list. Cross-referenced from the Instructions in Environment category meaning so the rule is reachable from either direction.
+- 2026-05-27: Added the Authority-Elevating Wording In Environment Files subsection under environment review, codifying that environment files must not claim to outrank or override `instruction.md`. Reviewers must flag precedence claims such as "this document is the binding contract" or "where instruction.md and SPEC.md disagree, SPEC.md wins", direct file-name references to harness or prompt artifacts such as `instruction.md`, `task.toml`, `tests/`, `solution/`, the test runner, or the verifier, internal task names appearing in titles or headers of agent-visible environment docs, second-person agent-directed phrasing such as "you must" or "your binary must", generic cross-file precedence clauses that only make sense in the harness-and-prompt frame, and task-specific operational directives addressed to the agent such as "do not mutate /app/data or /app/config", "do not modify anything under /app/dpaudit/", "place your compiled binary at /app/build/foo", or "write your output to /app/result.json", which belong in `instruction.md` so the prompt stays the single contract. Realistic codebase notes such as "files under generated/ are regenerated by scripts/build.sh" describe how the codebase works rather than instructing the agent and remain fine. Default severity is Medium, escalating to High when the wording combines with a long spec the prompt delegates to. Updated the Instructions in Environment category meaning so the Summary by category section catches the same patterns.
+- 2026-05-26: Required two trailing spaces on every Summary by category lead line so the rendered Markdown places the lead on its own visible line above the prose. Without the trailing spaces, plain Markdown collapses the single newline between the lead and the prose into a soft line break that inlines the two as one paragraph. Updated the Formatting Rules, every Lead-Line Layout example, and the Worked Example to reflect the convention. A new Bad example calls out the missing-trailing-spaces failure mode explicitly.
+- 2026-05-26: Narrowed verifier review guidance to the actual high-severity criteria: reward assignment, same oracle and agent logic, offline runtime with baked dependencies, binary reward, instruction alignment, and correctness checking. Template drift in `test.sh`, including WORKDIR guard presence, pytest invocation style, cache settings, or shell option differences, is not a valid issue by itself.
+- 2026-05-22: Historical note: verifier guidance was previously template-specific. Current guidance above supersedes template-shape checks and treats task skeletons as acceptable examples, not mandatory formats.
+- 2026-05-20: Updated Summary by category formatting so Alignment uses standalone unnumbered subheadings, Instructions not tested and Excessive test coverage. Clarified that summary technical references should be plain text, not inline code, and that issue leads must remain on separate lines from their body text.
+- 2026-05-20: Added the blocking `[environment] allow_internet = false` `task.toml` requirement. Updated verifier guidance so `test.sh` runs fully offline, with no `apt-get`, `pip`, `curl`, `uv`, or other runtime dependency fetches, and verifier dependencies baked into the Docker image or shipped as local assets. Updated template references to `template-task/Default_Task_Skeleton`, `template-task/Milestone_Task_Skeleton`, and `template-task/UI_Task_Skeleton`.
+- 2026-05-11: Relaxed the Summary by category body-format rule to allow readable technical references for paths, identifiers, endpoints, JSON keys, diagnostic codes, env vars, and literals. Review summaries should use readable references like environment/data/events.json, not spelled-out punctuation such as slash or dot.
+- 2026-05-11: Migrated the terminal bench task reviewer skill into this Cursor rule so the rule is self-contained. Preserved Cursor-specific frontmatter and added `harbor_tasks/**/*` to the glob scope so reviews of task source directories can load the rule, not only review export directories.
+- 2026-05-08: Added the "is the prompt still concise?" test for long environment spec files, `ARBITRATION-SPEC.md`, `INVARIANTS.md`, `AUDIT-FORMAT.md`, contract docs, etc. Long WHAT-style specs in `environment/` are legitimate when `instruction.md` still reads concisely on its own and the docs function as pre-existing domain context the agent works against, the `task_metadata` pattern is the cleanest implementation. They cross the line into a disguised long instruction when the prompt only makes sense after parsing the docs cover to cover.
+- 2026-05-07: Tightened the Summary by category formatting rule. Each issue's lead, the test name or file or section name, must sit on its own subheading line followed by a line break. The one to three sentence prose body begins on the next line. Inlining the lead with the body on a single line is not allowed. Added Good and Bad layout examples to the Summary by category section.
+- 2026-05-07: Clarified that extra path fields inside a `[[steps]]` block, `instruction = "..."`, `tests = "..."`, `solution = "..."`, `path = "..."`, are allowed but not needed. Reviewers must not flag their presence as a high or medium issue. The minimal preferred milestone shape is still just name plus `[steps.agent]` and `[steps.verifier]`. The directory layout under `steps/<name>/` is what the harness actually uses.
+- 2026-05-07: Added test-harness contract leakage guidance. `instruction.md` and agent-visible source must not document or branch on verifier-only env vars or headers such as `SNORKEL_TASK_VERIFIER` or `X-Snorkel-Verifier-*`, High. Historical verifier format rules from this entry are superseded by the 2026-05-26 verifier criteria above.
+- 2026-05-07: Added environment file content and naming policy plus license policy. Realistic context files, API docs, README, ARCHITECTURE, schema, partial implementations, are allowed and diverse naming is encouraged. AI-specific filenames inside a task's `environment/`, `CLAUDE.md`, `skills.md`, `prompt.md`, etc., and any how-to content, step-by-step walkthroughs, prescriptive TODO lists, hints, implementation plans, are High-severity violations. Minimal and small codebases should not ship a LICENSE. Large codebases sourced outside the provided repos must use MIT, Apache 2.0, or BSD.
+- 2026-05-07: Every review must end with a "Summary by category" block using the fixed category list, Alignment with Instructions not tested and Excessive test coverage subsections, Verifier, Dockerfile, Environment files, Instructions in Environment, task.toml, Oracle solution, Milestones and Instructions, Other. Body sentences use plain prose with only periods, colons, and commas, must never contain the word AGENTS, and empty categories must say "none".
+- 2026-05-07: Milestone tasks now use a top-level `steps/` directory with per-milestone sub-directories, `steps/milestone_N/instruction.md`, `steps/milestone_N/tests/`, `steps/milestone_N/solution/`, and `[[steps]]` blocks in `task.toml`, with no top-level `[verifier]` or `[agent]`. The old per-milestone-file format, root-level `milestone_X.md`, `solution/solveN.sh` chained from a single `solution/solve.sh`, `tests/test_mN.py`, is no longer accepted. Flag as High-severity layout violation.
+- 2026-04-27: `metadata.codebase_size`, the historical ">=20 files in `environment/`" rule, and rubric requirements, `rubrics.txt` presence, score range, +/-1, +/-2, +/-3, +/-5 weights, >=3 negatives, `# Rubric N` headers, are no longer required for grading. Guidance retained as informational reference only. Do not block acceptance solely on these items.
+- 2026-04-15: Rewrote body as plain text, no tables, no bold. Kept YAML frontmatter and markdown headings only.
+- 2026-04-12: Replaced legacy Terminal-Bench v1 reviewer content with Terminus Edition 2 / Harbor peer-review guidelines, severity tables, and workflow.
+
+When portal checklist and this rule diverge, escalate with both citations. Prefer `AGENTS.md` for this repository's enforced CI rules.
