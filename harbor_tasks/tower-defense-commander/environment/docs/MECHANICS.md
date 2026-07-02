@@ -14,7 +14,7 @@ Each creep has hit points, a speed in tiles per tick, an armor type, a bounty pa
 
 ## Waves
 
-Each wave is a list of creeps that spawn at fixed intervals. As the run progresses waves grow larger, draw from tougher creep tiers, and gain hit points, and boss waves add one or more high-health juggernauts. Combat for a wave runs in ticks: creeps spawn when due, every ready tower fires, then creeps advance by their slowed speed and any that reach the end leak. Combat consumes no random values, so its outcome is a pure function of the towers and the wave.
+Each wave is a list of creeps that spawn at fixed intervals. As the run progresses waves grow larger, draw from tougher creep tiers, and gain hit points. Within a wave the regular creeps are spread across the armor types available at the current tier, so most waves mix light, heavy, and shielded units rather than favoring one. Boss waves add one or more high-health bosses drawn from three archetypes that rotate through the armor types (a heavy juggernaut, a shielded leviathan, and a light harrier), and a multi-boss wave pairs bosses of different armor, so no single damage type answers every boss. Combat for a wave runs in ticks: creeps spawn when due, every ready tower fires, then creeps advance by their slowed speed and any that reach the end leak. Combat consumes no random values, so its outcome is a pure function of the towers and the wave.
 
 ## Economy and lives
 

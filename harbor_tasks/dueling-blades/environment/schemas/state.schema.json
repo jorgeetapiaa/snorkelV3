@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dueling Blades Public State",
+  "type": "object",
+  "required": ["level", "seed", "bout", "status", "score", "active", "squad", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "arena_name": { "type": "string" },
+    "bouts_total": { "type": "integer" },
+    "bout": { "type": "integer" },
+    "status": { "type": "string", "enum": ["active", "complete"] },
+    "end_reason": { "type": ["string", "null"], "enum": ["squad_defeated", "cleared_all_bouts", null] },
+    "score": { "type": "number" },
+    "minimum_score": { "type": "number" },
+    "scoring": { "type": "object" },
+    "opponents_defeated": { "type": "integer" },
+    "pending": { "type": ["string", "null"], "enum": ["switch", null] },
+    "active": { "type": "integer" },
+    "squad": { "type": "array", "items": { "$ref": "#/$defs/fencer" } },
+    "opponent": { "anyOf": [{ "$ref": "#/$defs/fencer" }, { "type": "null" }] },
+    "server_info": { "type": "object" }
+  },
+  "$defs": {
+    "fencer": {
+      "type": "object",
+      "required": ["id", "stance", "signature", "level", "hp", "max_hp", "composure", "max_composure", "stats", "blades"],
+      "properties": {
+        "slot": { "type": "integer" },
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "stance": { "type": "string", "enum": ["quarte", "sixte", "octave"] },
+        "signature": { "type": "string", "enum": ["thrust", "cut", "feint"] },
+        "level": { "type": "integer" },
+        "hp": { "type": "number" },
+        "max_hp": { "type": "number" },
+        "composure": { "type": "number" },
+        "max_composure": { "type": "number" },
+        "ko": { "type": "boolean" },
+        "guarding": { "type": "boolean" },
+        "riposte": { "type": "boolean" },
+        "stats": { "type": "object" },
+        "blades": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "line", "power", "accuracy", "effort_cost"],
+            "properties": {
+              "id": { "type": "string" },
+              "line": { "type": "string", "enum": ["thrust", "cut", "feint"] },
+              "power": { "type": "integer" },
+              "accuracy": { "type": "integer" },
+              "effort_cost": { "type": "integer" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

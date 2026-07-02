@@ -7,7 +7,9 @@ import { scaledHp } from "./stats.mjs";
 import { publicState } from "./stateView.mjs";
 
 const KIND_CREEP = 7;
-const BOSS_ID = "juggernaut";
+// Boss archetypes cycle through the three armor types across boss waves (and
+// within a multi-boss wave), so holding the line demands more than one damage type.
+const BOSS_IDS = ["juggernaut", "leviathan", "harrier"];
 
 // Build the fixed build slots for a level: evenly spaced positions along the lane.
 function buildSlots(cfg) {
@@ -21,23 +23,31 @@ function buildSlots(cfg) {
 
 // Generate one wave's creep list deterministically. The wave gets larger and
 // tougher over the run, draws from a widening pool of normal creep tiers, and on
-// boss waves appends one or more juggernauts.
+// boss waves appends one or more bosses. Regular creeps are spread across the
+// armor types available at the current tier (rotating light, heavy, shielded)
+// so each wave mixes armor rather than favoring one damage type.
 function buildWave(seed, waveIndex, cfg) {
   const knobs = cfg.wave_knobs;
   const count = Math.min(knobs.count_cap, knobs.base_count + waveIndex * knobs.count_growth);
   const hpMult = 1 + waveIndex * knobs.hp_growth;
   const tierCeil = Math.min(3, 1 + Math.floor(waveIndex / knobs.tier_step));
-  const pool = CREEP_IDS.filter((id) => CREEPS[id].tier >= 1 && CREEPS[id].tier <= tierCeil && id !== BOSS_ID);
+  const pool = CREEP_IDS.filter((id) => CREEPS[id].tier >= 1 && CREEPS[id].tier <= tierCeil && !BOSS_IDS.includes(id));
+  const armorBuckets = ["light", "heavy", "shielded"]
+    .map((armor) => pool.filter((id) => CREEPS[id].armor === armor))
+    .filter((bucket) => bucket.length > 0);
   const creeps = [];
   for (let i = 0; i < count; i += 1) {
-    const id = pool[rollInt(pool.length, seed, waveIndex, i, KIND_CREEP)];
+    const bucket = armorBuckets[i % armorBuckets.length];
+    const id = bucket[rollInt(bucket.length, seed, waveIndex, i, KIND_CREEP)];
     creeps.push({ type: id, spawn_tick: i * cfg.spawn_interval, hp: scaledHp(CREEPS[id].hp, hpMult) });
   }
   const isBoss = (waveIndex + 1) % knobs.boss_every === 0;
   if (isBoss) {
+    const bossWave = Math.floor((waveIndex + 1) / knobs.boss_every) - 1;
     for (let b = 0; b < knobs.boss_count; b += 1) {
+      const bossId = BOSS_IDS[(bossWave + b) % BOSS_IDS.length];
       const spawnTick = (count + b) * cfg.spawn_interval;
-      creeps.push({ type: BOSS_ID, spawn_tick: spawnTick, hp: scaledHp(CREEPS[BOSS_ID].hp, hpMult) });
+      creeps.push({ type: bossId, spawn_tick: spawnTick, hp: scaledHp(CREEPS[bossId].hp, hpMult) });
     }
   }
   return { wave: waveIndex + 1, boss: isBoss, creeps };

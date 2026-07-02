@@ -46,7 +46,7 @@ function cloneRun(run) {
   };
 }
 
-const HORIZON = 4;
+const HORIZON = 8;
 
 // Towers persist and each wave is fought fresh, so a board can be scored by the
 // total predicted leak damage over the next few waves; matchups and upgrades
@@ -78,19 +78,34 @@ function candidates(run) {
   return list;
 }
 
-// One action: the build or upgrade that most improves the horizon board, or
-// start the wave when nothing helps.
+// One action: the build or upgrade that most improves the horizon board. When no
+// single move helps, some waves only break once two towers are up, so search the
+// best pair and commit to its first move; otherwise start the wave.
 function nextAction(run) {
   const baseEval = evalBoard(run);
+  const options = candidates(run);
   let best = null;
   let bestEval = baseEval;
-  for (const action of candidates(run)) {
+  for (const action of options) {
     const sim = cloneRun(run);
     resolveTurn(sim, sim.cfg, action);
     const val = evalBoard(sim);
     if (val > bestEval + 1) { bestEval = val; best = action; }
   }
   if (best) return best;
+  let pairFirst = null;
+  let pairEval = baseEval;
+  for (const first of options) {
+    const sim = cloneRun(run);
+    resolveTurn(sim, sim.cfg, first);
+    for (const second of candidates(sim)) {
+      const sim2 = cloneRun(sim);
+      resolveTurn(sim2, sim2.cfg, second);
+      const val = evalBoard(sim2);
+      if (val > pairEval + 1) { pairEval = val; pairFirst = first; }
+    }
+  }
+  if (pairFirst) return pairFirst;
   return { type: "start" };
 }
 
