@@ -1,0 +1,24 @@
+#!/bin/bash
+
+# Verifier dependencies are installed in environment/Dockerfile (allow_internet = false).
+set -uo pipefail
+
+mkdir -p /logs/verifier
+# Prewrite a failing reward so a reward file always exists, even if pytest is killed.
+echo 0 > /logs/verifier/reward.txt
+
+if [ "$PWD" = "/" ]; then
+    echo "Error: No working directory set. Set a WORKDIR in the Dockerfile." >&2
+    echo 0 > /logs/verifier/reward.txt
+    exit 1
+fi
+
+python -m pytest -o cache_dir=/tmp/pytest_cache \
+  --ctrf /logs/verifier/ctrf.json /tests/test_outputs.py -rA
+RC=$?
+
+if [ "$RC" -eq 0 ]; then
+  echo 1 > /logs/verifier/reward.txt
+else
+  echo 0 > /logs/verifier/reward.txt
+fi

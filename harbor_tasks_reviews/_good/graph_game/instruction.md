@@ -1,0 +1,5 @@
+There is a small Node.js project in /app that labels the nodes of a directed graph. A fixed deterministic rule gives every node an integer label from 1 to 9, but it isn't written down and you have to work it out from the examples.
+
+/app/examples has 44 solved cases, example_001.json through example_044.json, each an object {"input": <graph>, "output": <labels>} produced by that same rule. A graph is {"n": N, "edges": [[u, v], ...]} with node ids 0..N-1 and directed edges from u to v, and cycles are possible. The output is an array of N labels in node order, and the rule depends only on the graph.
+
+Implement label(graph) in /app/coil/solver.js so it returns the right labels for any such graph. It runs from /app as node . apply input.json output.json, where input.json is {"graph": <graph>} and output.json gets {"labels": <array>}; keep that command line and the JSON shapes as they are. Grading runs your solver on held-out graphs from the same distribution and compares the labels exactly, so every node has to match.
