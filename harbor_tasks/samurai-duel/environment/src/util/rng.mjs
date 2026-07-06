@@ -37,8 +37,7 @@ function mix(ints) {
 }
 
 // Position-keyed deterministic roll in [0, 1). The same coordinates always yield
-// the same value regardless of how the run reached them, so a duel is fully
-// reproducible and a planner can simulate any action path without RNG drift.
+// the same value regardless of how the run reached them.
 export function roll(...coords) {
   return mix(coords) / 4294967296;
 }

@@ -37,8 +37,7 @@ export function makeDuelist(id, level, slot) {
 }
 
 // Deterministic point estimate of a form's damage against a defender committed to
-// its current stance, used by the opponent AI and by planners to compare options
-// without consuming RNG.
+// its current stance. Used by the opponent AI.
 export function estimateDamage(attacker, defender, form) {
   const rushed = attacker.ki < form.ki_cost;
   return damage(attacker, defender, form, defender.stance, 0.5, 1, { rushed }).amount;
