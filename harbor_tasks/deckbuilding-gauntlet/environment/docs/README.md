@@ -1,0 +1,11 @@
+# Deckbuilding Gauntlet Simulator
+
+This repository contains a small HTTP simulator for a deterministic deckbuilding card gauntlet. A single hero fights a sequence of enemies one fight at a time. Each fight is a turn-based duel: the hero draws a hand from a deck, spends energy to play cards, and ends the turn, after which the enemy acts on a telegraphed intent. Clearing a fight offers a choice of new cards to add to the deck for the fights ahead; the run ends when the hero dies or the final enemy is defeated.
+
+A fight alternates a player turn and an enemy turn. At the start of a player turn the hero's block resets to zero, any strength-per-turn or poison-per-turn powers trigger, poison on the hero deals its damage, energy refills, and a fresh hand is drawn. The hero then plays cards until out of energy or useful plays and ends the turn. Cards deal damage, gain block, apply poison, apply weak or vulnerable, grant strength or dexterity, gain energy, or draw more cards. On the enemy turn the enemy's block resets, its poison ticks, and it resolves the intent shown during the player turn: an attack, a defend that grants block, or a buff that grants strength.
+
+Between fights the hero recovers some life and is shown three card offers drawn from the draft pools; exactly one may be kept, or the offer may be skipped to keep the deck lean. The deck only grows through these offers, so drafting shapes the run.
+
+The simulator is deterministic for a given level, seed, and sequence of actions: the enemy for every fight, its intent on every turn, the three offers after every fight, and every deck shuffle are keyed to their position rather than drawn from a consumed stream, so a run is fully reproducible and a planner can replay any line of play without drift. A run is driven over the HTTP API. Runtime logs are diagnostic and the HTTP responses are the authoritative state.
+
+The source under src/ is organised as follows: src/server.mjs is the HTTP layer, src/game/levels.mjs holds the per-level configuration and economy, src/game/engine.mjs is the turn-resolution engine and combat, src/game/stateView.mjs builds the public state, src/game/validate.mjs validates payloads, src/game/data holds the card catalogue and the enemy and offer generation, and src/game/index.mjs builds and runs a gauntlet.

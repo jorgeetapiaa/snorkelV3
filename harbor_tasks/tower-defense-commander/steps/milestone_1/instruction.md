@@ -14,4 +14,4 @@ The depth is in matchups and economy: damage types and creep armor form a triang
 
 The seeded run is already started, so the solver should read /state rather than starting a new game. Passing runs end with status complete.
 
-For this milestone, implement /app/solver.mjs for level 1, a twelve-wave defense on a six-slot lane. Build, upgrade, and match damage types well enough that the final score reported in /state is at least 1800.
+For this milestone, implement /app/solver.mjs for level 1, a twelve-wave defense on a six-slot lane. Build, upgrade, and match damage types well enough that the final score reported in /state is at least 1950.

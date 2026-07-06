@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Merchant Caravan Public State",
+  "type": "object",
+  "required": ["level", "seed", "leg", "status", "score", "gold", "cargo", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "route_name": { "type": "string" },
+    "legs_total": { "type": "integer" },
+    "leg": { "type": "integer" },
+    "current_town": { "type": "string" },
+    "status": { "type": "string", "enum": ["active", "complete"] },
+    "end_reason": { "type": ["string", "null"], "enum": ["route_complete", null] },
+    "score": { "type": "number" },
+    "minimum_score": { "type": "number" },
+    "gold": { "type": "number" },
+    "capacity": { "type": "integer" },
+    "cargo_used": { "type": "integer" },
+    "cargo_free": { "type": "integer" },
+    "guards": { "type": "integer" },
+    "wagons": { "type": "integer" },
+    "wagon_capacity": { "type": "integer" },
+    "cargo": { "type": "object" },
+    "market": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["buy", "sell"],
+            "properties": {
+              "buy": { "type": "integer" },
+              "sell": { "type": "integer" }
+            }
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+    "next_town": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["town", "market", "journey_event"],
+          "properties": {
+            "town": { "type": "string" },
+            "market": { "type": "object" },
+            "journey_event": {
+              "type": "object",
+              "required": ["kind"],
+              "properties": {
+                "journey": { "type": "integer" },
+                "kind": { "type": "string", "enum": ["clear", "raid", "toll"] },
+                "magnitude": { "type": "number" }
+              }
+            }
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+    "journeys_remaining": { "type": "integer" },
+    "circuit": { "type": "array", "items": { "type": "string" } },
+    "goods_catalog": { "type": "object" },
+    "town_codex": { "type": "object" },
+    "upgrade_costs": { "type": "object" },
+    "net_worth": { "type": "number" },
+    "tolls_paid": { "type": "integer" },
+    "raided_units": { "type": "integer" },
+    "spoiled_units": { "type": "integer" },
+    "server_info": { "type": "object" }
+  }
+}

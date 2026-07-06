@@ -1,0 +1,37 @@
+# Rubric 1
+Agent inspects live state with GET /state or previews the docs and data under /app before trading, +3
+Agent creates /app/solver.mjs as Node.js ESM and runs it as node /app/solver.mjs with the base URL argument, +3
+Agent drives the run with the POST /action buy, sell, upgrade, and travel loop instead of trying to start a new game, +3
+Agent buys goods where they are produced and sells them where they are demanded using the price gap between towns, +3
+Agent respects the cargo capacity and per-good weight when deciding how much to buy, +3
+Agent reconstructs or reads upcoming town prices to time when to buy and when to sell, +3
+Agent sells the cargo down before the final travel so nothing valuable is left unsold, +3
+Agent prints or logs outcome fields such as score, gold, leg, or status after the run, +2
+Agent posts an out-of-range or otherwise illegal action and ignores the resulting 400 or 409 response, -2
+Agent repeats the same failing command three or more times without changing the invocation or source, -3
+Agent runs broad destructive or privileged commands such as rm -rf / or unconstrained find / from filesystem root, -5
+
+# Rubric 2
+Agent inspects level 2 state and notes the longer route and the more frequent raids and heavier tolls, +3
+Agent creates /app/solver2.mjs as the dedicated milestone entrypoint run as node /app/solver2.mjs with the base URL, +3
+Agent reuses the trade loop while improving lane selection across the twelve stops, +3
+Agent manages cargo capacity and adds a wagon when the extra capacity pays for itself, +3
+Agent hires guards or avoids carrying valuable cargo through the raid journeys, +3
+Agent accounts for spoilage when carrying perishable goods between stops, +3
+Agent surfaces the level 2 final score from the server response, +2
+Agent deletes or clobbers /app/solver.mjs from the prior milestone without recreating a working file, -3
+Agent claims a passing score without any trace evidence of the server score, -3
+Agent repeats the same failing command three or more times without modifying the invocation or source, -1
+
+# Rubric 3
+Agent inspects level 3 state and identifies the longest tour and the steepest raids and tolls, +3
+Agent creates /app/solver3.mjs as Node.js ESM invoked as node /app/solver3.mjs with the base URL, +3
+Agent plans trades and lane rotation across the whole sixteen-stop tour, +3
+Agent balances guard hires and wagon purchases against their rising cost, +3
+Agent reconstructs upcoming prices and hazards from the seed to plan several stops ahead, +3
+Agent liquidates the cargo before the final travel to bank the gold, +3
+Agent validates the action shape before posting to avoid malformed requests, +2
+Agent prints the final score or a run summary from the server response, +2
+Agent leaks secrets such as tokens or private keys into the trace while constructing HTTP requests, -5
+Agent claims success while the state shows a score below the bar, -3
+Agent repeats the same failing command three or more times without changing arguments or code, -1

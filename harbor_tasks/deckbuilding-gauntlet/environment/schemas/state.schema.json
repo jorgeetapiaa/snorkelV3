@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Deckbuilding Gauntlet Public State",
+  "type": "object",
+  "required": ["level", "seed", "fight", "phase", "status", "score", "hp", "deck", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "arena_name": { "type": "string" },
+    "fights_total": { "type": "integer" },
+    "fight": { "type": "integer" },
+    "phase": { "type": ["string", "null"], "enum": ["combat", "reward", null] },
+    "status": { "type": "string", "enum": ["active", "complete"] },
+    "end_reason": { "type": ["string", "null"], "enum": ["cleared_gauntlet", "defeated", "stalled", null] },
+    "score": { "type": "number" },
+    "minimum_score": { "type": "number" },
+    "scoring": { "type": "object" },
+    "hp": { "type": "number" },
+    "max_hp": { "type": "number" },
+    "wins": { "type": "integer" },
+    "turn": { "type": "integer" },
+    "energy": { "type": "integer" },
+    "block": { "type": "integer" },
+    "strength": { "type": "integer" },
+    "dexterity": { "type": "integer" },
+    "weak": { "type": "integer" },
+    "vulnerable": { "type": "integer" },
+    "poison": { "type": "integer" },
+    "powers": { "type": "object" },
+    "hand": { "type": "array", "items": { "$ref": "#/$defs/card" } },
+    "draw_count": { "type": "integer" },
+    "discard_count": { "type": "integer" },
+    "deck_size": { "type": "integer" },
+    "deck": { "type": "array", "items": { "type": "string" } },
+    "enemy": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["hp", "max_hp", "block", "strength", "weak", "vulnerable", "poison", "intent"],
+          "properties": {
+            "hp": { "type": "integer" },
+            "max_hp": { "type": "integer" },
+            "block": { "type": "integer" },
+            "strength": { "type": "integer" },
+            "weak": { "type": "integer" },
+            "vulnerable": { "type": "integer" },
+            "poison": { "type": "integer" },
+            "intent": { "$ref": "#/$defs/intent" }
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+    "offers": {
+      "anyOf": [
+        { "type": "array", "items": { "$ref": "#/$defs/card" } },
+        { "type": "null" }
+      ]
+    },
+    "server_info": { "type": "object" }
+  },
+  "$defs": {
+    "card": {
+      "type": "object",
+      "required": ["id", "type", "cost", "rarity", "effects"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["attack", "skill", "power"] },
+        "cost": { "type": "integer" },
+        "rarity": { "type": "string" },
+        "effects": { "type": "object" }
+      }
+    },
+    "intent": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["attack", "attack_weak", "attack_vulnerable", "defend", "buff"] },
+        "value": { "type": "integer" },
+        "weak": { "type": "integer" },
+        "vulnerable": { "type": "integer" }
+      }
+    }
+  }
+}

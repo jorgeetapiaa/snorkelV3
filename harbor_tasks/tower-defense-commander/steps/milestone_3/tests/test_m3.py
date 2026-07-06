@@ -23,7 +23,7 @@ def capital_detail(state: dict[str, Any]) -> str:
 
 MILESTONE = TowerDefenseMilestone(
     level=3,
-    minimum_score=4800,
+    minimum_score=5000,
     seed_file="scored_seeds_m3.json",
     report_name="tower_defense_m3",
     ledger_detail=capital_detail,

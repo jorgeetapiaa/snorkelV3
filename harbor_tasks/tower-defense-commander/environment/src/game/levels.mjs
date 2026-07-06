@@ -27,7 +27,7 @@ const LEVELS = {
     base_income: 28,
     wave_knobs: { base_count: 6, count_growth: 1, count_cap: 16, hp_growth: 0.26, tier_step: 3, boss_every: 6, boss_count: 1 },
     scoring: { clear_points: 40, wave_points: 10, kill_points: 2, life_bonus: 20, wave_bonus: 15 },
-    minimum_score: 1800,
+    minimum_score: 1950,
   },
   2: {
     level: 2,
@@ -39,7 +39,7 @@ const LEVELS = {
     base_income: 30,
     wave_knobs: { base_count: 7, count_growth: 1, count_cap: 20, hp_growth: 0.32, tier_step: 2, boss_every: 5, boss_count: 1 },
     scoring: { clear_points: 45, wave_points: 12, kill_points: 2, life_bonus: 22, wave_bonus: 18 },
-    minimum_score: 3000,
+    minimum_score: 3350,
   },
   3: {
     level: 3,
@@ -51,7 +51,7 @@ const LEVELS = {
     base_income: 32,
     wave_knobs: { base_count: 8, count_growth: 1, count_cap: 24, hp_growth: 0.3, tier_step: 2, boss_every: 4, boss_count: 2 },
     scoring: { clear_points: 50, wave_points: 14, kill_points: 2, life_bonus: 24, wave_bonus: 20 },
-    minimum_score: 4800,
+    minimum_score: 5000,
   },
 };
 

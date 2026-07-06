@@ -11,4 +11,4 @@ Combat couples a composure economy to initiative: heavier blade actions cost mor
 }
 ```
 
-The seeded run is already started, so the solver should read /state rather than starting a new game. Play well enough using composure management, line-versus-stance matchups, parry reads, and switching that the run ends with status complete and the final score reported in /state is at least 9000.
+The seeded run is already started, so the solver should read /state rather than starting a new game. Play well enough using composure management, line-versus-stance matchups, parry reads, and switching that the run ends with status complete and the final score reported in /state is at least 9750.

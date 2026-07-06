@@ -23,7 +23,7 @@ def outpost_detail(state: dict[str, Any]) -> str:
 
 MILESTONE = TowerDefenseMilestone(
     level=1,
-    minimum_score=1800,
+    minimum_score=1950,
     seed_file="scored_seeds_m1.json",
     report_name="tower_defense_m1",
     ledger_detail=outpost_detail,

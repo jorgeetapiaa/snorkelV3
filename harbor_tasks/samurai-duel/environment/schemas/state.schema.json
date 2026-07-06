@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Samurai Duel Public State",
+  "type": "object",
+  "required": ["level", "seed", "duel", "status", "score", "active", "dojo", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "circuit_name": { "type": "string" },
+    "duels_total": { "type": "integer" },
+    "duel": { "type": "integer" },
+    "status": { "type": "string", "enum": ["active", "complete"] },
+    "end_reason": { "type": ["string", "null"], "enum": ["dojo_defeated", "cleared_all_duels", null] },
+    "score": { "type": "number" },
+    "minimum_score": { "type": "number" },
+    "scoring": { "type": "object" },
+    "opponents_defeated": { "type": "integer" },
+    "pending": { "type": ["string", "null"], "enum": ["switch", null] },
+    "active": { "type": "integer" },
+    "dojo": { "type": "array", "items": { "$ref": "#/$defs/duelist" } },
+    "opponent": { "anyOf": [{ "$ref": "#/$defs/duelist" }, { "type": "null" }] },
+    "server_info": { "type": "object" }
+  },
+  "$defs": {
+    "duelist": {
+      "type": "object",
+      "required": ["id", "school", "stance", "level", "hp", "max_hp", "ki", "max_ki", "stats", "forms"],
+      "properties": {
+        "slot": { "type": "integer" },
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "school": { "type": "string", "enum": ["high", "mid", "low"] },
+        "stance": { "type": "string", "enum": ["high", "mid", "low"] },
+        "level": { "type": "integer" },
+        "hp": { "type": "number" },
+        "max_hp": { "type": "number" },
+        "ki": { "type": "number" },
+        "max_ki": { "type": "number" },
+        "ko": { "type": "boolean" },
+        "stats": { "type": "object" },
+        "forms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "stance", "power", "accuracy", "ki_cost"],
+            "properties": {
+              "id": { "type": "string" },
+              "stance": { "type": "string", "enum": ["high", "mid", "low"] },
+              "power": { "type": "integer" },
+              "accuracy": { "type": "integer" },
+              "ki_cost": { "type": "integer" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

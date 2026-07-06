@@ -23,7 +23,7 @@ def crossing_detail(state: dict[str, Any]) -> str:
 
 MILESTONE = TowerDefenseMilestone(
     level=2,
-    minimum_score=3000,
+    minimum_score=3350,
     seed_file="scored_seeds_m2.json",
     report_name="tower_defense_m2",
     ledger_detail=crossing_detail,

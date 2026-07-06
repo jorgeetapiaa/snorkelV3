@@ -23,7 +23,7 @@ def gauntlet_detail(state: dict[str, Any]) -> str:
 
 LEVEL = DuelingBladesLevel(
     level=1,
-    minimum_score=9000,
+    minimum_score=9750,
     seed_file="scored_seeds.json",
     report_name="dueling_blades",
     ledger_detail=gauntlet_detail,
