@@ -17,7 +17,7 @@ const LEVELS = {
     parry_regen_fraction: 0.42,
     opponent_parry_fraction: 0.22,
     scoring: { defeat_points: 140, level_points: 5, clear_bonus: 50, survivor_bonus: 170, hp_bonus: 90 },
-    minimum_score: 9750,
+    minimum_score: 9000,
   },
 };
 

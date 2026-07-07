@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hive Evolution Actions",
+  "oneOf": [
+    {
+      "title": "new_game",
+      "type": "object",
+      "required": ["seed"],
+      "properties": {
+        "seed": { "type": "integer", "minimum": 0, "maximum": 2147483647 }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "mutate",
+      "type": "object",
+      "required": ["type", "trait"],
+      "properties": {
+        "type": { "const": "mutate" },
+        "trait": {
+          "type": "string",
+          "enum": ["chitin", "plating", "bulwark", "toxin", "corrosion", "plague", "sprint", "frenzy", "blitz"]
+        },
+        "levels": { "type": "integer", "minimum": 1, "maximum": 100 }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "assign",
+      "type": "object",
+      "required": ["type", "caste", "count"],
+      "properties": {
+        "type": { "const": "assign" },
+        "caste": { "type": "string", "enum": ["worker", "soldier", "queen"] },
+        "count": { "type": "integer", "minimum": 1, "maximum": 100000 }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "advance",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "advance" }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

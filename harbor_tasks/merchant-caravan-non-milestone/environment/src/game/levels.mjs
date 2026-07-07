@@ -41,7 +41,7 @@ const LEVELS = {
     legs: 16,
     start_gold: 700,
     event_knobs: { clear_chance: 0.45, raid_chance: 0.32, raid_base: 0.28, toll_rate: 4 },
-    minimum_score: 7900,
+    minimum_score: 5500,
   },
 };
 

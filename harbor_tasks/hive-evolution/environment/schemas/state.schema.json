@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hive Evolution Public State",
+  "type": "object",
+  "required": ["level", "seed", "wave", "status", "score", "swarm", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "campaign_name": { "type": "string" },
+    "waves_total": { "type": "integer" },
+    "wave": { "type": "integer" },
+    "status": { "type": "string", "enum": ["active", "complete"] },
+    "end_reason": {
+      "type": ["string", "null"],
+      "enum": ["swarm_triumphant", "overrun", null]
+    },
+    "score": { "type": "number" },
+    "minimum_score": { "type": "number" },
+    "waves_cleared": { "type": "integer" },
+    "wave_points_total": { "type": "number" },
+    "mutation_points": { "type": "integer" },
+    "larvae": { "type": "integer" },
+    "swarm": {
+      "type": "object",
+      "required": ["castes", "traits", "stats"],
+      "properties": {
+        "castes": {
+          "type": "object",
+          "required": ["workers", "soldiers", "queens"],
+          "properties": {
+            "workers": { "type": "integer" },
+            "soldiers": { "type": "integer" },
+            "queens": { "type": "integer" }
+          }
+        },
+        "traits": { "type": "object" },
+        "specialization": { "type": ["string", "null"] },
+        "stats": { "type": "object" }
+      }
+    },
+    "income_preview": { "type": "object" },
+    "current_wave": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["index", "archetype", "hp", "attack", "armor", "speed"],
+          "properties": {
+            "index": { "type": "integer" },
+            "archetype": { "type": "string", "enum": ["brute", "horde", "armored"] },
+            "hp": { "type": "integer" },
+            "attack": { "type": "integer" },
+            "armor": { "type": "integer" },
+            "speed": { "type": "integer" }
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+    "roster": { "type": "array", "items": { "type": ["object", "null"] } },
+    "trait_menu": { "type": "object" },
+    "branches": { "type": "array", "items": { "type": "string" } },
+    "caste_catalog": { "type": "object" },
+    "archetypes": { "type": "object" },
+    "round_cap": { "type": "integer" },
+    "last_wave": { "type": ["object", "null"] },
+    "server_info": { "type": "object" }
+  }
+}

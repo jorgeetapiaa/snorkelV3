@@ -19,7 +19,7 @@ const LEVELS = {
     enemy: { hp_start: 16, hp_step: 3, atk_start: 7, atk_step: 0.8, buff_strength: 2 },
     offer: { rare_weight: 0.1, rare_weight_step: 0.012, rare_weight_cap: 0.25, uncommon_weight: 0.32 },
     scoring: { win_points: 55, fight_points: 14, hp_bonus: 7, win_bonus: 28 },
-    minimum_score: 2340,
+    minimum_score: 2000,
   },
   2: {
     level: 2,
@@ -29,7 +29,7 @@ const LEVELS = {
     enemy: { hp_start: 16, hp_step: 2.5, atk_start: 7, atk_step: 0.55, buff_strength: 2 },
     offer: { rare_weight: 0.12, rare_weight_step: 0.015, rare_weight_cap: 0.3, uncommon_weight: 0.34 },
     scoring: { win_points: 60, fight_points: 16, hp_bonus: 8, win_bonus: 30 },
-    minimum_score: 3920,
+    minimum_score: 3400,
   },
 };
 

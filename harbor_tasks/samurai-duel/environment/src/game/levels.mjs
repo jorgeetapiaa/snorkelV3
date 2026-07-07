@@ -22,7 +22,7 @@ const LEVELS = {
     open_mult: 1.25,
     riposte_mult: 1.25,
     scoring: { defeat_points: 120, level_points: 4, clear_bonus: 40, survivor_bonus: 150, hp_bonus: 80 },
-    minimum_score: 4650,
+    minimum_score: 4200,
   },
   2: {
     level: 2,
@@ -40,7 +40,7 @@ const LEVELS = {
     open_mult: 1.3,
     riposte_mult: 1.3,
     scoring: { defeat_points: 140, level_points: 5, clear_bonus: 50, survivor_bonus: 170, hp_bonus: 90 },
-    minimum_score: 9750,
+    minimum_score: 9000,
   },
 };
 
