@@ -1,0 +1,7 @@
+# Tank Platoon Skirmish Simulator
+
+This repository contains a small HTTP simulator for a deterministic tank-platoon skirmish. The player commands a platoon of tanks through a fixed gauntlet of enemy vehicles, fighting them one engagement at a time. Each turn the active tank takes a single action, firing armor-piercing or high-explosive rounds, popping smoke, taking a hull-down position, maneuvering to a flank, spotting, or rotating a fresh tank to the front, and the current enemy fires back. Armor facing, penetration, concealment, and ammunition all follow the rules documented here.
+
+The simulator is deterministic for a given level, seed, and sequence of actions. Every enemy's archetype and stats are derived from the seed and its position in the gauntlet, and every hit check and damage roll is keyed to its turn, so the same actions against the same gauntlet always play out the same way and a planner can foresee the whole skirmish from the seed. A run is driven over the HTTP API. Runtime logs under runtime/ are diagnostic and the HTTP responses are the authoritative state.
+
+The source under src/ is organised as follows: src/server.mjs is the HTTP layer, src/game/levels.mjs holds the per-level configuration, src/game/index.mjs builds the gauntlet and resolves each turn, src/game/combat.mjs holds the penetration and damage formulas, src/game/stateView.mjs renders the public state, and src/game/data holds the tank templates and the enemy generator. The action and state shapes are in schemas/, and a state fragment and an action example are in examples/.

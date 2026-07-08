@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tank Platoon Public State",
+  "type": "object",
+  "required": ["level", "seed", "engagement", "status", "score", "platoon", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "skirmish_name": { "type": "string" },
+    "engagements_total": { "type": "integer" },
+    "engagement": { "type": "integer" },
+    "turn": { "type": "integer" },
+    "turn_cap": { "type": "integer" },
+    "engagement_turns": { "type": "integer" },
+    "status": { "type": "string", "enum": ["active", "complete"] },
+    "end_reason": {
+      "type": ["string", "null"],
+      "enum": ["gauntlet_cleared", "platoon_lost", "stalemate", null]
+    },
+    "score": { "type": "number" },
+    "minimum_score": { "type": "number" },
+    "defeated": { "type": "integer" },
+    "bounty_total": { "type": "number" },
+    "active": { "type": "integer" },
+    "platoon": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "class", "hp", "alive", "hull_armor", "turret_armor", "gun_pen", "ammo"],
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "class": { "type": "string" },
+          "active": { "type": "boolean" },
+          "hp": { "type": "integer" },
+          "max_hp": { "type": "integer" },
+          "hull_armor": { "type": "integer" },
+          "turret_armor": { "type": "integer" },
+          "gun_pen": { "type": "integer" },
+          "ap_damage": { "type": "integer" },
+          "he_damage": { "type": "integer" },
+          "accuracy": { "type": "number" },
+          "optics": { "type": "number" },
+          "gun_cooldown": { "type": "integer" },
+          "ammo": { "type": "object" },
+          "alive": { "type": "boolean" }
+        }
+      }
+    },
+    "stance": { "type": ["object", "null"] },
+    "current_enemy": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["index", "archetype", "hp", "front_armor", "side_armor", "gun_pen"],
+          "properties": {
+            "index": { "type": "integer" },
+            "archetype": { "type": "string", "enum": ["light", "medium", "heavy", "infantry"] },
+            "soft": { "type": "boolean" },
+            "hp": { "type": "integer" },
+            "max_hp": { "type": "integer" },
+            "front_armor": { "type": "integer" },
+            "side_armor": { "type": "integer" },
+            "turret_armor": { "type": "integer" },
+            "gun_pen": { "type": "integer" },
+            "ap_damage": { "type": "integer" },
+            "he_damage": { "type": "integer" },
+            "accuracy": { "type": "number" },
+            "fire_cooldown": { "type": "integer" },
+            "cooldown_remaining": { "type": "integer" },
+            "concealment": { "type": "number" },
+            "bounty": { "type": "number" }
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+    "roster": { "type": "array", "items": { "type": "object" } },
+    "combat_model": { "type": "object" },
+    "last_event": { "type": ["object", "null"] },
+    "server_info": { "type": "object" }
+  }
+}
