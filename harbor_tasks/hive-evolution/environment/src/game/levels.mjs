@@ -29,7 +29,7 @@ const LEVELS = {
       speed_grow: 0.7,
     },
     score: { wave_base: 100, wave_grow: 20 },
-    minimum_score: 2400,
+    minimum_score: 2780,
   },
   2: {
     level: 2,
@@ -53,7 +53,7 @@ const LEVELS = {
       speed_grow: 0.8,
     },
     score: { wave_base: 120, wave_grow: 24 },
-    minimum_score: 4500,
+    minimum_score: 5100,
   },
 };
 
