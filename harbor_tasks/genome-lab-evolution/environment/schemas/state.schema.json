@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Genome Lab Evolution Public State",
+  "type": "object",
+  "required": ["level", "seed", "generation", "status", "score", "culture", "viability_hp", "server_info"],
+  "properties": {
+    "level": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "run_name": { "type": "string" },
+    "generations_total": { "type": "integer" },
+    "generation": { "type": "integer" },
+    "status": { "type": "string", "enum": ["active", "complete"] },
+    "end_reason": {
+      "type": ["string", "null"],
+      "enum": ["lineage_triumphant", "overrun", "culture_collapsed", null]
+    },
+    "score": { "type": "number" },
+    "minimum_score": { "type": "number" },
+    "generations_cleared": { "type": "integer" },
+    "generation_points_total": { "type": "number" },
+    "research_points": { "type": "integer" },
+    "nutrients": { "type": "integer" },
+    "nutrient_cap": { "type": "integer" },
+    "drift": { "type": "number" },
+    "viability_hp": { "type": "integer" },
+    "viability_max": { "type": "integer" },
+    "viability_regen": { "type": "integer" },
+    "culture": {
+      "type": "object",
+      "required": ["roles", "genes", "stats"],
+      "properties": {
+        "roles": {
+          "type": "object",
+          "required": ["collectors", "defenders", "curators"],
+          "properties": {
+            "collectors": { "type": "integer" },
+            "defenders": { "type": "integer" },
+            "curators": { "type": "integer" }
+          }
+        },
+        "genes": { "type": "object" },
+        "specialization": { "type": ["string", "null"] },
+        "stats": { "type": "object" }
+      }
+    },
+    "income_preview": { "type": "object" },
+    "current_trial": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["index", "archetype", "hp", "attack", "armor", "speed"],
+          "properties": {
+            "index": { "type": "integer" },
+            "archetype": { "type": "string", "enum": ["heat", "predator", "pathogen"] },
+            "hp": { "type": "integer" },
+            "attack": { "type": "integer" },
+            "armor": { "type": "integer" },
+            "speed": { "type": "integer" }
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+    "roster": { "type": "array", "items": { "type": ["object", "null"] } },
+    "gene_menu": { "type": "object" },
+    "lineages": { "type": "array", "items": { "type": "string" } },
+    "role_catalog": { "type": "object" },
+    "archetypes": { "type": "object" },
+    "round_cap": { "type": "integer" },
+    "inbreeding_safe": { "type": "number" },
+    "last_trial": { "type": ["object", "null"] },
+    "server_info": { "type": "object" }
+  }
+}

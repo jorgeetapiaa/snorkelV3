@@ -16,4 +16,4 @@ Combat couples element matching to reactions and a mana economy. Each challenger
 
 The seeded run is already started when a solver is invoked, so read /state rather than starting a new game. Passing runs end with status complete.
 
-Write two solvers, one per gauntlet, each reading /state to discover which level it is on. Implement /app/solver.mjs for level 1, an eight-bout gauntlet against warded challengers starting with 268 health, reaching a final score of at least 1750. Implement /app/solver2.mjs for level 2, a ten-bout gauntlet against the strongest archons, reaching at least 2760. Each solver is run on its own as node /app/solverN.mjs <base_url> against a fresh seeded run of its level.
+Write two solvers, one per gauntlet, each reading /state to discover which level it is on. Implement /app/solver.mjs for level 1, an eight-bout gauntlet against warded challengers starting with 272 health, reaching a final score of at least 1735. Implement /app/solver2.mjs for level 2, a ten-bout gauntlet against the strongest archons, reaching at least 2753. Each solver is run on its own as node /app/solverN.mjs <base_url> against a fresh seeded run of its level.

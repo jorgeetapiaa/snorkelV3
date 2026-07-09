@@ -27,14 +27,14 @@ def bout_detail(state: dict[str, Any]) -> str:
 LEVELS = [
     SpellForgeLevel(
         level=1,
-        minimum_score=1750,
+        minimum_score=1735,
         seed_file="scored_seeds_m1.json",
         report_name="spell_forge_l1",
         ledger_detail=bout_detail,
     ),
     SpellForgeLevel(
         level=2,
-        minimum_score=2760,
+        minimum_score=2753,
         seed_file="scored_seeds_m2.json",
         report_name="spell_forge_l2",
         ledger_detail=bout_detail,

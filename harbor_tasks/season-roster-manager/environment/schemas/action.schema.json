@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Season Roster Manager Actions",
+  "oneOf": [
+    {
+      "title": "new_game",
+      "type": "object",
+      "required": ["seed"],
+      "properties": {
+        "seed": { "type": "integer", "minimum": 0, "maximum": 2147483647 }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "action",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["sign", "release", "start", "rest", "scout", "develop", "play"]
+        },
+        "index": { "type": "integer", "minimum": 0, "maximum": 63 }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

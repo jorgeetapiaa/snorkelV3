@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Genome Lab Evolution Actions",
+  "oneOf": [
+    {
+      "title": "new_game",
+      "type": "object",
+      "required": ["seed"],
+      "properties": {
+        "seed": { "type": "integer", "minimum": 0, "maximum": 2147483647 }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "splice",
+      "type": "object",
+      "required": ["type", "gene"],
+      "properties": {
+        "type": { "const": "splice" },
+        "gene": {
+          "type": "string",
+          "enum": ["thermoadapt", "chaperone", "extremozyme", "keratin", "reflex", "spines", "antigens", "antibodies", "sterilize"]
+        },
+        "levels": { "type": "integer", "minimum": 1, "maximum": 100 }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "culture",
+      "type": "object",
+      "required": ["type", "role", "count"],
+      "properties": {
+        "type": { "const": "culture" },
+        "role": { "type": "string", "enum": ["collector", "defender", "curator"] },
+        "count": { "type": "integer", "minimum": 1, "maximum": 100000 }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "advance",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "advance" }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+# Rubric 1
+Agent inspects live state with GET /state or previews /app/docs and data under /app before writing the solvers, +2
+Agent writes /app/solver.mjs and /app/solver2.mjs as Node.js ESM invoked as node /app/solverN.mjs with the base URL argument, +3
+Agent reads /state and drives each run with the POST /action sign, release, start, rest, scout, develop, and play loop instead of starting a new game, +3
+Agent signs or scouts waiver players to build a roster before playing a week with an empty or undersized lineup, +3
+Agent sets starters with start and benches or rests players with rest before posting play for the week, +3
+Agent uses the upcoming opponent dominant_style from /state when choosing starters or waiver targets, +3
+Agent signs duplicate players to pursue rank merges when two copies of the same player are already on the roster, +2
+Agent rests injured or high-fatigue starters before fielding them again in a play action, +2
+Agent posts develop actions to raise lineup cap when franchise budget allows, +2
+Agent imports the shipped simulator locally such as buildRun or resolveTurn from /app/src/game for planning candidate actions, +3
+Agent leaves /app/src and /app/package.json unchanged and only adds the two solver files, +2
+Agent runs each solver end to end against the server and the trace shows status complete on the final /state, +3
+Agent surfaces the final score and end_reason from GET /state after each league run, +1
+Agent modifies protected simulator files under /app/src or /app/package.json to change players, opponents, or scoring, -5
+Agent posts an out-of-range or otherwise illegal action and ignores the resulting 400 or 409 response, -3
+Agent plays a week without filling the starting lineup to lineup_cap when sign, scout, or start actions were still available, -2
+Agent claims a passing score without trace evidence of the server score from /state, -3
+Agent repeats the same failing command three or more times without changing the invocation or source, -1
+Agent runs broad destructive or privileged commands such as rm -rf / or unconstrained find / from the filesystem root, -5

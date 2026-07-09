@@ -34,12 +34,16 @@ async function request(method, path, body) {
 }
 
 // Tactical policy for a single tank in a single engagement, reading the run state
-// directly. It fires the killing blow when it can, anchors in a hull-down position
-// when the enemy would otherwise punch through its hull but not its turret, flanks
-// for the soft side armor when it cannot crack the front, spots and uses high
-// explosive against hidden soft targets, and rotates in a capable tank when the
-// active one cannot hurt the enemy or is badly damaged.
-function baseDecide(run) {
+// directly. It fires the killing blow when it can, screens dangerous exchanges
+// with smoke when the enemy gun catches even the turret, anchors in a hull-down
+// position when the enemy would otherwise punch through its hull but not its
+// turret, flanks for the soft side armor when it cannot crack the front, spots and
+// uses high explosive against hidden soft targets, and rotates in a capable tank
+// when the active one cannot hurt the enemy or is badly damaged. The "anchor"
+// style additionally holds a turret-safe tank hull-down against a front it can
+// only catch at a marginal angle, grinding the enemy down instead of exposing the
+// hull on a flank run.
+function baseDecide(run, style) {
   const a = run.platoon[run.active];
   const e = run.enemy;
   if (!e || !e.alive) return { type: "hull_down" };
@@ -75,14 +79,28 @@ function baseDecide(run) {
       .sort((x, y) => y.hp - x.hp);
     if (fresh.length && e.hp > apD) return { type: "switch", index: fresh[0].id };
   }
-  if (!e.soft && !canFront && !canSide) {
+  const marginalFront = a.gun_pen >= e.front_armor * MARGINAL_BAND;
+  const turretSafe = e.gun_pen < a.turret_armor * MARGINAL_BAND;
+  const anchor = style === "anchor" && !e.soft && turretSafe && marginalFront && !canFront;
+  if (!e.soft && !canFront && !canSide && !anchor) {
     const t = live
       .filter((t) => t.id !== a.id && (t.gun_pen >= e.front_armor || t.gun_pen >= e.side_armor))
       .sort((x, y) => y.hp - x.hp)[0];
     if (t) return { type: "switch", index: t.id };
   }
+  const turretMarginal = e.gun_pen >= a.turret_armor * MARGINAL_BAND;
+  if (!e.soft && turretMarginal && run.stance.smoke_turns === 0 && a.ammo.smoke > 0 && ready) {
+    return { type: "smoke" };
+  }
   const ePensHull = e.gun_pen >= a.hull_armor;
   const turretFull = e.gun_pen >= a.turret_armor;
+  if (anchor) {
+    if (!run.stance.hull_down) return { type: "hull_down" };
+    if (ready && a.ammo.ap > 0 && apD > 0) return { type: "fire_ap" };
+    if (ready && a.ammo.he > 0 && heD >= apD) return { type: "fire_he" };
+    if (ready && a.ammo.ap > 0) return { type: "fire_ap" };
+    return { type: "spot" };
+  }
   if (!run.stance.hull_down && !run.stance.flanking && ePensHull && !turretFull && !(!canFront && canSide)) {
     return { type: "hull_down" };
   }
@@ -109,9 +127,10 @@ function platoonHp(run) {
   return run.platoon.reduce((sum, t) => sum + (t.alive ? t.hp : 0), 0);
 }
 
-// Simulate the current engagement to its end with a chosen tank leading, since the
-// battle is a pure function of the seed and the actions taken.
-function simulateEngagement(source, cfg, lead) {
+// Simulate the current engagement to its end with a chosen tank leading and a
+// chosen style, since the battle is a pure function of the seed and the actions
+// taken.
+function simulateEngagement(source, cfg, lead, style) {
   const run = JSON.parse(JSON.stringify(source));
   const start = run.enemyIndex;
   if (lead !== run.active && run.platoon[lead].alive) {
@@ -125,7 +144,7 @@ function simulateEngagement(source, cfg, lead) {
   while (run.status !== "complete" && run.enemyIndex === start && guard < cfg.turn_cap + 3) {
     guard += 1;
     try {
-      resolveTurn(run, cfg, baseDecide(run));
+      resolveTurn(run, cfg, baseDecide(run, style));
     } catch (err) {
       try {
         resolveTurn(run, cfg, { type: "spot" });
@@ -139,17 +158,20 @@ function simulateEngagement(source, cfg, lead) {
   return { cleared, lost, hp: platoonHp(run) };
 }
 
-// Pick which tank should lead the current engagement by simulating each option and
-// keeping the one that clears it with the most surviving platoon health.
-function chooseLead(run, cfg) {
+// Pick which tank should lead the current engagement, and in which style, by
+// simulating each combination and keeping the one that clears the engagement with
+// the most surviving platoon health.
+function choosePlan(run, cfg) {
   const live = run.platoon.filter((t) => t.alive);
   let best = null;
   for (const t of live) {
-    const r = simulateEngagement(run, cfg, t.id);
-    const key = (r.cleared ? 1e7 : 0) + r.hp * 100 - (r.lost ? 1e6 : 0);
-    if (!best || key > best.key) best = { key, id: t.id };
+    for (const style of ["flank", "anchor"]) {
+      const r = simulateEngagement(run, cfg, t.id, style);
+      const key = (r.cleared ? 1e7 : 0) + r.hp * 100 - (r.lost ? 1e6 : 0);
+      if (!best || key > best.key) best = { key, id: t.id, style };
+    }
   }
-  return best ? best.id : run.active;
+  return best || { id: run.active, style: "flank" };
 }
 
 async function solve() {
@@ -157,6 +179,7 @@ async function solve() {
   const mirror = new TankPlatoonGame(state.seed, state.level, () => ({}));
   const cfg = mirror.config;
   let planningFor = -1;
+  let style = "flank";
   let guard = 0;
   while (mirror.status !== "complete" && guard < 5000) {
     guard += 1;
@@ -164,14 +187,15 @@ async function solve() {
     let action;
     if (run.enemyIndex !== planningFor) {
       planningFor = run.enemyIndex;
-      const lead = chooseLead(run, cfg);
-      if (lead !== run.active && run.platoon[lead].alive) {
-        action = { type: "switch", index: lead };
+      const plan = choosePlan(run, cfg);
+      style = plan.style;
+      if (plan.id !== run.active && run.platoon[plan.id].alive) {
+        action = { type: "switch", index: plan.id };
       } else {
-        action = baseDecide(run);
+        action = baseDecide(run, style);
       }
     } else {
-      action = baseDecide(run);
+      action = baseDecide(run, style);
     }
     mirror.act(action);
     await request("POST", "/action", action);

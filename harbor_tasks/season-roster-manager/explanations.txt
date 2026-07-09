@@ -1,0 +1,8 @@
+Difficulty Explanation:
+Agents must reverse engineer a multi-system sports franchise simulator from docs and state alone, then write HTTP clients that balance salary cap, chemistry, style matchups, fatigue, and injuries across a full season. The two league levels use different schedules and score bars, so one generic heuristic rarely clears both without reading opponent styles and roster constraints carefully. Near-optimal play requires simulating possession outcomes and planning waiver moves several weeks ahead.
+
+Solution Explanation:
+The oracle rebuilds each run locally with buildRun and resolveTurn, mirroring the shipped engine so shop and opponent sequences stay deterministic. It greedily fields the best starting lineup against the upcoming opponent dominant style, signs waiver players that improve simulated match value, develops lineup cap on schedule, and scouts when losing. Fatigued or injured starters are rested before high-stakes weeks so possession ratings stay strong through the season.
+
+Verification Explanation:
+The verifier hash-locks the simulator under /app/src, starts a verifier-owned server per hidden seed, runs solver.mjs or solver2.mjs, and checks status complete plus a per-level minimum score on every case. Level 1 and level 2 use separate seed lists and score bars tuned to oracle performance so passing requires strong roster management rather than barely finishing the season.
