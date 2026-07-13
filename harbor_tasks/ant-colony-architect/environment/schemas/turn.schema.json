@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Colony policy turn",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["type", "chamber"],
+      "properties": {
+        "type": { "const": "dig" },
+        "chamber": {
+          "type": "string",
+          "enum": [
+            "palisade",
+            "moat",
+            "vault",
+            "formic",
+            "acid",
+            "spore",
+            "galleries",
+            "broodcomb",
+            "warren"
+          ]
+        },
+        "levels": { "type": "integer", "minimum": 1, "maximum": 100 }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": ["type", "caste", "count"],
+      "properties": {
+        "type": { "const": "brood" },
+        "caste": {
+          "type": "string",
+          "enum": ["forager", "soldier", "major"]
+        },
+        "count": { "type": "integer", "minimum": 1, "maximum": 100000 }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "advance" }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

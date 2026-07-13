@@ -1,29 +1,24 @@
-FROM public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:f3a68cf41a855d227d1b0ab832bed9749469ef38cf4f58182fb8c893bc462383
+FROM public.ecr.aws/docker/library/python:3.13-slim-bookworm@sha256:01f42367a0a94ad4bc17111776fd66e3500c1d87c15bbd6055b7371d39c124fb
 
-ENV NODE_ENV=production
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
   asciinema \
-  python3 \
-  python3-venv \
   tmux \
   && rm -rf /var/lib/apt/lists/*
 
-RUN python3 -m venv /opt/merchant-caravan-verifier \
-  && /opt/merchant-caravan-verifier/bin/pip install --no-cache-dir \
+RUN python -m venv /opt/caravan-verifier \
+  && /opt/caravan-verifier/bin/pip install --no-cache-dir \
     pytest==8.4.1 \
-    pytest-json-ctrf==0.3.5 \
-    requests==2.32.3
+    pytest-json-ctrf==0.3.5
 
-ENV PATH="/opt/merchant-caravan-verifier/bin:${PATH}"
+ENV PATH="/opt/caravan-verifier/bin:${PATH}" \
+    PYTHONPATH="/app"
 
-RUN mkdir -p /app/runtime /app/src
-COPY package.json /app/package.json
-COPY src /app/src
-COPY docs /app/docs
-COPY schemas /app/schemas
-COPY examples /app/examples
+COPY caravan_rules/ /app/caravan_rules/
+COPY trading-manual/ /app/trading-manual/
+COPY market-data/ /app/market-data/
+COPY examples/ /app/examples/
+COPY --chmod=0755 bin/replay-caravan /app/bin/replay-caravan
 
-EXPOSE 8821
 CMD ["sleep", "infinity"]

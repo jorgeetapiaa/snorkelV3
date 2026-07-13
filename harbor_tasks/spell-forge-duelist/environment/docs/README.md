@@ -1,7 +1,0 @@
-# Spell Forge Duelist Simulator
-
-This repository contains a small HTTP simulator for a deterministic spell-forge duel gauntlet. A mage faces a fixed sequence of challengers one bout at a time. Before each bout the mage forges a spellbook out of runes, and then the bout resolves automatically: the two combatants trade turns until one falls or the round cap is reached. The mage's spells, their elements, their reactions, and the challenger profiles all follow the rules documented here.
-
-The simulator is deterministic for a given level, seed, and sequence of actions. Every challenger's stats, element weakness, and resistance are derived from the seed and the bout index, and a duel is a pure function of the mage's carried health, the challenger, and the forged spellbook, so the same book against the same challenger always plays out the same way. A run is driven over the HTTP API. Runtime logs under runtime/ are diagnostic and the HTTP responses are the authoritative state.
-
-The source under src/ is organised as follows: src/server.mjs is the HTTP layer, src/game/levels.mjs holds the per-level configuration, src/game/index.mjs builds the gauntlet and runs the turn loop, src/game/forge.mjs compiles a spellbook from runes, src/game/duel.mjs is the deterministic duel engine, src/game/stateView.mjs renders the public state, and src/game/data holds the rune catalogue, the elemental reaction table, and the challenger generator. The action and state shapes are in schemas/, and a state fragment and an action example are in examples/.

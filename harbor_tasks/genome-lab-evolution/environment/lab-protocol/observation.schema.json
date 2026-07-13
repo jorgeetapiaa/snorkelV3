@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "genome-lab-observation.schema.json",
+  "title": "Genome lab generation observation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "protocol",
+    "turn_id",
+    "generation",
+    "generations_total",
+    "assay",
+    "culture",
+    "stores",
+    "adaptations",
+    "last_result",
+    "legal"
+  ],
+  "properties": {
+    "type": { "const": "observation" },
+    "protocol": { "const": "genome-lab-jsonl-v1" },
+    "turn_id": { "type": "string", "pattern": "^turn-[0-9]{2}$" },
+    "generation": { "type": "integer", "minimum": 1, "maximum": 18 },
+    "generations_total": { "const": 18 },
+    "assay": { "$ref": "#/$defs/assay" },
+    "culture": { "$ref": "#/$defs/culture" },
+    "stores": { "$ref": "#/$defs/stores" },
+    "adaptations": { "$ref": "#/$defs/adaptations" },
+    "last_result": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/result" }
+      ]
+    },
+    "legal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commitment_max", "edit_costs"],
+      "properties": {
+        "commitment_max": { "type": "integer", "minimum": 0, "maximum": 4 },
+        "edit_costs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["folding", "barrier", "immune", "dormancy"],
+          "properties": {
+            "folding": { "type": "integer", "minimum": 5 },
+            "barrier": { "type": "integer", "minimum": 5 },
+            "immune": { "type": "integer", "minimum": 5 },
+            "dormancy": { "type": "integer", "minimum": 5 }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "assay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protein_misfolding", "membrane_leak", "foreign_dna", "atp_debt"],
+      "properties": {
+        "protein_misfolding": { "type": "integer", "minimum": 0, "maximum": 9 },
+        "membrane_leak": { "type": "integer", "minimum": 0, "maximum": 9 },
+        "foreign_dna": { "type": "integer", "minimum": 0, "maximum": 9 },
+        "atp_debt": { "type": "integer", "minimum": 0, "maximum": 9 }
+      }
+    },
+    "culture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["integrity", "population", "diversity"],
+      "properties": {
+        "integrity": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "population": { "type": "integer", "minimum": 0 },
+        "diversity": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "stores": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["energy", "evidence"],
+      "properties": {
+        "energy": { "type": "integer", "minimum": 0, "maximum": 14 },
+        "evidence": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "adaptations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["folding", "barrier", "immune", "dormancy"],
+      "properties": {
+        "folding": { "type": "integer", "minimum": 0 },
+        "barrier": { "type": "integer", "minimum": 0 },
+        "immune": { "type": "integer", "minimum": 0 },
+        "dormancy": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "turn_id",
+        "damage",
+        "shield",
+        "burden",
+        "score_gain",
+        "response_was_dominant"
+      ],
+      "properties": {
+        "turn_id": { "type": "string" },
+        "damage": { "type": "integer", "minimum": 0 },
+        "shield": { "type": "integer", "minimum": 0 },
+        "burden": { "type": "integer", "minimum": 0 },
+        "score_gain": { "type": "integer" },
+        "response_was_dominant": { "type": "boolean" }
+      }
+    }
+  }
+}

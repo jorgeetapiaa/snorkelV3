@@ -1,9 +1,15 @@
 #!/bin/bash
 set -uo pipefail
 
+if [ "$PWD" = "/" ]; then
+    echo "Error: No working directory set. Please set a WORKDIR in your Dockerfile before running this script."
+    mkdir -p /logs/verifier
+    echo 0 > /logs/verifier/reward.txt
+    exit 0
+fi
+
 mkdir -p /logs/verifier
 
-set +e
 python -m pytest \
   -o cache_dir=/tmp/pytest_cache \
   --ctrf /logs/verifier/ctrf.json \

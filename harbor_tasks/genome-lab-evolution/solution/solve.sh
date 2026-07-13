@@ -4,171 +4,148 @@ set -euo pipefail
 APP_DIR="${APP_DIR:-/app}"
 mkdir -p "$APP_DIR"
 
-write_solver() {
-  local target="$1"
-  cat > "$target" <<'JS'
-import { buildRun, resolveTurn } from "/app/src/game/index.mjs";
-import { cultureValue } from "/app/src/game/data/roles.mjs";
-import { LINEAGES, LINEAGE_TIER, GENES, canSplice } from "/app/src/game/data/genes.mjs";
+cat > "$APP_DIR/lab-controller.mjs" <<'JS'
+import readline from "node:readline";
 
-const baseUrl = process.argv[2];
-if (!baseUrl) throw new Error("Usage: node <solver> <base_url>");
+const responseSignals = {
+  folding: "protein_misfolding",
+  barrier: "membrane_leak",
+  immune: "foreign_dna",
+  dormancy: "atp_debt",
+};
+const responses = Object.keys(responseSignals);
+const history = Object.fromEntries(responses.map((name) => [name, 0]));
 
-async function request(method, path, body) {
-  const options = { method, headers: {} };
-  if (body !== undefined) {
-    options.headers["content-type"] = "application/json";
-    options.body = JSON.stringify(body);
+function assayTotal(observation) {
+  return Object.values(observation.assay).reduce((sum, value) => sum + value, 0);
+}
+
+function projectedDamage(observation, response, commitment, mode, edited) {
+  const values = Object.values(observation.assay);
+  const total = values.reduce((sum, value) => sum + value, 0);
+  const primary = observation.assay[responseSignals[response]];
+  const level = observation.adaptations[response] + (edited === response ? 1 : 0);
+  const modeBonus = { contain: 6, sample: 2, propagate: 0 }[mode];
+  const burden = 2 * total + Math.max(...values);
+  const shield =
+    4 +
+    modeBonus +
+    commitment * (1 + level) +
+    2 * primary +
+    Math.floor((total - primary) / 3) +
+    level * primary;
+  return Math.max(0, burden - shield);
+}
+
+function chooseResponse(observation) {
+  for (const response of responses) {
+    history[response] += observation.assay[responseSignals[response]];
   }
-  const response = await fetch(`${baseUrl}${path}`, options);
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${method} ${path} ${response.status}: ${text}`);
-  return JSON.parse(text);
+  return responses.reduce((best, response) => {
+    const signal = observation.assay[responseSignals[response]];
+    const bestSignal = observation.assay[responseSignals[best]];
+    if (signal !== bestSignal) return signal > bestSignal ? response : best;
+    const level = observation.adaptations[response];
+    const bestLevel = observation.adaptations[best];
+    if (level !== bestLevel) return level > bestLevel ? response : best;
+    return history[response] > history[best] ? response : best;
+  });
 }
 
-const RATIOS = [
-  { d: 0.5, c: 0.3, u: 0.2 },
-  { d: 0.65, c: 0.2, u: 0.15 },
-  { d: 0.4, c: 0.4, u: 0.2 },
-  { d: 0.45, c: 0.25, u: 0.3 },
-];
-
-function planCulture(nutrients, ratio) {
-  const actions = [];
-  const budget = nutrients;
-  const curators = Math.floor(Math.floor(budget * ratio.u) / 3);
-  let rem = budget - curators * 3;
-  const defenderShare = ratio.d / (ratio.d + ratio.c || 1);
-  const defenders = Math.floor(rem * defenderShare);
-  const collectors = rem - defenders;
-  if (curators > 0) actions.push({ role: "curator", count: curators });
-  if (defenders > 0) actions.push({ role: "defender", count: defenders });
-  if (collectors > 0) actions.push({ role: "collector", count: collectors });
-  return actions;
-}
-
-function planSplices(genes, rp, spec) {
-  const t = { ...genes };
-  let m = rp;
-  const out = [];
-  const others = LINEAGES.filter((b) => b !== spec);
-  const desired = [
-    LINEAGE_TIER[spec][1],
-    LINEAGE_TIER[spec][2],
-    LINEAGE_TIER[spec][3],
-    ...others.map((b) => LINEAGE_TIER[b][1]),
-  ];
-  for (let guard = 0; guard < 500; guard += 1) {
-    const cands = desired.filter((id) => {
-      const lv = t[id] || 0;
-      const cap = GENES[id].lineage === spec ? 20 : 3;
-      if (lv >= cap) return false;
-      if (!canSplice(t, id).ok) return false;
-      return lv + 1 <= m;
-    });
-    if (!cands.length) break;
-    let pick = cands[0];
-    for (const id of cands) {
-      const c = (t[id] || 0) + 1;
-      const bc = (t[pick] || 0) + 1;
-      if (c < bc) {
-        pick = id;
-        continue;
-      }
-      if (c > bc) continue;
-      const sa = GENES[id].lineage === spec;
-      const sb = GENES[pick].lineage === spec;
-      if (sa !== sb) {
-        if (sa) pick = id;
-        continue;
-      }
-      if (GENES[id].tier < GENES[pick].tier) pick = id;
-    }
-    t[pick] = (t[pick] || 0) + 1;
-    m -= t[pick];
-    out.push(pick);
-  }
-  return out;
-}
-
-function freshRun(cfg, seed, roster) {
-  return {
-    seed,
-    cfg,
-    generations: cfg.generations,
-    roster,
-    generation: 0,
-    culture: { roles: { ...cfg.start }, genes: {} },
-    viability_hp: cfg.viability_max,
-    viability_max: cfg.viability_max,
-    research_points: cfg.start_rp,
-    nutrients: cfg.start_nutrients,
-    generations_cleared: 0,
-    generation_points_total: 0,
-    status: "active",
-    end_reason: null,
-    score: cultureValue(cfg.start),
-    last_trial: null,
-  };
-}
-
-function simulatePolicy(cfg, seed, roster, spec, ratio) {
-  const run = freshRun(cfg, seed, roster);
-  let guard = 0;
-  while (run.status === "active" && guard < 400) {
-    guard += 1;
-    for (const a of planCulture(run.nutrients, ratio)) resolveTurn(run, cfg, { type: "culture", ...a });
-    for (const gene of planSplices(run.culture.genes, run.research_points, spec)) {
-      resolveTurn(run, cfg, { type: "splice", gene, levels: 1 });
-    }
-    resolveTurn(run, cfg, { type: "advance" });
-  }
-  return { survived: run.end_reason === "lineage_triumphant", score: run.score };
-}
-
-function chooseBest(cfg, seed, roster) {
-  let best = null;
-  for (const spec of LINEAGES) {
-    for (const ratio of RATIOS) {
-      const r = simulatePolicy(cfg, seed, roster, spec, ratio);
-      const better =
-        !best ||
-        (r.survived && !best.result.survived) ||
-        (r.survived === best.result.survived && r.score > best.result.score);
-      if (better) best = { spec, ratio, result: r };
-    }
-  }
-  return best;
-}
-
-async function solve() {
-  let state = await request("GET", "/state");
-  const { cfg, roster } = buildRun(state.level, state.seed);
-  const plan = chooseBest(cfg, state.seed, roster);
-  while (state.status === "active") {
-    for (const a of planCulture(state.nutrients, plan.ratio)) {
-      state = await request("POST", "/action", { type: "culture", ...a });
-    }
-    for (const gene of planSplices(state.culture.genes, state.research_points, plan.spec)) {
-      state = await request("POST", "/action", { type: "splice", gene, levels: 1 });
-    }
-    state = await request("POST", "/action", { type: "advance" });
-  }
-  const final = await request("GET", "/state");
-  console.log(
-    `solver level=${final.level} seed=${final.seed} score=${final.score} ` +
-      `spec=${plan.spec} generations_cleared=${final.generations_cleared}/${final.generations_total} ` +
-      `status=${final.status} end_reason=${final.end_reason}`,
+function chooseEdit(observation, response) {
+  const affordable = responses.filter(
+    (name) => observation.legal.edit_costs[name] <= observation.stores.evidence,
+  );
+  if (affordable.includes(response)) return response;
+  if (affordable.length === 0) return null;
+  return affordable.reduce((best, name) =>
+    history[name] > history[best] ? name : best,
   );
 }
 
-solve().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
-JS
-  chmod +x "$target" 2>/dev/null || true
+function leastCommitment(observation, response, mode, edit, targetDamage) {
+  for (let amount = 0; amount <= observation.legal.commitment_max; amount += 1) {
+    if (projectedDamage(observation, response, amount, mode, edit) <= targetDamage) {
+      return amount;
+    }
+  }
+  return observation.legal.commitment_max;
 }
 
-write_solver "$APP_DIR/solver.mjs"
-write_solver "$APP_DIR/solver2.mjs"
+function decide(observation) {
+  const response = chooseResponse(observation);
+  const edit = chooseEdit(observation, response);
+  const maximum = observation.legal.commitment_max;
+  const sampleDamage = projectedDamage(
+    observation,
+    response,
+    maximum,
+    "sample",
+    edit,
+  );
+  const propagateDamage = projectedDamage(
+    observation,
+    response,
+    maximum,
+    "propagate",
+    edit,
+  );
+  const { integrity, population, diversity } = observation.culture;
+  const { energy, evidence } = observation.stores;
+  const activeSignals = Object.values(observation.assay).filter(
+    (value) => value >= 3,
+  ).length;
+
+  let mode;
+  if (integrity < 42 || population < 22) {
+    mode = "contain";
+  } else if (diversity < 28 && sampleDamage <= 8) {
+    mode = "sample";
+  } else if (energy <= 5 && diversity > 24 && propagateDamage <= 13) {
+    mode = "propagate";
+  } else if (
+    population > 28 &&
+    diversity < 97 &&
+    sampleDamage <= 8 &&
+    (evidence < 7 || activeSignals > 1 || observation.generation % 4 === 0)
+  ) {
+    mode = "sample";
+  } else if (energy <= 6 && diversity > 24) {
+    mode = "propagate";
+  } else {
+    mode = "contain";
+  }
+
+  const targetDamage = mode === "contain" ? 1 : mode === "sample" ? 8 : 13;
+  const commitment =
+    mode === "propagate"
+      ? maximum
+      : leastCommitment(observation, response, mode, edit, targetDamage);
+  return {
+    type: "action",
+    turn_id: observation.turn_id,
+    mode,
+    response,
+    commitment,
+    edit,
+  };
+}
+
+const input = readline.createInterface({
+  input: process.stdin,
+  crlfDelay: Infinity,
+});
+
+input.on("line", (line) => {
+  if (!line.trim()) return;
+  const observation = JSON.parse(line);
+  const action = decide(observation);
+  process.stdout.write(`${JSON.stringify(action)}\n`);
+});
+
+input.on("close", () => {
+  process.exitCode = 0;
+});
+JS
+
+chmod +x "$APP_DIR/lab-controller.mjs"

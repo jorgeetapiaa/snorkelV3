@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Colony policy observation",
+  "type": "object",
+  "required": [
+    "tier",
+    "seed",
+    "raid",
+    "raids_total",
+    "status",
+    "score",
+    "score_target",
+    "forage",
+    "food",
+    "queen",
+    "colony",
+    "current_raid",
+    "raid_roster",
+    "chamber_menu"
+  ],
+  "properties": {
+    "tier": { "type": "string", "enum": ["trail", "river"] },
+    "seed": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+    "campaign_name": { "type": "string" },
+    "raid": { "type": "integer", "minimum": 1 },
+    "raids_total": { "type": "integer", "enum": [12, 16] },
+    "raids_cleared": { "type": "integer", "minimum": 0 },
+    "status": { "type": "string", "enum": ["active", "complete"] },
+    "end_reason": {
+      "type": ["string", "null"],
+      "enum": ["colony_triumphant", "queen_slain", "overrun", null]
+    },
+    "score": { "type": "number" },
+    "score_target": { "type": "number" },
+    "raid_points": { "type": "number" },
+    "forage": { "type": "integer", "minimum": 0 },
+    "food": { "type": "integer", "minimum": 0 },
+    "food_cap": { "type": "integer", "minimum": 0 },
+    "spoilage": { "type": "number", "minimum": 0, "maximum": 1 },
+    "queen": {
+      "type": "object",
+      "required": ["hp", "max_hp", "regen"],
+      "properties": {
+        "hp": { "type": "integer", "minimum": 0 },
+        "max_hp": { "type": "integer", "minimum": 1 },
+        "regen": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "colony": {
+      "type": "object",
+      "required": ["castes", "chambers", "specialization", "stats"],
+      "properties": {
+        "castes": {
+          "type": "object",
+          "required": ["foragers", "soldiers", "majors"]
+        },
+        "chambers": { "type": "object" },
+        "specialization": {
+          "type": ["string", "null"],
+          "enum": ["fortress", "chemical", "network", null]
+        },
+        "stats": { "type": "object" }
+      }
+    },
+    "income_preview": { "type": "object" },
+    "current_raid": { "type": ["object", "null"] },
+    "raid_roster": { "type": "array", "items": { "type": "object" } },
+    "chamber_menu": { "type": "object" },
+    "galleries": { "type": "array", "items": { "type": "string" } },
+    "caste_catalog": { "type": "object" },
+    "raid_archetypes": { "type": "object" },
+    "round_cap": { "type": "integer", "minimum": 1 },
+    "last_raid": { "type": ["object", "null"] }
+  }
+}

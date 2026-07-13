@@ -1,7 +1,0 @@
-# Genome Lab Evolution Simulator
-
-This repository contains a small HTTP simulator for a deterministic genome-lab evolution run. A growing culture survives a fixed sequence of environmental trials across generations. Between trials the lab spends research points on a branching gene tree and spends nutrients to grow its roles, and then each trial resolves automatically as an attrition battle between the culture and the environment. Gene lineages, role balance, culture viability, and trial archetypes all follow the rules documented here.
-
-The simulator is deterministic for a given level, seed, and sequence of actions. Every trial's archetype and stats are derived from the seed and the generation index, and a trial is a pure function of the culture's roles, its genes, its viability, and the environment, so the same culture against the same trial always plays out the same way and a planner can foresee the whole run from the seed. A run is driven over the HTTP API. Runtime logs under runtime/ are diagnostic and the HTTP responses are the authoritative state.
-
-The source under src/ is organised as follows: src/server.mjs is the HTTP layer, src/game/levels.mjs holds the per-level configuration, src/game/index.mjs builds the run and applies actions, src/game/combat.mjs is the deterministic trial-battle engine, src/game/stateView.mjs renders the public state, and src/game/data holds the gene tree, the role catalogue, and the trial generator. The action and state shapes are in schemas/, and a state fragment and an action example are in examples/.

@@ -1,71 +1,51 @@
-"""Verifier for the Merchant Caravan grand-tour trade route."""
+"""Behavioral verifier for the standalone caravan route planner."""
 
 from __future__ import annotations
 
-from typing import Any
+import os
+from pathlib import Path
 
 import pytest
 
-from common_merchant_caravan import (
-    MerchantCaravanRoute,
-    assert_frozen_hashes,
-    assert_solver_bundle,
-    ledger_text,
-    result_row,
-    verify_merchant_caravan_case,
+from bazaar_replay import (
+    APP_ROOT,
+    TEST_ROOT,
+    assert_protected_assets,
+    invoke_planner,
+    load_json,
+    replay_plan,
 )
 
-
-def route_detail(state: dict[str, Any]) -> str:
-    """Summarize one route's run outcome."""
-    return f"end={state.get('end_reason', '-')} gold={state.get('gold', '-')}"
+CASE_FILES = sorted((TEST_ROOT / "route_cases").glob("*.json"))
 
 
-ROUTES = [
-    MerchantCaravanRoute(
-        level=3,
-        minimum_score=7900,
-        seed_file="scored_seeds_m3.json",
-        report_name="merchant_caravan_l3",
-        ledger_detail=route_detail,
-    ),
-]
-
-CASES = [(route, case) for route in ROUTES for case in route.cases()]
-ROWS: list[dict[str, Any]] = []
+def _case_name(path: Path) -> str:
+    """Use each scenario filename as a readable parametrized test id."""
+    return path.stem
 
 
-def _case_id(value: Any) -> str:
-    """Build readable pytest ids for both route and case parameters."""
-    if isinstance(value, MerchantCaravanRoute):
-        return f"l{value.level}"
-    return str(value["label"])
+class TestCaravanPlanCLI:
+    """Verify the planner contract and its merchant-ledger outcomes."""
 
+    def test_published_assets_and_cli_location(self) -> None:
+        """The protected rulebook stays intact and the documented executable exists."""
+        assert_protected_assets()
+        planner = APP_ROOT / "bin" / "caravan-plan"
+        assert planner.is_file(), "missing /app/bin/caravan-plan"
+        assert os.access(planner, os.X_OK), "/app/bin/caravan-plan is not executable"
 
-class TestMerchantCaravan:
-    """Merchant Caravan verifier tests for the level 3 grand-tour route."""
-
-    @pytest.fixture(scope="class", autouse=True)
-    def publish_report(self) -> None:
-        """Print the score bars and the per-case score ledger."""
-        bars = ", ".join(f"l{route.level}>={route.minimum_score}" for route in ROUTES)
-        print(f"\nmerchant_caravan cases={len(CASES)} bars=({bars})")
-        yield
-        print("\nmerchant_caravan_ledger")
-        print(ledger_text(ROWS))
-
-    @pytest.mark.parametrize("route", ROUTES, ids=_case_id)
-    def test_solver_bundle_present(self, route: MerchantCaravanRoute) -> None:
-        """Verify the simulator, package manifest, and each route's solver entrypoint are present."""
-        info = assert_solver_bundle(route.level)
-        ROWS.append(result_row("bundle", f"l{route.level}", "ok", "-", "-", f"solver={info['solver']}"))
-
-    def test_source_hashes_intact(self) -> None:
-        """Verify protected simulator files match the expected hash manifest."""
-        info = assert_frozen_hashes()
-        ROWS.append(result_row("hash", "-", "ok", "-", "-", f"files={info['file_count']}"))
-
-    @pytest.mark.parametrize("route,case", CASES, ids=_case_id)
-    def test_route_score(self, route: MerchantCaravanRoute, case: dict[str, int | str]) -> None:
-        """Verify each seeded route clears its level's score bar with status complete."""
-        verify_merchant_caravan_case(route, case, ROWS)
+    @pytest.mark.parametrize("scenario_path", CASE_FILES, ids=_case_name)
+    def test_hidden_market_route_is_legal_and_profitable(
+        self,
+        scenario_path: Path,
+        tmp_path: Path,
+    ) -> None:
+        """Each unseen market graph yields a legal, liquidated plan above its broad coin floor."""
+        scenario = load_json(scenario_path)
+        output_path = tmp_path / f"{scenario_path.stem}.itinerary.json"
+        itinerary = invoke_planner(scenario_path, output_path)
+        summary = replay_plan(scenario, itinerary)
+        assert summary["final_coins"] >= scenario["minimum_final_coins"], (
+            f"{scenario['scenario_id']} ended with {summary['final_coins']} coins, "
+            f"below the required {scenario['minimum_final_coins']}"
+        )

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "genome-lab-action.schema.json",
+  "title": "Genome lab generation action",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "turn_id", "mode", "response", "commitment", "edit"],
+  "properties": {
+    "type": { "const": "action" },
+    "turn_id": { "type": "string", "pattern": "^turn-[0-9]{2}$" },
+    "mode": {
+      "type": "string",
+      "enum": ["contain", "sample", "propagate"]
+    },
+    "response": {
+      "type": "string",
+      "enum": ["folding", "barrier", "immune", "dormancy"]
+    },
+    "commitment": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4
+    },
+    "edit": {
+      "type": ["string", "null"],
+      "enum": ["folding", "barrier", "immune", "dormancy", null]
+    }
+  }
+}

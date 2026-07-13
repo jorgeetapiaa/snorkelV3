@@ -1,7 +1,0 @@
-# Ant Colony Architect Simulator
-
-This repository contains a small HTTP simulator for a deterministic ant-colony survival run. A growing colony architects a nest and defends its queen against a fixed sequence of enemy raids. Between raids the colony spends forage to dig a branching chamber tree and spends food to raise brood into its castes, and then each raid resolves automatically as an attrition battle between the colony and the raiders. Chamber galleries, caste roles, the queen, and enemy archetypes all follow the rules documented here.
-
-The simulator is deterministic for a given level, seed, and sequence of actions. Every raid's archetype and stats are derived from the seed and the raid index, and a raid is a pure function of the colony's castes, its chambers, its queen, and the enemy, so the same colony against the same raid always plays out the same way and a planner can foresee the whole run from the seed. A run is driven over the HTTP API. Runtime logs under runtime/ are diagnostic and the HTTP responses are the authoritative state.
-
-The source under src/ is organised as follows: src/server.mjs is the HTTP layer, src/game/levels.mjs holds the per-level configuration, src/game/index.mjs builds the run and applies actions, src/game/combat.mjs is the deterministic raid-battle engine, src/game/stateView.mjs renders the public state, and src/game/data holds the chamber tree, the caste catalogue, and the raid generator. The action and state shapes are in schemas/, and a state fragment and an action example are in examples/.

@@ -1,0 +1,70 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RunDecisions",
+  "type": "object",
+  "required": [
+    "archive_version",
+    "generated_at",
+    "rejected_notes",
+    "decisions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "archive_version": {
+      "type": "string",
+      "const": "2025.03"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "rejected_notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "run_id",
+          "pendulum_set",
+          "cable_pack",
+          "status",
+          "exclusion_code",
+          "trim_points",
+          "calibration_source"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "pendulum_set": {
+            "type": "string",
+            "enum": ["heavy_bob", "light_bob"]
+          },
+          "cable_pack": {
+            "type": "string",
+            "enum": ["steel", "nylon"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["included", "excluded"]
+          },
+          "exclusion_code": {
+            "type": ["string", "null"]
+          },
+          "trim_points": {
+            "type": "integer"
+          },
+          "calibration_source": {
+            "type": "string",
+            "enum": ["shift_header", "handbook_cable_sag_override", "excluded"]
+          }
+        }
+      }
+    }
+  }
+}

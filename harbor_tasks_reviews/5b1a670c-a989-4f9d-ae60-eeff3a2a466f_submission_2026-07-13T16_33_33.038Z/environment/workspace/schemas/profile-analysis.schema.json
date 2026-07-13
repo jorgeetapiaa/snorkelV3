@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ProfileAnalysis",
+  "type": "object",
+  "required": [
+    "generated_at",
+    "runs",
+    "summary"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "generated_at": {
+      "type": "string"
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "run_id",
+          "method_id",
+          "peak_angle_rad",
+          "muzzle_energy_j",
+          "plateau_points",
+          "snr_rad"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "method_id": {
+            "type": "string",
+            "enum": [
+              "ballistic_fit",
+              "edge_peak",
+              "handbook_cable_sag_override",
+              "swing_only"
+            ]
+          },
+          "peak_angle_rad": {
+            "type": "number"
+          },
+          "muzzle_energy_j": {
+            "type": "number"
+          },
+          "plateau_points": {
+            "type": "integer"
+          },
+          "snr_rad": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "included_runs",
+        "excluded_runs",
+        "method_counts"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "included_runs": {
+          "type": "integer"
+        },
+        "excluded_runs": {
+          "type": "integer"
+        },
+        "method_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    }
+  }
+}

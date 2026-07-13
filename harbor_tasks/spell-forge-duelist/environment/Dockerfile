@@ -13,17 +13,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN python3 -m venv /opt/spell-forge-verifier \
   && /opt/spell-forge-verifier/bin/pip install --no-cache-dir \
     pytest==8.4.1 \
-    pytest-json-ctrf==0.3.5 \
-    requests==2.32.3
+    pytest-json-ctrf==0.3.5
 
 ENV PATH="/opt/spell-forge-verifier/bin:${PATH}"
 
-RUN mkdir -p /app/runtime /app/src
 COPY package.json /app/package.json
-COPY src /app/src
-COPY docs /app/docs
-COPY schemas /app/schemas
-COPY examples /app/examples
+COPY src/ /app/src/
+COPY docs/ /app/docs/
+COPY schemas/ /app/schemas/
+COPY examples/ /app/examples/
 
-EXPOSE 8834
 CMD ["sleep", "infinity"]

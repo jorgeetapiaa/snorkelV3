@@ -2,143 +2,196 @@
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/app}"
-mkdir -p "$APP_DIR"
+mkdir -p "$APP_DIR/bin"
 
-cat > "$APP_DIR/solver.mjs" <<'JS'
-import { buildRun } from "/app/src/game/index.mjs";
-import { resolveTurn } from "/app/src/game/trade.mjs";
-import { GOODS, GOOD_IDS } from "/app/src/game/data/goods.mjs";
-import { guardMitigation } from "/app/src/game/data/events.mjs";
-import { guardHireCost, wagonCost } from "/app/src/game/pricing.mjs";
+cat > "$APP_DIR/bin/caravan-plan" <<'PY'
+#!/usr/bin/env python3
+"""Compute a maximum-coin simple route by dynamic programming."""
 
-const baseUrl = process.argv[2];
-if (!baseUrl) throw new Error("Usage: node /app/solver.mjs <base_url>");
+from __future__ import annotations
 
-async function request(method, path, body) {
-  const options = { method, headers: {} };
-  if (body !== undefined) {
-    options.headers["content-type"] = "application/json";
-    options.body = JSON.stringify(body);
-  }
-  const response = await fetch(`${baseUrl}${path}`, options);
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${method} ${path} ${response.status}: ${text}`);
-  return JSON.parse(text);
-}
+import json
+import sys
+from pathlib import Path
+from typing import Any
 
-// Rebuild the run locally from the seed so the planner can see every town's
-// prices and every journey's hazard in advance and plan the whole circuit.
-function newRun(level, seed) {
-  const { cfg, legs, itinerary, markets, events } = buildRun(level, seed);
-  const cargo = {};
-  for (const good of GOOD_IDS) cargo[good] = 0;
-  return {
-    seed, cfg, legs, itinerary, markets, events,
-    leg: 0, gold: cfg.start_gold, capacity: cfg.start_capacity,
-    guards: cfg.start_guards, wagons: 0, cargo, cargo_weight: 0,
-    status: "active", end_reason: null, score: cfg.start_gold,
-    legs_traveled: 0, tolls_paid: 0, raided_units: 0, spoiled_units: 0,
-  };
-}
 
-function raidFrac(cfg, ev, guards) {
-  if (!ev || ev.kind !== "raid") return 0;
-  return cfg.event_knobs.raid_base * (0.5 + ev.magnitude) * (1 - guardMitigation(guards));
-}
-function tollPerWeight(cfg, ev) {
-  if (!ev || ev.kind !== "toll") return 0;
-  return cfg.event_knobs.toll_rate * (0.5 + ev.magnitude);
-}
-function retention(run, cfg, good, L, l, guards) {
-  let r = 1;
-  const spoil = GOODS[good].spoil;
-  for (let j = L; j < l; j += 1) {
-    r *= 1 - raidFrac(cfg, run.events[j], guards);
-    r *= 1 - spoil;
-  }
-  return r;
-}
-function tollPerUnit(run, cfg, good, L, l) {
-  let t = 0;
-  for (let j = L; j < l; j += 1) t += tollPerWeight(cfg, run.events[j]);
-  return t * GOODS[good].weight;
-}
-function bestSale(run, cfg, good, L, guards) {
-  let best = { proceeds: -Infinity, leg: -1 };
-  for (let l = L; l < run.legs; l += 1) {
-    const proceeds = run.markets[l][good].sell * retention(run, cfg, good, L, l, guards) - tollPerUnit(run, cfg, good, L, l);
-    if (proceeds > best.proceeds) best = { proceeds, leg: l };
-  }
-  return best;
-}
+def feasible_holdings(weights: tuple[int, ...], capacity: int) -> list[tuple[int, ...]]:
+    """Enumerate every integral cargo vector that fits the hold."""
+    result: list[tuple[int, ...]] = []
 
-// Decide the single next action: liquidate goods that peak now, otherwise buy the
-// best forward lane, add a wagon when capacity blocks a profitable buy, hire a
-// guard before a costly raid, and travel when nothing else pays.
-function nextAction(run, cfg) {
-  const L = run.leg;
-  for (const good of GOOD_IDS) {
-    if (run.cargo[good] > 0 && bestSale(run, cfg, good, L, run.guards).leg === L) {
-      return { type: "sell", good, qty: run.cargo[good] };
+    def extend(index: int, remaining: int, prefix: list[int]) -> None:
+        if index == len(weights):
+            result.append(tuple(prefix))
+            return
+        for quantity in range(remaining // weights[index] + 1):
+            prefix.append(quantity)
+            extend(index + 1, remaining - quantity * weights[index], prefix)
+            prefix.pop()
+
+    extend(0, capacity, [])
+    return result
+
+
+def simple_routes(
+    origin: str,
+    destination: str,
+    max_legs: int,
+    roads: dict[tuple[str, str], int],
+) -> list[list[str]]:
+    """Enumerate destination-reaching routes without repeated towns."""
+    adjacency: dict[str, list[str]] = {}
+    for source, target in roads:
+        adjacency.setdefault(source, []).append(target)
+    routes: list[list[str]] = []
+
+    def visit(path: list[str]) -> None:
+        current = path[-1]
+        if current == destination:
+            routes.append(path.copy())
+            return
+        if len(path) - 1 == max_legs:
+            return
+        for target in adjacency.get(current, []):
+            if target not in path:
+                path.append(target)
+                visit(path)
+                path.pop()
+
+    visit([origin])
+    return routes
+
+
+def rebalance(
+    town: str,
+    goods: tuple[str, ...],
+    market: dict[str, dict[str, int | None]],
+    old: tuple[int, ...],
+    new: tuple[int, ...],
+    coins: int,
+) -> tuple[int, list[dict[str, Any]]] | None:
+    """Sell reductions first, then fund increases at the town's quotes."""
+    balance = coins
+    transactions: list[dict[str, Any]] = []
+    for index, good_id in enumerate(goods):
+        quantity = old[index] - new[index]
+        if quantity <= 0:
+            continue
+        bid = market.get(good_id, {}).get("bid")
+        if bid is None:
+            return None
+        balance += quantity * bid
+        transactions.append(
+            {"action": "sell", "town": town, "good": good_id, "quantity": quantity}
+        )
+    for index, good_id in enumerate(goods):
+        quantity = new[index] - old[index]
+        if quantity <= 0:
+            continue
+        ask = market.get(good_id, {}).get("ask")
+        if ask is None or quantity * ask > balance:
+            return None
+        balance -= quantity * ask
+        transactions.append(
+            {"action": "buy", "town": town, "good": good_id, "quantity": quantity}
+        )
+    return balance, transactions
+
+
+def plan_route(
+    route: list[str],
+    scenario: dict[str, Any],
+    goods: tuple[str, ...],
+    holdings: list[tuple[int, ...]],
+    markets: dict[str, dict[str, dict[str, int | None]]],
+    roads: dict[tuple[str, str], int],
+) -> tuple[int, list[dict[str, Any]]] | None:
+    """Optimize trades along one fixed route."""
+    empty = tuple(0 for _ in goods)
+    states: dict[tuple[int, ...], tuple[int, list[dict[str, Any]]]] = {
+        empty: (scenario["starting_coins"], [])
     }
-  }
-  const freeCap = run.capacity - run.cargo_weight;
-  let bestBuy = null;
-  for (const good of GOOD_IDS) {
-    const buy = run.markets[L][good].buy;
-    if (buy > run.gold) continue;
-    const weight = GOODS[good].weight;
-    let bestNet = -Infinity;
-    for (let l = L + 1; l < run.legs; l += 1) {
-      const net = run.markets[l][good].sell * retention(run, cfg, good, L, l, run.guards) - buy - tollPerUnit(run, cfg, good, L, l);
-      if (net > bestNet) bestNet = net;
-    }
-    if (bestNet <= 0) continue;
-    const perWeight = bestNet / weight;
-    if (!bestBuy || perWeight > bestBuy.perWeight) bestBuy = { good, weight, buy, perWeight };
-  }
-  if (bestBuy) {
-    const qty = Math.min(Math.floor(run.gold / bestBuy.buy), Math.floor(freeCap / bestBuy.weight));
-    if (qty > 0) return { type: "buy", good: bestBuy.good, qty };
-    if (
-      Math.floor(freeCap / bestBuy.weight) <= 0 &&
-      run.gold >= wagonCost(cfg, run.wagons) &&
-      run.legs - 1 - L >= 2 &&
-      bestBuy.perWeight * cfg.wagon_capacity > wagonCost(cfg, run.wagons)
-    ) {
-      return { type: "upgrade", kind: "wagon" };
-    }
-  }
-  const ev = run.events[L];
-  if (ev && ev.kind === "raid") {
-    let cargoVal = 0;
-    for (const good of GOOD_IDS) cargoVal += run.cargo[good] * run.markets[L][good].sell;
-    const saved = cargoVal * (raidFrac(cfg, ev, run.guards) - raidFrac(cfg, ev, run.guards + 1));
-    if (saved > guardHireCost(cfg, run.guards) && run.gold >= guardHireCost(cfg, run.guards)) {
-      return { type: "upgrade", kind: "guard" };
-    }
-  }
-  return { type: "travel" };
-}
+    for route_index, town in enumerate(route):
+        at_destination = route_index == len(route) - 1
+        candidates = [empty] if at_destination else holdings
+        traded: dict[tuple[int, ...], tuple[int, list[dict[str, Any]]]] = {}
+        for old, (coins, history) in states.items():
+            for new in candidates:
+                result = rebalance(town, goods, markets[town], old, new, coins)
+                if result is None:
+                    continue
+                new_coins, transactions = result
+                incumbent = traded.get(new)
+                if incumbent is None or new_coins > incumbent[0]:
+                    traded[new] = (new_coins, history + transactions)
+        if not traded:
+            return None
+        if at_destination:
+            return traded.get(empty)
 
-async function solve() {
-  const state = await request("GET", "/state");
-  const mirror = newRun(state.level, state.seed);
-  let guard = 0;
-  while (mirror.status !== "complete" && guard < 20000) {
-    guard += 1;
-    const action = nextAction(mirror, mirror.cfg);
-    resolveTurn(mirror, mirror.cfg, action);
-    await request("POST", "/action", action);
-  }
-  const final = await request("GET", "/state");
-  console.log(
-    `solver level=${final.level} seed=${final.seed} score=${final.score} ` +
-    `leg=${final.leg}/${final.legs_total} gold=${final.gold} status=${final.status} end_reason=${final.end_reason}`,
-  );
-}
+        target = route[route_index + 1]
+        toll = roads[(town, target)]
+        states = {}
+        travel = {"action": "travel", "from": town, "to": target, "toll_paid": toll}
+        for cargo, (coins, history) in traded.items():
+            if coins >= toll:
+                states[cargo] = (coins - toll, history + [travel])
+        if not states:
+            return None
+    return None
 
-solve().catch((error) => { console.error(error); process.exit(1); });
-JS
 
-chmod +x "$APP_DIR/solver.mjs" 2>/dev/null || true
+def solve(scenario: dict[str, Any]) -> dict[str, Any]:
+    """Search all simple routes and return the richest legal itinerary."""
+    goods = tuple(item["id"] for item in scenario["goods"])
+    weights = tuple(item["weight"] for item in scenario["goods"])
+    markets = {town["id"]: town["market"] for town in scenario["towns"]}
+    roads = {(road["from"], road["to"]): road["toll"] for road in scenario["roads"]}
+    routes = simple_routes(
+        scenario["origin"],
+        scenario["destination"],
+        scenario["max_legs"],
+        roads,
+    )
+    cargo_vectors = feasible_holdings(weights, scenario["cargo_capacity"])
+    best: tuple[int, list[dict[str, Any]], list[str]] | None = None
+    for route in routes:
+        result = plan_route(route, scenario, goods, cargo_vectors, markets, roads)
+        if result is None:
+            continue
+        coins, transactions = result
+        if best is None or coins > best[0]:
+            best = (coins, transactions, route)
+    if best is None:
+        raise ValueError("scenario has no affordable route to its destination")
+    coins, transactions, route = best
+    return {
+        "schema_version": 1,
+        "scenario_id": scenario["scenario_id"],
+        "transactions": transactions,
+        "summary": {
+            "final_town": scenario["destination"],
+            "legs_used": len(route) - 1,
+            "final_coins": coins,
+        },
+    }
+
+
+def main() -> int:
+    """Read the scenario path and write the computed itinerary path."""
+    if len(sys.argv) != 3:
+        print("usage: caravan-plan SCENARIO_PATH ITINERARY_PATH", file=sys.stderr)
+        return 2
+    scenario = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    itinerary = solve(scenario)
+    output_path = Path(sys.argv[2])
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(itinerary, indent=2) + "\n", encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+PY
+
+chmod +x "$APP_DIR/bin/caravan-plan"

@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PhysicsConclusion",
+  "type": "object",
+  "required": [
+    "generated_at",
+    "hypothesis_id",
+    "supports_hypothesis",
+    "outlier_run_ids",
+    "outlier_reason",
+    "trend",
+    "notes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "generated_at": {
+      "type": "string"
+    },
+    "hypothesis_id": {
+      "type": "string",
+      "const": "H-bp-uniform-energy"
+    },
+    "supports_hypothesis": {
+      "type": "boolean"
+    },
+    "outlier_run_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "outlier_reason": {
+      "type": ["string", "null"],
+      "enum": ["non_ballistic_fit_method", null]
+    },
+    "trend": {
+      "type": "object",
+      "required": [
+        "heavy_bob_mean_energy",
+        "light_bob_mean_energy",
+        "direction"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "heavy_bob_mean_energy": {
+          "type": "number"
+        },
+        "light_bob_mean_energy": {
+          "type": "number"
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["light_bob_higher", "heavy_bob_higher", "flat"]
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

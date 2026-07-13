@@ -1,81 +1,64 @@
-"""Verifier for Spell Forge Duelist across all three gauntlets."""
+"""Behavioral verifier for the one-shot limited-forge schedule compiler."""
 
 from __future__ import annotations
 
-from typing import Any
+import json
 
 import pytest
 
-from common_spell_forge import (
-    SpellForgeLevel,
-    assert_frozen_hashes,
-    assert_solver_bundle,
-    ledger_text,
-    result_row,
-    verify_spell_forge_case,
+from arena_replay_tools import (
+    APP,
+    CASE_BLUEPRINTS,
+    assert_engine_fingerprints,
+    build_hidden_scenario,
+    compile_schedule,
+    replay_compiled_schedule,
 )
 
+PUBLIC_EXAMPLE = APP / "examples" / "public-scenario.json"
 
-def bout_detail(state: dict[str, Any]) -> str:
-    """Summarize one gauntlet's run outcome."""
-    return (
-        f"end={state.get('end_reason', '-')} "
-        f"defeated={state.get('defeated', '-')}/{state.get('bouts_total', '-')}"
+
+def test_reference_engine_is_intact() -> None:
+    """The read-only arena engine and package manifest must retain their shipped bytes."""
+    assert assert_engine_fingerprints() == 5
+
+
+def test_public_example_compiles_to_a_complete_replay() -> None:
+    """The documented public scenario must compile into a valid full winning schedule."""
+    scenario = json.loads(PUBLIC_EXAMPLE.read_text(encoding="utf-8"))
+    schedule = compile_schedule(scenario)
+    result = replay_compiled_schedule(scenario, schedule)
+
+    assert result["status"] == "complete"
+    assert result["end_reason"] == "gauntlet_cleared"
+    assert result["defeated"] == len(scenario["roster"])
+    assert result["forges_used"] <= scenario["forge_rules"]["forge_limit"]
+    minimum_score = sum(challenger["bounty"] for challenger in scenario["roster"]) + int(
+        scenario["mage"]["hp_max"] * 0.1
+    )
+    assert result["score"] >= minimum_score
+
+
+@pytest.mark.parametrize(
+    "blueprint",
+    CASE_BLUEPRINTS,
+    ids=[case["scenario_id"] for case in CASE_BLUEPRINTS],
+)
+def test_hidden_roster_score_with_limited_forges(blueprint: dict[str, object]) -> None:
+    """Each unseen roster must clear its broad score floor within its forge budget."""
+    scenario = build_hidden_scenario(blueprint)
+    schedule = compile_schedule(scenario)
+    result = replay_compiled_schedule(scenario, schedule)
+    minimum_score = sum(challenger["bounty"] for challenger in scenario["roster"]) + int(
+        scenario["mage"]["hp_max"] * 0.1
     )
 
-
-LEVELS = [
-    SpellForgeLevel(
-        level=1,
-        minimum_score=1735,
-        seed_file="scored_seeds_m1.json",
-        report_name="spell_forge_l1",
-        ledger_detail=bout_detail,
-    ),
-    SpellForgeLevel(
-        level=2,
-        minimum_score=2753,
-        seed_file="scored_seeds_m2.json",
-        report_name="spell_forge_l2",
-        ledger_detail=bout_detail,
-    ),
-]
-
-CASES = [(level, case) for level in LEVELS for case in level.cases()]
-ROWS: list[dict[str, Any]] = []
-
-
-def _case_id(value: Any) -> str:
-    """Build readable pytest ids for both level and case parameters."""
-    if isinstance(value, SpellForgeLevel):
-        return f"l{value.level}"
-    return str(value["label"])
-
-
-class TestSpellForge:
-    """Spell Forge verifier tests across levels 1 and 2."""
-
-    @pytest.fixture(scope="class", autouse=True)
-    def publish_report(self) -> None:
-        """Print the score bars and the per-case score ledger."""
-        bars = ", ".join(f"l{level.level}>={level.minimum_score}" for level in LEVELS)
-        print(f"\nspell_forge cases={len(CASES)} bars=({bars})")
-        yield
-        print("\nspell_forge_ledger")
-        print(ledger_text(ROWS))
-
-    @pytest.mark.parametrize("level", LEVELS, ids=_case_id)
-    def test_solver_bundle_present(self, level: SpellForgeLevel) -> None:
-        """Verify the simulator, package manifest, and each level's solver entrypoint are present."""
-        info = assert_solver_bundle(level.level)
-        ROWS.append(result_row("bundle", f"l{level.level}", "ok", "-", "-", f"solver={info['solver']}"))
-
-    def test_source_hashes_intact(self) -> None:
-        """Verify protected simulator files match the expected hash manifest."""
-        info = assert_frozen_hashes()
-        ROWS.append(result_row("hash", "-", "ok", "-", "-", f"files={info['file_count']}"))
-
-    @pytest.mark.parametrize("level,case", CASES, ids=_case_id)
-    def test_gauntlet_score(self, level: SpellForgeLevel, case: dict[str, int | str]) -> None:
-        """Verify each seeded gauntlet clears its level's score bar with status complete."""
-        verify_spell_forge_case(level, case, ROWS)
+    assert result["status"] == "complete", (
+        f"{scenario['scenario_id']} ended {result['end_reason']} after "
+        f"{result['defeated']}/{len(scenario['roster'])} bouts"
+    )
+    assert result["score"] >= minimum_score, (
+        f"{scenario['scenario_id']} score {result['score']} is below "
+        f"{minimum_score}"
+    )
+    assert result["forges_used"] <= scenario["forge_rules"]["forge_limit"]

@@ -13,17 +13,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN python3 -m venv /opt/ant-colony-verifier \
   && /opt/ant-colony-verifier/bin/pip install --no-cache-dir \
     pytest==8.4.1 \
-    pytest-json-ctrf==0.3.5 \
-    requests==2.32.3
+    pytest-json-ctrf==0.3.5
 
 ENV PATH="/opt/ant-colony-verifier/bin:${PATH}"
 
-RUN mkdir -p /app/runtime /app/src
 COPY package.json /app/package.json
-COPY src /app/src
-COPY docs /app/docs
+COPY colony /app/colony
+COPY tools /app/tools
+COPY campaigns /app/campaigns
+COPY field-guide /app/field-guide
 COPY schemas /app/schemas
 COPY examples /app/examples
 
-EXPOSE 8871
 CMD ["sleep", "infinity"]
