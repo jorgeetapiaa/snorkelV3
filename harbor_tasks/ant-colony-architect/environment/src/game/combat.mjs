@@ -10,6 +10,10 @@ import { CHAMBERS, chamberLevel } from "./data/chambers.mjs";
 // Fixed combat constants. The per-level round cap lives in the level config.
 export const BASE_INITIATIVE = 10;
 export const WARREN_BURST = 40;
+export const BEETLE_ATTACK_MULT = 1.35;
+export const SWARM_LATE_ATTACK_MULT = 1.75;
+export const TERMITE_ARMOR_MULT = 2;
+export const TERMITE_PHYSICAL_MULT = 0.55;
 
 function lvl(chambers, id) {
   return chamberLevel(chambers, id);
@@ -71,7 +75,11 @@ export function resolveRaid(colony, queenHp, queenMax, raid, cfg) {
 
   const colonyStrike = () => {
     const offense = soldiers * d.soldierAttack * d.strikeMult * majorBuff(majors);
-    let dmg = Math.max(1, offense - raid.armor) + d.pct * enemyMax + d.dot;
+    const effectiveArmor =
+      raid.archetype === "termite" ? Math.ceil(raid.armor * TERMITE_ARMOR_MULT) : raid.armor;
+    let physical = Math.max(1, offense - effectiveArmor);
+    if (raid.archetype === "termite") physical *= TERMITE_PHYSICAL_MULT;
+    let dmg = physical + d.pct * enemyMax + d.dot;
     if (!burstUsed && d.burst > 0) {
       dmg += d.burst * WARREN_BURST;
       burstUsed = true;
@@ -80,7 +88,12 @@ export function resolveRaid(colony, queenHp, queenMax, raid, cfg) {
   };
 
   const enemyStrike = () => {
-    let pool = Math.max(1, Math.floor(raid.attack * (1 - d.dr)) - d.armor);
+    let attack = raid.attack;
+    if (raid.archetype === "beetle") attack *= BEETLE_ATTACK_MULT;
+    if (raid.archetype === "swarm" && d.initiative < raid.speed) {
+      attack *= SWARM_LATE_ATTACK_MULT;
+    }
+    let pool = Math.max(1, Math.floor(attack * (1 - d.dr)) - d.armor);
     const killS = Math.min(soldiers, Math.floor(pool / d.soldierTough));
     soldiers -= killS;
     pool -= killS * d.soldierTough;

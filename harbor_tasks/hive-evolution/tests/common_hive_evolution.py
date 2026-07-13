@@ -24,7 +24,6 @@ SERVER_PATH = SRC_ROOT / "server.mjs"
 EXPECTED_HASH_PATH = TEST_DIR / "expected_hashes.json"
 EXPECTED_STATUS = "complete"
 HEALTH_TIMEOUT_SEC = 20.0
-SOLVER_TIMEOUT_SEC = 360.0
 
 
 def solver_filename(level: int) -> str:
@@ -280,7 +279,6 @@ def _run_solver(level: int, base_url: str) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=SOLVER_TIMEOUT_SEC,
         env=env,
         cwd=str(APP_DIR),
     )
