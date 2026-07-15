@@ -1,4 +1,4 @@
-"""Independent verifier-side replay for caravan transaction itineraries."""
+"""Independent verifier-side replay for hidden bazaar seasons."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from typing import Any
 
 TEST_ROOT = Path(os.environ.get("TEST_DIR", "/tests"))
 APP_ROOT = Path(os.environ.get("APP_DIR", "/app"))
-PLANNER = APP_ROOT / "bin" / "caravan-plan"
+PLAYER = APP_ROOT / "caravan-player.mjs"
 ASSET_MANIFEST = TEST_ROOT / "protected_assets.json"
 
 
@@ -53,26 +53,26 @@ def assert_protected_assets() -> None:
     assert observed == expected, "published caravan assets were modified"
 
 
-def invoke_planner(scenario_path: Path, output_path: Path) -> dict[str, Any]:
-    """Run the submitted CLI with the documented two-path interface."""
-    assert PLANNER.is_file(), "missing /app/bin/caravan-plan"
-    assert os.access(PLANNER, os.X_OK), "/app/bin/caravan-plan is not executable"
+def invoke_player(scenario: dict[str, Any]) -> dict[str, Any]:
+    """Deal one season to the submitted player through standard input."""
+    assert PLAYER.is_file(), "missing /app/caravan-player.mjs"
     completed = subprocess.run(
-        [str(PLANNER), str(scenario_path), str(output_path)],
+        ["node", str(PLAYER)],
         cwd=APP_ROOT,
+        input=json.dumps(scenario),
         capture_output=True,
         text=True,
         check=False,
     )
     assert completed.returncode == 0, (
-        f"planner exited {completed.returncode}\n"
+        f"player exited {completed.returncode}\n"
         f"stdout:\n{completed.stdout}\nstderr:\n{completed.stderr}"
     )
-    assert output_path.is_file(), "planner did not create the requested itinerary path"
     try:
-        itinerary = load_json(output_path)
-    except (OSError, json.JSONDecodeError) as error:
-        raise AssertionError(f"planner output is not valid JSON: {error}") from error
+        itinerary = json.loads(completed.stdout)
+    except json.JSONDecodeError as error:
+        raise AssertionError(f"player output is not one valid JSON object: {error}") from error
+    assert isinstance(itinerary, dict), "player output must be a JSON object"
     assert_protected_assets()
     return itinerary
 

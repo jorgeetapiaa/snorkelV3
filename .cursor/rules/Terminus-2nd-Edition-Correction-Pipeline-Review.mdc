@@ -1,0 +1,345 @@
+---
+description: Review scoped Terminus Edition 2 correction pipeline submissions
+globs: Terminus-2nd-Edition-Correction-Pipeline/**/*
+alwaysApply: false
+---
+# Terminus 2nd Edition Corrections Pipeline Review
+
+Use this rule only for reviews under `Terminus-2nd-Edition-Correction-Pipeline/`. These tasks were previously accepted and have one assigned defect. This is a narrow correction review, not a fresh Edition 2 task review or a redesign exercise.
+
+Each submission has exactly one correction type:
+
+- Oracle Correction: repair a broken, flaky, incomplete, or incorrect oracle.
+- Instruction Rewrite: repair an `instruction.md` that violates Prompt Styling.
+
+Decide two things, in this order:
+
+1. The assigned defect is fully fixed.
+2. No change falls outside the correction type's allowed scope.
+
+Accept when both are true and the required validation passes. A useful out-of-scope improvement is still a scope violation and requires revision.
+
+## Review-Only Boundary
+
+- Do not modify the original package, corrected package, instructions, solution, tests, environment, metadata, rubric, assets, or generated outputs.
+- Do not create or edit review files in either package. Return the decision and findings directly in chat.
+- Do not create or rebuild zip files.
+- Do not run raw Docker commands, task oracle scripts directly, or alternate oracle entrypoints. Use the repository's supported oracle wrapper.
+- Do not run LLMaJ locally unless the user explicitly asks. Confirm the corrected submission's CI result instead.
+- Keep the review lightweight and scoped. Do not apply the full Edition 2 reviewer checklist to pre-existing files.
+
+## Required Inputs
+
+Before deciding, obtain:
+
+- The assigned correction type.
+- The original accepted package.
+- The corrected submission.
+- The submitter's correction notes, when provided.
+- The corrected submission's CI result.
+
+Both packages are mandatory because scope cannot be reviewed from the corrected package alone. If the original package or correction type is unavailable, ask for it and do not issue an acceptance decision. Do not infer original versus corrected solely from directory names.
+
+If CI is confirmed failing, request revision without spending time on repeated runtime validation. Still report any scope violations already established by the mandatory diff. If CI status is unavailable, say so rather than claiming it passed.
+
+## Mandatory Full Diff
+
+The first package inspection is a complete comparison of original and corrected versions.
+
+- Inventory every added, removed, renamed, and common path.
+- Compare the content and executable mode of every common file, including binary assets.
+- Ignore archive extraction timestamps, but not path, content, or mode changes.
+- Include `instruction.md`, `task.toml`, `environment/`, `solution/`, `tests/`, `rubrics.txt`, milestone directories, assets, docs, hidden files, and any extra files.
+- Confirm both packages are the same task with the same objective, inputs, outputs, tests, environment, and milestone structure.
+- Read the submitter's notes and verify that every claimed change appears in the diff and every actual change is explained.
+
+Perform the full diff early, but evaluate the assigned defect before applying the scope decision. Continue far enough to give complete feedback in one pass.
+
+An unrelated replacement package or a material task substitution is a decline. A same-task submission with extra changed files is a request for revision.
+
+## Exact Change Scope
+
+### Oracle Correction
+
+Allowed changes are limited to:
+
+- Files under `solution/` for a non-milestone task.
+- Files under `steps/milestone_N/solution/` for a milestone task.
+- Adding exactly `allow_internet = false` under `[environment]` in `task.toml` when that field was absent.
+
+### Instruction Rewrite
+
+Allowed changes are limited to:
+
+- The root `instruction.md` for a non-milestone task.
+- Files under `steps/milestone_N/instruction.md` for a milestone task.
+- Adding exactly `allow_internet = false` under `[environment]` in `task.toml` when that field was absent.
+
+The `task.toml` exception permits only that missing field insertion. Reformatting, reordering, or changing any other field is out of scope.
+
+Everything else is out of scope, including:
+
+- `tests/` and milestone test directories.
+- `rubrics.txt`.
+- `environment/`, `environment/Dockerfile`, `docker-compose.yaml`, and environment docs.
+- Application files or specs already shipped under `environment/`.
+- Assets and fixture data.
+- Milestone count, names, order, layout, or structure.
+- Any other `task.toml` field.
+- Cleanup, metadata, dependency, formatting, permission, or documentation edits outside the allowed paths.
+
+Whitespace-only edits and file-mode changes in an out-of-scope file are still scope violations. Name every such path in revision feedback.
+
+## Oracle Correction Review
+
+### Static requirement audit
+
+Read the unchanged instructions, tests, environment, and original oracle, then inspect the corrected oracle.
+
+1. List every explicit requirement and every contract clearly implied by the instructions.
+2. Map each requirement to the corrected oracle behavior.
+3. Confirm the oracle produces every required artifact and behavior, including requirements the tests do not cover.
+4. Confirm milestone oracle scripts remain scoped to their own milestone and preserve shared-filesystem sequencing.
+5. Confirm the task's objective and difficulty are unchanged.
+
+Passing the verifier is necessary but not sufficient. The oracle must solve `instruction.md`, not merely satisfy the current assertions.
+
+### Three clean oracle runs
+
+Run the corrected oracle through the supported wrapper at least three separate times:
+
+```bash
+./scripts_bash/harbor-run-auto-increment.sh --agent oracle --path "Terminus-2nd-Edition-Correction-Pipeline/<corrected-package>/<task-name>" --job-name "oracle-<task-name>-correction-review"
+```
+
+Use the actual corrected task path. Run three separate clean jobs and inspect each result. All three must complete successfully, pass the verifier, and produce reward 1. One task-caused failure out of three means the correction remains flaky. Do not average results or rerun until a lucky pass hides a failure.
+
+### Oracle quality checks
+
+The corrected oracle must:
+
+- Derive its outputs through a real command or program sequence.
+- Read and use the task's provided inputs where the task requires them.
+- Avoid directly writing expected answers, copying precomputed answers into place, or embedding final outputs as literals in a heredoc.
+- Avoid `curl`, `wget`, remote `git clone`, remote package installation, or any other runtime internet dependency.
+- Avoid unseeded randomness, current-time dependence, latency assumptions, hardware-sensitive behavior, unstable directory ordering, or race-dependent output.
+- Fail visibly when a required command fails. Check shell error handling, pipelines, subshells, background jobs, and reward-producing paths.
+- Use only dependencies already present in the unchanged environment.
+- Preserve the intended solution difficulty instead of bypassing or simplifying the task.
+
+Writing source code in a heredoc and then executing it is acceptable when that code performs the required work. Writing the known final answer directly is not.
+
+Request revision if any instruction requirement is missed, any of the three runs fails for a task-caused reason, or hardcoding, network use, or another flakiness source remains.
+
+## Instruction Rewrite Review
+
+Read the original instruction, corrected instruction, unchanged tests, unchanged oracle, and any environment specification the prompt references. Separate genuine contracts from solution hints before judging the rewrite.
+
+### Shape and voice
+
+- Target roughly 150 to 200 words in one to three short paragraphs.
+- More than roughly 250 words is a warning to inspect, not an automatic failure when the extra detail is genuinely needed.
+- Open with brief domain context and the goal.
+- Use natural human wording, minimal Markdown, no emojis, and no documentation-style hierarchy or long requirement catalog.
+- Do not expose the internal task name.
+- Do not include a canary marker.
+- Use absolute paths for every referenced path.
+- Follow the project instruction-file hygiene rules, including no inline backticks and only the permitted fenced JSON block when a schema genuinely requires one.
+
+### What, not how
+
+The rewrite must state the goal, behavioral requirements, input and output contracts, and success criteria without prescribing the solution path. Request revision if it still contains:
+
+- An ordered procedure or step-by-step walkthrough.
+- Required internal function signatures.
+- Prescribed source filenames, module layout, or project structure. Necessary absolute input and output artifact paths remain valid contracts.
+- A required library, tool, data structure, or algorithm choice that is not itself the task's subject.
+- Expected answer values, answer-bearing constants, or formulas that expose the solution.
+- Detection guidance such as “watch out for,” “look for,” or a list of likely defects.
+- Test-harness details or wording aimed at satisfying a verifier rather than solving the task.
+
+Apply both checks:
+
+- If a competent engineer knows the exact solution structure before inspecting the project, the rewrite is still too prescriptive.
+- If a competent engineer cannot understand the goal, outputs, and constraints, the rewrite has become too vague.
+
+Changing bullets into prose is not a fix when the same hints and procedure remain.
+
+### Contract preservation and alignment
+
+- Build a requirement map from the original task's genuine behavioral contracts and the unchanged tests.
+- Confirm every behavior tested is still stated or clearly implied.
+- Confirm no success criterion, output contract, edge case, intent, or difficulty was dropped merely to shorten the prompt.
+- Confirm no new requirement was invented.
+- Where an environment spec already defines a contract, the prompt should point to its absolute path rather than duplicate the spec.
+- Confirm the rewrite removes hints while preserving the task's original objective.
+
+Run the unchanged oracle once through the supported wrapper. It must complete, pass the unchanged verifier, and produce reward 1. A rewrite that breaks oracle, verifier, and instruction alignment requires revision.
+
+## Issues Outside Both Correction Types
+
+Do not turn this review into a general task audit. If you happen to notice a pre-existing broken test, weak rubric, Dockerfile problem, metadata issue, or other defect outside both correction types:
+
+- Do not ask the correction submitter to fix it.
+- Do not change the accept or revise decision because of that unrelated issue.
+- Record it separately as a pipeline escalation and flag it in the designated Slack channel.
+- If no Slack capability is available, give the user a concise ready-to-post escalation containing the task name, file, evidence, and impact.
+
+If a pre-existing external defect prevents verification of the assigned correction, pause the decision and escalate to the pipeline owner. Do not disguise an out-of-scope fix as a correction requirement.
+
+## Decision Rules
+
+Use PASS only when:
+
+- The assigned defect is fully resolved.
+- The full diff contains only allowed changes.
+- Corrected-submission CI passed.
+- Required local oracle validation passed.
+- Task intent and difficulty remain unchanged.
+
+An accepted unfixable determination is a separate PASS path. Use it only when the evidence proves that the defect occurs before any allowed correction file can affect the task, no in-scope change can resolve it, and the submitter made no out-of-scope task changes. Do not describe the task as fixed or deliverable. Recommend accepting the unfixable determination and route the underlying defect through Pipeline escalations.
+
+Use REQUEST CHANGES when:
+
+- The assigned defect remains partially or fully unresolved.
+- Any scope violation exists, even when it is an improvement.
+- An oracle correction fails any task-caused run, misses a requirement, hardcodes an answer, uses runtime internet, or remains nondeterministic.
+- An instruction rewrite retains prescriptive content, exposes answers or hints, drops or invents contracts, uses non-absolute paths, or breaks alignment.
+
+Use DECLINE when the corrected package is a different task, replaces the objective, or materially substitutes the accepted package rather than correcting it.
+
+Do not make unrelated pre-existing findings part of these decision gates.
+
+## Complete Revision Feedback
+
+When requesting changes, identify all correction-related blockers in one pass. For each blocker:
+
+- Name the exact file and line or range.
+- Quote the offending text or command when practical.
+- State whether it violates correction scope, Prompt Styling, Writing Oracle Solution, or another rule in this workflow.
+- Explain why it fails.
+- State the exact outcome required for acceptance without prescribing an unnecessary implementation.
+
+For a scope violation, list every out-of-scope path. Do not write vague feedback such as “still too prescriptive” or “oracle is flaky.”
+
+## Required Chat Output
+
+Return the review directly in chat. Do not create `revision_notes.md` or any other review artifact. REQUEST CHANGES and DECLINE responses use the review-report and Summary by category format in `.cursor/rules/terminus_TB2_task_review.mdc`. PASS responses use the acceptance confirmation format below.
+
+Use repo-relative paths and plain reviewer prose. Add the correction type and original/corrected paths to the standard report header.
+
+### Needs Revision Or Decline Output
+
+For REQUEST CHANGES and DECLINE, use the same issue-oriented format as a standard Edition 2 review:
+
+```markdown
+# Review report: <task-name>
+
+Status: REQUEST CHANGES or DECLINE.
+
+Task location: <corrected-task-path>
+Correction type: Oracle Correction or Instruction Rewrite
+Original task: <path>
+Corrected task: <path>
+
+## Summary
+
+Two to four sentences stating what the assigned correction was, why it is not acceptable yet, and whether the diff stayed in scope.
+
+## Blocking issues, high severity
+
+Numbered list of every correction-related blocker. Each item names the file and line or range, quotes the offending content when practical, explains the problem, and states the required outcome.
+
+## Medium / low findings
+
+List correction-related non-blocking findings, or none. Do not add unrelated pre-existing task defects here.
+
+## Rubric / metadata / milestone notes
+
+Record the complete diff scope, the allowed task.toml exception when relevant, milestone scope when relevant, validation results, and any unrelated issue that requires pipeline escalation. Do not perform a fresh rubric or metadata audit.
+
+## Overall recommendation
+
+NEEDS REVISION or DECLINE, with a short reason.
+
+## Summary by category
+
+<Use the standard issue-oriented Summary by category described below.>
+```
+
+The detailed findings must be complete enough for one revision cycle. Scope violations are blocking issues even when the changed file is otherwise improved.
+
+### Acceptance Output
+
+For PASS, do not emit the standard issue report or a positive Summary by category. Explain why the correction submission and its platform-form answers are correct. Reproduce every submission field supplied by the user under the same heading and preserve its value verbatim.
+
+```markdown
+# Correction review decision
+
+Decision: ACCEPT
+
+Original task: <path>
+Correction submission: <path>
+
+## Submission fields reviewed
+
+### Correction Type
+
+<Exact submitted value>
+
+### What is your analysis of the TBench task you downloaded above?
+
+<Exact submitted answer>
+
+### Why is the task unfixable?
+
+<Exact submitted answer, when this field was provided>
+
+## Why the correction submission is correct
+
+Original package
+<Reference the original task path and cite the concrete pre-correction files, lines, behavior, or validation evidence that establish the assigned defect.>
+
+Correction submission
+<Reference the corrected task path and explain the exact allowed diff, or the absence of task changes for an accepted unfixable determination. Compare relevant pre- and post-correction files directly.>
+
+Validation
+<State CI and required oracle-run evidence. Do not claim a check that did not run. Explain any reviewer infrastructure limitation separately from task behavior.>
+
+## Decision
+
+ACCEPT. <State why the submitted correction or unfixable determination is correct and in scope.>
+```
+
+The explanation must reference both package paths by name, not merely call them “before” and “after.” Cite the exact relevant files and lines in each package. For a real correction, explain how the changed allowed files resolve the assigned defect while preserving contracts and scope. For an accepted unfixable determination, explain why the original defect occurs outside every allowed correction point, confirm that the correction submission makes no out-of-scope task changes, and identify the required pipeline handoff. Do not say the defect was fixed, CI passed, or the task is deliverable when those claims are false.
+
+### Needs Revision Summary By Category
+
+For REQUEST CHANGES or DECLINE, copy the standard Summary by category behavior from `terminus_TB2_task_review.mdc`:
+
+- Use the heading `Summary by category`.
+- Use these exact category headings in this exact order: Alignment, Verifier, Dockerfile, Environment files, Instructions in Environment, task.toml, Oracle solution, Milestones and Instructions, Other.
+- Under Alignment, include `Instructions not tested` and `Excessive test coverage` in that order.
+- Restate each correction-related issue under the category containing the offending file or behavior.
+- Put the lead on its own line with exactly two trailing spaces, followed by one to three concise prose sentences.
+- Use `none` when a category or Alignment subsection has no correction-related issue.
+- Do not turn unrelated pre-existing defects into correction findings. Put those only in the report's pipeline-escalation notes and say they did not affect the correction decision.
+
+### Needs Revision Summary Formatting
+
+Apply the standard Summary by category formatting rules to REQUEST CHANGES and DECLINE responses:
+
+- Technical references are plain text without inline code.
+- No bullets, numbered lists, tables, bold, or italic styling inside the summary body.
+- Every item lead ends with exactly two trailing spaces and the prose starts on the next line.
+- Consecutive items are separated by one blank line.
+- The summary never mentions the project-rules filename.
+
+Do not create `revision_notes.md`, `form_response.md`, or any other review file. Do not alter source files or package the task during review.
+
+## Official References
+
+- Prompt Styling: https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/understanding-tasks/prompt-styling
+- Writing Oracle Solution: https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/creating-tasks/writing-oracle-solution
+- Reviewer Checklist: https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/reviewing-tasks/reviewer-checklist
+- Writing Tests: https://snorkel-ai.github.io/Terminus-EC-Training-stateful/portal/docs/creating-tasks/writing-tests

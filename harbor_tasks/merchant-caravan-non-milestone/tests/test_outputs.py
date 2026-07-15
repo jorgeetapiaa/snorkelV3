@@ -1,8 +1,7 @@
-"""Behavioral verifier for the standalone caravan route planner."""
+"""Behavioral verifier for the hidden bazaar season game."""
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
@@ -11,7 +10,7 @@ from bazaar_replay import (
     APP_ROOT,
     TEST_ROOT,
     assert_protected_assets,
-    invoke_planner,
+    invoke_player,
     load_json,
     replay_plan,
 )
@@ -24,26 +23,23 @@ def _case_name(path: Path) -> str:
     return path.stem
 
 
-class TestCaravanPlanCLI:
-    """Verify the planner contract and its merchant-ledger outcomes."""
+class TestBazaarPlayer:
+    """Verify that the player wins varied hidden caravan seasons."""
 
-    def test_published_assets_and_cli_location(self) -> None:
-        """The protected rulebook stays intact and the documented executable exists."""
+    def test_published_assets_and_player_location(self) -> None:
+        """The protected game stays intact and the documented player exists."""
         assert_protected_assets()
-        planner = APP_ROOT / "bin" / "caravan-plan"
-        assert planner.is_file(), "missing /app/bin/caravan-plan"
-        assert os.access(planner, os.X_OK), "/app/bin/caravan-plan is not executable"
+        player = APP_ROOT / "caravan-player.mjs"
+        assert player.is_file(), "missing /app/caravan-player.mjs"
 
     @pytest.mark.parametrize("scenario_path", CASE_FILES, ids=_case_name)
     def test_hidden_market_route_is_legal_and_profitable(
         self,
         scenario_path: Path,
-        tmp_path: Path,
     ) -> None:
-        """Each unseen market graph yields a legal, liquidated plan above its broad coin floor."""
+        """Each hidden season ends legally with empty cargo above its coin floor."""
         scenario = load_json(scenario_path)
-        output_path = tmp_path / f"{scenario_path.stem}.itinerary.json"
-        itinerary = invoke_planner(scenario_path, output_path)
+        itinerary = invoke_player(scenario)
         summary = replay_plan(scenario, itinerary)
         assert summary["final_coins"] >= scenario["minimum_final_coins"], (
             f"{scenario['scenario_id']} ended with {summary['final_coins']} coins, "
