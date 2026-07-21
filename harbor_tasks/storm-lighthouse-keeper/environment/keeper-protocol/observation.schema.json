@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://storm-lighthouse.local/keeper-protocol/observation.schema.json",
+  "title": "Lighthouse observation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "turn_id",
+    "turn",
+    "total_turns",
+    "voyage_id",
+    "sectors",
+    "weather",
+    "resources",
+    "active_ships",
+    "saved",
+    "lost",
+    "required_saves",
+    "minimum_score",
+    "score"
+  ],
+  "properties": {
+    "type": {"const": "lighthouse_observation"},
+    "turn_id": {"type": "string"},
+    "turn": {"type": "integer", "minimum": 0},
+    "total_turns": {"type": "integer", "minimum": 1},
+    "voyage_id": {"type": "string"},
+    "sectors": {"type": "array", "items": {"type": "string"}},
+    "weather": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fog", "wind", "lightning", "current_shift"],
+      "properties": {
+        "fog": {"type": "integer", "minimum": 0},
+        "wind": {"type": "integer", "minimum": 0},
+        "lightning": {"type": "integer", "minimum": 0},
+        "current_shift": {"type": "integer"}
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": {"type": "integer"}
+    },
+    "active_ships": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "sector", "distance", "required_guidance", "priority", "guidance"],
+        "properties": {
+          "id": {"type": "string"},
+          "sector": {"type": "string"},
+          "distance": {"type": "integer", "minimum": 1},
+          "required_guidance": {"type": "integer", "minimum": 1},
+          "priority": {"type": "integer", "minimum": 1},
+          "guidance": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "saved": {"type": "integer", "minimum": 0},
+    "lost": {"type": "integer", "minimum": 0},
+    "required_saves": {"type": "integer", "minimum": 1},
+    "minimum_score": {"type": "integer"},
+    "score": {"type": "integer"}
+  }
+}

@@ -1,7 +1,5 @@
-# Win the hidden bazaar seasons
+# Bring every caravan home rich
 
-The caravan game under /app deals a complete bazaar season to your player. Create /app/caravan-player.mjs as a Node.js ESM program that reads one season JSON object from standard input and writes one itinerary JSON object to standard output. Write no other output to standard output.
+Win every campaign in the caravan game installed at /app/bin/caravan. Each caravan must reach its destination within its leg allowance, sell all cargo, avoid revisiting towns, and finish with at least that campaign's coin target. The markets and road maps differ, so inspect each contract before choosing trades and roads.
 
-Win every hidden season by reaching its destination with no cargo and at least minimum_final_coins. Every buy, sell, and travel move must be legal, the caravan may use no more than max_legs roads, and it may not visit a town twice. The itinerary summary must exactly match the final state produced by replaying its moves.
-
-The game rules are in /app/field-guide/bazaar-almanac.md, and the season and itinerary shapes are in /app/schemas. A public season and successful replay are under /app/campaigns and /app/examples. You can check a run with /app/tools/replay-bazaar. Leave those game assets and /app/bazaar-engine unchanged.
+The completed legal move record belongs at /app/save/journal.jsonl. The supplied terminal game maintains that journal as you play. Start with /app/bin/caravan campaigns, use /app/bin/caravan show CAMPAIGN whenever you need the current board, and consult /app/field-guide/bazaar-almanac.md for the remaining commands and rules. Leave /app/bin, /app/game, /app/campaigns, /app/field-guide, and /app/package.json unchanged.

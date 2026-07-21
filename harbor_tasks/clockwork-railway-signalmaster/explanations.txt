@@ -1,0 +1,8 @@
+Difficulty Explanation:
+The player must coordinate several trains moving simultaneously through shared blocks and junctions. A locally safe clearance can create a later head-on deadlock or consume a switch setting needed by a higher priority train. Closures, release times, deadlines, and switch limits make waiting and movement decisions depend on the whole timetable. Hidden campaigns use different networks and train routes, so a fixed sequence of dispatches does not generalize.
+
+Solution Explanation:
+The oracle models each ready train's next block and enumerates compatible groups that can move together. It rejects groups with shared targets, blocked entries, head-on swaps, junction conflicts, or excessive switch changes. A bounded lookahead search ranks resulting states by deliveries, route progress, priority, deadline slack, waiting, and switch use. The best first dispatch is returned and the search repeats from the next observation.
+
+Verification Explanation:
+The verifier imports the policy and replays it against several hidden railway campaigns. The game engine rejects illegal dispatch shapes, unsafe block movement, closure violations, conflicting junction settings, and switch budget overruns. Each campaign must deliver every train before its tick limit and clear a broad score floor based on deadlines and waiting. Hash checks protect the public engine, handbook, schemas, examples, campaign, and replay tool from modification.

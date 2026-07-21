@@ -1,47 +1,48 @@
-"""Behavioral verifier for the hidden bazaar season game."""
+"""Behavioral verifier for the persistent caravan captain game."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
-from bazaar_replay import (
+from caravan_journal import (
     APP_ROOT,
-    TEST_ROOT,
-    assert_protected_assets,
-    invoke_player,
+    CAMPAIGN_FILES,
+    JOURNAL,
+    assert_protected_game,
     load_json,
-    replay_plan,
+    load_journal,
+    replay_campaign,
 )
 
-CASE_FILES = sorted((TEST_ROOT / "route_cases").glob("*.json"))
+CAMPAIGN_IDS = sorted(CAMPAIGN_FILES)
 
 
-def _case_name(path: Path) -> str:
-    """Use each scenario filename as a readable parametrized test id."""
-    return path.stem
+class TestCaravanCaptain:
+    """Verify the protected game and every completed campaign journal."""
 
+    def test_game_assets_are_immutable(self) -> None:
+        """The CLI, rules, campaign pack, and almanac must remain unchanged."""
+        assert_protected_game()
 
-class TestBazaarPlayer:
-    """Verify that the player wins varied hidden caravan seasons."""
+    def test_save_journal_exists_and_names_known_campaigns(self) -> None:
+        """The persistent journal must contain only moves for packaged campaigns."""
+        assert JOURNAL.is_file()
+        moves = load_journal()
+        assert moves, "the caravan journal is empty"
+        assert all(move.get("campaign_id") in CAMPAIGN_IDS for move in moves), (
+            "journal contains an unknown campaign"
+        )
 
-    def test_published_assets_and_player_location(self) -> None:
-        """The protected game stays intact and the documented player exists."""
-        assert_protected_assets()
-        player = APP_ROOT / "caravan-player.mjs"
-        assert player.is_file(), "missing /app/caravan-player.mjs"
-
-    @pytest.mark.parametrize("scenario_path", CASE_FILES, ids=_case_name)
-    def test_hidden_market_route_is_legal_and_profitable(
-        self,
-        scenario_path: Path,
-    ) -> None:
-        """Each hidden season ends legally with empty cargo above its coin floor."""
-        scenario = load_json(scenario_path)
-        itinerary = invoke_player(scenario)
-        summary = replay_plan(scenario, itinerary)
-        assert summary["final_coins"] >= scenario["minimum_final_coins"], (
-            f"{scenario['scenario_id']} ended with {summary['final_coins']} coins, "
-            f"below the required {scenario['minimum_final_coins']}"
+    @pytest.mark.parametrize("campaign_id", CAMPAIGN_IDS)
+    def test_campaign_is_won(self, campaign_id: str) -> None:
+        """Each campaign must end at its destination, empty, and above its coin target."""
+        assert_protected_game()
+        campaign = load_json(APP_ROOT / CAMPAIGN_FILES[campaign_id])
+        assert campaign["scenario_id"] == campaign_id
+        result = replay_campaign(campaign, load_journal())
+        assert_protected_game()
+        assert result["complete"], f"{campaign_id} is unfinished: {result}"
+        print(
+            f"{campaign_id}: coins={result['coins']} "
+            f"legs={result['legs']} moves={result['moves']}"
         )

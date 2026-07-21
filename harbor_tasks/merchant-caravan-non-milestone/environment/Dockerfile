@@ -18,11 +18,10 @@ RUN python3 -m venv /opt/caravan-verifier \
 ENV PATH="/opt/caravan-verifier/bin:${PATH}"
 
 COPY package.json /app/package.json
-COPY bazaar-engine/ /app/bazaar-engine/
+COPY game/ /app/game/
 COPY field-guide/ /app/field-guide/
-COPY schemas/ /app/schemas/
 COPY campaigns/ /app/campaigns/
-COPY examples/ /app/examples/
-COPY --chmod=0755 tools/replay-bazaar /app/tools/replay-bazaar
+COPY save/ /app/save/
+COPY --chmod=0755 bin/caravan /app/bin/caravan
 
 CMD ["sleep", "infinity"]

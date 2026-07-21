@@ -1,0 +1,8 @@
+Difficulty Explanation:
+The keeper must guide several approaching ships while preserving limited fuel, horn charges, lens integrity, and tower integrity. Fog changes beam strength, currents move active ships between sectors, and wind and lightning can destroy the lighthouse. Future arrivals and weather are hidden, so a fixed schedule cannot solve the hidden voyages. Strong play must balance urgent rescues against cooling, repairs, refueling, horn service, and storm defense.
+
+Solution Explanation:
+The oracle evaluates legal combinations of beam sector and intensity, horn target, and crew job for the current observation. A bounded lookahead follows every active ship to resolution while treating unrevealed future weather as neutral rather than repeating the current storm. Candidate actions are ranked by saved and lost ships, priority-weighted guidance progress, urgency, structural health, fuel, heat, and horn reserves. The controller replans after every observation and favors bracing during severe current wind unless that would cost a ship.
+
+Verification Explanation:
+The verifier owns the hidden voyage state and sends only current observations to the controller. It independently applies beam, horn, crew, weather, current, resource, damage, and ship-resolution rules to every returned action. Each voyage must preserve the lighthouse, save its required number of ships, and clear a broad score floor. Digest checks protect both public game assets and verifier-owned voyage fixtures from modification.

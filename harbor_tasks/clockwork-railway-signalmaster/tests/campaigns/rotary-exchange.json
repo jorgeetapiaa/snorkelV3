@@ -1,0 +1,60 @@
+{
+  "campaign_id": "rotary-exchange",
+  "max_ticks": 12,
+  "switch_change_budget": 8,
+  "minimum_score": 1900,
+  "blocks": ["A0", "A", "B0", "B", "C0", "C", "D0", "D"],
+  "junctions": [
+    {"id": "A_GATE", "settings": ["spur", "trunk"], "initial": "spur"},
+    {"id": "B_GATE", "settings": ["spur", "trunk"], "initial": "spur"},
+    {"id": "C_GATE", "settings": ["spur", "trunk"], "initial": "spur"},
+    {"id": "D_GATE", "settings": ["spur", "trunk"], "initial": "spur"}
+  ],
+  "transitions": [
+    {"from": "A0", "to": "A", "junction": "A_GATE", "setting": "spur"},
+    {"from": "A", "to": "A0", "junction": "A_GATE", "setting": "spur"},
+    {"from": "B0", "to": "B", "junction": "B_GATE", "setting": "spur"},
+    {"from": "B", "to": "B0", "junction": "B_GATE", "setting": "spur"},
+    {"from": "C0", "to": "C", "junction": "C_GATE", "setting": "spur"},
+    {"from": "C", "to": "C0", "junction": "C_GATE", "setting": "spur"},
+    {"from": "D0", "to": "D", "junction": "D_GATE", "setting": "spur"},
+    {"from": "D", "to": "D0", "junction": "D_GATE", "setting": "spur"},
+    {"from": "A", "to": "B", "junction": "A_GATE", "setting": "trunk"},
+    {"from": "B", "to": "C", "junction": "B_GATE", "setting": "trunk"},
+    {"from": "C", "to": "D", "junction": "C_GATE", "setting": "trunk"},
+    {"from": "D", "to": "A", "junction": "D_GATE", "setting": "trunk"}
+  ],
+  "closures": [
+    {"block": "D", "start_tick": 2, "end_tick": 2}
+  ],
+  "trains": [
+    {
+      "id": "AMBER_CLOCK",
+      "release_tick": 0,
+      "deadline": 7,
+      "priority": 4,
+      "route": ["A0", "A", "B", "C", "C0"]
+    },
+    {
+      "id": "BRONZE_CLOCK",
+      "release_tick": 0,
+      "deadline": 7,
+      "priority": 3,
+      "route": ["B0", "B", "C", "D", "D0"]
+    },
+    {
+      "id": "COPPER_CLOCK",
+      "release_tick": 0,
+      "deadline": 7,
+      "priority": 5,
+      "route": ["C0", "C", "D", "A", "A0"]
+    },
+    {
+      "id": "DUSK_CLOCK",
+      "release_tick": 0,
+      "deadline": 7,
+      "priority": 2,
+      "route": ["D0", "D", "A", "B", "B0"]
+    }
+  ]
+}

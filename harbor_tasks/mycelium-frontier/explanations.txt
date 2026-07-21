@@ -1,0 +1,8 @@
+Difficulty Explanation:
+The player must expand through a graph while preserving the connected colony through frost and localized blight. Growth spends biomass at existing patches, while reinforcement and fruiting compete for the same resource. A path that reaches a root quickly can still collapse when a bridge patch dies later in the season. Hidden campaigns vary topology, hardness, nutrients, hazards, target roots, and score floors, so fixed plans do not generalize.
+
+Solution Explanation:
+The oracle simulates the campaign one turn at a time while constructing the complete plan. It first reinforces colonies whose projected post-weather margin is unsafe, then grows along shortest frontier paths toward missing roots. Growth candidates must leave the source and new target alive through the current event. Remaining safe biomass is converted into fruit at the highest-value owned patches.
+
+Verification Explanation:
+The verifier sends each complete hidden campaign to the player and independently replays the returned season plan. It validates every operation, biomass payment, edge, turn limit, weather event, death, connectivity loss, root objective, and final score. The heartwood must survive and every required root must remain owned at the end. Digest and inventory checks protect both public game assets and verifier-owned hidden campaigns.

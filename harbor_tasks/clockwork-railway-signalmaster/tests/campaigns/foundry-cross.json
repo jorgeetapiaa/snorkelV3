@@ -1,0 +1,65 @@
+{
+  "campaign_id": "foundry-cross",
+  "max_ticks": 20,
+  "switch_change_budget": 13,
+  "minimum_score": 1800,
+  "blocks": ["W2", "W1", "HUB", "E1", "E2", "N2", "N1", "S1", "S2"],
+  "junctions": [
+    {
+      "id": "FOUNDRY",
+      "settings": ["west", "east", "north", "south"],
+      "initial": "west"
+    }
+  ],
+  "transitions": [
+    {"from": "W2", "to": "W1", "junction": null, "setting": null},
+    {"from": "W1", "to": "W2", "junction": null, "setting": null},
+    {"from": "E2", "to": "E1", "junction": null, "setting": null},
+    {"from": "E1", "to": "E2", "junction": null, "setting": null},
+    {"from": "N2", "to": "N1", "junction": null, "setting": null},
+    {"from": "N1", "to": "N2", "junction": null, "setting": null},
+    {"from": "S2", "to": "S1", "junction": null, "setting": null},
+    {"from": "S1", "to": "S2", "junction": null, "setting": null},
+    {"from": "W1", "to": "HUB", "junction": "FOUNDRY", "setting": "west"},
+    {"from": "HUB", "to": "W1", "junction": "FOUNDRY", "setting": "west"},
+    {"from": "E1", "to": "HUB", "junction": "FOUNDRY", "setting": "east"},
+    {"from": "HUB", "to": "E1", "junction": "FOUNDRY", "setting": "east"},
+    {"from": "N1", "to": "HUB", "junction": "FOUNDRY", "setting": "north"},
+    {"from": "HUB", "to": "N1", "junction": "FOUNDRY", "setting": "north"},
+    {"from": "S1", "to": "HUB", "junction": "FOUNDRY", "setting": "south"},
+    {"from": "HUB", "to": "S1", "junction": "FOUNDRY", "setting": "south"}
+  ],
+  "closures": [
+    {"block": "N1", "start_tick": 0, "end_tick": 1}
+  ],
+  "trains": [
+    {
+      "id": "ROYAL_WEST",
+      "release_tick": 0,
+      "deadline": 8,
+      "priority": 5,
+      "route": ["W2", "W1", "HUB", "E1", "E2"]
+    },
+    {
+      "id": "ORE_EAST",
+      "release_tick": 0,
+      "deadline": 12,
+      "priority": 2,
+      "route": ["E2", "E1", "HUB", "W1", "W2"]
+    },
+    {
+      "id": "MAIL_NORTH",
+      "release_tick": 1,
+      "deadline": 11,
+      "priority": 4,
+      "route": ["N2", "N1", "HUB", "S1", "S2"]
+    },
+    {
+      "id": "LOCAL_SOUTH",
+      "release_tick": 3,
+      "deadline": 15,
+      "priority": 3,
+      "route": ["S2", "S1", "HUB", "N1", "N2"]
+    }
+  ]
+}

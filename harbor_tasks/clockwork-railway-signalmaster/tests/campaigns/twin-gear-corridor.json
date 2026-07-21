@@ -1,0 +1,67 @@
+{
+  "campaign_id": "twin-gear-corridor",
+  "max_ticks": 28,
+  "switch_change_budget": 14,
+  "minimum_score": 1750,
+  "blocks": ["W2", "W1", "X", "M", "Y", "E1", "E2", "N2", "N1", "S1", "S2"],
+  "junctions": [
+    {"id": "WEST_GEAR", "settings": ["west", "north"], "initial": "west"},
+    {"id": "EAST_GEAR", "settings": ["east", "south"], "initial": "east"}
+  ],
+  "transitions": [
+    {"from": "W2", "to": "W1", "junction": null, "setting": null},
+    {"from": "W1", "to": "W2", "junction": null, "setting": null},
+    {"from": "N2", "to": "N1", "junction": null, "setting": null},
+    {"from": "N1", "to": "N2", "junction": null, "setting": null},
+    {"from": "E2", "to": "E1", "junction": null, "setting": null},
+    {"from": "E1", "to": "E2", "junction": null, "setting": null},
+    {"from": "S2", "to": "S1", "junction": null, "setting": null},
+    {"from": "S1", "to": "S2", "junction": null, "setting": null},
+    {"from": "W1", "to": "X", "junction": "WEST_GEAR", "setting": "west"},
+    {"from": "X", "to": "W1", "junction": "WEST_GEAR", "setting": "west"},
+    {"from": "N1", "to": "X", "junction": "WEST_GEAR", "setting": "north"},
+    {"from": "X", "to": "N1", "junction": "WEST_GEAR", "setting": "north"},
+    {"from": "X", "to": "M", "junction": null, "setting": null},
+    {"from": "M", "to": "X", "junction": null, "setting": null},
+    {"from": "M", "to": "Y", "junction": null, "setting": null},
+    {"from": "Y", "to": "M", "junction": null, "setting": null},
+    {"from": "Y", "to": "E1", "junction": "EAST_GEAR", "setting": "east"},
+    {"from": "E1", "to": "Y", "junction": "EAST_GEAR", "setting": "east"},
+    {"from": "Y", "to": "S1", "junction": "EAST_GEAR", "setting": "south"},
+    {"from": "S1", "to": "Y", "junction": "EAST_GEAR", "setting": "south"}
+  ],
+  "closures": [
+    {"block": "M", "start_tick": 0, "end_tick": 1},
+    {"block": "X", "start_tick": 11, "end_tick": 12}
+  ],
+  "trains": [
+    {
+      "id": "WESTERN_FLYER",
+      "release_tick": 0,
+      "deadline": 10,
+      "priority": 5,
+      "route": ["W2", "W1", "X", "M", "Y", "E1", "E2"]
+    },
+    {
+      "id": "NORTHERN_POST",
+      "release_tick": 1,
+      "deadline": 14,
+      "priority": 4,
+      "route": ["N2", "N1", "X", "M", "Y", "S1", "S2"]
+    },
+    {
+      "id": "EASTERN_FREIGHT",
+      "release_tick": 6,
+      "deadline": 20,
+      "priority": 2,
+      "route": ["E2", "E1", "Y", "M", "X", "N1", "N2"]
+    },
+    {
+      "id": "SOUTHERN_LOCAL",
+      "release_tick": 7,
+      "deadline": 22,
+      "priority": 3,
+      "route": ["S2", "S1", "Y", "M", "X", "W1", "W2"]
+    }
+  ]
+}

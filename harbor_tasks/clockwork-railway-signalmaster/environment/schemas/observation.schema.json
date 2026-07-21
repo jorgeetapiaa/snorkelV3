@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clockwork-railway.local/schemas/observation.schema.json",
+  "title": "Railway observation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "tick",
+    "campaign_id",
+    "max_ticks",
+    "switch_change_budget",
+    "switch_changes_used",
+    "minimum_score",
+    "score",
+    "blocks",
+    "junctions",
+    "transitions",
+    "closures",
+    "switches",
+    "trains"
+  ],
+  "properties": {
+    "type": {"const": "railway_observation"},
+    "tick": {"type": "integer", "minimum": 0},
+    "campaign_id": {"type": "string", "minLength": 1},
+    "max_ticks": {"type": "integer", "minimum": 1},
+    "switch_change_budget": {"type": "integer", "minimum": 0},
+    "switch_changes_used": {"type": "integer", "minimum": 0},
+    "minimum_score": {"type": "integer"},
+    "score": {"type": "integer"},
+    "blocks": {"type": "array", "items": {"type": "string"}},
+    "junctions": {"type": "array", "items": {"type": "object"}},
+    "transitions": {"type": "array", "items": {"type": "object"}},
+    "closures": {"type": "array", "items": {"type": "object"}},
+    "switches": {
+      "type": "object",
+      "additionalProperties": {"type": "string"}
+    },
+    "trains": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "release_tick",
+          "deadline",
+          "priority",
+          "route",
+          "position",
+          "current_block",
+          "next_block",
+          "waits",
+          "status"
+        ],
+        "properties": {
+          "id": {"type": "string"},
+          "release_tick": {"type": "integer", "minimum": 0},
+          "deadline": {"type": "integer", "minimum": 0},
+          "priority": {"type": "integer", "minimum": 1},
+          "route": {"type": "array", "items": {"type": "string"}},
+          "position": {"type": "integer", "minimum": -1},
+          "current_block": {"type": ["string", "null"]},
+          "next_block": {"type": ["string", "null"]},
+          "waits": {"type": "integer", "minimum": 0},
+          "status": {"enum": ["scheduled", "ready", "delivered"]}
+        }
+      }
+    }
+  }
+}

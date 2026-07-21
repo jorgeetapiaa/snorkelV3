@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import {
+  applyMove,
+  completed,
+  initialState,
+  loadCampaigns,
+} from "../game/caravan-state.mjs";
+
+const JOURNAL = process.env.CARAVAN_JOURNAL ?? "/app/save/journal.jsonl";
+const CAMPAIGN_DIR = process.env.CARAVAN_CAMPAIGNS ?? "/app/campaigns";
+
+async function readJournal() {
+  try {
+    return (await readFile(JOURNAL, "utf8"))
+      .split("\n")
+      .filter((line) => line.trim())
+      .map((line) => JSON.parse(line));
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+function statesFor(campaigns, moves) {
+  const states = new Map(
+    [...campaigns].map(([id, campaign]) => [id, initialState(campaign)]),
+  );
+  for (const move of moves) {
+    const campaign = campaigns.get(move.campaign_id);
+    if (!campaign) throw new Error(`journal names unknown campaign ${move.campaign_id}`);
+    applyMove(campaign, states.get(move.campaign_id), move);
+  }
+  return states;
+}
+
+async function appendMove(campaign, state, move) {
+  applyMove(campaign, state, move);
+  await mkdir(new URL("../save/", import.meta.url), { recursive: true });
+  await appendFile(JOURNAL, `${JSON.stringify(move)}\n`, "utf8");
+  return state;
+}
+
+function campaignView(campaign, state) {
+  const town = campaign.towns.find((candidate) => candidate.id === state.town);
+  return {
+    campaign_id: campaign.scenario_id,
+    origin: campaign.origin,
+    destination: campaign.destination,
+    minimum_final_coins: campaign.minimum_final_coins,
+    cargo_capacity: campaign.cargo_capacity,
+    max_legs: campaign.max_legs,
+    state,
+    market: town.market,
+    roads: campaign.roads.filter((road) => road.from === state.town),
+    complete: completed(campaign, state),
+  };
+}
+
+async function main() {
+  const campaigns = await loadCampaigns(CAMPAIGN_DIR);
+  const moves = await readJournal();
+  const states = statesFor(campaigns, moves);
+  const [command, campaignId, ...args] = process.argv.slice(2);
+
+  if (command === "campaigns") {
+    const board = [...campaigns].map(([id, campaign]) => ({
+      campaign_id: id,
+      current_town: states.get(id).town,
+      coins: states.get(id).coins,
+      destination: campaign.destination,
+      minimum_final_coins: campaign.minimum_final_coins,
+      complete: completed(campaign, states.get(id)),
+    }));
+    process.stdout.write(`${JSON.stringify(board, null, 2)}\n`);
+    return;
+  }
+  if (!campaigns.has(campaignId)) throw new Error("name a known campaign");
+  const campaign = campaigns.get(campaignId);
+  const state = states.get(campaignId);
+
+  if (command === "show") {
+    process.stdout.write(`${JSON.stringify(campaignView(campaign, state), null, 2)}\n`);
+    return;
+  }
+  if (command === "reset") {
+    const retained = moves.filter((move) => move.campaign_id !== campaignId);
+    await writeFile(
+      JOURNAL,
+      retained.map((move) => JSON.stringify(move)).join("\n") + (retained.length ? "\n" : ""),
+      "utf8",
+    );
+    process.stdout.write(`${JSON.stringify(campaignView(campaign, initialState(campaign)), null, 2)}\n`);
+    return;
+  }
+  let move;
+  if (command === "buy" || command === "sell") {
+    const [good, rawQuantity] = args;
+    move = {
+      campaign_id: campaignId,
+      action: command,
+      good,
+      quantity: Number(rawQuantity),
+    };
+  } else if (command === "travel") {
+    move = { campaign_id: campaignId, action: "travel", to: args.join(" ") };
+  } else {
+    throw new Error("commands: campaigns, show, buy, sell, travel, reset");
+  }
+  await appendMove(campaign, state, move);
+  process.stdout.write(`${JSON.stringify(campaignView(campaign, state), null, 2)}\n`);
+}
+
+main().catch((error) => {
+  process.stderr.write(`${error.message}\n`);
+  process.exitCode = 1;
+});

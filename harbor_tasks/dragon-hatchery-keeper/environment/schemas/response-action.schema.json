@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Crisis response action",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "day", "choice", "target"],
+  "properties": {
+    "type": {"const": "response"},
+    "day": {"type": "integer", "minimum": 1},
+    "choice": {
+      "enum": ["observe", "medicine", "fumigate", "reinforce", "soothe", "guard"]
+    },
+    "target": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "string", "minLength": 1}
+      ]
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mycelium-frontier.local/schemas/plan.schema.json",
+  "title": "Frontier season plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["campaign_id", "turns"],
+  "properties": {
+    "campaign_id": {"type": "string", "minLength": 1},
+    "turns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["turn", "operations"],
+        "properties": {
+          "turn": {"type": "integer", "minimum": 0},
+          "operations": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["type", "from", "to"],
+                  "properties": {
+                    "type": {"const": "grow"},
+                    "from": {"type": "string"},
+                    "to": {"type": "string"}
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["type", "patch", "amount"],
+                  "properties": {
+                    "type": {"enum": ["reinforce", "fruit"]},
+                    "patch": {"type": "string"},
+                    "amount": {"type": "integer", "minimum": 1, "maximum": 3}
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

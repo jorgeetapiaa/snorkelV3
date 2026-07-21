@@ -3,4 +3,7 @@ set -euo pipefail
 
 APP_DIR="${APP_DIR:-/app}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-install -m 0644 "$SCRIPT_DIR/caravan-player.mjs" "$APP_DIR/caravan-player.mjs"
+
+mkdir -p "$APP_DIR/save"
+: > "$APP_DIR/save/journal.jsonl"
+node "$SCRIPT_DIR/captain.mjs"

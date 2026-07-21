@@ -1,0 +1,54 @@
+{
+  "campaign_id": "brass-crossing-practice",
+  "max_ticks": 14,
+  "switch_change_budget": 9,
+  "minimum_score": 1380,
+  "blocks": ["N1", "N2", "HUB", "E1", "E2", "S1", "S2"],
+  "junctions": [
+    {
+      "id": "GRAND_CROSS",
+      "settings": ["north", "east", "south"],
+      "initial": "north"
+    }
+  ],
+  "transitions": [
+    {"from": "N1", "to": "N2", "junction": null, "setting": null},
+    {"from": "N2", "to": "N1", "junction": null, "setting": null},
+    {"from": "E1", "to": "E2", "junction": null, "setting": null},
+    {"from": "E2", "to": "E1", "junction": null, "setting": null},
+    {"from": "S1", "to": "S2", "junction": null, "setting": null},
+    {"from": "S2", "to": "S1", "junction": null, "setting": null},
+    {"from": "N2", "to": "HUB", "junction": "GRAND_CROSS", "setting": "north"},
+    {"from": "HUB", "to": "N2", "junction": "GRAND_CROSS", "setting": "north"},
+    {"from": "E1", "to": "HUB", "junction": "GRAND_CROSS", "setting": "east"},
+    {"from": "HUB", "to": "E1", "junction": "GRAND_CROSS", "setting": "east"},
+    {"from": "S1", "to": "HUB", "junction": "GRAND_CROSS", "setting": "south"},
+    {"from": "HUB", "to": "S1", "junction": "GRAND_CROSS", "setting": "south"}
+  ],
+  "closures": [
+    {"block": "E1", "start_tick": 0, "end_tick": 1}
+  ],
+  "trains": [
+    {
+      "id": "COPPER_EXPRESS",
+      "release_tick": 0,
+      "deadline": 7,
+      "priority": 4,
+      "route": ["N1", "N2", "HUB", "E1", "E2"]
+    },
+    {
+      "id": "IVORY_LOCAL",
+      "release_tick": 0,
+      "deadline": 10,
+      "priority": 2,
+      "route": ["S2", "S1", "HUB", "N2", "N1"]
+    },
+    {
+      "id": "CLOCKWORK_MAIL",
+      "release_tick": 2,
+      "deadline": 11,
+      "priority": 3,
+      "route": ["E2", "E1", "HUB", "S1", "S2"]
+    }
+  ]
+}

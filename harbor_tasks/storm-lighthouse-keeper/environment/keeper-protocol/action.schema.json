@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://storm-lighthouse.local/keeper-protocol/action.schema.json",
+  "title": "Lighthouse keeper action",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "turn_id", "beam", "horn", "crew"],
+  "properties": {
+    "type": {"const": "keeper_action"},
+    "turn_id": {"type": "string", "minLength": 1},
+    "beam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sector", "intensity"],
+      "properties": {
+        "sector": {"type": ["string", "null"]},
+        "intensity": {"type": "integer", "minimum": 0, "maximum": 3}
+      }
+    },
+    "horn": {"type": ["string", "null"]},
+    "crew": {
+      "enum": [
+        "cool_lens",
+        "repair_lens",
+        "brace_tower",
+        "refuel",
+        "service_horn",
+        "watch"
+      ]
+    }
+  }
+}

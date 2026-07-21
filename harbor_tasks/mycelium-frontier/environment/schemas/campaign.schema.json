@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mycelium-frontier.local/schemas/campaign.schema.json",
+  "title": "Mycelium frontier campaign",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "campaign_id",
+    "turns",
+    "operation_limit",
+    "biomass_cap",
+    "required_roots",
+    "minimum_score",
+    "start",
+    "patches",
+    "edges",
+    "events"
+  ],
+  "properties": {
+    "campaign_id": {"type": "string", "minLength": 1},
+    "turns": {"type": "integer", "minimum": 1},
+    "operation_limit": {"type": "integer", "minimum": 1},
+    "biomass_cap": {"type": "integer", "minimum": 2},
+    "required_roots": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "minimum_score": {"type": "integer", "minimum": 0},
+    "start": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["patch", "biomass"],
+      "properties": {
+        "patch": {"type": "string", "minLength": 1},
+        "biomass": {"type": "integer", "minimum": 1}
+      }
+    },
+    "patches": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "nutrient", "hardness", "fruit_value"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "nutrient": {"type": "integer", "minimum": 0},
+          "hardness": {"type": "integer", "minimum": 1},
+          "fruit_value": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {"type": "string", "minLength": 1}
+      }
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rain", "frost", "blight"],
+        "properties": {
+          "rain": {"type": "integer", "minimum": 0},
+          "frost": {"type": "integer", "minimum": 0},
+          "blight": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Morning care action",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "day", "assignments", "pair"],
+  "properties": {
+    "type": {"const": "care"},
+    "day": {"type": "integer", "minimum": 1},
+    "assignments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["dragon_id", "meal", "pen", "activity"],
+        "properties": {
+          "dragon_id": {"type": "string", "minLength": 1},
+          "meal": {"enum": ["meat", "fish", "herbs", "none"]},
+          "pen": {"enum": ["warm", "cool", "grove"]},
+          "activity": {"enum": ["rest", "bond", "train", "nest"]}
+        }
+      }
+    },
+    "pair": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["left", "right"],
+          "properties": {
+            "left": {"type": "string", "minLength": 1},
+            "right": {"type": "string", "minLength": 1}
+          }
+        }
+      ]
+    }
+  }
+}
