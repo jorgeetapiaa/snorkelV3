@@ -188,6 +188,8 @@ if [[ "$JOB_NAME_ADDED" == "false" ]]; then
     FINAL_ARGS+=("--job-name" "$NEW_JOB_NAME")
 fi
 
-# Execute the harbor run command
-exec uv run harbor run "${FINAL_ARGS[@]}"
+# Execute the harbor run command via the Snorkel CLI, which bundles harbor and
+# manages AI credentials. This avoids resolving this repo's local dependencies
+# (the retired harbor promptfix wheel), which no longer downloads.
+exec stb harbor run "${FINAL_ARGS[@]}"
 

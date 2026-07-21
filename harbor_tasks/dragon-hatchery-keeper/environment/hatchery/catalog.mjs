@@ -7,7 +7,7 @@ export const SPECIES = Object.freeze({
 
 export const MEALS = Object.freeze(["meat", "fish", "herbs", "none"]);
 export const PENS = Object.freeze(["warm", "cool", "grove"]);
-export const ACTIVITIES = Object.freeze(["rest", "bond", "train", "nest"]);
+export const ACTIVITIES = Object.freeze(["rest", "bond", "train", "nest", "brood"]);
 
 const OFFSPRING = Object.freeze({
   "emberwing:emberwing": "emberwing",

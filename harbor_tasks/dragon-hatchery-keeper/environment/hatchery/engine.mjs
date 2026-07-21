@@ -18,6 +18,7 @@ const RESPONSE_CHOICES = new Set([
   "soothe",
   "guard",
 ]);
+const STORE_KEYS = ["coal", "fish", "herbs", "meat", "medicine"];
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -111,11 +112,7 @@ function validateCampaign(raw) {
     throw new Error("weather, events, and deliveries must contain one entry per day");
   }
   requireKeys(campaign.pen_capacity, PENS, "pen_capacity");
-  requireKeys(
-    campaign.starting_stores,
-    ["coal", "fish", "herbs", "meat", "medicine"],
-    "starting_stores",
-  );
+  requireKeys(campaign.starting_stores, STORE_KEYS, "starting_stores");
   for (const [name, value] of Object.entries(campaign.pen_capacity)) {
     integer(value, `pen_capacity.${name}`, 0);
   }
@@ -151,6 +148,8 @@ function morningObservation(campaign, state, day) {
     day: day + 1,
     days_total: campaign.days,
     weather: campaign.weather[day],
+    weather_forecast: [...campaign.weather],
+    delivery_forecast: campaign.deliveries.map((entry) => ({ ...entry })),
     pen_capacity: { ...campaign.pen_capacity },
     staff_available: campaign.staff_per_day,
     target_hatchlings: campaign.target_hatchlings,
@@ -170,7 +169,7 @@ function crisisObservation(campaign, state, day) {
 }
 
 function applyDelivery(state, delivery, day) {
-  requireKeys(delivery, ["coal", "fish", "herbs", "meat", "medicine"], `deliveries[${day}]`);
+  requireKeys(delivery, STORE_KEYS, `deliveries[${day}]`);
   for (const [resource, amount] of Object.entries(delivery)) {
     state.stores[resource] += integer(amount, `deliveries[${day}].${resource}`, 0);
   }
@@ -188,6 +187,7 @@ function applyCare(campaign, state, day, rawAction) {
   const assigned = new Set();
   const penUse = Object.fromEntries(PENS.map((pen) => [pen, 0]));
   let staffUsed = 0;
+  let broodCount = 0;
 
   for (const [index, rawAssignment] of action.assignments.entries()) {
     const assignment = requireKeys(rawAssignment, ASSIGNMENT_KEYS, `assignments[${index}]`);
@@ -203,6 +203,7 @@ function applyCare(campaign, state, day, rawAction) {
       state.stores[assignment.meal] -= 1;
     }
     if (assignment.activity !== "rest") staffUsed += 1;
+    if (assignment.activity === "brood") broodCount += 1;
   }
   for (const pen of PENS) {
     if (penUse[pen] > campaign.pen_capacity[pen]) throw new Error(`${pen} pen capacity exceeded`);
@@ -226,6 +227,15 @@ function applyCare(campaign, state, day, rawAction) {
     throw new Error("nest activity requires a pair");
   }
 
+  const weather = campaign.weather[day];
+  const warmAssigned = action.assignments.filter((assignment) => assignment.pen === "warm");
+  let heatedSlots = 0;
+  if (weather === "frost") {
+    heatedSlots = Math.min(warmAssigned.length, state.stores.coal);
+    state.stores.coal -= heatedSlots;
+  }
+  const heatedIds = new Set(warmAssigned.slice(0, heatedSlots).map((assignment) => assignment.dragon_id));
+
   for (const assignment of action.assignments) {
     const dragon = dragons.get(assignment.dragon_id);
     const preference = SPECIES[dragon.species];
@@ -238,14 +248,15 @@ function applyCare(campaign, state, day, rawAction) {
       dragon.temper = clamp(dragon.temper + 3);
     }
     if (assignment.pen !== preference.pen) dragon.health = clamp(dragon.health - 2);
-    if (campaign.weather[day] === "frost" && assignment.pen !== "warm") {
-      dragon.health = clamp(dragon.health - 4);
+    if (weather === "frost") {
+      const sheltered = assignment.pen === "warm" && heatedIds.has(dragon.id);
+      if (!sheltered) dragon.health = clamp(dragon.health - 6);
     }
-    if (campaign.weather[day] === "heat" && assignment.pen !== "cool") {
-      dragon.health = clamp(dragon.health - 4);
+    if (weather === "heat" && assignment.pen !== "cool") {
+      dragon.health = clamp(dragon.health - 5);
     }
-    if (campaign.weather[day] === "rain" && assignment.pen !== "grove") {
-      dragon.temper = clamp(dragon.temper + 3);
+    if (weather === "rain" && assignment.pen !== "grove") {
+      dragon.temper = clamp(dragon.temper + 4);
     }
     if (assignment.activity === "rest") {
       dragon.health = clamp(dragon.health + 5);
@@ -257,8 +268,17 @@ function applyCare(campaign, state, day, rawAction) {
       dragon.training = clamp(dragon.training + 11);
       dragon.health = clamp(dragon.health - 2);
       dragon.temper = clamp(dragon.temper + 2);
+    } else if (assignment.activity === "brood") {
+      dragon.temper = clamp(dragon.temper + 2);
     }
   }
+
+  const eggsNeedingCare = state.eggs.length;
+  const uncovered = Math.max(0, eggsNeedingCare - broodCount);
+  for (let index = 0; index < uncovered; index += 1) {
+    state.eggs[index].integrity -= 55;
+  }
+  state.eggs = state.eggs.filter((egg) => egg.integrity > 0);
 
   if (pair) {
     const left = dragons.get(pair.left);
@@ -313,7 +333,7 @@ function applyResponse(state, day, event, rawAction) {
       state.stores.medicine -= 1;
       target.health = clamp(target.health + 7);
     } else {
-      for (const dragon of state.dragons) dragon.health = clamp(dragon.health - 8);
+      for (const dragon of state.dragons) dragon.health = clamp(dragon.health - 10);
     }
     return;
   }
@@ -322,8 +342,8 @@ function applyResponse(state, day, event, rawAction) {
       state.stores.herbs -= 2;
     } else {
       for (const dragon of state.dragons) {
-        dragon.health = clamp(dragon.health - 4);
-        dragon.trust = clamp(dragon.trust - 4);
+        dragon.health = clamp(dragon.health - 5);
+        dragon.trust = clamp(dragon.trust - 5);
       }
     }
     return;
@@ -332,8 +352,9 @@ function applyResponse(state, day, event, rawAction) {
     if (action.choice === "reinforce" && action.target === null && state.stores.coal >= 2) {
       state.stores.coal -= 2;
     } else {
-      for (const egg of state.eggs) egg.integrity -= 45;
-      for (const dragon of state.dragons) dragon.health = clamp(dragon.health - 5);
+      for (const egg of state.eggs) egg.integrity -= 50;
+      for (const dragon of state.dragons) dragon.health = clamp(dragon.health - 7);
+      state.eggs = state.eggs.filter((egg) => egg.integrity > 0);
     }
     return;
   }
@@ -343,15 +364,15 @@ function applyResponse(state, day, event, rawAction) {
       target.trust = clamp(target.trust + 4);
     } else {
       const worst = [...state.dragons].sort((a, b) => b.temper - a.temper)[0];
-      worst.health = clamp(worst.health - 9);
+      worst.health = clamp(worst.health - 12);
     }
     return;
   }
   if (event === "poachers") {
     if (action.choice !== "guard" || action.target !== null) {
       const weakest = [...state.dragons].sort((a, b) => a.training - b.training)[0];
-      weakest.health = clamp(weakest.health - 10);
-      weakest.trust = clamp(weakest.trust - 8);
+      weakest.health = clamp(weakest.health - 14);
+      weakest.trust = clamp(weakest.trust - 10);
     }
     return;
   }
@@ -360,25 +381,25 @@ function applyResponse(state, day, event, rawAction) {
 
 function finishDay(state) {
   for (const dragon of state.dragons) {
-    dragon.hunger = clamp(dragon.hunger + 20);
-    if (dragon.hunger > 70) dragon.health = clamp(dragon.health - Math.ceil((dragon.hunger - 70) / 4));
-    if (dragon.temper > 80) dragon.health = clamp(dragon.health - 5);
+    dragon.hunger = clamp(dragon.hunger + 30);
+    if (dragon.hunger > 65) dragon.health = clamp(dragon.health - Math.ceil((dragon.hunger - 65) / 3));
+    if (dragon.temper > 75) dragon.health = clamp(dragon.health - 6);
     dragon.nest_cooldown = Math.max(0, dragon.nest_cooldown - 1);
   }
   for (const egg of state.eggs) egg.days_left -= 1;
   const hatching = state.eggs.filter((egg) => egg.days_left <= 0 && egg.integrity > 0);
-  state.eggs = state.eggs.filter((egg) => egg.days_left > 0);
+  state.eggs = state.eggs.filter((egg) => egg.days_left > 0 && egg.integrity > 0);
   for (const egg of hatching) {
     state.hatched += 1;
     state.dragons.push({
       id: `hatchling-${state.hatched}`,
       species: egg.species,
       age: 0,
-      health: 72,
-      trust: 32,
+      health: 70,
+      trust: 28,
       training: 0,
-      hunger: 20,
-      temper: 25,
+      hunger: 25,
+      temper: 28,
       nest_cooldown: 0,
     });
   }
@@ -387,12 +408,12 @@ function finishDay(state) {
 function finalScore(state) {
   const dragonScore = state.dragons.reduce(
     (sum, dragon) =>
-      sum + dragon.health + dragon.trust + dragon.training + (100 - dragon.temper),
+      sum + dragon.health + dragon.trust + dragon.training * 2 + (100 - dragon.temper),
     0,
   );
-  const supplyScore = Object.values(state.stores).reduce((sum, value) => sum + value, 0) * 2;
+  const supplyScore = Object.values(state.stores).reduce((sum, value) => sum + value, 0);
   const eggScore = state.eggs.reduce((sum, egg) => sum + Math.max(0, egg.integrity), 0);
-  return dragonScore + supplyScore + eggScore + state.hatched * 220;
+  return dragonScore + supplyScore + eggScore + state.hatched * 260;
 }
 
 export async function replayCampaign(rawCampaign, policy) {

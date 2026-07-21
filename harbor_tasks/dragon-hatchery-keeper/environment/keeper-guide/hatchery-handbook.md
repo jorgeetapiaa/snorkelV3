@@ -1,6 +1,6 @@
 # Hatchery keeper handbook
 
-Each campaign lasts a fixed number of days. Deliveries arrive before morning care, so the stores in the morning observation already include that day's delivery. The replay field freezes observations before giving them to the policy.
+Each campaign lasts a fixed number of days. Deliveries arrive before morning care, so the stores in the morning observation already include that day's delivery. The morning observation also includes weather_forecast and delivery_forecast for the whole campaign. Crisis events stay hidden until after morning care. The replay field freezes observations before giving them to the policy.
 
 ## Dragons and care
 
@@ -13,19 +13,23 @@ The species preferences are:
 - mossback prefers herbs and a grove pen
 - stormcrest prefers fish and a warm pen
 
-A preferred meal lowers hunger by 45 and adds 3 health and 2 trust. Another available meal lowers hunger by 25 and adds 3 temper. The none meal consumes nothing and has no immediate benefit. Pen capacity includes every assigned dragon. A nonpreferred pen costs 2 health. During frost, any pen except warm costs another 4 health. During heat, any pen except cool costs another 4 health. During rain, any pen except grove adds 3 temper.
+A preferred meal lowers hunger by 45 and adds 3 health and 2 trust. Another available meal lowers hunger by 25 and adds 3 temper. The none meal consumes nothing and has no immediate benefit. Pen capacity includes every assigned dragon. A nonpreferred pen costs 2 health.
 
-Rest uses no staff, adds 5 health, and removes 6 temper. Bond uses one staff, adds 9 trust, and removes 4 temper. Train uses one staff, adds 11 training, costs 2 health, and adds 2 temper. Nest uses one staff and is legal only for the two dragons named by pair. All non-rest activities count against staff_available.
+During frost, each dragon placed in the warm pen burns one coal from stores, paid in assignment order until coal runs out. Only those paid warm slots avoid frost damage. Every unpaid or non-warm placement takes 6 health frost damage. During heat, any pen except cool costs 5 health. During rain, any pen except grove adds 4 temper.
 
-At the end of each day hunger rises by 20. Hunger above 70 costs health, and temper above 80 costs 5 health.
+Rest uses no staff, adds 5 health, and removes 6 temper. Bond uses one staff, adds 9 trust, and removes 4 temper. Train uses one staff, adds 11 training, costs 2 health, and adds 2 temper. Nest uses one staff and is legal only for the two dragons named by pair. Brood uses one staff, adds 2 temper, and covers one existing egg for the day. All non-rest activities count against staff_available.
+
+At the end of each day hunger rises by 30. Hunger above 65 costs health, and temper above 75 costs 6 health.
 
 ## Eggs
 
-A nesting dragon must be at least age 3 with 55 health, 45 trust, no more than 55 temper, and nest_cooldown 0. Pair must be null when no dragons nest. When pairing, exactly the named two dragons use nest. They receive a three-day cooldown and create an egg that takes three day endings to hatch.
+A nesting dragon must be at least age 3 with 55 health, 45 trust, no more than 55 temper, and nest_cooldown 0. Nest readiness is checked after care effects are applied. Pair must be null when no dragons nest. When pairing, exactly the named two dragons use nest. They receive a three-day cooldown and create an egg that takes three day endings to hatch. Eggs created during morning care do not need brooding until the next day.
+
+Each morning, every egg that already exists needs one brood assignment. For each uncovered egg, taken in current egg order, integrity falls by 55. Eggs at or below 0 integrity are destroyed and never hatch.
 
 Same-species pairs produce that species. Emberwing with mossback or tidefin produces stormcrest. Emberwing with stormcrest produces emberwing. Tidefin with mossback produces tidefin. Tidefin with stormcrest produces stormcrest. Mossback with stormcrest produces mossback.
 
-A hatchling begins with age 0, 72 health, 32 trust, 0 training, 20 hunger, and 25 temper. It needs a normal care assignment on following days but cannot nest during these campaigns.
+A hatchling begins with age 0, 70 health, 28 trust, 0 training, 25 hunger, and 28 temper. It needs a normal care assignment on following days but cannot nest during these campaigns.
 
 ## Crises
 
@@ -42,4 +46,4 @@ An unavailable or mismatched response is still a move, but the crisis applies it
 
 ## Scoring
 
-The final score rewards every surviving dragon's health, trust, training, and calmness. Each hatchling adds 220 points. Remaining stores are worth 2 points each, and unhatched viable eggs contribute their integrity. A campaign ends with hatchery_triumphant only if no dragon is lost, enough eggs hatch, and the target score is reached.
+The final score rewards every surviving dragon's health, trust, calmness, and twice its training. Each hatchling adds 260 points. Remaining stores are worth 1 point each, and unhatched viable eggs contribute their integrity. A campaign ends with hatchery_triumphant only if no dragon is lost, enough eggs hatch, and the target score is reached.

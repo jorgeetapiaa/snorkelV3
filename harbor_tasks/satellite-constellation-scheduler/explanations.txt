@@ -1,0 +1,8 @@
+Difficulty Explanation:
+The player must assign an entire fleet each epoch under coupled power, heat, storage, and station limits. Imaging windows often land inside eclipse, so grabbing a target can strand a craft without enough battery to score the downlink before the deadline. Stations accept only one craft per epoch and weather can remove a ground site entirely. Hidden campaigns change fleet size, eclipse cadence, contention, and thermal headroom, so a script that only works on the practice files will miss later mandates.
+
+Solution Explanation:
+The oracle reconstructs the full campaign from the first observation and searches a small grid of greedy preference sets. Each candidate prefers urgent downlinks, then high-urgency imaging, then charging or radiating when resources are tight. The search keeps the preference set that finishes fleet_victorious with the best score. During the live run it replays that precomputed assignment sequence epoch by epoch.
+
+Verification Explanation:
+The verifier launches the player through a line-oriented host and feeds each frozen observation from an independent Python campaign model. That model checks assignment coverage, visibility, contacts, outages, station contention, resource caps, packet ordering, deadlines, and scoring. Hidden campaigns must finish fleet_victorious with every mandatory target downlinked and a score at or above the published floor. Digest and inventory checks keep the public game board and the verifier-owned campaigns from being edited.
