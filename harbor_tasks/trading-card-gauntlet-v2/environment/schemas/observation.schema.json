@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trading-card-gauntlet.local/schemas/observation.schema.json",
+  "title": "Gauntlet observation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "campaign_id",
+    "seed",
+    "phase",
+    "status",
+    "end_reason",
+    "score",
+    "minimum_score",
+    "duels_total",
+    "duels_won",
+    "duel_index",
+    "combat_model",
+    "last_events"
+  ],
+  "properties": {
+    "type": {"const": "gauntlet_observation"},
+    "campaign_id": {"type": "string", "minLength": 1},
+    "seed": {"type": "integer", "minimum": 0},
+    "phase": {"enum": ["construct", "duel"]},
+    "status": {"enum": ["active", "complete"]},
+    "end_reason": {"type": ["string", "null"]},
+    "score": {"type": "integer"},
+    "minimum_score": {"type": "integer"},
+    "duels_total": {"type": "integer", "minimum": 1},
+    "duels_won": {"type": "integer", "minimum": 0},
+    "duel_index": {"type": "integer", "minimum": 0},
+    "combat_model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["faction_triangle", "faction_bonus", "max_hand"],
+      "properties": {
+        "faction_triangle": {"type": "object", "additionalProperties": {"type": "string"}},
+        "faction_bonus": {"type": "integer"},
+        "max_hand": {"type": "integer"}
+      }
+    },
+    "last_events": {"type": "array", "items": {"type": "object"}},
+    "deck_rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deck_size", "min_creatures", "max_copies"],
+      "properties": {
+        "deck_size": {"type": "integer", "minimum": 1},
+        "min_creatures": {"type": "integer", "minimum": 0},
+        "max_copies": {"type": "integer", "minimum": 1}
+      }
+    },
+    "pool": {"type": "array", "items": {"$ref": "#/$defs/cardView"}},
+    "deck": {"type": "array", "items": {"$ref": "#/$defs/cardView"}},
+    "deck_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["size", "creatures", "spells"],
+      "properties": {
+        "size": {"type": "integer", "minimum": 0},
+        "creatures": {"type": "integer", "minimum": 0},
+        "spells": {"type": "integer", "minimum": 0}
+      }
+    },
+    "duel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "turn", "turn_cap", "whose", "bounty", "hero", "foe"],
+      "properties": {
+        "index": {"type": "integer", "minimum": 0},
+        "turn": {"type": "integer", "minimum": 1},
+        "turn_cap": {"type": "integer", "minimum": 1},
+        "whose": {"enum": ["you", "foe"]},
+        "bounty": {"type": "integer"},
+        "hero": {"$ref": "#/$defs/heroSide"},
+        "foe": {"$ref": "#/$defs/foeSide"}
+      }
+    }
+  },
+  "$defs": {
+    "cardView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "type", "cost", "faction"],
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "type": {"enum": ["creature", "spell"]},
+        "cost": {"type": "integer", "minimum": 0},
+        "faction": {"enum": ["ember", "verdant", "tidal"]},
+        "index": {"type": "integer", "minimum": 0},
+        "attack": {"type": "integer"},
+        "health": {"type": "integer"},
+        "keyword": {"type": ["string", "null"]},
+        "effect": {"type": "object"}
+      }
+    },
+    "creatureView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uid", "id", "name", "faction", "attack", "health", "max_health",
+        "keyword", "shield", "sick", "has_attacked", "can_attack"
+      ],
+      "properties": {
+        "uid": {"type": "integer"},
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "faction": {"enum": ["ember", "verdant", "tidal"]},
+        "attack": {"type": "integer"},
+        "health": {"type": "integer"},
+        "max_health": {"type": "integer"},
+        "keyword": {"type": ["string", "null"]},
+        "shield": {"type": "boolean"},
+        "sick": {"type": "boolean"},
+        "has_attacked": {"type": "boolean"},
+        "can_attack": {"type": "boolean"}
+      }
+    },
+    "heroSide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["life", "max_life", "mana", "max_mana", "fatigue", "deck_count", "hand", "board"],
+      "properties": {
+        "life": {"type": "integer"},
+        "max_life": {"type": "integer"},
+        "mana": {"type": "integer"},
+        "max_mana": {"type": "integer"},
+        "fatigue": {"type": "integer"},
+        "deck_count": {"type": "integer", "minimum": 0},
+        "hand": {"type": "array", "items": {"$ref": "#/$defs/cardView"}},
+        "board": {"type": "array", "items": {"$ref": "#/$defs/creatureView"}}
+      }
+    },
+    "foeSide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["life", "max_life", "mana", "max_mana", "fatigue", "deck_count", "hand_count", "board"],
+      "properties": {
+        "life": {"type": "integer"},
+        "max_life": {"type": "integer"},
+        "mana": {"type": "integer"},
+        "max_mana": {"type": "integer"},
+        "fatigue": {"type": "integer"},
+        "deck_count": {"type": "integer", "minimum": 0},
+        "hand_count": {"type": "integer", "minimum": 0},
+        "board": {"type": "array", "items": {"$ref": "#/$defs/creatureView"}}
+      }
+    }
+  }
+}

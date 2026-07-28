@@ -1,0 +1,179 @@
+#!/usr/bin/env node
+
+// Terminal front-end for the trading card gauntlet. Each table is one seeded run.
+// The game keeps no hidden state of its own: it reconstructs a table's run on
+// demand by replaying that table's recorded moves from the persistent journal,
+// applies the new move, and appends it. Because the engine is fully deterministic
+// from the seed, the recorded journal alone reproduces the whole run, which is
+// what the grader replays.
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { GauntletRun } from "../game/gauntlet.mjs";
+import { validateMove } from "../game/validate.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const APP = path.resolve(HERE, "..");
+const TABLES_DIR = process.env.GAUNTLET_TABLES || path.join(APP, "tables");
+const JOURNAL = process.env.GAUNTLET_JOURNAL || path.join(APP, "save", "journal.jsonl");
+
+function loadTables() {
+  const tables = {};
+  for (const name of fs.readdirSync(TABLES_DIR).sort()) {
+    if (!name.endsWith(".json")) continue;
+    const table = JSON.parse(fs.readFileSync(path.join(TABLES_DIR, name), "utf8"));
+    tables[table.table_id] = table;
+  }
+  return tables;
+}
+
+function readJournal() {
+  if (!fs.existsSync(JOURNAL)) return [];
+  return fs
+    .readFileSync(JOURNAL, "utf8")
+    .split("\n")
+    .filter((line) => line.trim().length > 0)
+    .map((line) => JSON.parse(line));
+}
+
+function writeJournal(moves) {
+  fs.mkdirSync(path.dirname(JOURNAL), { recursive: true });
+  const text = moves.map((move) => JSON.stringify(move)).join("\n");
+  fs.writeFileSync(JOURNAL, moves.length ? `${text}\n` : "", "utf8");
+}
+
+function appendMove(move) {
+  fs.mkdirSync(path.dirname(JOURNAL), { recursive: true });
+  fs.appendFileSync(JOURNAL, `${JSON.stringify(move)}\n`, "utf8");
+}
+
+function fail(message) {
+  process.stderr.write(`${message}\n`);
+  process.exit(1);
+}
+
+function requireTable(tables, tableId) {
+  if (!tableId) fail("a table id is required");
+  if (!tables[tableId]) fail(`unknown table "${tableId}" (see: gauntlet tables)`);
+  return tables[tableId];
+}
+
+// Rebuild a table's run by replaying every recorded move for that table.
+function replay(tables, tableId) {
+  const run = new GauntletRun(tableId, tables[tableId].seed);
+  for (const move of readJournal()) {
+    if (move.table !== tableId) continue;
+    const { table: _omit, ...action } = move;
+    run.act(validateMove(action));
+  }
+  return run;
+}
+
+function parseIndex(raw, name) {
+  const value = Number.parseInt(raw, 10);
+  if (!Number.isInteger(value)) fail(`${name} must be an integer`);
+  return value;
+}
+
+function parseTarget(raw) {
+  if (raw === undefined) return undefined;
+  if (raw === "face") return "face";
+  const value = Number.parseInt(raw, 10);
+  if (!Number.isInteger(value)) fail('target must be "face" or a board index');
+  return value;
+}
+
+function buildMove(command, argv) {
+  if (command === "lock" || command === "end") return { type: command };
+  if (command === "add" || command === "remove") {
+    return { type: command, index: parseIndex(argv[2], `${command} index`) };
+  }
+  if (command === "play") {
+    const move = { type: "play", index: parseIndex(argv[2], "play index") };
+    const target = parseTarget(argv[3]);
+    if (target !== undefined) move.target = target;
+    return move;
+  }
+  if (command === "attack") {
+    if (argv[3] === undefined) fail('attack needs a target: "face" or an enemy board index');
+    return { type: "attack", index: parseIndex(argv[2], "attack index"), target: parseTarget(argv[3]) };
+  }
+  return null;
+}
+
+function tableSummary(run) {
+  const state = run.publicState();
+  return {
+    table_id: state.table_id,
+    seed: state.seed,
+    phase: state.phase,
+    status: state.status,
+    end_reason: state.end_reason,
+    score: state.score,
+    minimum_score: state.minimum_score,
+    duels_won: state.duels_won,
+    duels_total: state.duels_total,
+  };
+}
+
+const USAGE = `usage:
+  gauntlet tables
+  gauntlet show TABLE
+  gauntlet add TABLE POOL_INDEX
+  gauntlet remove TABLE DECK_INDEX
+  gauntlet lock TABLE
+  gauntlet play TABLE HAND_INDEX [TARGET]
+  gauntlet attack TABLE ATTACKER_INDEX TARGET
+  gauntlet end TABLE
+  gauntlet reset TABLE`;
+
+function run() {
+  const argv = process.argv.slice(2);
+  const command = argv[0];
+  if (!command || command === "help" || command === "--help") {
+    process.stdout.write(`${USAGE}\n`);
+    return;
+  }
+
+  const tables = loadTables();
+
+  if (command === "tables") {
+    const summaries = Object.keys(tables)
+      .sort()
+      .map((id) => tableSummary(replay(tables, id)));
+    process.stdout.write(`${JSON.stringify(summaries, null, 2)}\n`);
+    return;
+  }
+
+  const tableId = argv[1];
+  requireTable(tables, tableId);
+
+  if (command === "show") {
+    process.stdout.write(`${JSON.stringify(replay(tables, tableId).publicState(), null, 2)}\n`);
+    return;
+  }
+
+  if (command === "reset") {
+    writeJournal(readJournal().filter((move) => move.table !== tableId));
+    process.stdout.write(`${JSON.stringify({ ok: true, table_id: tableId, reset: true }, null, 2)}\n`);
+    return;
+  }
+
+  const move = buildMove(command, argv);
+  if (move === null) fail(`unknown command "${command}"\n${USAGE}`);
+
+  const gauntletRun = replay(tables, tableId);
+  let action;
+  try {
+    action = validateMove(move);
+    gauntletRun.act(action);
+  } catch (error) {
+    fail(`move rejected: ${error && error.message ? error.message : error}`);
+    return;
+  }
+  appendMove({ table: tableId, ...action });
+  process.stdout.write(`${JSON.stringify(gauntletRun.publicState(), null, 2)}\n`);
+}
+
+run();

@@ -43,6 +43,11 @@ async function appendMove(campaign, state, move) {
 
 function campaignView(campaign, state) {
   const town = campaign.towns.find((candidate) => candidate.id === state.town);
+  const step = Number.isInteger(campaign.toll_weight_step) ? campaign.toll_weight_step : 0;
+  const weight = campaign.goods.reduce(
+    (sum, good) => sum + state.cargo[good.id] * good.weight,
+    0,
+  );
   return {
     campaign_id: campaign.scenario_id,
     origin: campaign.origin,
@@ -50,9 +55,13 @@ function campaignView(campaign, state) {
     minimum_final_coins: campaign.minimum_final_coins,
     cargo_capacity: campaign.cargo_capacity,
     max_legs: campaign.max_legs,
+    toll_weight_step: step,
+    cargo_weight: weight,
     state,
     market: town.market,
-    roads: campaign.roads.filter((road) => road.from === state.town),
+    roads: campaign.roads
+      .filter((road) => road.from === state.town)
+      .map((road) => ({ ...road, effective_toll: road.toll + step * weight })),
     complete: completed(campaign, state),
   };
 }

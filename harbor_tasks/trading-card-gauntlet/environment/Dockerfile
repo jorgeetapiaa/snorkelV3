@@ -18,12 +18,12 @@ RUN python3 -m venv /opt/trading-card-verifier \
 
 ENV PATH="/opt/trading-card-verifier/bin:${PATH}"
 
-RUN mkdir -p /app/runtime /app/src
+RUN mkdir -p /app/runtime /app/cardstack
 COPY package.json /app/package.json
-COPY src /app/src
-COPY docs /app/docs
-COPY schemas /app/schemas
-COPY examples /app/examples
+COPY cardstack /app/cardstack
+COPY guide /app/guide
+COPY contracts /app/contracts
+COPY samples /app/samples
 
 EXPOSE 8843
 CMD ["sleep", "infinity"]

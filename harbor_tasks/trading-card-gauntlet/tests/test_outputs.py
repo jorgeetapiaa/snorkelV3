@@ -5,8 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-
-from common_trading_card import (
+from gauntlet_harness import (
     TradingCardLevel,
     assert_frozen_hashes,
     assert_solver_bundle,
@@ -15,7 +14,7 @@ from common_trading_card import (
     verify_trading_card_case,
 )
 
-LEVEL = TradingCardLevel(level=1, minimum_score=650, seed_file="scored_seeds.json")
+LEVEL = TradingCardLevel(level=1, minimum_score=650, seed_file="hidden_seeds.json")
 
 CASES = LEVEL.cases()
 ROWS: list[dict[str, Any]] = []

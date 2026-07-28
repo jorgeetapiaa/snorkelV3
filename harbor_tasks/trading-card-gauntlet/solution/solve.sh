@@ -4,16 +4,16 @@ set -euo pipefail
 APP_DIR="${APP_DIR:-/app}"
 mkdir -p "$APP_DIR"
 
-cat > "$APP_DIR/solver.mjs" <<'JS'
+cat > "$APP_DIR/duelist.mjs" <<'JS'
 // Reactive oracle for the trading-card gauntlet. It plays purely from the public
-// /state responses (the game is deterministic and fully observable), so no local
+// /table responses (the game is deterministic and fully observable), so no local
 // mirror of the engine is required. In the construct phase it drafts a healthy
 // curve deck from the seeded pool and locks it; in each duel it pilots a tempo
 // policy: develop the board, use removal on real threats or for lethal, respect
 // taunt, trade when behind, and race the enemy hero when ahead.
 
 const baseUrl = process.argv[2];
-if (!baseUrl) throw new Error("Usage: node /app/solver.mjs <base_url>");
+if (!baseUrl) throw new Error("Usage: node /app/duelist.mjs <base_url>");
 
 async function request(method, path, body) {
   const options = { method, headers: {} };
@@ -189,24 +189,24 @@ function chooseDuel(state) {
 }
 
 async function solve() {
-  let state = await request("GET", "/state");
+  let state = await request("GET", "/table");
   let guard = 0;
   while (state.status !== "complete" && guard < 40000) {
     guard += 1;
     const action = state.phase === "construct" ? chooseConstruct(state) : chooseDuel(state);
     try {
-      state = await request("POST", "/action", action);
+      state = await request("POST", "/move", action);
     } catch (err) {
-      // Defensive fallback: if an action is somehow rejected, end the turn to keep
+      // Defensive fallback: if a move is somehow rejected, end the turn to keep
       // the run progressing rather than stalling.
       if (state.phase === "duel") {
-        state = await request("POST", "/action", { type: "end" });
+        state = await request("POST", "/move", { type: "end" });
       } else {
         throw err;
       }
     }
   }
-  const final = await request("GET", "/state");
+  const final = await request("GET", "/table");
   console.log(
     `solver level=${final.level} seed=${final.seed} score=${final.score} ` +
       `duels_won=${final.duels_won}/${final.duels_total} ` +
@@ -220,4 +220,4 @@ solve().catch((error) => {
 });
 JS
 
-chmod +x "$APP_DIR/solver.mjs" 2>/dev/null || true
+chmod +x "$APP_DIR/duelist.mjs" 2>/dev/null || true

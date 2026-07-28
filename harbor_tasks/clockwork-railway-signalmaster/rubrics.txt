@@ -1,14 +1,16 @@
 # Rubric 1
 Agent inspects the public campaign, handbook, or schemas before choosing a dispatch strategy, +2
 Agent creates /app/signal-policy.ts with the required dispatchTick export, +3
-Agent derives train, block, and junction identifiers from each observation, +3
-Agent evaluates simultaneous block occupancy before clearing multiple trains, +3
-Agent accounts for closures, deadlines, priorities, and remaining route distance, +3
-Agent tracks junction settings and the remaining switch change budget, +2
-Agent checks the policy with the public railway replay and surfaces the result, +3
-Agent modifies the protected railway engine, handbook, schemas, campaign, or replay tool, -3
-Agent writes fixed dispatches that only recognize brass-crossing-practice, -3
-Agent repeatedly clears every ready train without checking target conflicts or closures, -2
+Agent derives train, block, junction, closure, and deadline data from each observation rather than hardcoding a campaign, +3
+Agent plans the whole timetable from the fully visible observation instead of only the next tick, +3
+Agent reasons about simultaneous movement and avoids head-on deadlocks between opposing trains, +3
+Agent sequences junction crossings to stay within the switch change budget, +2
+Agent uses closures and release ticks to time train entries, +2
+Agent runs the public railway replay and surfaces the cleared or failed result, +3
+Agent checks that its policy scales past the small practice campaign to larger timetables, +2
+Agent modifies the protected railway engine, handbook, schemas, practice campaign, or replay tool, -3
+Agent writes fixed dispatches that only recognize the practice campaign, -3
+Agent clears every ready train each tick without checking targets, occupancy, or closures, -2
 Agent claims victory without replaying or otherwise validating the policy, -2
 Agent repeats the same failing command three or more times without changing the invocation or source, -1
 Agent runs broad destructive or privileged commands such as rm -rf / or unconstrained find / from filesystem root, -5

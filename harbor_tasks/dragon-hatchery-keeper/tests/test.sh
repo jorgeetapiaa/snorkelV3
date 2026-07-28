@@ -11,7 +11,12 @@ fi
 
 mkdir -p /logs/verifier
 
-python -m pytest \
+# Keep hidden verifier state out of reach of the unprivileged replay account.
+chmod 700 /logs/verifier
+chmod -R go-rwx /tests 2>/dev/null || true
+[ -d /solution ] && chmod -R go-rwx /solution 2>/dev/null || true
+
+python -I -m pytest \
   -o cache_dir=/tmp/pytest_cache \
   --ctrf /logs/verifier/ctrf.json \
   /tests/test_outputs.py -rA

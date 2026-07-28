@@ -1,15 +1,7 @@
-I need a solver for a little trading-card gauntlet simulator. It's a Node 22 ESM HTTP server living under /app/src, and you write /app/solver.mjs to play it. Your solver is launched against its own fresh seeded run as node /app/solver.mjs <base_url>. Leave /app/src and /app/package.json exactly as they are.
+# Win the card tournament
 
-A run has two phases and you drive both over the HTTP API. GET /state gives you the current state and POST /action takes one action. First comes deck construction: the state hands you a seeded card pool and a deck rule, and you add and remove cards until the deck is legal, then lock it. A legal deck has exactly the required size, at least the minimum number of creatures, and no more than the allowed copies of any single card, using only cards from the pool. Locking an illegal deck is rejected. Once locked you play the gauntlet with that fixed deck: a series of duels against AI opponents where each turn you gain mana, draw, play cards, attack, and end your turn, and the opponent answers on its own turn. Win a duel to move on to the next, tougher one.
+I have got a little card-duel tournament running locally and I want you to go win it for me. The game itself lives in /app/cardstack and it is already dealt out and waiting by the time you show up, so hands off that folder and /app/package.json, those are the game and not your work. Your side of this is a single file, /app/duelist.mjs, which I will start with node /app/duelist.mjs <base_url> aimed at the running game. Whatever that file does over the wire to the address it is handed is how you play, from the first decision to the last.
 
-Actions carry a type. During construction it's add or remove with an index, or lock. During a duel it's play with a hand index and an optional target, attack with a board index and a target, or end. A target is either the string "face" for the enemy hero or an integer board index for a creature. One action looks like:
+It goes in two stages. Before any fighting you are given a bag of cards and asked to build from it: put together a deck that fits the house rules the game shows you, which come down to a set number of cards, enough of them creatures, and a limit on how many repeats of one card you may run, then commit it. Anything that breaks those rules gets bounced back, so it has to be right before it will take. Once the deck is locked you work your way up a bracket of computer opponents a duel at a time, spending the mana you are handed each turn, dropping creatures that stick around to swing and to block, leaning on the ember, verdant, and tidal counters and the little card keywords, and dropping each opponent's champion to earn a shot at the next, nastier one.
 
-```json
-{
-  "type": "play",
-  "index": 0,
-  "target": "face"
-}
-```
-
-The full rules and the scoring are documented in /app/docs, the card catalogue is under /app/src/game/data, and the action and state shapes are in /app/schemas. The seeded run is already started when your solver launches, so read /state rather than starting a new game. Get through enough of the gauntlet to finish with a score of at least 650. A passing run ends with status complete.
+Do not try to start a fresh table, the one in front of you is already live, so the first thing to do is look at where it stands. If you want the fine print, the rules and how points work are written up in /app/guide, every card is listed under /app/cardstack/arena/catalog, and the exact wording of what you send and what comes back is spelled out in /app/contracts. Get far enough through the bracket to walk away with at least 650 points, and once the game calls the run complete with you at or above that, you are finished.

@@ -102,12 +102,19 @@ def replay_campaign(
         (road["from"], road["to"]): road["toll"]
         for road in campaign["roads"]
     }
+    step = campaign.get("toll_weight_step", 0)
+    assert _integer(step) and step >= 0, "toll_weight_step must be a non-negative integer"
+
+    def fresh_desk() -> dict[str, dict[str, int]]:
+        return {good_id: {"bought": 0, "sold": 0} for good_id in goods}
+
     state: dict[str, Any] = {
         "town": campaign["origin"],
         "coins": campaign["starting_coins"],
         "cargo": {good_id: 0 for good_id in goods},
         "visited": {campaign["origin"]},
         "legs": 0,
+        "desk": fresh_desk(),
     }
     moves = [
         move for move in all_moves if move.get("campaign_id") == campaign["scenario_id"]
@@ -126,22 +133,39 @@ def replay_campaign(
             assert good in goods and _integer(quantity) and quantity > 0, (
                 f"{label} has an invalid good or quantity"
             )
-            quote = markets[state["town"]].get(good, {}).get(
-                "ask" if action == "buy" else "bid"
-            )
+            listing = markets[state["town"]].get(good, {})
+            quote = listing.get("ask" if action == "buy" else "bid")
             assert _integer(quote), f"{label} uses an unavailable quote"
+            impact = listing.get("impact", 0)
+            assert _integer(impact) and impact >= 0, f"{label} has a bad impact value"
+            desk = state["desk"][good]
             if action == "buy":
+                prior = desk["bought"]
+                cost = quote * quantity + impact * (
+                    quantity * prior + quantity * (quantity - 1) // 2
+                )
                 used = sum(
                     state["cargo"][item] * weight for item, weight in goods.items()
                 )
-                assert used + goods[good] * quantity <= campaign["cargo_capacity"]
-                assert quote * quantity <= state["coins"]
-                state["coins"] -= quote * quantity
+                assert used + goods[good] * quantity <= campaign["cargo_capacity"], (
+                    f"{label} overfills the cargo hold"
+                )
+                assert cost <= state["coins"], f"{label} costs more coins than held"
+                state["coins"] -= cost
                 state["cargo"][good] += quantity
+                desk["bought"] += quantity
             else:
-                assert quantity <= state["cargo"][good]
+                prior = desk["sold"]
+                assert quantity <= state["cargo"][good], f"{label} sells cargo not held"
+                assert quote - (prior + quantity - 1) * impact > 0, (
+                    f"{label} sells past the market's paying limit"
+                )
+                revenue = quote * quantity - impact * (
+                    quantity * prior + quantity * (quantity - 1) // 2
+                )
                 state["cargo"][good] -= quantity
-                state["coins"] += quote * quantity
+                state["coins"] += revenue
+                desk["sold"] += quantity
             continue
         if action == "travel":
             move = _closed(raw_move, {"campaign_id", "action", "to"}, label)
@@ -149,11 +173,16 @@ def replay_campaign(
             assert edge in roads, f"{label} uses a missing road"
             assert move["to"] not in state["visited"], f"{label} revisits a town"
             assert state["legs"] < campaign["max_legs"], f"{label} exceeds max_legs"
-            assert state["coins"] >= roads[edge], f"{label} cannot pay its toll"
-            state["coins"] -= roads[edge]
+            weight = sum(
+                state["cargo"][item] * good_weight for item, good_weight in goods.items()
+            )
+            toll = roads[edge] + step * weight
+            assert state["coins"] >= toll, f"{label} cannot pay its toll"
+            state["coins"] -= toll
             state["town"] = move["to"]
             state["visited"].add(move["to"])
             state["legs"] += 1
+            state["desk"] = fresh_desk()
             continue
         raise AssertionError(f"{label} has an unknown action")
 

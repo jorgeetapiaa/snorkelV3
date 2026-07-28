@@ -38,31 +38,44 @@ function routesFor(campaign) {
   return routes;
 }
 
-function rebalance(town, goods, market, oldCargo, newCargo, coins) {
+// Value of moving from oldCargo to newCargo at a town under per-visit market
+// impact. Sells happen before buys so weight never exceeds capacity and coins
+// never dip negative when the final balance is non-negative.
+function rebalance(goods, market, oldCargo, newCargo, coins) {
   let balance = coins;
-  const moves = [];
+  const sells = [];
+  const buys = [];
   for (let index = 0; index < goods.length; index += 1) {
     const quantity = oldCargo[index] - newCargo[index];
     if (quantity <= 0) continue;
-    const bid = market[goods[index]]?.bid;
+    const listing = market[goods[index]];
+    const bid = listing?.bid;
     if (!Number.isInteger(bid)) return null;
-    balance += quantity * bid;
-    moves.push({ action: "sell", good: goods[index], quantity });
+    const impact = Number.isInteger(listing.impact) ? listing.impact : 0;
+    if (bid - (quantity - 1) * impact <= 0) return null;
+    balance += quantity * bid - impact * ((quantity * (quantity - 1)) / 2);
+    sells.push({ action: "sell", good: goods[index], quantity });
   }
   for (let index = 0; index < goods.length; index += 1) {
     const quantity = newCargo[index] - oldCargo[index];
     if (quantity <= 0) continue;
-    const ask = market[goods[index]]?.ask;
-    if (!Number.isInteger(ask) || quantity * ask > balance) return null;
-    balance -= quantity * ask;
-    moves.push({ action: "buy", good: goods[index], quantity });
+    const listing = market[goods[index]];
+    const ask = listing?.ask;
+    if (!Number.isInteger(ask)) return null;
+    const impact = Number.isInteger(listing.impact) ? listing.impact : 0;
+    const cost = quantity * ask + impact * ((quantity * (quantity - 1)) / 2);
+    if (cost > balance) return null;
+    balance -= cost;
+    buys.push({ action: "buy", good: goods[index], quantity });
   }
-  return { coins: balance, moves };
+  return { coins: balance, moves: [...sells, ...buys] };
 }
 
-function playRoute(route, campaign, goods, vectors, markets, roads) {
+function playRoute(route, campaign, goods, weights, vectors, markets, roads, step) {
   const empty = goods.map(() => 0);
-  let states = new Map([[JSON.stringify(empty), { cargo: empty, coins: campaign.starting_coins, moves: [] }]]);
+  let states = new Map([
+    [JSON.stringify(empty), { cargo: empty, coins: campaign.starting_coins, moves: [] }],
+  ]);
   for (let routeIndex = 0; routeIndex < route.length; routeIndex += 1) {
     const town = route[routeIndex];
     const final = routeIndex === route.length - 1;
@@ -70,7 +83,7 @@ function playRoute(route, campaign, goods, vectors, markets, roads) {
     const traded = new Map();
     for (const state of states.values()) {
       for (const cargo of choices) {
-        const result = rebalance(town, goods, markets.get(town), state.cargo, cargo, state.coins);
+        const result = rebalance(goods, markets.get(town), state.cargo, cargo, state.coins);
         if (!result) continue;
         const key = JSON.stringify(cargo);
         const candidate = {
@@ -83,9 +96,11 @@ function playRoute(route, campaign, goods, vectors, markets, roads) {
     }
     if (final) return traded.get(JSON.stringify(empty)) ?? null;
     const target = route[routeIndex + 1];
-    const toll = roads.get(`${town}\u0000${target}`);
+    const baseToll = roads.get(`${town}\u0000${target}`);
     states = new Map();
     for (const [key, state] of traded) {
+      const weight = state.cargo.reduce((sum, quantity, index) => sum + quantity * weights[index], 0);
+      const toll = baseToll + step * weight;
       if (state.coins >= toll) {
         states.set(key, {
           cargo: state.cargo,
@@ -100,15 +115,14 @@ function playRoute(route, campaign, goods, vectors, markets, roads) {
 
 function bestMoves(campaign) {
   const goods = campaign.goods.map((good) => good.id);
-  const vectors = cargoVectors(
-    campaign.goods.map((good) => good.weight),
-    campaign.cargo_capacity,
-  );
+  const weights = campaign.goods.map((good) => good.weight);
+  const vectors = cargoVectors(weights, campaign.cargo_capacity);
   const markets = new Map(campaign.towns.map((town) => [town.id, town.market]));
   const roads = new Map(campaign.roads.map((road) => [`${road.from}\u0000${road.to}`, road.toll]));
+  const step = Number.isInteger(campaign.toll_weight_step) ? campaign.toll_weight_step : 0;
   let best = null;
   for (const route of routesFor(campaign)) {
-    const result = playRoute(route, campaign, goods, vectors, markets, roads);
+    const result = playRoute(route, campaign, goods, weights, vectors, markets, roads, step);
     if (result && (!best || result.coins > best.coins)) best = result;
   }
   if (!best || best.coins < campaign.minimum_final_coins) {

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trading-card-gauntlet.local/schemas/move.schema.json",
+  "title": "Gauntlet move",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type"],
+  "properties": {
+    "type": {"enum": ["add", "remove", "lock", "play", "attack", "end"]},
+    "index": {"type": "integer", "minimum": 0, "maximum": 4095},
+    "target": {
+      "oneOf": [
+        {"const": "face"},
+        {"type": "integer", "minimum": 0, "maximum": 4095}
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"type": {"enum": ["add", "remove"]}}},
+      "then": {"required": ["index"]}
+    },
+    {
+      "if": {"properties": {"type": {"const": "play"}}},
+      "then": {"required": ["index"]}
+    },
+    {
+      "if": {"properties": {"type": {"const": "attack"}}},
+      "then": {"required": ["index", "target"]}
+    }
+  ]
+}

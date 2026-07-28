@@ -17,6 +17,12 @@ RUN python3 -m venv /opt/hatchery-verifier \
 
 ENV PATH="/opt/hatchery-verifier/bin:${PATH}"
 
+# Unprivileged account used to run the submitted keeper policy during grading.
+# The policy only ever needs to read the world-readable game assets, so it runs
+# as this account and cannot reach the hidden campaigns or mutate protected state.
+RUN useradd --system --uid 4001 --create-home --home-dir /home/keeper \
+  --shell /usr/sbin/nologin keeper
+
 COPY package.json /app/package.json
 COPY hatchery/ /app/hatchery/
 COPY tools/ /app/tools/
