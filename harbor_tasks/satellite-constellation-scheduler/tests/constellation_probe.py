@@ -429,7 +429,7 @@ def replay_mission(case: MissionCase) -> dict[str, Any]:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
-            preexec_fn=_drop_privileges,
+            preexec_fn=_drop_privileges,  # noqa: PLW1509 - verifier is single-threaded; drop to nobody before running untrusted player
         )
         assert host.stdin is not None
         assert host.stdout is not None

@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-
 from railway_probe import (
     CampaignCase,
     assert_policy_export,

@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import pytest
-
 from caravan_journal import (
     APP_ROOT,
     CAMPAIGN_FILES,
     JOURNAL,
     assert_protected_game,
-    load_json,
     load_journal,
+    load_json,
     replay_campaign,
 )
 

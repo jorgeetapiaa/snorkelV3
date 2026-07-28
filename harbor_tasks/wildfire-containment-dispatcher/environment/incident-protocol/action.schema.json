@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "required": ["type", "turn_id", "drop", "cut", "crew"],
+  "properties": {
+    "type": { "const": "desk_action" },
+    "turn_id": { "type": "string" },
+    "drop": {
+      "type": "object",
+      "required": ["cell", "intensity"],
+      "properties": {
+        "cell": { "type": ["string", "null"] },
+        "intensity": { "type": "integer", "minimum": 0, "maximum": 3 }
+      }
+    },
+    "cut": {
+      "type": "object",
+      "required": ["cell"],
+      "properties": {
+        "cell": { "type": ["string", "null"] }
+      }
+    },
+    "crew": {
+      "type": "string",
+      "enum": ["cool_tank", "reload", "service_line", "watch"]
+    }
+  }
+}

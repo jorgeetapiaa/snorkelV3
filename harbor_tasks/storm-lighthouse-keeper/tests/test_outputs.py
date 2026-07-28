@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-
 from storm_probe import (
     VoyageCase,
     assert_controller_starts,

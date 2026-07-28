@@ -1,8 +1,8 @@
 {
   "campaign_id": "foundry-cross",
-  "max_ticks": 20,
-  "switch_change_budget": 13,
-  "minimum_score": 1800,
+  "max_ticks": 30,
+  "switch_change_budget": 10,
+  "minimum_score": 3100,
   "blocks": ["W2", "W1", "HUB", "E1", "E2", "N2", "N1", "S1", "S2"],
   "junctions": [
     {
@@ -30,7 +30,9 @@
     {"from": "HUB", "to": "S1", "junction": "FOUNDRY", "setting": "south"}
   ],
   "closures": [
-    {"block": "N1", "start_tick": 0, "end_tick": 1}
+    {"block": "N1", "start_tick": 0, "end_tick": 2},
+    {"block": "E1", "start_tick": 1, "end_tick": 3},
+    {"block": "HUB", "start_tick": 10, "end_tick": 10}
   ],
   "trains": [
     {
@@ -43,23 +45,37 @@
     {
       "id": "ORE_EAST",
       "release_tick": 0,
-      "deadline": 12,
+      "deadline": 16,
       "priority": 2,
       "route": ["E2", "E1", "HUB", "W1", "W2"]
     },
     {
       "id": "MAIL_NORTH",
-      "release_tick": 1,
-      "deadline": 11,
+      "release_tick": 2,
+      "deadline": 13,
       "priority": 4,
       "route": ["N2", "N1", "HUB", "S1", "S2"]
     },
     {
       "id": "LOCAL_SOUTH",
-      "release_tick": 3,
-      "deadline": 15,
+      "release_tick": 4,
+      "deadline": 17,
       "priority": 3,
       "route": ["S2", "S1", "HUB", "N1", "N2"]
+    },
+    {
+      "id": "BRASS_TURN",
+      "release_tick": 1,
+      "deadline": 12,
+      "priority": 4,
+      "route": ["W2", "W1", "HUB", "N1", "N2"]
+    },
+    {
+      "id": "SLAG_SWING",
+      "release_tick": 5,
+      "deadline": 18,
+      "priority": 3,
+      "route": ["E2", "E1", "HUB", "S1", "S2"]
     }
   ]
 }

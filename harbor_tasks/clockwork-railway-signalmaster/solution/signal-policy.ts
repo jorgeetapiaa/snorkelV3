@@ -212,7 +212,7 @@ export function dispatchTick(observation: Observation): Dispatch {
     }
     frontier = [...candidates.values()]
       .sort((left, right) => valueOf(right.state) - valueOf(left.state))
-      .slice(0, 1200);
+      .slice(0, 2500);
     if (frontier.length === 0) break;
     completed = frontier.filter((node) =>
       node.state.trains.every((train) => train.status === "delivered"),

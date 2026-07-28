@@ -306,7 +306,7 @@ def replay_voyage(case: VoyageCase) -> dict[str, Any]:
             stderr=subprocess.PIPE,
             text=True,
             bufsize=1,
-            preexec_fn=_drop_controller_privileges,
+            preexec_fn=_drop_controller_privileges,  # noqa: PLW1509
         )
         try:
             assert process.stdin is not None and process.stdout is not None

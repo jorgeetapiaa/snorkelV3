@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-
 from hatchery_probe import (
     APP_ROOT,
     TEST_ROOT,

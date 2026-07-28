@@ -1,0 +1,8 @@
+Difficulty Explanation:
+The controller works online against a spreading fire front without seeing later wind shifts or new ignitions. Water drops fight heat buildup, while line cuts have to land ahead of the wind rather than on cells that are already burning. Structure cells force hard choices between extinguishing a near burn-out and cutting a break on the approach path. Hidden burn-days change ignition timing, dryness, wind corridors, and heat limits, so a fixed script from the practice files will lose structures or overheat the desk.
+
+Solution Explanation:
+The oracle scores legal drop, cut, and crew combinations against a one-step simulation of the published rules. It prioritizes protecting burning structure cells, then cutting clear ground in the wind path, then managing heat and water. Crew jobs are chosen to cool the tank, reload water, or restore line charges when those resources are tight. The search is greedy per turn, which is enough because future weather stays hidden anyway.
+
+Verification Explanation:
+The verifier runs the controller as an online JSONL process inside a stripped sandbox and applies every action in an independent Python model of the handbook. That model checks turn ids, drop legality, cut legality, resource caps, burn ticks, wind-driven spread, structure loss, and scoring. Hidden incidents must finish fire_held with enough held structures and a score at or above the published floor. Digest locks keep the public game board and the verifier-owned burn-days from being edited.
