@@ -1,4 +1,4 @@
-"""Independent verifier-side simulation for hidden lighthouse voyages."""
+"""Independent verifier-side simulation for procedurally generated voyages."""
 
 from __future__ import annotations
 
@@ -6,28 +6,37 @@ import hashlib
 import json
 import os
 import pwd
+import random
 import shutil
 import subprocess
 import tempfile
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from storm_generator import generate_voyage
+from storm_solver import REFERENCE_BEAM_WIDTH, choose_action
 
 APP_ROOT = Path(os.environ.get("APP_DIR", "/app"))
 TEST_ROOT = Path(os.environ.get("TEST_DIR", "/tests"))
 CONTROLLER = APP_ROOT / "lighthouse-controller.mjs"
 NOBODY = pwd.getpwnam("nobody")
 
+VOYAGE_COUNT = 5
+MAX_GENERATION_ATTEMPTS = 800
+SCORE_FLOOR_RATIO = 0.8
+STRUCTURE_MARGIN = 3
+
 
 @dataclass(frozen=True)
 class VoyageCase:
-    """One verifier-owned voyage and its victory requirements."""
+    """One verifier-generated voyage and its victory requirements."""
 
-    path: Path
     label: str
     required_saves: int
     minimum_score: int
+    voyage: dict[str, Any] = field(repr=False)
 
 
 def load_json(path: Path) -> dict[str, Any]:
@@ -45,7 +54,6 @@ def _manifest(path: Path) -> dict[str, str]:
 
 
 PROTECTED_DIGESTS = _manifest(TEST_ROOT / "protected_assets.json")
-VOYAGE_DIGESTS = _manifest(TEST_ROOT / "voyage_digests.json")
 
 
 def _assert_digests(root: Path, expected: dict[str, str], label: str) -> None:
@@ -80,28 +88,6 @@ def assert_protected_lighthouse() -> None:
         for relative_path in set(PROTECTED_DIGESTS) - {"package.json"}
     }
     assert observed == expected, "protected lighthouse file inventory changed"
-
-
-def assert_hidden_voyages() -> None:
-    """Verify verifier-owned voyage fixtures retain their original bytes."""
-    _assert_digests(TEST_ROOT, VOYAGE_DIGESTS, "hidden voyage")
-
-
-def load_voyages() -> list[VoyageCase]:
-    """Load hidden voyages in stable filename order."""
-    cases: list[VoyageCase] = []
-    for path in sorted((TEST_ROOT / "voyages").glob("*.json")):
-        voyage = load_json(path)
-        cases.append(
-            VoyageCase(
-                path=path,
-                label=str(voyage["voyage_id"]),
-                required_saves=int(voyage["required_saves"]),
-                minimum_score=int(voyage["minimum_score"]),
-            )
-        )
-    assert len(cases) >= 3, "hidden voyage set is incomplete"
-    return cases
 
 
 def assert_controller_starts() -> None:
@@ -270,16 +256,10 @@ def _apply(voyage: dict[str, Any], state: dict[str, Any], raw: object) -> None:
     state["turn"] += 1
 
 
-def replay_voyage(case: VoyageCase) -> dict[str, Any]:
-    """Drive the controller through one hidden voyage using trusted dynamics."""
-    protected = dict(PROTECTED_DIGESTS)
-    voyages = dict(VOYAGE_DIGESTS)
-    assert_protected_lighthouse()
-    _assert_digests(TEST_ROOT, voyages, "hidden voyage")
-    voyage = load_json(case.path)
+def _fresh_state(voyage: dict[str, Any]) -> dict[str, Any]:
     resources = deepcopy(voyage["resources"])
     resources["horn_cooldown"] = 0
-    state: dict[str, Any] = {
+    return {
         "turn": 0,
         "resources": resources,
         "active": [],
@@ -287,6 +267,78 @@ def replay_voyage(case: VoyageCase) -> dict[str, Any]:
         "lost": [],
         "weather": None,
     }
+
+
+def _play_reference(voyage: dict[str, Any]) -> dict[str, Any] | None:
+    """Drive the online reference controller through one full voyage.
+
+    Returns the reference outcome, or None if the reference could not keep the
+    lighthouse standing (an illegal or fatal turn), which marks the candidate
+    voyage as too punishing to use.
+    """
+    state = _fresh_state(voyage)
+    try:
+        while state["turn"] < voyage["turns"]:
+            _prepare(voyage, state)
+            action = choose_action(_observation(voyage, state), REFERENCE_BEAM_WIDTH)
+            _apply(voyage, state, action)
+    except AssertionError:
+        return None
+    if state["active"]:
+        return None
+    return {
+        "saved": len(state["saved"]),
+        "lost": len(state["lost"]),
+        "score": _score(state),
+        "lens_integrity": state["resources"]["lens_integrity"],
+        "tower_integrity": state["resources"]["tower_integrity"],
+    }
+
+
+def build_voyage_cases() -> list[VoyageCase]:
+    """Generate a fresh set of winnable, opaque voyages for this run."""
+    seed = int.from_bytes(os.urandom(8), "big")
+    rng = random.Random(seed)
+    print(f"generated storm voyage seed {seed}")
+    cases: list[VoyageCase] = []
+    attempts = 0
+    while len(cases) < VOYAGE_COUNT:
+        attempts += 1
+        assert attempts <= MAX_GENERATION_ATTEMPTS, "could not generate winnable voyages"
+        voyage = generate_voyage(rng)
+        total_ships = sum(len(event["arrivals"]) for event in voyage["events"])
+        voyage["required_saves"] = total_ships
+        voyage["minimum_score"] = 0
+        outcome = _play_reference(voyage)
+        if outcome is None or outcome["saved"] < total_ships:
+            continue
+        # Only keep voyages the reference wins with a structural margin, well
+        # clear of the solvability frontier, so a controller of comparable
+        # quality reliably reproduces the win. The score floor stays below the
+        # reference score to absorb small planning differences.
+        if (
+            outcome["lens_integrity"] < STRUCTURE_MARGIN
+            or outcome["tower_integrity"] < STRUCTURE_MARGIN
+        ):
+            continue
+        voyage["minimum_score"] = int(outcome["score"] * SCORE_FLOOR_RATIO)
+        cases.append(
+            VoyageCase(
+                label=voyage["voyage_id"],
+                required_saves=voyage["required_saves"],
+                minimum_score=voyage["minimum_score"],
+                voyage=voyage,
+            )
+        )
+    return cases
+
+
+def replay_voyage(case: VoyageCase) -> dict[str, Any]:
+    """Drive the controller through one generated voyage using trusted dynamics."""
+    protected = dict(PROTECTED_DIGESTS)
+    assert_protected_lighthouse()
+    voyage = deepcopy(case.voyage)
+    state = _fresh_state(voyage)
     TEST_ROOT.chmod(0o700)
     with tempfile.TemporaryDirectory(prefix="lighthouse-player-") as temp_dir:
         temp_root = Path(temp_dir)
@@ -336,8 +388,8 @@ def replay_voyage(case: VoyageCase) -> dict[str, Any]:
                 "saved_ids": [ship["id"] for ship in state["saved"]],
                 "lost_ids": [ship["id"] for ship in state["lost"]],
                 "required_saves": voyage["required_saves"],
-                "lens_integrity": resources["lens_integrity"],
-                "tower_integrity": resources["tower_integrity"],
+                "lens_integrity": state["resources"]["lens_integrity"],
+                "tower_integrity": state["resources"]["tower_integrity"],
                 "score": _score(state),
             }
         finally:
@@ -346,4 +398,3 @@ def replay_voyage(case: VoyageCase) -> dict[str, Any]:
             process.terminate()
             _assert_digests(APP_ROOT, protected, "protected lighthouse")
             assert_protected_lighthouse()
-            _assert_digests(TEST_ROOT, voyages, "hidden voyage")

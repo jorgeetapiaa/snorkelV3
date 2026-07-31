@@ -1,18 +1,16 @@
 {
   "campaign_id": "twin-gear-corridor",
-  "max_ticks": 64,
-  "switch_change_budget": 18,
-  "minimum_score": 1908,
+  "max_ticks": 48,
+  "switch_change_budget": 16,
+  "minimum_score": 4491,
   "blocks": [
+    "W3",
     "W2",
     "W1",
+    "N3",
     "N2",
     "N1",
     "X",
-    "M1",
-    "M2",
-    "M3",
-    "Y",
     "E1",
     "E2",
     "S1",
@@ -20,23 +18,21 @@
   ],
   "junctions": [
     {
-      "id": "WEST_GEAR",
+      "id": "CROSS_GEAR",
       "settings": [
-        "west",
-        "north"
+        "we",
+        "ns"
       ],
-      "initial": "west"
-    },
-    {
-      "id": "EAST_GEAR",
-      "settings": [
-        "east",
-        "south"
-      ],
-      "initial": "east"
+      "initial": "we"
     }
   ],
   "transitions": [
+    {
+      "from": "W3",
+      "to": "W2",
+      "junction": null,
+      "setting": null
+    },
     {
       "from": "W2",
       "to": "W1",
@@ -45,7 +41,25 @@
     },
     {
       "from": "W1",
-      "to": "W2",
+      "to": "X",
+      "junction": "CROSS_GEAR",
+      "setting": "we"
+    },
+    {
+      "from": "X",
+      "to": "E1",
+      "junction": "CROSS_GEAR",
+      "setting": "we"
+    },
+    {
+      "from": "E1",
+      "to": "E2",
+      "junction": null,
+      "setting": null
+    },
+    {
+      "from": "N3",
+      "to": "N2",
       "junction": null,
       "setting": null
     },
@@ -57,317 +71,174 @@
     },
     {
       "from": "N1",
-      "to": "N2",
-      "junction": null,
-      "setting": null
+      "to": "X",
+      "junction": "CROSS_GEAR",
+      "setting": "ns"
     },
     {
-      "from": "E2",
-      "to": "E1",
-      "junction": null,
-      "setting": null
-    },
-    {
-      "from": "E1",
-      "to": "E2",
-      "junction": null,
-      "setting": null
-    },
-    {
-      "from": "S2",
+      "from": "X",
       "to": "S1",
-      "junction": null,
-      "setting": null
+      "junction": "CROSS_GEAR",
+      "setting": "ns"
     },
     {
       "from": "S1",
       "to": "S2",
       "junction": null,
       "setting": null
-    },
-    {
-      "from": "W1",
-      "to": "X",
-      "junction": "WEST_GEAR",
-      "setting": "west"
-    },
-    {
-      "from": "X",
-      "to": "W1",
-      "junction": "WEST_GEAR",
-      "setting": "west"
-    },
-    {
-      "from": "N1",
-      "to": "X",
-      "junction": "WEST_GEAR",
-      "setting": "north"
-    },
-    {
-      "from": "X",
-      "to": "N1",
-      "junction": "WEST_GEAR",
-      "setting": "north"
-    },
-    {
-      "from": "X",
-      "to": "M1",
-      "junction": null,
-      "setting": null
-    },
-    {
-      "from": "M1",
-      "to": "X",
-      "junction": null,
-      "setting": null
-    },
-    {
-      "from": "M1",
-      "to": "M2",
-      "junction": null,
-      "setting": null
-    },
-    {
-      "from": "M2",
-      "to": "M1",
-      "junction": null,
-      "setting": null
-    },
-    {
-      "from": "M2",
-      "to": "M3",
-      "junction": null,
-      "setting": null
-    },
-    {
-      "from": "M3",
-      "to": "M2",
-      "junction": null,
-      "setting": null
-    },
-    {
-      "from": "M3",
-      "to": "Y",
-      "junction": null,
-      "setting": null
-    },
-    {
-      "from": "Y",
-      "to": "M3",
-      "junction": null,
-      "setting": null
-    },
-    {
-      "from": "Y",
-      "to": "E1",
-      "junction": "EAST_GEAR",
-      "setting": "east"
-    },
-    {
-      "from": "E1",
-      "to": "Y",
-      "junction": "EAST_GEAR",
-      "setting": "east"
-    },
-    {
-      "from": "Y",
-      "to": "S1",
-      "junction": "EAST_GEAR",
-      "setting": "south"
-    },
-    {
-      "from": "S1",
-      "to": "Y",
-      "junction": "EAST_GEAR",
-      "setting": "south"
     }
   ],
   "closures": [
     {
-      "block": "M2",
-      "start_tick": 0,
-      "end_tick": 2
-    },
-    {
       "block": "X",
-      "start_tick": 12,
-      "end_tick": 14
+      "start_tick": 5,
+      "end_tick": 6
     },
     {
-      "block": "M3",
-      "start_tick": 22,
-      "end_tick": 24
+      "block": "E1",
+      "start_tick": 11,
+      "end_tick": 12
     }
   ],
   "trains": [
     {
-      "id": "WESTERN_FLYER",
+      "id": "GEAR_ONE",
       "release_tick": 0,
-      "deadline": 16,
+      "deadline": 12,
       "priority": 5,
       "route": [
+        "W3",
         "W2",
         "W1",
         "X",
-        "M1",
-        "M2",
-        "M3",
-        "Y",
         "E1",
         "E2"
       ]
     },
     {
-      "id": "NORTHERN_POST",
+      "id": "GEAR_TWO",
       "release_tick": 0,
-      "deadline": 17,
-      "priority": 4,
+      "deadline": 13,
+      "priority": 5,
       "route": [
+        "N3",
         "N2",
         "N1",
         "X",
-        "M1",
-        "M2",
-        "M3",
-        "Y",
         "S1",
         "S2"
       ]
     },
     {
-      "id": "EASTERN_FREIGHT",
-      "release_tick": 0,
-      "deadline": 18,
+      "id": "GEAR_THREE",
+      "release_tick": 1,
+      "deadline": 15,
       "priority": 4,
       "route": [
-        "E2",
-        "E1",
-        "Y",
-        "M3",
-        "M2",
-        "M1",
-        "X",
+        "W3",
+        "W2",
         "W1",
-        "W2"
+        "X",
+        "E1",
+        "E2"
       ]
     },
     {
-      "id": "SOUTHERN_LOCAL",
-      "release_tick": 0,
+      "id": "GEAR_FOUR",
+      "release_tick": 2,
+      "deadline": 16,
+      "priority": 4,
+      "route": [
+        "N3",
+        "N2",
+        "N1",
+        "X",
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": "GEAR_FIVE",
+      "release_tick": 3,
       "deadline": 19,
-      "priority": 3,
+      "priority": 5,
       "route": [
-        "S2",
-        "S1",
-        "Y",
-        "M3",
-        "M2",
-        "M1",
-        "X",
-        "N1",
-        "N2"
-      ]
-    },
-    {
-      "id": "COAL_HAULER",
-      "release_tick": 2,
-      "deadline": 22,
-      "priority": 3,
-      "route": [
+        "W3",
         "W2",
         "W1",
         "X",
-        "M1",
-        "M2",
-        "M3",
-        "Y",
+        "E1",
+        "E2"
+      ]
+    },
+    {
+      "id": "GEAR_SIX",
+      "release_tick": 4,
+      "deadline": 20,
+      "priority": 5,
+      "route": [
+        "N3",
+        "N2",
+        "N1",
+        "X",
         "S1",
         "S2"
       ]
     },
     {
-      "id": "TIN_RETURN",
-      "release_tick": 2,
-      "deadline": 23,
-      "priority": 3,
-      "route": [
-        "E2",
-        "E1",
-        "Y",
-        "M3",
-        "M2",
-        "M1",
-        "X",
-        "N1",
-        "N2"
-      ]
-    },
-    {
-      "id": "COKE_DRIFT",
-      "release_tick": 4,
-      "deadline": 26,
-      "priority": 4,
-      "route": [
-        "N2",
-        "N1",
-        "X",
-        "M1",
-        "M2",
-        "M3",
-        "Y",
-        "E1",
-        "E2"
-      ]
-    },
-    {
-      "id": "SLATE_RUN",
-      "release_tick": 4,
-      "deadline": 27,
-      "priority": 2,
-      "route": [
-        "S2",
-        "S1",
-        "Y",
-        "M3",
-        "M2",
-        "M1",
-        "X",
-        "W1",
-        "W2"
-      ]
-    },
-    {
-      "id": "IRON_SURGE",
+      "id": "GEAR_SEVEN",
       "release_tick": 6,
-      "deadline": 30,
+      "deadline": 24,
       "priority": 4,
       "route": [
+        "W3",
         "W2",
         "W1",
         "X",
-        "M1",
-        "M2",
-        "M3",
-        "Y",
         "E1",
         "E2"
       ]
     },
     {
-      "id": "BRASS_TIDE",
-      "release_tick": 6,
-      "deadline": 31,
+      "id": "GEAR_EIGHT",
+      "release_tick": 7,
+      "deadline": 25,
+      "priority": 4,
+      "route": [
+        "N3",
+        "N2",
+        "N1",
+        "X",
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "id": "GEAR_NINE",
+      "release_tick": 9,
+      "deadline": 29,
       "priority": 3,
       "route": [
-        "E2",
-        "E1",
-        "Y",
-        "M3",
-        "M2",
-        "M1",
-        "X",
+        "W3",
+        "W2",
         "W1",
-        "W2"
+        "X",
+        "E1",
+        "E2"
+      ]
+    },
+    {
+      "id": "GEAR_TEN",
+      "release_tick": 10,
+      "deadline": 30,
+      "priority": 3,
+      "route": [
+        "N3",
+        "N2",
+        "N1",
+        "X",
+        "S1",
+        "S2"
       ]
     }
   ]

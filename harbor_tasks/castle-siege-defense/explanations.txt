@@ -1,0 +1,8 @@
+Difficulty Explanation:
+The player must protect several persistent wall segments rather than a single shared life total. Emplacement range depends on both its slot position and each attacker's target segment, so one strong build does not cover every front equally. Supply must be divided among new defenses, upgrades, and repairs while later waves mix fast cavalry with distant siege engines. A successful plan has to anticipate future wave locations without overspending after early damage.
+
+Solution Explanation:
+The reference commander reads each campaign through the installed terminal game and issues only legal commands. It spreads long-range ballista coverage across the wall, fills remaining positions with archers and short-range oil, and upgrades defenses as supply becomes available. After each assault it repairs the most damaged segments without consuming supply needed for the next wave. It then starts the next wave and repeats until every siege is lifted.
+
+Verification Explanation:
+The verifier reads the persistent journal and independently replays every command against the packaged campaign data. Its Python model reproduces emplacement coverage, attacker movement, wall damage, supply changes, repairs, and scoring without importing the game implementation. It checks that all campaigns finish with siege_lifted, every wall segment remains above zero, and each declared score target is met. Protected game files and campaign inventory are checked against SHA256 digests before and after replay.
