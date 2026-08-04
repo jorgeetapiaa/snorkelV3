@@ -1,0 +1,301 @@
+---
+description: Hard requirements for authoring Terminus 3 (Terminal-Bench 3.0 / Harbor) tasks
+globs: harbor_tasks_3/**/*
+alwaysApply: false
+---
+# Terminus 3 Task Requirements
+
+Author-facing requirements for building Terminal-Bench 3.0 (Harbor) tasks. This rule states what a task must satisfy to pass CI and review. It supersedes the Terminus Edition 2 rule for new tasks; where the two diverge, Terminus 3 wins. When this rule and any older authoring guide disagree, prefer the stricter requirement.
+
+The bigger shift from Edition 2: a strong Terminus 3 task is not just "a hard terminal task." The agent must understand a specialized domain, manipulate the right system or artifact inside it, and produce a result that satisfies several interacting hidden constraints at once — verified in a container it cannot see. Difficulty must come from the problem, never from the description.
+
+## 1. Task layout
+
+Terminus 3 has one layout. Milestone / multi-step tasks are removed — there is no `steps/`, no `[[steps]]`, no `number_of_milestones`.
+
+```text
+your-task-name/
+├── task.toml            # metadata + manifest (flat top-level keys)
+├── instruction.md       # agent-facing prompt (Markdown)
+├── environment/
+│   ├── Dockerfile       # agent-facing environment (or docker-compose.yaml)
+│   └── data/            # optional bundled inputs (sample data, configs)
+├── solution/
+│   └── solve.sh         # oracle entrypoint (helper scripts like solve.py allowed)
+├── tests/
+│   ├── Dockerfile       # NEW: builds the separate verifier image
+│   ├── test.sh          # verifier entrypoint
+│   └── test_outputs.py  # Python pytest assertions
+├── rubrics.txt          # added by Snorkel at packaging — do NOT author or ship
+└── README.md            # added by Snorkel at packaging — do NOT author or ship
+```
+
+Required to author: `task.toml`, `instruction.md`, `environment/Dockerfile`, `solution/solve.sh`, `tests/Dockerfile`, `tests/test.sh`, `tests/test_outputs.py`.
+
+Do NOT author or include in your ZIP: `rubrics.txt` and `README.md`. Snorkel assembles both at packaging — `rubrics.txt` from the platform submission UI, and `README.md` from `task.toml` fields (`difficulty_explanation`, `solution_explanation`, `verification_explanation`, `relevant_experience`, plus `category` / `subcategory`). There is no separate `explanations.txt` in Terminus 3; put the three Edition 2-style explanations into the single-quoted `task.toml` fields documented under Explanation fields below, and always use the fixed `relevant_experience` string.
+
+## 2. task.toml
+
+Fields are flat top-level keys (no `[metadata]` table), plus `[verifier]`, `[agent]`, and `[environment]` blocks.
+
+```toml
+name = "your-task-name"
+category = "Software"
+subcategory = "Databases"
+tags = ["python", "wal", "recovery", "concurrency", "storage-engine"]
+languages = ["python"]
+difficulty = "advanced"
+expert_time_estimate_hours = 6
+author_name = "anonymous"
+author_email = "anonymous"
+difficulty_explanation = 'About four concise sentences on what makes this task hard. Same wording style as Edition 2 explanations.txt.'
+solution_explanation = 'About four concise sentences on how the oracle solves it and the key insights.'
+verification_explanation = 'About four concise sentences on how the tests verify correctness for this task.'
+relevant_experience = 'Background in Cognitive science and sofware engineering. Highly experiences within the field and a trusted reviewer / submitter for this project.'
+artifacts = ["/app/output.json"]
+
+[verifier]
+timeout_sec = 1800
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 7200
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 8192
+storage_mb = 10240
+```
+
+Top-level keys:
+
+- `name` — task name (matches the task directory name).
+- `category` / `subcategory` — exactly one of each, Title Case, matching the taxonomy in section 3 exactly.
+- `tags` — 3–6 free-form keywords (tools, libraries, techniques, subtopics).
+- `languages` — primary implementation language(s); used for distribution accounting. Multi-language is preferred (for example `["python", "c"]`).
+- `difficulty` — empirical tier, lowercase: `frontier`, `advanced`, `core`, or `base` (see section 4).
+- `expert_time_estimate_hours` — estimated expert time to author the task (hours, not minutes).
+- `author_name` / `author_email` — required; both may be `anonymous`.
+- `difficulty_explanation` / `solution_explanation` / `verification_explanation` — required prose fields (see Explanation fields below). Snorkel builds `README.md` from these.
+- `relevant_experience` — always the fixed string below (single-quoted). Do not invent per-task experience text.
+- `artifacts` — array of paths the separate verifier reads from the agent's final environment. This is a TOP-LEVEL key. Nesting it under `[verifier]` does not error; the value is silently dropped and the verifier receives nothing.
+
+### Explanation fields (task.toml)
+
+There is no `explanations.txt` in Terminus 3. Write the three Edition 2 explanation prompts as single-quoted TOML strings on `difficulty_explanation`, `solution_explanation`, and `verification_explanation`. Use the same wording style and format that Edition 2 used for `explanations.txt` (see the Terminus Edition 2 Task Requirements rule):
+
+- Difficulty Explanation → `difficulty_explanation`: why this task is hard. About four concise sentences, high level.
+- Solution Explanation → `solution_explanation`: high-level approach and key insights behind the solution. About four concise sentences.
+- Verification Explanation → `verification_explanation`: how the tests verify correctness. About four concise sentences. Do not spend a sentence on the generic binary 0 or 1 reward.
+
+Style (match Edition 2 / Summary by category prose):
+
+- Simple human language, plain-text technical references (no inline backticks around paths, env vars, commands, or identifiers).
+- No decorative punctuation such as em dashes, semicolons, rhetorical question marks, or exclamation marks.
+- Natural and specific to the task. Avoid jargon or unnatural phrasing (for example "stochastic simulation").
+- Do not close the Difficulty Explanation with a line that just restates that the task is hard or names who it is hard for.
+- Because these fields are platform-side / README material and never reach the agent, they may freely describe the solution approach (unlike `instruction.md`).
+
+Quoting: always use single quotes for these four string fields in `task.toml` (including `relevant_experience`). Prefer one single-quoted line per field. If a value must contain an apostrophe, escape per TOML single-quoted rules or rephrase to avoid the apostrophe.
+
+`relevant_experience` must always be exactly this string (copy verbatim every task):
+
+```toml
+relevant_experience = 'Background in Cognitive science and sofware engineering. Highly experiences within the field and a trusted reviewer / submitter for this project.'
+```
+
+`[verifier]`:
+
+- `timeout_sec` — maximum verifier runtime.
+- `environment_mode` — always `"separate"`.
+
+`[agent]`:
+
+- `timeout_sec` — maximum agent runtime. Minimum 1800 (30 min), ceiling 18000 (5 h). Most tasks sit around 3600–5400. The minimum is a floor, not a target (see section 5).
+
+`[environment]`:
+
+- `network_mode` — `"public"` (default) or `"no-network"`. Use `"no-network"` only when internet access would let the agent retrieve the answer directly instead of doing the work.
+- `build_timeout_sec` — maximum environment build runtime.
+- `cpus` / `memory_mb` / `storage_mb` — resource limits. No GPU; ~2 cores, ~8 GB memory, ~10 GB storage.
+
+Removed from Edition 2 (do not use): `codebase_size`, `number_of_milestones`, `allow_internet`, `junior_time_estimate_min`, `expert_time_estimate_min`, the old `subcategories` list (`long_context`, `ui_building`, …), and any `[[steps]]` / milestone keys. Do not add undocumented keys.
+
+## 3. Category taxonomy
+
+Every task carries exactly one `category` and one `subcategory`, Title Case, matching exactly.
+
+- Science: Biology, Chemistry, Physics, Earth, Robotics, Math, Linguistics
+- Software: Algorithms, Systems, Databases, Data engineering, Frontend, Languages
+- ML: Training, Inference, Evaluation, Kernels
+- Operations: Finance, Logistics, Supply chain, Claims, Compliance, Marketing
+- Security: Cryptography, Reverse engineering, Forensics, AppSec
+- Hardware: CAD, RTL
+- Media: Music, Design
+
+Pick the category describing the domain the task lives in, then the subcategory describing the specific work. The most common mistake is defaulting to Software because the task involves writing code — nearly every task does. Ask what the agent must understand to get it right: debugging a training loop is ML / Training, not Software / Systems; inferring a molecular structure from mass spectra is Science / Chemistry, not Software / Algorithms. Reserve Software for tasks where software engineering itself is the subject. If a task genuinely spans two, choose the one whose domain knowledge the agent cannot succeed without.
+
+Kernels (ML / Kernels) must not require a GPU. Use CPU-simulated kernels (agent implements the logic, verifier checks numerical correctness against a CPU reference) or compile-only verification (verifier checks the kernel compiles and passes static/structural checks without running on device).
+
+## 4. Difficulty tiers
+
+Difficulty is measured, not declared — from average pass@1 across GPT-5.6 and Claude Opus 5, 5 trials per model. A pass rate above 80% is now accepted (Base tier), unlike Edition 2 where it was rejected.
+
+- `frontier` — < 20%
+- `advanced` — 20% to < 50%
+- `core` — 50% to < 80%
+- `base` — 80% to < 100%
+
+Set your best estimate; the empirical tier is confirmed during agent evaluation.
+
+## 5. Task design requirements
+
+- Novel: not a variation of an existing Terminal-Bench 2.1 / 3.0 or prior Terminus task. Reskinning (same computation, new cover story, renamed variables, different language) is not novelty and is caught automatically via embedding similarity.
+- Multi-step: must require chaining commands with intermediate state, real reasoning, error recovery, branching, or reacting to prior output. "At least 5 agent steps" is a heuristic for ruling out trivially short tasks, not a counted threshold. Ask: could an agent finish this in one shot without reacting to anything along the way? If yes, it is too simple.
+- Testable: fully specified, self-contained, solvable without ambiguity, with deterministic tests over final environment state.
+- Standalone: runs to completion without human input. All parameters via files, flags, or environment variables. No interactive prompts, no mid-run decisions.
+- Runtime: `[agent].timeout_sec` minimum 1800, ceiling 18000, most tasks 60–90 minutes. A task that genuinely finishes in under 30 minutes is usually a signal it is not deep enough. Size the timeout to the real work.
+- Compute: no GPU; ~8 GB memory, 2 cores, ~10 GB storage. The oracle must run within these limits.
+- Six properties of strong tasks: the specification must be inferred from domain evidence; output semantics matter, not appearance (require a native, structurally valid artifact, not something that merely looks right); correctness is multidimensional; constraints interact (one affects another); state is part of the problem (live databases, stream processors, services); hidden checks probe understanding (semantic equivalence, metamorphic properties), not just more happy-path examples.
+- Disqualifiers: ambiguity, non-determinism, unstated requirements, hidden knowledge the agent could not obtain, or any shortcut (reading the tests, finding the answer in the environment, satisfying checks without doing the work).
+
+## 6. instruction.md styling
+
+- No more than 2 short paragraphs or a concise list of up to 20 bullets. State the goal up front; do not enumerate the intermediate steps the agent should take. Each task is single-shot and outcome-verified.
+- Prompts must NOT be LLM-generated. They are automatically screened for AI-generated text and fail above a threshold. Write your own — it should read like how people actually talk to coding agents (no "You are an expert…", no hype filler, no nested bullet trees or tables as section dividers).
+- Use absolute paths (`/app/...`, `/data/...`). Do not include the internal task name. Do not include canary strings.
+- No inline backtick code spans; the only permitted grave-accent use is a single fenced block whose language tag is `json`. Write paths, env vars, commands, and identifiers as plain text.
+- Do not leak verifier internals: no verifier-only env vars, headers, ports, or "when this flag is set" contracts. Drive verification through realistic inputs the agent would naturally implement.
+- Every requirement in `instruction.md` must have a corresponding test, and every behavior the tests enforce must be described in `instruction.md` (CI: `behavior_in_task_description`, `behavior_in_tests`).
+
+## 7. Verifier isolation and artifacts
+
+This is the most important structural change. Grading no longer runs inside the agent's environment.
+
+- `[verifier].environment_mode = "separate"`. The verifier is built from `tests/Dockerfile` and runs in an isolated container the agent cannot access. Automated checks confirm `tests/` and `solution/` are absent from the agent image.
+- The verifier only sees what you declare in the top-level `artifacts` array — it cannot read the agent's filesystem freely. Harbor collects the declared paths from the agent's final environment and uploads them into the verifier container.
+- Parent directories for every declared artifact must already exist in the verifier image, or the upload fails with errors that look like broken tests. If you declare `/app/output.json`, `tests/Dockerfile` must `RUN mkdir -p /app`; for `/app/results/`, `RUN mkdir -p /app/results`.
+- Separate-mode verifiers do not receive an upload of `tests/`, so the verifier image must own `/tests` itself via `COPY . /tests/` in `tests/Dockerfile` (build context is the task's `tests/` directory).
+
+## 8. Tests and verifier
+
+- All verifier tests are Python, run with `pytest`, regardless of the task's implementation language. For non-Python tasks, write Python tests that exercise the CLI, service, files, or processes under test. Do not swap in JUnit, Jest, `go test`, etc.
+- Run fully offline. `tests/test.sh` must not use `apt-get`, `pip install`, `npm install`, `curl`, `wget`, `git clone`, `uv`, `uvx`, or any networked setup. Everything the verifier needs (pytest, plugins, browser drivers, wheels, npm packages, fixtures) is baked into `tests/Dockerfile` at build time.
+- Binary reward only: write exactly `1` (pass) or `0` (fail) to `/logs/verifier/reward.txt`. No partial credit.
+- `--ctrf /logs/verifier/ctrf.json` is required for any pytest verifier (enforced by an automated check).
+- Test behavior, not implementation: run the program and assert outputs/state; do not grep source for patterns. Avoid brittle full-file string equality, order-dependent tests, fixed-RNG assumptions, and wall-clock/latency assertions. Each test needs an informative docstring (CI: `informative_test_docstrings`).
+
+What a good verifier legitimately does (encouraged, not violations): run the agent's own program and grade its output; parse the agent's output to check semantics; use precomputed golden fixtures or hashes for exact-match tasks; check spec-derived invariants (floors, budgets, cost ceilings); use held-out ground truth (ideally sealed into memory and unlinked before the agent's program runs); re-run the agent's program on perturbed or held-out inputs and assert the output changes (the recommended way to prove the solution is computed, not hardcoded).
+
+The narrow line to hold: do not put a callable end-to-end solver in `tests/` that maps task inputs to the complete expected artifact (that belongs in `solution/`), and for config-driven tasks do not hardcode a value the instruction says the agent must read from a config file (read it from the same config at runtime and confirm the dependency by mutating the config). Rule of thumb: if deleting `solution/` would still let the test compute the expected answer itself, the test is doing the solving.
+
+Canonical `tests/test.sh` — deliberate points: avoid `set -e` so a failing pytest still reaches the reward write; always write `/logs/verifier/reward.txt` (1 or 0); include `--ctrf`. Harbor grades from `reward.txt`, not the script exit status. Do not add `exit $?` after the reward block — that fails `check_test_sh`. A trailing `exit 0` is optional and not required; if the published Terminus 3 skeleton omits it, prefer the skeleton. The reward block is the canonical end.
+
+```bash
+#!/bin/bash
+set -uo pipefail
+
+mkdir -p /logs/verifier
+
+python -m pytest --ctrf /logs/verifier/ctrf.json /tests/test_outputs.py -rA
+rc=$?
+
+if [ "$rc" -eq 0 ]; then
+  echo 1 > /logs/verifier/reward.txt
+else
+  echo 0 > /logs/verifier/reward.txt
+fi
+```
+
+If the published Terminus 3 skeleton differs from this shape, the skeleton wins — flag the divergence.
+
+## 9. Oracle solution
+
+- `solution/solve.sh` is the entrypoint and must honestly solve the task as specified, demonstrating the process rather than echoing hardcoded answers. Helper scripts (`solve.py`, etc.) are allowed in `solution/` and called from `solve.sh`.
+- Deterministic and offline: no unseeded randomness, no sleep/retry races, no network fetches of task payloads. Must run within the compute and timeout limits.
+- `solution/` is never present in the agent's environment and is never baked into the agent image.
+
+## 10. Dockerfiles and images
+
+Applies to both `environment/Dockerfile` (agent) and `tests/Dockerfile` (verifier).
+
+- Digest-pin every `FROM`, in every stage, with `@sha256:<digest>` (`check_pinned_images`). Floating or bare tags fail CI. For `tests/Dockerfile` this is currently reported as a warning rather than a hard failure, but treat it as required.
+- The final runtime stage must use a sanctioned canonical base image (`check_sanctioned_base_images`), exact digest and full `public.ecr.aws/docker/library/...` path. A non-canonical base needs a credible written justification; missing/vague/boilerplate is blocked. Canonical references:
+  - Python: `public.ecr.aws/docker/library/python:3.13-slim-bookworm@sha256:01f42367a0a94ad4bc17111776fd66e3500c1d87c15bbd6055b7371d39c124fb`
+  - Node.js: `public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:f3a68cf41a855d227d1b0ab832bed9749469ef38cf4f58182fb8c893bc462383`
+  - Go: `public.ecr.aws/docker/library/golang:1.24-bookworm@sha256:1a6d4452c65dea36aac2e2d606b01b4a029ec90cc1ae53890540ce6173ea77ac`
+  - Rust: `public.ecr.aws/docker/library/rust:1.85-slim@sha256:9f841bbe9e7d8e37ceb96ed907265a3a0df7f44e3737d0b100e7907a679acb36`
+  - Java (JDK): `public.ecr.aws/docker/library/eclipse-temurin:21-jdk-jammy@sha256:25d1276565738d3c805e632a4542c3a7598866ef967f4def6544c15de3a74b14`
+  - C / C++ (GCC): `public.ecr.aws/docker/library/gcc:13-bookworm@sha256:930f2ebe239275fa67226654cb79273ea34eee672ae61c8a39f689c37fb7ac5c`
+  - Ruby: `public.ecr.aws/docker/library/ruby:3.3-slim-bookworm@sha256:e76733e94b3a5893e4a141024ef3a583dc10781dc24becebf74f9c9f9a33e3df`
+  - Maven: `public.ecr.aws/docker/library/maven:3.9.9-eclipse-temurin-21@sha256:3a4ab3276a087bf276f79cae96b1af04f53731bec53fb2e651aca79e4b10211e`
+  - Debian: `public.ecr.aws/docker/library/debian:bookworm-slim@sha256:4724b8cc51e33e398f0e2e15e18d5ec2851ff0c2280647e1310bc1642182655d`
+  - Ubuntu: `public.ecr.aws/docker/library/ubuntu:24.04@sha256:0d39fcc8335d6d74d5502f6df2d30119ff4790ebbb60b364818d5112d9e3e932`
+- Install `tmux` and `asciinema` in the agent runtime image. Missing either breaks every agent run with no verifier output.
+- Offline completeness: the image must contain everything the run and verifier need. Build-time downloads are fine; runtime fetches are not (and `no-network` blocks them entirely).
+- Reproducibility: pin transitive dependencies with a lockfile and hashes (`pip install --require-hashes --no-deps -r requirements.lock`, generated via `uv pip compile --generate-hashes`; `Cargo.lock`, `go.sum`, `package-lock.json`, etc. for other stacks). Pin verifier tooling to exact versions in `tests/Dockerfile`. Pin downloaded binaries by version and checksum; never `curl | sh` an unversioned artifact.
+- Build context: `environment/` at most 100 MiB total, no single file over 50 MiB (`check_build_context_size`).
+- Provide a strict `.dockerignore` (`check_dockerignore`) excluding `.git`, caches/bytecode, build outputs, virtualenvs, `node_modules/`, editor/OS junk, credentials, and `solution/` / `tests/`. Prefer narrow `COPY src/ src/` over `COPY . .`.
+- Use multi-stage builds to keep toolchains out of the runtime image, unless the task requires the agent to compile or build code.
+- apt hygiene: one transaction per stage, `--no-install-recommends`, no `apt-get upgrade`, `rm -rf /var/lib/apt/lists/*` in the same layer. Do not pin apt package versions — CI blocks pinned apt installs.
+- Never bake `solution/`, hidden tests, or ground-truth answers into the agent image; do not store expected outputs in agent-writable paths. No privileged mode, dangerous capabilities, or `docker.sock` mounts.
+
+Minimal `tests/Dockerfile` shape:
+
+```dockerfile
+FROM public.ecr.aws/docker/library/python:3.13-slim-bookworm@sha256:01f42367a0a94ad4bc17111776fd66e3500c1d87c15bbd6055b7371d39c124fb
+
+RUN pip install --no-cache-dir pytest==9.1.1 pytest-json-ctrf==0.5.2
+
+# Separate-mode verifiers do not receive an upload of tests/, so the image owns /tests.
+COPY . /tests/
+
+# Artifact landing directories must exist before Harbor uploads declared artifacts.
+RUN mkdir -p /app
+```
+
+## 11. Cleanliness
+
+Do not commit caches or artifacts: `__pycache__/`, `*.pyc`/`*.pyo`, `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`, `.coverage`, `htmlcov/`, compiled binaries, `target/`/`dist/`/`build/`, `node_modules/`, `vendor/`, `.vscode/`, `.idea/`, `.DS_Store`, `Thumbs.db`, swap files, or local logs/recordings. Do not ship `rubrics.txt` or `README.md` (Snorkel adds them). Minimal/small codebases should not ship a `LICENSE`; large externally-sourced codebases must use MIT, Apache 2.0, or BSD.
+
+## 12. No canary strings
+
+No canary strings in any component — instruction, environment, solution, tests, or metadata. Terminus 3 is a training dataset. If you adapt an existing task as a structural starting point, remove any canary lines it carries.
+
+## 13. End-of-session commands
+
+Whenever you finish working on a task, end your final message with the following three commands, in this order, tailored to the task. Substitute the task's directory name everywhere `<task-name>` appears. Print them as three separate copy-pasteable bash code blocks so the user can run them — do NOT run them yourself (oracle/check/zip are user-run per the repository's prohibited-operations policy).
+
+Oracle run:
+
+```bash
+./scripts_bash/harbor-run-auto-increment.sh --agent oracle --path harbor_tasks_3/<task-name> --job-name oracle-<task-name>
+```
+
+Quality check (use the model the user specifies; default to the one shown):
+
+```bash
+stb harbor check -m anthropic/claude-opus-4-6 -o output-<task-name>.json harbor_tasks_3/<task-name>
+```
+
+Zip the task for submission (include `tests/`; `rubrics.txt` and `README.md` are added by Snorkel and stay out of the ZIP):
+
+```bash
+cd /home/aleja/snorkel-tb-tasks/harbor_tasks_3/<task-name> && \
+rm -f <task-name>.zip && \
+zip -r <task-name>.zip \
+  task.toml instruction.md environment/ solution/ tests/ \
+  -x '*node_modules*' \
+  -x '*/dist/*' \
+  -x '*.zip' \
+  -x '*__pycache__*' \
+  -x '*.pyc' \
+  -x 'rubrics.txt' \
+  -x 'rubric.txt' \
+  -x '*/rubrics.txt' \
+  -x '*/rubric.txt' \
+  -x 'README.md' \
+  -x '*/README.md'
+```

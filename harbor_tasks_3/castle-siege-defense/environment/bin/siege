@@ -1,0 +1,151 @@
+#!/usr/bin/env node
+
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  applyMove,
+  completed,
+  loadCampaigns,
+  publicView,
+  replayMoves,
+} from "../game/siege-state.mjs";
+
+const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const CAMPAIGN_DIR = process.env.SIEGE_CAMPAIGNS ?? path.join(APP_ROOT, "campaigns");
+const JOURNAL = process.env.SIEGE_JOURNAL ?? path.join(APP_ROOT, "save", "journal.jsonl");
+
+async function readJournal() {
+  try {
+    return (await readFile(JOURNAL, "utf8"))
+      .split("\n")
+      .filter((line) => line.trim())
+      .map((line) => JSON.parse(line));
+  } catch (error) {
+    if (error?.code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+async function appendMove(move) {
+  await mkdir(path.dirname(JOURNAL), { recursive: true });
+  await appendFile(JOURNAL, `${JSON.stringify(move)}\n`, "utf8");
+}
+
+async function resetCampaign(campaignId, moves) {
+  const kept = moves.filter((move) => move.campaign_id !== campaignId);
+  await mkdir(path.dirname(JOURNAL), { recursive: true });
+  await writeFile(
+    JOURNAL,
+    kept.length ? `${kept.map((move) => JSON.stringify(move)).join("\n")}\n` : "",
+    "utf8",
+  );
+}
+
+function integer(raw, name) {
+  const value = Number(raw);
+  if (!Number.isInteger(value)) throw new Error(`${name} must be an integer`);
+  return value;
+}
+
+function usage() {
+  return [
+    "usage:",
+    "  siege campaigns",
+    "  siege show CAMPAIGN",
+    "  siege build CAMPAIGN SLOT archer|oil|ballista",
+    "  siege upgrade CAMPAIGN SLOT",
+    "  siege sell CAMPAIGN SLOT",
+    "  siege repair CAMPAIGN SEGMENT AMOUNT",
+    "  siege start CAMPAIGN",
+    "  siege reset CAMPAIGN",
+  ].join("\n");
+}
+
+function moveFromArgs(command, campaignId, args) {
+  if (command === "build") {
+    return {
+      campaign_id: campaignId,
+      action: "build",
+      slot: integer(args[0], "slot"),
+      emplacement: args[1],
+    };
+  }
+  if (command === "upgrade" || command === "sell") {
+    return {
+      campaign_id: campaignId,
+      action: command,
+      slot: integer(args[0], "slot"),
+    };
+  }
+  if (command === "repair") {
+    return {
+      campaign_id: campaignId,
+      action: "repair",
+      segment: integer(args[0], "segment"),
+      amount: integer(args[1], "amount"),
+    };
+  }
+  if (command === "start") {
+    return { campaign_id: campaignId, action: "start" };
+  }
+  throw new Error(`unknown command ${command}`);
+}
+
+async function main() {
+  const campaigns = await loadCampaigns(CAMPAIGN_DIR);
+  const moves = await readJournal();
+  const [command, campaignId, ...args] = process.argv.slice(2);
+
+  if (!command || command === "help" || command === "--help") {
+    process.stdout.write(`${usage()}\n`);
+    return;
+  }
+
+  if (command === "campaigns") {
+    const rows = Object.values(campaigns)
+      .sort((left, right) => left.campaign_id.localeCompare(right.campaign_id))
+      .map((campaign) => {
+        const state = replayMoves(campaign, moves);
+        return {
+          campaign_id: campaign.campaign_id,
+          name: campaign.name,
+          status: state.status,
+          end_reason: state.end_reason,
+          wave: state.wave,
+          waves_total: state.waves_total,
+          score: state.score,
+          minimum_score: campaign.minimum_score,
+          won: completed(campaign, state),
+        };
+      });
+    process.stdout.write(`${JSON.stringify(rows, null, 2)}\n`);
+    return;
+  }
+
+  const campaign = campaigns[campaignId];
+  if (!campaign) throw new Error(`unknown campaign ${campaignId ?? ""}`);
+
+  if (command === "show") {
+    process.stdout.write(`${JSON.stringify(publicView(campaign, replayMoves(campaign, moves)), null, 2)}\n`);
+    return;
+  }
+
+  if (command === "reset") {
+    await resetCampaign(campaignId, moves);
+    process.stdout.write(`${JSON.stringify({ campaign_id: campaignId, reset: true })}\n`);
+    return;
+  }
+
+  const move = moveFromArgs(command, campaignId, args);
+  const state = replayMoves(campaign, moves);
+  applyMove(campaign, state, move);
+  await appendMove(move);
+  process.stdout.write(`${JSON.stringify(publicView(campaign, state), null, 2)}\n`);
+}
+
+main().catch((error) => {
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  process.exitCode = 1;
+});

@@ -1,0 +1,36 @@
+name = "immune-system-defense"
+category = "Software"
+subcategory = "Algorithms"
+tags = ["immune-defense", "strategy", "resource-management", "terminal-game", "simulation"]
+languages = ["javascript", "python"]
+difficulty = "advanced"
+expert_time_estimate_hours = 3
+author_name = "anonymous"
+author_email = "anonymous"
+difficulty_explanation = """
+The player defends a single organ behind a flowing vessel where each pathogen behaves differently, so no single cell type is enough. Bacteria replicate and swamp any gap in coverage, viruses disable the cells sitting next to them, and parasites shrug off everything except phagocytes while bleeding the organ every tick. A limited immune budget must be split across a balanced mix, range placement, reinforcement, and inflammation control, and later waves combine all three threats at once. The hard part is committing budget early to a board that still holds when the wave composition shifts.
+"""
+solution_explanation = """
+The reference commander plays each scenario only through the installed terminal game and issues legal commands. It reads the next wave, deploys a balanced spread of antibody, cytotoxic, and phagocyte cells across vessel positions, and tilts the mix toward whichever pathogen is most numerous. It then reinforces the cells that counter the coming wave, soothes any segment whose inflammation is climbing toward the tolerance, and advances. Repeating this each wave keeps the organ intact and clears every scenario above its score target.
+"""
+verification_explanation = """
+The verifier reads the persistent journal and independently replays every command against the scenario data sealed inside the verifier image, using its own Python model of coverage, pathogen movement and replication, cell infection, parasite drain, inflammation, memory, budget, and scoring, never importing the game code. It confirms the journal only plays published scenarios and that each one finishes with the pathogens cleared, the organ still above zero through every wave, and the declared score target met. Because the graded scenario data lives only in the verifier, a winning journal cannot be forged by editing the game files the agent can see.
+"""
+relevant_experience = """
+I design and balance small deterministic strategy games and their independent scoring simulations, so I am comfortable specifying multi-threat tick mechanics precisely and reimplementing them from scratch to grade recorded play.
+"""
+artifacts = ["/app/save/journal.jsonl"]
+
+[verifier]
+timeout_sec = 1800
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 3600
+
+[environment]
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 8192
+storage_mb = 10240

@@ -1,0 +1,36 @@
+name = "bullet-hell-turret"
+category = "Software"
+subcategory = "Algorithms"
+tags = ["turret-defense", "projectile-geometry", "resource-management", "terminal-game", "journal-replay"]
+languages = ["javascript", "python"]
+difficulty = "advanced"
+expert_time_estimate_hours = 2
+author_name = "anonymous"
+author_email = "anonymous"
+difficulty_explanation = """
+The turret cannot move and only ever fires down whichever sector its aim program currently points at, so the whole arena hinges on choosing where the bullets go. Enemies stream inward from a handful of the many sectors, and a full sweep across all sectors wastes most shots and lets the core get overrun almost immediately. The turret modules are genuine tradeoffs where every gain costs something elsewhere, so a strong loadout still fails without an aim schedule matched to the wave, and a good schedule still fails on a bare turret. Reading each upcoming wave, converting its enemy mix into where the fire is actually needed, and holding that across escalating density is what makes it hard.
+"""
+solution_explanation = """
+The approach installs a rounded loadout so the turret fires fast enough and hits hard enough, then builds a per-wave aim program weighted by how much total enemy health sits in each sector, so the busiest and tankiest sectors get proportionally more bullets. Before each wave it inspects the announced next wave, distributes sector shares by health, and interleaves them so no active sector starves. The key insight is that total health per sector, not raw enemy count, is the right thing to spread fire against, because a few titans demand far more shots than a crowd of mites. With that aim and a fixed strong module set the turret clears every arena with room to spare.
+"""
+verification_explanation = """
+An independent Python reimplementation of the tick simulation replays the recorded journal for each arena from scratch, applying the same install, aim, and start moves the CLI accepted. It replays against the arena data sealed inside the verifier image rather than any file the agent can edit. It confirms the journal only plays published arenas and that every arena reaches the swarm repelled ending with the core still above zero, that all waves were actually played, and that the final score meets the arena target. Because the graded arena data lives only in the verifier, a winning journal cannot be forged by editing the game files.
+"""
+relevant_experience = """
+I design and balance small deterministic strategy games and their independent scoring simulations, so I am comfortable specifying projectile and tick mechanics precisely and reimplementing them from scratch to grade recorded play.
+"""
+artifacts = ["/app/save/journal.jsonl"]
+
+[verifier]
+timeout_sec = 1800
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 3600
+
+[environment]
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 8192
+storage_mb = 10240

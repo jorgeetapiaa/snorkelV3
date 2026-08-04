@@ -1,0 +1,36 @@
+name = "castle-siege-defense"
+category = "Software"
+subcategory = "Algorithms"
+tags = ["castle-defense", "strategy", "resource-management", "terminal-game", "journal-replay"]
+languages = ["javascript", "python"]
+difficulty = "advanced"
+expert_time_estimate_hours = 2
+author_name = "anonymous"
+author_email = "anonymous"
+difficulty_explanation = """
+The player must protect several persistent wall segments rather than a single shared life total. Emplacement range depends on both its slot position and each attacker's target segment, so one strong build does not cover every front equally. Supply must be divided among new defenses, upgrades, and repairs while later waves mix fast cavalry with distant siege engines. A successful plan has to anticipate future wave locations without overspending after early damage.
+"""
+solution_explanation = """
+The reference commander reads each campaign through the installed terminal game and issues only legal commands. It spreads long-range ballista coverage across the wall, fills remaining positions with archers and short-range oil, and upgrades defenses as supply becomes available. After each assault it repairs the most damaged segments without consuming supply needed for the next wave. It then starts the next wave and repeats until every siege is lifted.
+"""
+verification_explanation = """
+The verifier reads the persistent journal the agent produces and independently replays every command against the campaign data sealed inside the verifier image. Its Python model reproduces emplacement coverage, attacker movement, wall damage, supply changes, repairs, and scoring without importing the game implementation. It confirms the journal only plays published campaigns and that each one finishes with siege_lifted, every wall segment stays above zero, and each declared score target is met. Because the graded campaign data lives only in the verifier, a winning journal cannot be forged by editing the game files the agent can see.
+"""
+relevant_experience = """
+I design and balance small deterministic strategy games and their independent scoring simulations, so I am comfortable specifying tower-defense style mechanics precisely and reimplementing them from scratch to grade recorded play.
+"""
+artifacts = ["/app/save/journal.jsonl"]
+
+[verifier]
+timeout_sec = 1800
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 3600
+
+[environment]
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 8192
+storage_mb = 10240

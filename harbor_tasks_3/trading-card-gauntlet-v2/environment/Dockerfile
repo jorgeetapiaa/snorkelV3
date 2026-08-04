@@ -1,0 +1,19 @@
+FROM public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:f3a68cf41a855d227d1b0ab832bed9749469ef38cf4f58182fb8c893bc462383
+
+ENV NODE_ENV=production
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+  asciinema \
+  tmux \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY package.json /app/package.json
+COPY engine/ /app/engine/
+COPY tools/ /app/tools/
+COPY field-guide/ /app/field-guide/
+COPY schemas/ /app/schemas/
+COPY campaigns/ /app/campaigns/
+COPY examples/ /app/examples/
+
+CMD ["sleep", "infinity"]
