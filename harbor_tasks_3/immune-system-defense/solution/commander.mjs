@@ -115,7 +115,7 @@ function reinforceForWave(scenarioId, state) {
       .filter((slot) => slot.cell?.type === type && slot.cell.level < 3)
       .sort((left, right) => left.cell.level - right.cell.level);
     for (const slot of candidates) {
-      const reserve = current.slots.some((entry) => !entry.cell) ? 45 : 15;
+      const reserve = current.slots.some((entry) => !entry.cell) ? 55 : 20;
       if (current.budget < reserve) return current;
       const next = tryCommand(["reinforce", scenarioId, String(slot.slot)]);
       if (!next) break;
@@ -131,7 +131,7 @@ function sootheHot(scenarioId, state) {
   for (let segment = 0; segment < current.inflammation.length; segment += 1) {
     const excess = current.inflammation[segment] - Math.floor(tolerance / 2);
     if (excess <= 0) continue;
-    const affordable = Math.floor(Math.max(0, current.budget - 40) / current.soothe_cost_per_point);
+    const affordable = Math.floor(Math.max(0, current.budget - 50) / current.soothe_cost_per_point);
     const amount = Math.min(excess, affordable);
     if (amount > 0) {
       current = command(["soothe", scenarioId, String(segment), String(amount)]);

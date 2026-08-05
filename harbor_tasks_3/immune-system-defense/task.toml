@@ -1,28 +1,31 @@
+artifacts = ["/app/save/journal.jsonl"]
+
 name = "immune-system-defense"
-category = "Software"
-subcategory = "Algorithms"
-tags = ["immune-defense", "strategy", "resource-management", "terminal-game", "simulation"]
-languages = ["javascript", "python"]
-difficulty = "advanced"
-expert_time_estimate_hours = 3
+
+[metadata]
 author_name = "anonymous"
 author_email = "anonymous"
-difficulty_explanation = "The player defends a single organ behind a flowing vessel where each pathogen behaves differently, so no single cell type is enough. Bacteria replicate and swamp any gap in coverage, viruses disable the cells sitting next to them, and parasites shrug off everything except phagocytes while bleeding the organ every tick. A limited immune budget must be split across a balanced mix, range placement, reinforcement, and inflammation control, and later waves combine all three threats at once. The hard part is committing budget early to a board that still holds when the wave composition shifts."
+difficulty_explanation = "Starting immune budget and between-wave income are tight enough that overbuilding early leaves later mixed waves under-reinforced. Organ integrity is thin on the fever and bloom scenarios, so unrepaired pathogen pressure turns into organ failure on the next wave. Late waves raise pathogen health and pack denser mixed counts, so coverage geometry, reinforcement timing, and inflammation control all matter together. Score targets sit close to a disciplined clear, so surviving with a battered organ or wasted budget still fails."
 solution_explanation = "The reference commander plays each scenario only through the installed terminal game and issues legal commands. It reads the next wave, deploys a balanced spread of antibody, cytotoxic, and phagocyte cells across vessel positions, and tilts the mix toward whichever pathogen is most numerous. It then reinforces the cells that counter the coming wave, soothes any segment whose inflammation is climbing toward the tolerance, and advances. Repeating this each wave keeps the organ intact and clears every scenario above its score target."
 verification_explanation = "The verifier reads the persistent journal and independently replays every command against the scenario data sealed inside the verifier image with its own Python model of coverage, pathogen movement and replication, cell infection, parasite drain, inflammation, memory, budget, and scoring, never importing the game code. It confirms each scenario finishes with the pathogens cleared, the organ still above zero through every wave, and the declared score target met. It also checks that the journal only plays published scenarios. The graded scenario data lives only in the verifier, so a winning journal cannot be forged by editing agent-visible game files."
 relevant_experience = "Background in Cognitive science and sofware engineering. Highly experiences within the field and a trusted reviewer / submitter for this project."
-artifacts = ["/app/save/journal.jsonl"]
-
-[verifier]
-timeout_sec = 1800
-environment_mode = "separate"
-
-[agent]
-timeout_sec = 3600
+category = "Software"
+subcategory = "Algorithms"
+tags = ["immune-defense", "strategy", "resource-management", "terminal-game", "simulation"]
+expert_time_estimate_hours = 3.0
+difficulty = "advanced"
+languages = ["javascript", "python"]
 
 [environment]
-network_mode = "public"
 build_timeout_sec = 900
 cpus = 2
 memory_mb = 8192
 storage_mb = 10240
+network_mode = "public"
+
+[agent]
+timeout_sec = 3600
+
+[verifier]
+timeout_sec = 1800
+environment_mode = "separate"
