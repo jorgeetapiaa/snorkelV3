@@ -1,0 +1,28 @@
+name = "nethack-tight-passage-routing"
+author_name = "anonymous"
+author_email = "anonymous"
+category = "Software"
+subcategory = "Systems"
+tags = ["c", "nethack", "pathfinding", "game-logic", "terrain"]
+languages = ["c", "bash", "python"]
+difficulty = "core"
+difficulty_explanation = "The latest behavior-equivalent evaluation passed 2 of 5 GPT-5.5 runs and 3 of 5 Claude Opus 4.8 runs, averaging 50% for the Core tier. Failures came from coordinating passage rules across direct movement and monster route planning, including flag independence, equipment conflicts, and squeeze precedence."
+solution_explanation = "Complete the seven unfinished helpers with NetHack's existing terrain, creature, inventory, equipment, and Sokoban APIs, then rebuild the source tree without changing callers or verifier-owned files."
+verification_explanation = "Twenty deterministic pytest scenarios build NetHack and link a verifier-owned C harness against production objects. They cover wall flags, Sokoban boulders, tunneling, phasing, tools and shields, hero and monster diagonals, flexible forms, load boundaries, rock throwers, and precedence without inspecting source text."
+relevant_experience = "C development in an established codebase, Make-based native builds, NetHack terrain and monster APIs, pathfinding predicates, inventory and equipment rules, and behavioral testing are useful for this task."
+expert_time_estimate_hours = 3
+artifacts = ["/app/nethack/"]
+
+[verifier]
+timeout_sec = 1800
+environment_mode = "separate"
+
+[agent]
+timeout_sec = 5400
+
+[environment]
+network_mode = "no-network"
+build_timeout_sec = 1800
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480

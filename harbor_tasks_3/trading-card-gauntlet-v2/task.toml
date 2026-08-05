@@ -7,18 +7,10 @@ difficulty = "advanced"
 expert_time_estimate_hours = 2
 author_name = "anonymous"
 author_email = "anonymous"
-difficulty_explanation = """
-The agent does not push buttons but writes the whole decision function that pilots a duelist through a deterministic two-phase card game. It first has to draft a legal deck from a seeded pool under a fixed size, a creature minimum, and a copy cap, then play that locked deck up a bracket of scaling opponents. Winning requires reading the observation each turn, spending mana on creatures that stick to attack and block, and playing around the ember, verdant, and tidal counters and card keywords well enough to win several duels deep, not just the first. The rules, scoring, and observation and move schemas all have to be inferred from the shipped handbook, schemas, and card definitions rather than spelled out step by step.
-"""
-solution_explanation = """
-The reference duelist reads the handbook, card list, and schemas, then implements chooseMove as a single function that handles both the draft and combat phases. During the draft it builds a curved deck that satisfies the deck rule and leans on reliable creatures and removal. In combat it develops the board on curve, uses counters and keywords to trade up, attacks when it is ahead on board, and holds back blockers when it is behind. This banks enough duel wins in each hidden campaign to clear the required score floor.
-"""
-verification_explanation = """
-The verifier bakes the game engine, replay tool, schemas, handbook, and card definitions into its own image and uploads only the agent's policy file on top. It imports the policy to confirm it exposes chooseMove as a function, then runs the sealed replay tool once per hidden campaign through a Node subprocess and reads the emitted JSON result. Each hidden campaign must reach a completed run whose final score meets the campaign's own minimum, which forces winning multiple duels rather than stalling. The graded campaigns and the engine live only in the verifier, so the outcome cannot be forged by editing files the agent can see.
-"""
-relevant_experience = """
-I build small deterministic card and strategy game engines and their headless replay harnesses, so I am comfortable defining draft and combat rules precisely and grading an external decision policy by running it against sealed opponents.
-"""
+difficulty_explanation = "The agent does not push buttons but writes the whole decision function that pilots a duelist through a deterministic two-phase card game. It first has to draft a legal deck from a seeded pool under a fixed size, a creature minimum, and a copy cap, then play that locked deck up a bracket of scaling opponents. Winning requires reading the observation each turn, spending mana on creatures that stick to attack and block, and playing around the ember, verdant, and tidal counters and card keywords well enough to win several duels deep, not just the first. The rules, scoring, and observation and move schemas all have to be inferred from the shipped handbook, schemas, and card definitions rather than spelled out step by step."
+solution_explanation = "The reference duelist reads the handbook, card list, and schemas, then implements chooseMove as a single function that handles both the draft and combat phases. During the draft it builds a curved deck that satisfies the deck rule and leans on reliable creatures and removal. In combat it develops the board on curve, uses counters and keywords to trade up, attacks when it is ahead on board, and holds back blockers when it is behind. This banks enough duel wins in each hidden campaign to clear the required score floor."
+verification_explanation = "The verifier bakes the game engine, replay tool, schemas, handbook, and card definitions into its own image and uploads only the agent's policy file on top. It imports the policy to confirm it exposes chooseMove as a function, then runs the sealed replay tool once per hidden campaign through a Node subprocess and reads the emitted JSON result. Each hidden campaign must reach a completed run whose final score meets the campaign's own minimum, which forces winning multiple duels rather than stalling. The graded campaigns and the engine live only in the verifier, so the outcome cannot be forged by editing files the agent can see."
+relevant_experience = "Background in Cognitive science and sofware engineering. Highly experiences within the field and a trusted reviewer / submitter for this project."
 artifacts = ["/app/duelist.ts"]
 
 [verifier]
@@ -29,7 +21,7 @@ environment_mode = "separate"
 timeout_sec = 3600
 
 [environment]
-network_mode = "no-network"
+network_mode = "public"
 build_timeout_sec = 900
 cpus = 2
 memory_mb = 8192

@@ -15,7 +15,7 @@ Terminus 3 has one layout. Milestone / multi-step tasks are removed — there is
 
 ```text
 your-task-name/
-├── task.toml            # metadata + manifest (flat top-level keys)
+├── task.toml            # top-level artifacts + name; [metadata], [environment], [agent], [verifier]
 ├── instruction.md       # agent-facing prompt (Markdown)
 ├── environment/
 │   ├── Dockerfile       # agent-facing environment (or docker-compose.yaml)
@@ -32,59 +32,105 @@ your-task-name/
 
 Required to author: `task.toml`, `instruction.md`, `environment/Dockerfile`, `solution/solve.sh`, `tests/Dockerfile`, `tests/test.sh`, `tests/test_outputs.py`.
 
-Do NOT author or include in your ZIP: `rubrics.txt` and `README.md`. Snorkel assembles both at packaging — `rubrics.txt` from the platform submission UI, and `README.md` from `task.toml` fields (`difficulty_explanation`, `solution_explanation`, `verification_explanation`, `relevant_experience`, plus `category` / `subcategory`). There is no separate `explanations.txt` in Terminus 3; put the three Edition 2-style explanations into the single-quoted `task.toml` fields documented under Explanation fields below, and always use the fixed `relevant_experience` string.
+Do NOT author or include in your ZIP: `rubrics.txt` and `README.md`. Snorkel assembles both at packaging — `rubrics.txt` from the platform submission UI, and `README.md` from `[metadata]` prose fields (`difficulty_explanation`, `solution_explanation`, `verification_explanation`, `relevant_experience`, plus `category` / `subcategory`). There is no separate `explanations.txt` in Terminus 3; put the three Edition 2-style explanations into the double-quoted `[metadata]` fields documented under Explanation fields below.
 
 ## 2. task.toml
 
-Fields are flat top-level keys (no `[metadata]` table), plus `[verifier]`, `[agent]`, and `[environment]` blocks.
+After the TBench 3.0 static-check update, descriptive fields live under `[metadata]`, and resource / network fields live under `[environment]`. Top-level copies of author, taxonomy, scoring, or explanation fields no longer count. Do not put `network_mode` at the top level (Harbor ignores it; the check fails).
+
+Valid shape:
 
 ```toml
-name = "your-task-name"
-category = "Software"
-subcategory = "Databases"
-tags = ["python", "wal", "recovery", "concurrency", "storage-engine"]
-languages = ["python"]
-difficulty = "advanced"
-expert_time_estimate_hours = 6
-author_name = "anonymous"
-author_email = "anonymous"
-difficulty_explanation = 'About four concise sentences on what makes this task hard. Same wording style as Edition 2 explanations.txt.'
-solution_explanation = 'About four concise sentences on how the oracle solves it and the key insights.'
-verification_explanation = 'About four concise sentences on how the tests verify correctness for this task.'
-relevant_experience = 'Background in Cognitive science and sofware engineering. Highly experiences within the field and a trusted reviewer / submitter for this project.'
-artifacts = ["/app/output.json"]
+# Top-level artifacts (required by separate-verifier checks, not the fields check)
+artifacts = ["/app/output/result.json"]
 
-[verifier]
-timeout_sec = 1800
-environment_mode = "separate"
+name = "widget-fixer"
+
+[metadata]
+author_name = "Ada Lovelace"
+author_email = "ada@example.com"
+difficulty_explanation = "Requires careful debugging of a multi-module service."
+solution_explanation = "Repair the broken implementation and restore expected behavior."
+verification_explanation = "Pytest covers the required outputs and edge cases."
+relevant_experience = "Production software engineering."
+category = "Software"
+subcategory = "Systems"
+tags = ["debugging", "python", "services"]
+expert_time_estimate_hours = 2.0
+difficulty = "base"
+languages = ["python"]
+
+[environment]
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 5120
+network_mode = "public"   # or "no-network"
 
 [agent]
 timeout_sec = 7200
 
-[environment]
-network_mode = "public"
-build_timeout_sec = 900
-cpus = 2
-memory_mb = 8192
-storage_mb = 10240
+[verifier]
+timeout_sec = 3600
+environment_mode = "separate"
 ```
 
-Top-level keys:
+What fails (do not do this):
 
-- `name` — task name (matches the task directory name).
+```toml
+# BAD: descriptive fields at top level (must be under [metadata])
+author_name = "Ada"
+category = "Software"
+subcategory = "Systems"
+
+# BAD: Harbor ignores top-level network_mode; must be under [environment]
+network_mode = "public"
+
+[environment]
+cpus = 2
+```
+
+### Field placement
+
+**Top-level (allowed):**
+
+- `artifacts` — array of paths the separate verifier reads from the agent's final environment. Required by separate-verifier checks. Nesting under `[verifier]` does not error; the value is silently dropped and the verifier receives nothing.
+- `name` — task name (matches the task directory name). May also live under `[metadata]`; both placements still resolve. Prefer top-level `name` as in the example.
+
+**`[metadata]` (required for author / taxonomy / scoring / explanations):**
+
+- `author_name` / `author_email` — required; both may be `anonymous`.
 - `category` / `subcategory` — exactly one of each, Title Case, matching the taxonomy in section 3 exactly.
 - `tags` — 3–6 free-form keywords (tools, libraries, techniques, subtopics).
 - `languages` — primary implementation language(s); used for distribution accounting. Multi-language is preferred (for example `["python", "c"]`).
 - `difficulty` — empirical tier, lowercase: `frontier`, `advanced`, `core`, or `base` (see section 4).
-- `expert_time_estimate_hours` — estimated expert time to author the task (hours, not minutes).
-- `author_name` / `author_email` — required; both may be `anonymous`.
+- `expert_time_estimate_hours` — estimated expert time (hours, not minutes; may be a float).
 - `difficulty_explanation` / `solution_explanation` / `verification_explanation` — required prose fields (see Explanation fields below). Snorkel builds `README.md` from these.
-- `relevant_experience` — always the fixed string below (single-quoted). Do not invent per-task experience text.
-- `artifacts` — array of paths the separate verifier reads from the agent's final environment. This is a TOP-LEVEL key. Nesting it under `[verifier]` does not error; the value is silently dropped and the verifier receives nothing.
+- `relevant_experience` — short free-form background string (double-quoted). No fixed canned string is required.
+- `name` — optional here if already set at top level.
+
+Top-level duplicates of these descriptive fields do **not** count for the static fields check. Put them under `[metadata]`.
+
+**`[verifier]`:**
+
+- `timeout_sec` — maximum verifier runtime.
+- `environment_mode` — always `"separate"`.
+
+**`[agent]`:**
+
+- `timeout_sec` — maximum agent runtime. Minimum 1800 (30 min), ceiling 18000 (5 h). Most tasks sit around 3600–5400. The minimum is a floor, not a target (see section 5).
+
+**`[environment]`:**
+
+- `network_mode` — `"public"` (default) or `"no-network"`. **Must** be under `[environment]`, never at top level. Use `"no-network"` only when internet access would let the agent retrieve the answer directly instead of doing the work.
+- `build_timeout_sec` — maximum environment build runtime.
+- `cpus` / `memory_mb` / `storage_mb` — resource limits. No GPU; ~2 cores, ~8 GB memory, ~10 GB storage.
+
+Removed from Edition 2 (do not use): `version`, `codebase_size`, `number_of_milestones`, `allow_internet`, `junior_time_estimate_min`, `expert_time_estimate_min`, the old `subcategories` list (`long_context`, `ui_building`, …), and any `[[steps]]` / milestone keys. Do not add undocumented keys. Note: `[metadata]` is **required** in Terminus 3 for descriptive fields — it is not an Edition 2 leftover.
 
 ### Explanation fields (task.toml)
 
-There is no `explanations.txt` in Terminus 3. Write the three Edition 2 explanation prompts as single-quoted TOML strings on `difficulty_explanation`, `solution_explanation`, and `verification_explanation`. Use the same wording style and format that Edition 2 used for `explanations.txt` (see the Terminus Edition 2 Task Requirements rule):
+There is no `explanations.txt` in Terminus 3. Write the three Edition 2 explanation prompts as double-quoted TOML strings under `[metadata]` on `difficulty_explanation`, `solution_explanation`, and `verification_explanation`. Use the same wording style and format that Edition 2 used for `explanations.txt` (see the Terminus Edition 2 Task Requirements rule):
 
 - Difficulty Explanation → `difficulty_explanation`: why this task is hard. About four concise sentences, high level.
 - Solution Explanation → `solution_explanation`: high-level approach and key insights behind the solution. About four concise sentences.
@@ -98,30 +144,7 @@ Style (match Edition 2 / Summary by category prose):
 - Do not close the Difficulty Explanation with a line that just restates that the task is hard or names who it is hard for.
 - Because these fields are platform-side / README material and never reach the agent, they may freely describe the solution approach (unlike `instruction.md`).
 
-Quoting: always use single quotes for these four string fields in `task.toml` (including `relevant_experience`). Prefer one single-quoted line per field. If a value must contain an apostrophe, escape per TOML single-quoted rules or rephrase to avoid the apostrophe.
-
-`relevant_experience` must always be exactly this string (copy verbatim every task):
-
-```toml
-relevant_experience = 'Background in Cognitive science and sofware engineering. Highly experiences within the field and a trusted reviewer / submitter for this project.'
-```
-
-`[verifier]`:
-
-- `timeout_sec` — maximum verifier runtime.
-- `environment_mode` — always `"separate"`.
-
-`[agent]`:
-
-- `timeout_sec` — maximum agent runtime. Minimum 1800 (30 min), ceiling 18000 (5 h). Most tasks sit around 3600–5400. The minimum is a floor, not a target (see section 5).
-
-`[environment]`:
-
-- `network_mode` — `"public"` (default) or `"no-network"`. Use `"no-network"` only when internet access would let the agent retrieve the answer directly instead of doing the work.
-- `build_timeout_sec` — maximum environment build runtime.
-- `cpus` / `memory_mb` / `storage_mb` — resource limits. No GPU; ~2 cores, ~8 GB memory, ~10 GB storage.
-
-Removed from Edition 2 (do not use): `codebase_size`, `number_of_milestones`, `allow_internet`, `junior_time_estimate_min`, `expert_time_estimate_min`, the old `subcategories` list (`long_context`, `ui_building`, …), and any `[[steps]]` / milestone keys. Do not add undocumented keys.
+Quoting: always use double quotes for these four string fields under `[metadata]` (including `relevant_experience`). Prefer one double-quoted line per field (`"text"`). If a value must contain a double quote, escape it as `\"` per TOML basic-string rules.
 
 ## 3. Category taxonomy
 

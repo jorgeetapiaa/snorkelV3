@@ -52,7 +52,7 @@ Reviewers must interrogate automated / LLMaJ feedback every review:
 
 1. Is it inaccurate? Trace the verdict back to the task and its tests. Does the judgment actually hold up against instruction.md, the oracle, the verifier, and task.toml?
 2. Does it have holes? A clean pass is not proof the task is correct. Look for real errors the judge failed to catch (layout leftovers, nested artifacts, Instructions in Environment, taxonomy mismatch, weak design properties, time-based tests, verifier isolation gaps).
-3. Is it over-flagging? Watch for false positives — items flagged that do not actually need to be flagged (for example treating a missing trailing exit in test.sh as a defect when the reward block is present, flagging network_mode = "public" alone, rejecting for omitted optional gpus/gpu_types/docker_flags, or flagging missing rubrics.txt in the author ZIP when Snorkel packages that file).
+3. Is it over-flagging? Watch for false positives — items flagged that do not actually need to be flagged (for example treating a missing trailing exit in test.sh as a defect when the reward block is present, flagging network_mode = "public" alone, rejecting for omitted optional gpus/gpu_types/docker_flags, flagging missing rubrics.txt in the author ZIP when Snorkel packages that file, grading difficulty_explanation / solution_explanation / verification_explanation / relevant_experience wording including any fixed-string expectation for relevant_experience, or treating a valid `[metadata]` table as an Edition 2 leftover when descriptive fields correctly live there).
 
 Go one step deeper: your job is to validate the judge, not defer to it. Treat LLMaJ feedback as a strong signal to verify — never a verdict to rubber-stamp.
 
@@ -139,7 +139,9 @@ Do not reject a submission solely because rubrics.txt is absent from the author 
 
 ### Task Metadata
 
-- task.toml contains all required fields (name; category; subcategory; tags 3–6; languages; difficulty frontier|advanced|core|base; expert_time_estimate_hours; author_name; author_email; difficulty_explanation; solution_explanation; verification_explanation; relevant_experience; artifacts as TOP-LEVEL; [verifier] timeout_sec and environment_mode = "separate"; [agent] timeout_sec minimum 1800; [environment] network_mode, build_timeout_sec, cpus, memory_mb, storage_mb): High.
+- task.toml contains all required fields in the correct tables: top-level `artifacts` (and `name`, which may also sit under `[metadata]`); under `[metadata]`: category, subcategory, tags 3–6, languages, difficulty frontier|advanced|core|base, expert_time_estimate_hours, author_name, author_email; under `[verifier]`: timeout_sec and environment_mode = "separate"; under `[agent]`: timeout_sec minimum 1800; under `[environment]`: network_mode, build_timeout_sec, cpus, memory_mb, storage_mb: High.
+- Top-level copies of author / taxonomy / scoring / explanation fields do not count — those must live under `[metadata]`. Top-level `network_mode` does not count — it must live under `[environment]` (Harbor ignores top-level network_mode): High.
+- Do not grade difficulty_explanation, solution_explanation, verification_explanation, or relevant_experience. Those prose fields may be present under `[metadata]` for packaging/README, but reviewers must not score their wording, require a fixed relevant_experience string, or send a task back solely for missing/weak/custom explanation prose.
 - If the task uses docker-compose for a multi-container system, task.toml must set is_multi_container = true: High. (Also set any required custom-compose flag the skeleton/docs require when compose is present.)
 - Tags, languages, category, and subcategory must apply to the actual task: Medium.
 - Do not reject a task for omitted or blank optional resource fields. gpus, gpu_types, and docker_flags in [environment] are valid but optional. Terminus 3 tasks must not require a GPU — do not send a task back solely because these fields are omitted or blank. A task is equally valid with or without the full optional block. gpu_types only matters when gpus > 0. Still flag as High if the task actually requires a GPU or sets non-zero GPU resources.
@@ -154,7 +156,7 @@ Terminus 3 has one layout only. Milestone / multi-step tasks are removed. There 
 
 ```text
 your-task-name/
-├── task.toml            # metadata + manifest (flat top-level keys)
+├── task.toml            # top-level artifacts + name; [metadata], [environment], [agent], [verifier]
 ├── instruction.md       # agent-facing prompt (Markdown)
 ├── environment/
 │   ├── Dockerfile       # agent-facing environment (or docker-compose.yaml)
@@ -171,7 +173,7 @@ your-task-name/
 
 Required author files: task.toml, instruction.md, environment/Dockerfile, solution/solve.sh, tests/Dockerfile, tests/test.sh, tests/test_outputs.py. Missing any required file is High.
 
-Do not require authors to ship rubrics.txt or README.md. Snorkel adds both at packaging (rubrics from the platform UI; README from task.toml prose fields). If those files somehow break packaging expectations when present in source, flag as Low/advisory only. There is no explanations.txt in Terminus 3; that prose lives in task.toml fields (difficulty_explanation, solution_explanation, verification_explanation, relevant_experience).
+Do not require authors to ship rubrics.txt or README.md. Snorkel adds both at packaging (rubrics from the platform UI; README from task.toml prose fields). If those files somehow break packaging expectations when present in source, flag as Low/advisory only. There is no explanations.txt in Terminus 3; packaging may use task.toml prose fields (difficulty_explanation, solution_explanation, verification_explanation, relevant_experience), but reviewers do not grade those fields.
 
 Do not expect task.yaml, root Dockerfile, root solution.sh, run-tests.sh, or Edition 2 milestone layout. Those belong to older formats.
 
@@ -263,30 +265,32 @@ Flag High whenever wall-clock duration can change the result, even if described 
 
 ### 6. Verify Metadata (task.toml)
 
-Terminus 3 uses flat top-level keys (no [metadata] table), plus [verifier], [agent], and [environment] blocks.
+After the TBench 3.0 static-check update, Terminus 3 uses: top-level `artifacts` (and usually `name`), a required `[metadata]` table for author / taxonomy / scoring / explanations, plus `[verifier]`, `[agent]`, and `[environment]` blocks. Top-level copies of descriptive fields no longer count. `network_mode` must be under `[environment]` only.
 
 Strict allowlist / required fields. Inspect key by key. Any key not on this list is undocumented and must be flagged for removal (Medium unless listed as High elsewhere):
 
-Top-level: name, category, subcategory, tags (3–6), languages, difficulty (frontier|advanced|core|base), expert_time_estimate_hours, author_name, author_email, difficulty_explanation, solution_explanation, verification_explanation, relevant_experience, artifacts.
+Top-level: artifacts (required). name (allowed at top level or under [metadata]; both still resolve).
+
+[metadata]: author_name, author_email, category, subcategory, tags (3–6), languages, difficulty (frontier|advanced|core|base), expert_time_estimate_hours; optional packaging prose (do not grade content or require a fixed wording): difficulty_explanation, solution_explanation, verification_explanation, relevant_experience. Presence or absence of explanation prose alone is not a review finding; do not require a fixed relevant_experience string. Flag descriptive fields left only at top level (author_name, category, subcategory, tags, languages, difficulty, expert_time_estimate_hours, explanation fields) as High — they must be under [metadata].
 
 [verifier]: timeout_sec, environment_mode = "separate".
 
 [agent]: timeout_sec (min 1800, max 18000; most tasks 3600–5400).
 
-[environment]: network_mode ("public" or "no-network"), build_timeout_sec, cpus, memory_mb, storage_mb.
+[environment]: network_mode ("public" or "no-network"), build_timeout_sec, cpus, memory_mb, storage_mb. Flag top-level network_mode as High (Harbor ignores it; the static check fails).
 
-Edition 2 leftovers — flag as Medium or High depending on impact: version, [metadata], codebase_size, number_of_milestones, allow_internet, junior_time_estimate_min, expert_time_estimate_min, old subcategories list (long_context, ui_building, etc.), [[steps]], workdir. Milestone leftovers and wrong schema shapes that break the Terminus 3 layout are High.
+Edition 2 leftovers — flag as Medium or High depending on impact: version, codebase_size, number_of_milestones, allow_internet, junior_time_estimate_min, expert_time_estimate_min, old subcategories list (long_context, ui_building, etc.), [[steps]], workdir. Do **not** flag `[metadata]` as an Edition 2 leftover — it is required for descriptive fields. Milestone leftovers and wrong schema shapes that break the Terminus 3 layout are High.
 
 Critical artifacts rules:
 
 - artifacts MUST be a top-level key (array of paths the verifier reads). Nesting under [verifier] is High — the value is silently dropped and the verifier receives nothing.
 - Parent dirs for every declared artifact must exist in tests/Dockerfile via mkdir -p (see Verifier isolation).
 
-Author fields author_name and author_email may be anonymous or personal values. They must not contain Terminal Bench, Terminus, Snorkel, or SnorkelAI in any capitalization or spacing variant: High.
+Author fields author_name and author_email (under [metadata]) may be anonymous or personal values. They must not contain Terminal Bench, Terminus, Snorkel, or SnorkelAI in any capitalization or spacing variant: High.
 
-Resources: Terminus 3 tasks must not require a GPU. Typical sizing ~2 CPU, ~8 GB memory, ~10 GB storage. Flag as High if the task actually needs a GPU or sets non-zero GPU resources. Do not reject solely because optional [environment] fields gpus, gpu_types, or docker_flags are omitted or blank — those fields are valid but optional; a task is equally valid with or without them. gpu_types only matters when gpus > 0. Kernels (ML / Kernels) must use CPU-simulated or compile-only verification.
+Resources: Terminus 3 tasks must not require a GPU. Typical sizing ~2 CPU, ~8 GB memory, ~10 GB storage (storage_mb ≈ 10240). Flag storage_mb that substantially exceeds ~10 GB (for example 20480) as Medium unless the task clearly needs the larger allocation. Flag as High if the task actually needs a GPU or sets non-zero GPU resources. Do not reject solely because optional [environment] fields gpus, gpu_types, or docker_flags are omitted or blank — those fields are valid but optional; a task is equally valid with or without them. gpu_types only matters when gpus > 0. Kernels (ML / Kernels) must use CPU-simulated or compile-only verification.
 
-network_mode must accurately match the task's needs: High. Default "public" for most tasks — do not flag public alone. "no-network" only when internet would let the agent retrieve the answer directly instead of doing the work.
+network_mode (under [environment]) must accurately match the task's needs: High. Default "public" for most tasks — do not flag public alone. "no-network" only when internet would let the agent retrieve the answer directly instead of doing the work.
 
 If docker-compose defines a multi-container system, task.toml must set is_multi_container = true: High.
 
@@ -426,7 +430,7 @@ If it fails, the doc almost always also has authority-elevating or operational-d
 
 #### Reporting Instructions In Environment Findings
 
-Detailed findings (Blocking issues or Medium / low findings): title with offending path(s). One sentence that the file contains instructions that belong in instruction.md and does not read as realistic project documentation. Bullet list of specific prescriptive items (hyphen-space markers, blank line before first and after last bullet, typically "The exact" noun phrases, three to eight bullets). Close with the policy link alone: Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989
+Detailed findings (Blocking issues or Medium / low findings): title with offending path(s). One sentence that the file contains instructions that belong in instruction.md and does not read as realistic project documentation. Bullet list of specific prescriptive items (hyphen-space markers, blank line before first and after last bullet, typically "The exact" noun phrases, three to eight bullets). Close with this exact sentence alone (no URL): Hidden hints and instructions are not allowed in an environment file.
 
 Group multiple offending files into one detailed finding when possible.
 
@@ -434,7 +438,7 @@ Group multiple offending files into one detailed finding when possible.
 
 Never use forbidden reviewer jargon in contributor-facing output: third person, third-person, system documentation, neutral voice, implementer voice, harness leakage, harness directives, disguised instruction, voice-and-addressee, meta-label, and similar. Say the file should read as realistic documentation (or realistic project documentation). Describe what the file actually does wrong.
 
-Summary by category for this heading: lead line is the path (two trailing spaces), prose states concrete violations, says the file does not read as realistic project documentation, directs move into instruction.md or removal of HOW, and optionally notes that if the volume cannot fit the Terminus 3 instruction length limit the task scope must be condensed — do not recommend milestones. End with the policy link inline.
+Summary by category for this heading: lead line is the path (two trailing spaces), prose states concrete violations, says the file does not read as realistic project documentation, directs move into instruction.md or removal of HOW, and optionally notes that if the volume cannot fit the Terminus 3 instruction length limit the task scope must be condensed — do not recommend milestones. End with this exact sentence (no URL): Hidden hints and instructions are not allowed in an environment file.
 
 #### License Policy
 
@@ -490,7 +494,7 @@ Verifier isolation: missing tests/Dockerfile, missing COPY . /tests/, missing ar
 
 Solutions: hardcoded answers, non-determinism, network fetches, incomplete process.
 
-task.toml: Edition 2 leftovers, wrong taxonomy, author fields with program names, inaccurate network_mode, missing prose explanation fields, nested artifacts, multi-container without is_multi_container. Do not flag omitted optional gpus/gpu_types/docker_flags alone.
+task.toml: descriptive fields not under [metadata], top-level network_mode, Edition 2 leftovers (version, codebase_size, number_of_milestones, allow_internet, junior/expert_time_estimate_min, old subcategories list, [[steps]], workdir — but NOT [metadata] itself), wrong taxonomy, author fields with program names, inaccurate network_mode, storage_mb substantially above ~10 GB, nested artifacts, multi-container without is_multi_container. Do not flag omitted optional gpus/gpu_types/docker_flags alone. Do not grade difficulty_explanation, solution_explanation, verification_explanation, or relevant_experience.
 
 Environment: troubleshooting/SPEC walkthroughs, stub prompt plus normative doc set, authority-elevating wording, AI-specific filenames.
 
@@ -549,7 +553,7 @@ High-signal rejects and must-check items:
 11. Taxonomy Title Case category + subcategory valid and correct (state verdict every review).
 12. instruction.md within 2 paragraphs or 20 bullets; well specified; interesting; no hints; absolute paths; unique; no LLM-generated telltales.
 13. Six design properties and anti-shortcut disqualifiers reviewed.
-14. network_mode accurately matches needs (do not flag public alone); no actual GPU requirement; omitted optional gpus/gpu_types/docker_flags is OK.
+14. network_mode under [environment] accurately matches needs (do not flag public alone; flag top-level network_mode); descriptive fields under [metadata] (not top-level only); no actual GPU requirement; omitted optional gpus/gpu_types/docker_flags is OK.
 15. Interrogate LLMaJ/CI feedback (confirm / dismiss / miss).
 16. Do not flag missing rubrics.txt or README.md in the author ZIP; when a rubric is reviewable, apply High rubric criteria. Do not recommend milestones as a fix for long specs.
 17. Multi-container compose tasks set is_multi_container = true.
@@ -699,7 +703,7 @@ Good, Instructions in Environment:
 
 ```
 environment/docs/fixture-catalog.md  
-The file prescribes file-discovery algorithm shape and replay ordering as agent requirements rather than describing existing system behavior. It does not read as realistic project documentation. Move these requirements into instruction.md within the two-paragraph or twenty-bullet limit, or remove the prescriptive content. Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989
+The file prescribes file-discovery algorithm shape and replay ordering as agent requirements rather than describing existing system behavior. It does not read as realistic project documentation. Move these requirements into instruction.md within the two-paragraph or twenty-bullet limit, or remove the prescriptive content. Hidden hints and instructions are not allowed in an environment file.
 ```
 
 Bad (reviewer jargon):
@@ -742,8 +746,8 @@ Other
 - Verifier: actual verifier issues only: reward.txt not assigned on normal success and failure paths, pre-pytest agent-dependent builds or validation that exit with reward 0 but produce no CTRF, oracle and agent validated with different logic, runtime dependency installs or network fetches that violate network_mode, non-binary rewards, time-based pass/fail, fail-fast pytest options, tests not aligned with instructions, tests that check only format rather than correctness, missing --ctrf, set -e that can skip reward assignment, callable end-to-end solver in tests/ (Medium), or config values hardcoded when the instruction requires reading a variable config (Medium). Do not flag a missing trailing exit after the reward block. Do not recommend exit $?. Do not flag template drift alone. For any issue whose offending file is tests/test.sh, the Summary body must be a brief one-sentence description of the issue, immediately followed by this exact sentence: Simplify this file to match the skeleton task:  https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1780345630266519 (interpret skeleton as the current Terminus 3 verifier skeleton).
 - Dockerfile: issues in environment/Dockerfile AND tests/Dockerfile: FROM lines not digest-pinned, non-canonical final runtime base without credible justification, environment/ build context over size limits, unpinned application packages or binaries, missing tmux or asciinema in the agent image, baking tests or solution into the agent image, privileged or unsafe operations, network fetches of task data, unclean apt (including pinned apt versions — CI blocks apt pins), missing .dockerignore on non-trivial tasks, tests/Dockerfile missing COPY . /tests/ or artifact parent mkdir. Lead with the Dockerfile path or offending stanza. For sanctioned-base violations use the fixed wrapper (lead "environment/Dockerfile FROM line" or "tests/Dockerfile FROM line", body with current vs canonical reference, two constant closing sentences with Slack and portal links).
 - Environment files: issues with the rest of environment/, including missing assets, wrong modes, accidental inclusion of solutions or tests, build context leaks, AI-specific filenames, improper LICENSE inclusion. Lead with the file path.
-- Instructions in Environment: environment folder contains additional instructions that should live in instruction.md. Schema, signatures, API docs, README, and partial implementations that describe WHAT are fine when instruction.md still stands alone within Terminus 3 length limits. Fail when docs are used to dodge instruction length limits, when the prompt only works after parsing docs cover to cover, when docs are the requirements list, when they give the HOW, when they are troubleshooting or task-specific SPEC docs, when they read as polished LLM-style prompt extensions rather than realistic engineering docs, or when they use authority-elevating or operational-directive wording. In contributor-facing output: describe concrete violations, state the file does not read as realistic project documentation, direct move into instruction.md (within 2 paragraphs / 20 bullets) or removal of HOW, and if volume cannot fit, tell the contributor to condense or narrow scope — never recommend converting to milestones. Include the policy link. Lead with the file path or comma-separated paths.
-- task.toml: missing required flat keys, Edition 2 leftovers (version, [metadata], codebase_size, number_of_milestones, allow_internet, junior/expert_time_estimate_min, old subcategories list, [[steps]], workdir), wrong or mismatched category/subcategory (name the correct Title Case pair and justify in one sentence), environment_mode not separate, network_mode missing or inaccurate for the task (do not flag public alone), agent timeout below 1800, actual GPU requirement, multi-container without is_multi_container = true, undocumented keys including [rubric], author_name or author_email containing Terminal Bench / Terminus / Snorkel / SnorkelAI, missing explanation prose fields, artifacts nested under [verifier]. Do not flag omitted optional gpus, gpu_types, or docker_flags alone. Lead with the field or block name.
+- Instructions in Environment: environment folder contains additional instructions that should live in instruction.md. Schema, signatures, API docs, README, and partial implementations that describe WHAT are fine when instruction.md still stands alone within Terminus 3 length limits. Fail when docs are used to dodge instruction length limits, when the prompt only works after parsing docs cover to cover, when docs are the requirements list, when they give the HOW, when they are troubleshooting or task-specific SPEC docs, when they read as polished LLM-style prompt extensions rather than realistic engineering docs, or when they use authority-elevating or operational-directive wording. In contributor-facing output: describe concrete violations, state the file does not read as realistic project documentation, direct move into instruction.md (within 2 paragraphs / 20 bullets) or removal of HOW, and if volume cannot fit, tell the contributor to condense or narrow scope — never recommend converting to milestones. End with the exact sentence Hidden hints and instructions are not allowed in an environment file. (no URL). Lead with the file path or comma-separated paths.
+- task.toml: missing required fields under the correct tables (descriptive fields under [metadata]; network_mode and resources under [environment]; artifacts top-level), descriptive fields left only at top level, top-level network_mode, Edition 2 leftovers (version, codebase_size, number_of_milestones, allow_internet, junior/expert_time_estimate_min, old subcategories list, [[steps]], workdir — do not flag [metadata] as a leftover), wrong or mismatched category/subcategory (name the correct Title Case pair and justify in one sentence), environment_mode not separate, network_mode missing from [environment] or inaccurate for the task (do not flag public alone), agent timeout below 1800, storage_mb substantially above ~10 GB (10240), actual GPU requirement, multi-container without is_multi_container = true, undocumented keys including [rubric], author_name or author_email containing Terminal Bench / Terminus / Snorkel / SnorkelAI, artifacts nested under [verifier]. Do not flag omitted optional gpus, gpu_types, or docker_flags alone. Do not grade difficulty_explanation, solution_explanation, verification_explanation, or relevant_experience (including custom vs fixed relevant_experience wording). Lead with the field or block name.
 - Oracle solution: problems with solve.sh or helpers, hardcoded answers, unseeded randomness / flaky latency, internet use that violates network_mode, oracle that does not actually solve every instruction requirement. Lead with the script path.
 - Artifacts and Isolation: missing or nested artifacts (especially artifacts under [verifier]), missing artifact landing directories in tests/Dockerfile, missing tests/Dockerfile or COPY . /tests/, environment_mode != separate, leftover milestone layout (steps/, [[steps]], number_of_milestones, top-level milestone files), agent image baking tests/ or solution/. Lead with the field, file, or path.
 - Other: anything else, including LLM-generated or over-styled instruction prose, excessive inline backticks, walls of requirements beyond the length limit, cleanliness, naming, typos, six-properties failures that are not filed elsewhere, and reviewable rubric High/Medium failures when a rubric is present (illegal scores, missing +, references to tests/task.toml/instruction.md, vague criteria). Lead with the file name, for example instruction.md or rubrics. When flagging verifier-contract leakage, describe the concrete content rather than internal labels.
@@ -782,7 +786,7 @@ none
 Instructions in Environment
 
 environment/docs/RECOVERY_SPEC.md  
-The file tells the agent which recovery passes to implement and in what order rather than describing existing system behavior. It does not read as realistic project documentation. Move the WHAT into instruction.md within the two-paragraph or twenty-bullet limit, or remove the how-to content and narrow scope if it cannot fit. Hidden hints and instructions are not allowed in an environment file: https://snorkel-ec.slack.com/archives/C0AKRPFU0Q0/p1778105126737989
+The file tells the agent which recovery passes to implement and in what order rather than describing existing system behavior. It does not read as realistic project documentation. Move the WHAT into instruction.md within the two-paragraph or twenty-bullet limit, or remove the how-to content and narrow scope if it cannot fit. Hidden hints and instructions are not allowed in an environment file.
 
 task.toml
 
@@ -827,5 +831,6 @@ Do not build or rebuild task zip files yourself. Do not run task tests via raw d
 
 ## Changelog
 
+- 2026-08-05: task.toml schema update — author / taxonomy / scoring / explanation fields must live under [metadata] (top-level copies no longer count); network_mode and resources under [environment] only (top-level network_mode fails); name may be top-level or under [metadata]; artifacts stay top-level. [metadata] is required, not an Edition 2 leftover. Reviewers no longer grade difficulty_explanation, solution_explanation, verification_explanation, or relevant_experience (no fixed-string requirement for relevant_experience). storage_mb substantially above ~10 GB is a Medium finding. Instructions in Environment closing sentence no longer includes the Slack URL.
 - 2026-08-04: Embedded the official Terminus 3 Review Checklist with authoritative High/Medium/Low severities. Rubrics are enforceable when reviewable (High formatting/score/reference rules), not advisory-only. Apt pins are Medium defects (CI blocks them). Do not flag missing trailing exit in test.sh or recommend exit $?. network_mode accuracy is High; oracle and verifier internet use must match network_mode. Optional gpus/gpu_types/docker_flags omitted is not a reject. is_multi_container required for multi-container compose. Solution-in-tests and config-hardcoding are Medium. Environment hidden instructions and realistic-spec rules are High.
-- 2026-08-04: Created the Terminus 3 Task Reviewer by adapting the Edition 2 reviewer. Single layout under harbor_tasks_3/ with milestone layouts flagged as High. Flat task.toml allowlist, Title Case category/subcategory taxonomy, frontier/advanced/core/base difficulty (base accepted), tightened instruction length, mandatory six-properties design review, and critical verifier isolation (environment_mode separate, tests/Dockerfile, top-level artifacts). Added required automated-feedback interrogation. Replaced Summary category Milestones and Instructions with Artifacts and Isolation. Instructions-in-Environment fixes no longer recommend milestones. rubrics.txt/README.md are packaging artifacts for ZIP presence, but platform rubrics remain reviewable. Canonical authoring reference is terminus_3_submission, not AGENTS.md.
+- 2026-08-04: Created the Terminus 3 Task Reviewer by adapting the Edition 2 reviewer. Single layout under harbor_tasks_3/ with milestone layouts flagged as High. Title Case category/subcategory taxonomy, frontier/advanced/core/base difficulty (base accepted), tightened instruction length, mandatory six-properties design review, and critical verifier isolation (environment_mode separate, tests/Dockerfile, top-level artifacts). Added required automated-feedback interrogation. Replaced Summary category Milestones and Instructions with Artifacts and Isolation. Instructions-in-Environment fixes no longer recommend milestones. rubrics.txt/README.md are packaging artifacts for ZIP presence, but platform rubrics remain reviewable. Canonical authoring reference is terminus_3_submission, not AGENTS.md.

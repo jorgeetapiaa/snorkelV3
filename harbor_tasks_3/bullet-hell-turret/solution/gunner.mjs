@@ -19,22 +19,22 @@ function tryCommand(args) {
 
 function sectorLoad(state) {
   const load = new Map();
-  const composition = { mite: 0, husk: 0, titan: 0 };
   const scale = state.next_wave?.hp_scale ?? 1;
   for (const group of state.next_wave?.groups ?? []) {
     const hp = state.enemy_catalog[group.type].hp * scale;
     load.set(group.sector, (load.get(group.sector) ?? 0) + group.count * hp);
-    composition[group.type] += group.count;
   }
-  return { load, composition };
+  return load;
 }
 
 function buildAimProgram(state) {
-  const { load } = sectorLoad(state);
+  const load = sectorLoad(state);
   const sectors = [...load.keys()].sort((left, right) => left - right);
   if (sectors.length === 0) return [0];
-  const min = Math.min(...sectors.map((sector) => load.get(sector)));
-  let shares = sectors.map((sector) => Math.max(1, Math.round(load.get(sector) / min)));
+  // Sqrt weighting keeps titan sectors favored without starving mite swarms.
+  const weights = sectors.map((sector) => Math.sqrt(load.get(sector)));
+  const min = Math.min(...weights);
+  let shares = weights.map((weight) => Math.max(1, Math.round((weight / min) * 2)));
   let total = shares.reduce((sum, value) => sum + value, 0);
   while (total > PROGRAM_CAP) {
     const largest = shares.indexOf(Math.max(...shares));
@@ -61,7 +61,8 @@ function slotsUsed(state) {
 }
 
 function loadoutPlan() {
-  return ["autoloader", "autoloader", "overcharge", "overcharge", "twin-mount"];
+  // Staged priority: start_salvage cannot buy the full set on wave 1.
+  return ["autoloader", "overcharge", "twin-mount", "overcharge", "autoloader"];
 }
 
 function ensureLoadout(arenaId, state) {

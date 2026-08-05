@@ -30,8 +30,8 @@ function buildPriority(state) {
   const current = counts(state);
   const desired = {
     archer: Math.max(2, Math.ceil(state.slots.length * 0.4)),
-    oil: Math.max(1, Math.floor(state.slots.length * 0.2)),
-    ballista: Math.max(2, Math.ceil(state.slots.length * 0.3)),
+    oil: Math.max(1, Math.floor(state.slots.length * 0.15)),
+    ballista: Math.max(2, Math.ceil(state.slots.length * 0.4)),
   };
   const threats = nextThreats(state);
   const types = ["ballista", "archer", "oil"];
@@ -83,12 +83,12 @@ function buildWhileUseful(campaignId, state) {
 
 function repairThreatened(campaignId, state) {
   let current = state;
-  const reserve = current.slots.some((slot) => !slot.emplacement) ? 65 : 25;
+  const reserve = current.slots.some((slot) => !slot.emplacement) ? 90 : 45;
   for (const wall of [...current.walls].sort((left, right) => left.integrity - right.integrity)) {
     const missing = wall.max_integrity - wall.integrity;
     if (missing <= 0) continue;
     const affordable = Math.floor(Math.max(0, current.supply - reserve) / current.repair_cost_per_integrity);
-    const amount = Math.min(missing, affordable, 30);
+    const amount = Math.min(missing, affordable, 40);
     if (amount > 0) {
       current = command(["repair", campaignId, String(wall.segment), String(amount)]);
     }
@@ -110,6 +110,7 @@ function upgradeForWave(campaignId, state) {
       .filter((slot) => slot.emplacement?.type === type && slot.emplacement.level < 3)
       .sort((left, right) => left.emplacement.level - right.emplacement.level);
     for (const slot of candidates) {
+      if (current.supply < 50) break;
       const before = current.supply;
       const attempt = spawnSync("node", [SIEGE, "upgrade", campaignId, String(slot.slot)], {
         encoding: "utf8",
