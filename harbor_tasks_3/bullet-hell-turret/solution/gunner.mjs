@@ -31,10 +31,10 @@ function buildAimProgram(state) {
   const load = sectorLoad(state);
   const sectors = [...load.keys()].sort((left, right) => left - right);
   if (sectors.length === 0) return [0];
-  // Sqrt weighting keeps titan sectors favored without starving mite swarms.
-  const weights = sectors.map((sector) => Math.sqrt(load.get(sector)));
+  // Cube-root weighting spreads fire across mite flanks while still favoring titans.
+  const weights = sectors.map((sector) => Math.cbrt(load.get(sector)));
   const min = Math.min(...weights);
-  let shares = weights.map((weight) => Math.max(1, Math.round((weight / min) * 2)));
+  let shares = weights.map((weight) => Math.max(1, Math.round((weight / min) * 3)));
   let total = shares.reduce((sum, value) => sum + value, 0);
   while (total > PROGRAM_CAP) {
     const largest = shares.indexOf(Math.max(...shares));
